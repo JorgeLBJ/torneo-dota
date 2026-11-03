@@ -66,15 +66,16 @@
   .avatar{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--panel-2);border:1px solid var(--line);font-family:var(--fd);font-weight:800;font-size:12px;color:var(--gold)}
   .flag{display:inline-grid;place-items:center;min-width:30px;height:20px;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--fg)}
   .flag.none{border-style:dashed;color:var(--muted)}
-  .medal{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
-  .medal i{display:inline-flex;gap:2px}
-  .medal i b{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35}
-  .medal i b.f{opacity:1}
-  .medal.hi{border-color:rgba(230,182,95,.55);color:var(--gold);background:var(--gold-soft)}
-  .medal.top{background:var(--gold);border-color:var(--gold);color:#1a1405}
-  .medal.top i b{opacity:.4}
-  .medal.top i b.f{opacity:1}
-  .medal.empty{border-style:dashed}
+  .rank{display:inline-flex;align-items:center;gap:7px;min-width:0}
+  .rank .rk{width:24px;height:24px;flex:none;color:var(--muted);filter:drop-shadow(0 1px 2px rgba(0,0,0,.5))}
+  .rank.hi .rk,.rank.top .rk{color:var(--gold)}
+  .rank.top .rk{background:var(--gold-soft);border-radius:50%;padding:2px}
+  .rank .rk-t{display:grid;gap:2px;justify-items:start;line-height:1}
+  .rank .rk-t b{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--fg);white-space:nowrap}
+  .rank.hi .rk-t b,.rank.top .rk-t b{color:var(--gold)}
+  .rank .rk-s{font-size:9px;line-height:1;letter-spacing:1px;color:var(--gold)}
+  .rank .rk-s em{font-style:normal;color:var(--muted);opacity:.45}
+  .rank.empty{font-size:11px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:5px 8px}
   .role{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);background:var(--panel-2)}
   .pill{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
   .pill.ok{color:var(--win);border-color:rgba(95,211,162,.4);background:rgba(95,211,162,.08)}
@@ -182,7 +183,7 @@
               <td><span class="flag">EU</span></td>
               <td><span class="acc">111620041</span></td>
               <td class="n" style="text-align:right">6 971</td>
-              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="rank top"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Inmortal</b></span></span></td>
               <td><span class="role">S4</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -192,7 +193,7 @@
               <td><span class="flag">EU</span></td>
               <td><span class="acc">172888296</span></td>
               <td class="n" style="text-align:right">6 349</td>
-              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="rank top"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Inmortal</b></span></span></td>
               <td><span class="role">1</span> <span class="role">2</span> <span class="role">3</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -202,7 +203,7 @@
               <td><span class="flag">EU</span></td>
               <td><span class="acc">352853019</span></td>
               <td class="n" style="text-align:right">5 953</td>
-              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="rank top"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Inmortal</b></span></span></td>
               <td><span class="role">2</span> <span class="role">1</span></td>
               <td><span class="pill">Por contactar</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -212,7 +213,7 @@
               <td><span class="flag">PE</span></td>
               <td><span class="acc">195422206</span></td>
               <td class="n" style="text-align:right">5 619</td>
-              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span><span class="fixed" title="La hoja decía «Divine 5»; con la tabla de medallas (Divina V termina en 5 424) este MMR es Inmortal.">Corregido</span></td>
+              <td><span class="rank top"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Inmortal</b></span></span><span class="fixed" title="La hoja decía «Divine 5»; con la tabla de medallas (Divina V termina en 5 424) este MMR es Inmortal.">Corregido</span></td>
               <td><span class="role">1</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -222,7 +223,7 @@
               <td><span class="flag">PE</span></td>
               <td><span class="acc">82244413</span></td>
               <td class="n" style="text-align:right">5 614</td>
-              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="rank top"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Inmortal</b></span></span></td>
               <td><span class="role">1</span> <span class="role">2</span> <span class="role">3</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -232,7 +233,7 @@
               <td><span class="flag">EU</span></td>
               <td><span class="acc">86745912</span></td>
               <td class="n" style="text-align:right">5 260</td>
-              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Divina IV</span></td>
+              <td><span class="rank hi"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Divina IV</b><span class="rk-s" aria-hidden="true">★★★★<em>★</em></span></span></span></td>
               <td><span class="role">2</span> <span class="role">3</span> <span class="role">S4</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -242,17 +243,17 @@
               <td><span class="flag">EU</span></td>
               <td><span class="acc none">—</span></td>
               <td class="n" style="text-align:right">5 260</td>
-              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Divina IV</span></td>
+              <td><span class="rank hi"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Divina IV</b><span class="rk-s" aria-hidden="true">★★★★<em>★</em></span></span></span></td>
               <td><span class="role">2</span> <span class="role">1</span></td>
               <td><span class="pill next">En duda</span></td>
-              <td><div class="row-actions"><button class="btn sm" type="button">Vincular</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+              <td><div class="row-actions"><button class="btn sm ghost" type="button">Editar</button></div></td>
             </tr>
             <tr>
               <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">EL</span><span><b>Elfo</b><small>Dota: <span class="nick">elfoo</span></small></span></div></td>
               <td><span class="flag">PE</span></td>
               <td><span class="acc">35505059</span></td>
               <td class="n" style="text-align:right">5 100</td>
-              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b></b><b></b></i>Divina III</span></td>
+              <td><span class="rank hi"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Divina III</b><span class="rk-s" aria-hidden="true">★★★<em>★★</em></span></span></span></td>
               <td><span class="role">S4</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -262,7 +263,7 @@
               <td><span class="flag">PE</span></td>
               <td><span class="acc">94464318</span></td>
               <td class="n" style="text-align:right">4 619</td>
-              <td><span class="medal"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Antigua V</span></td>
+              <td><span class="rank"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Antigua V</b><span class="rk-s" aria-hidden="true">★★★★★<em></em></span></span></span></td>
               <td><span class="role">1</span></td>
               <td><span class="pill ok">Confirmado</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -272,7 +273,7 @@
               <td><span class="flag none">—</span></td>
               <td><span class="acc">145278785</span></td>
               <td class="n" style="text-align:right">4 450</td>
-              <td><span class="medal"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Antigua IV</span></td>
+              <td><span class="rank"><svg class="rk" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 15 9l7.4.6-5.6 4.8 1.7 7.2L12 17.7 5.5 21.6l1.7-7.2L1.6 9.6 9 9z" fill="currentColor"/></svg><span class="rk-t"><b>Antigua IV</b><span class="rk-s" aria-hidden="true">★★★★<em>★</em></span></span></span></td>
               <td><span class="role">S4</span> <span class="role">S5</span> <span class="role">1</span></td>
               <td><span class="pill next">En duda</span></td>
               <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
@@ -282,10 +283,10 @@
               <td><span class="flag">PE</span></td>
               <td><span class="acc none">—</span></td>
               <td class="n muted" style="text-align:right">—</td>
-              <td><span class="medal empty">Sin medalla</span></td>
+              <td><span class="rank empty">Sin medalla</span></td>
               <td><span class="role">2</span></td>
               <td><span class="pill">Por contactar</span></td>
-              <td><div class="row-actions"><button class="btn sm" type="button">Vincular</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+              <td><div class="row-actions"><button class="btn sm ghost" type="button">Editar</button></div></td>
             </tr>
           </tbody>
         </table>

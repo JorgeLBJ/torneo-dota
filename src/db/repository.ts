@@ -179,6 +179,8 @@ export interface PoolPlayer {
   notes: string | null;
   /** Medal of the player's last parsed matches (rank_tier), for reference only. */
   apiRankTier: number | null;
+  /** Immortal leaderboard position reported by Dota, or null. */
+  apiLeaderboardRank: number | null;
   apiSyncedAt: string | null;
   /** Positions 1–5, sorted. */
   roles: number[];
@@ -421,7 +423,8 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
 }
 
 const POOL_COLS = `id, name, region, mmr, account_id AS accountId, dota_nick AS dotaNick, status, notes,
-  api_rank_tier AS apiRankTier, api_synced_at AS apiSyncedAt, created_at AS createdAt, updated_at AS updatedAt`;
+  api_rank_tier AS apiRankTier, api_leaderboard_rank AS apiLeaderboardRank, api_synced_at AS apiSyncedAt,
+  created_at AS createdAt, updated_at AS updatedAt`;
 
 interface PoolPlayerRow extends Omit<PoolPlayer, 'roles'> {}
 
@@ -484,7 +487,8 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
          dota_nick = @dotaNick, status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
     ),
     setPoolSync: db.prepare(
-      `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier, api_synced_at = @apiSyncedAt,
+      `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier,
+         api_leaderboard_rank = @apiLeaderboardRank, api_synced_at = @apiSyncedAt,
          updated_at = @updatedAt WHERE id = @id`,
     ),
     deletePoolPlayer: db.prepare('DELETE FROM pool_players WHERE id = ?'),
@@ -941,7 +945,10 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       q.deletePoolPlayer.run(id);
     },
     /** Stores what the Dota lookup returned; the admin's name is untouched. */
-    syncPoolPlayer(id: number, synced: { dotaNick: string | null; apiRankTier: number | null; apiSyncedAt: string }): PoolPlayer {
+    syncPoolPlayer(
+      id: number,
+      synced: { dotaNick: string | null; apiRankTier: number | null; apiLeaderboardRank: number | null; apiSyncedAt: string },
+    ): PoolPlayer {
       requireRow(poolPlayerById(id), 'PoolPlayer');
       q.setPoolSync.run({ ...synced, id, updatedAt: synced.apiSyncedAt });
       return requireRow(poolPlayerById(id), 'PoolPlayer');

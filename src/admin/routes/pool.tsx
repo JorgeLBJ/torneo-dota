@@ -125,16 +125,25 @@ async function lookupAccount(deps: Deps, raw: string, ownId?: number): Promise<L
   }
 }
 
-const syncOne = async (deps: Deps, player: PoolPlayer): Promise<{ ok: true; nick: string | null; rankTier: number | null } | { ok: false; error: string }> => {
+const syncOne = async (
+  deps: Deps,
+  player: PoolPlayer,
+): Promise<{ ok: true; nick: string | null; rankTier: number | null; leaderboardRank: number | null } | { ok: false; error: string }> => {
   if (player.accountId === null) return { ok: false, error: `«${player.name}» no tiene ID de Dota.` };
   const outcome = await lookupAccount(deps, String(player.accountId), player.id);
   if (outcome.error || !outcome.summary) return { ok: false, error: outcome.error ?? 'No se pudo consultar Dota ahora.' };
   deps.repo.syncPoolPlayer(player.id, {
     dotaNick: outcome.summary.nick ?? player.dotaNick,
     apiRankTier: outcome.summary.rankTier,
+    apiLeaderboardRank: outcome.summary.leaderboardRank,
     apiSyncedAt: deps.now().toISOString(),
   });
-  return { ok: true, nick: outcome.summary.nick, rankTier: outcome.summary.rankTier };
+  return {
+    ok: true,
+    nick: outcome.summary.nick,
+    rankTier: outcome.summary.rankTier,
+    leaderboardRank: outcome.summary.leaderboardRank,
+  };
 };
 
 /** Preview rows carry the notes the screen shows per line; they are not stored. */
@@ -149,7 +158,7 @@ function previewRows(rows: ImportRow[], deps: Deps): ImportPreviewRow[] {
     const sheetMedal = medalFromSheetText(row.sheetMedal);
     if (sheetMedal && medal && sheetMedal.label !== medal.label) notes.push(`La hoja decía ${sheetMedal.label}`);
     if (existing.has(row.name.toLowerCase())) notes.push('Ya existe');
-    return { ...row, medal: medal?.label ?? null, notes };
+    return { ...row, medal, notes };
   });
 }
 
@@ -260,9 +269,9 @@ export function poolRoutes(deps: Deps) {
     if (updated === 0 && failed.length === 0) {
       setFlash(c, 'error', 'No hay jugadores con ID de Dota que actualizar.');
     } else if (failed.length > 0) {
-      setFlash(c, 'warn', `Actualizados ${updated} de ${players.length}. Fallaron: ${failed.join(', ')}.`);
+      setFlash(c, 'warn', `Actualizados ${updated} de ${players.length} (apodo y medalla de referencia; el MMR no cambia). Fallaron: ${failed.join(', ')}.`);
     } else {
-      setFlash(c, 'ok', `Actualizados ${updated} jugadores desde Dota.`);
+      setFlash(c, 'ok', `Actualizados ${updated} jugadores: apodo y medalla de referencia. OpenDota no publica el MMR, así que se mantiene el registrado.`);
     }
     return c.redirect('/admin/bolsa', 303);
   });
@@ -381,7 +390,8 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', result.error);
     } else {
       const reference = result.rankTier === null ? 'sin medalla calibrada' : `medalla de referencia ${medalFromRankTier(result.rankTier)?.label ?? result.rankTier}`;
-      setFlash(c, 'ok', `${player.name}: apodo «${result.nick ?? 'sin apodo'}», ${reference}. El MMR no se toca.`);
+      const leader = result.leaderboardRank === null ? '' : `, líder #${result.leaderboardRank}`;
+      setFlash(c, 'ok', `${player.name}: apodo «${result.nick ?? 'sin apodo'}», ${reference}${leader}. OpenDota no publica el MMR: se mantiene el registrado.`);
     }
     return c.redirect('/admin/bolsa', 303);
   });

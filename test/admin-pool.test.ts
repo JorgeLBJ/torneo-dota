@@ -9,7 +9,7 @@ const synced: number[] = [];
 const stub: PlayerSource = {
   async fetch(accountId) {
     synced.push(accountId);
-    return { accountId, nick: 'VaNN', rankTier: 43 };
+    return { accountId, nick: 'VaNN', rankTier: 43, leaderboardRank: null };
   },
 };
 const NOW = new Date('2026-11-03T12:00:00Z');
@@ -70,6 +70,20 @@ describe('bolsa de jugadores: the table screen', () => {
     expect(html).toContain('href="/admin/bolsa"');
     expect(html).toContain('Nuevo jugador');
     expect(html).toContain('Importar hoja');
+  });
+
+  it('keeps one action per row: Traer only with a Dota id, Editar always', async () => {
+    add({ name: 'Vonn', accountId: 111 });
+    add({ name: 'Gremory' });
+    const html = await (await t.get(poolUrl, cookie)).text();
+    expect(html.match(/>\s*Traer\s*</g)).toHaveLength(1);
+    expect(html).not.toContain('Vincular');
+  });
+
+  it('marks the MMR and the Dota id inputs as digits only', async () => {
+    const html = await (await t.get(`${poolUrl}/nuevo`, cookie)).text();
+    expect(html).toMatch(/name="mmr"[^>]*data-digits/);
+    expect(html).toMatch(/name="accountId"[^>]*data-digits/);
   });
 
   it('filters by text, region, role and status', async () => {
@@ -170,12 +184,15 @@ describe('bolsa de jugadores: Dota data on demand', () => {
     const player = add({ name: 'Vonn', mmr: 5260, accountId: 86745912 });
     const res = await t.post(`${poolUrl}/${player.id}/traer`, {}, cookie);
     expect(res.status).toBe(303);
-    expect(await flashText(t, res, cookie)).toContain('apodo «VaNN»');
+    const flash = await flashText(t, res, cookie);
+    expect(flash).toContain('apodo «VaNN»');
+    expect(flash).toContain('no publica el MMR');
     expect(t.repo.getPoolPlayer(player.id)).toMatchObject({
       name: 'Vonn',
       mmr: 5260,
       dotaNick: 'VaNN',
       apiRankTier: 43,
+      apiLeaderboardRank: null,
       apiSyncedAt: NOW.toISOString(),
     });
     // The API medal is only a reference; when it disagrees the screen says so.

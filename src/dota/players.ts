@@ -7,6 +7,8 @@ export interface PlayerSummary {
   nick: string | null;
   /** `rank_tier` as OpenDota reports it (tier * 10 + star), or null when the player has no calibrated matches. */
   rankTier: number | null;
+  /** `leaderboard_rank` (Immortal only), or null. OpenDota never exposes the MMR itself. */
+  leaderboardRank: number | null;
 }
 
 /** Port: where a player profile comes from. The application never talks to a concrete service. */
@@ -54,10 +56,12 @@ export class OpenDotaPlayerSource implements PlayerSource {
     // A player with an empty profile is what an unknown (or 64-bit) id returns: not an error, but not a person.
     if (num(profile.account_id) === null && cleanNick(profile.personaname) === null) throw lookupError('not_found');
     const rankTier = num(body.rank_tier);
+    const leaderboardRank = num(body.leaderboard_rank);
     return {
       accountId,
       nick: cleanNick(profile.personaname),
       rankTier: rankTier && rankTier > 0 ? rankTier : null,
+      leaderboardRank: leaderboardRank && leaderboardRank > 0 ? leaderboardRank : null,
     };
   }
 }

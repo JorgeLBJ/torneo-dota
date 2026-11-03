@@ -12,6 +12,14 @@
       select.form && select.form.submit();
     });
   });
+  // Inputs marked data-digits keep only digits, dots and spaces while typing (MMR, Dota ids, medal cuts).
+  // The server validates the value and its range again; this only stops obvious typos before sending.
+  document.querySelectorAll('input[data-digits]').forEach(function (input) {
+    input.addEventListener('input', function () {
+      var clean = input.value.replace(/[^0-9.\s]/g, '');
+      if (clean !== input.value) input.value = clean;
+    });
+  });
 })();
 
 // Hero picker dialog (Equipos screen).

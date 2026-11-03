@@ -5,7 +5,6 @@ import {
   MEDAL_ORDER,
   POOL_STATUSES,
   POSITIONS,
-  medalBand,
   medalForMmr,
   medalFromRankTier,
   positionLabel,
@@ -34,23 +33,22 @@ export interface PoolCounts {
 
 const rankIcon = (medal: MedalKey): string => `/assets/ranks/rank-${MEDAL_ORDER.indexOf(medal) + 1}.png`;
 
-/** A medal pill: the Dota medal icon, its name and one dot per star (Inmortal has none). */
-export const MedalPill: FC<{ medal: Medal | null; band?: { from: number; to: number | null } | null }> = ({ medal, band }) => {
-  if (!medal) return <span class="pool-medal empty">Sin medalla</span>;
-  const top = medal.medal === 'immortal';
-  const className = top ? 'pool-medal top' : ['herald', 'guardian', 'crusader'].includes(medal.medal) ? 'pool-medal' : 'pool-medal hi';
-  const range = band ? `${band.from}${band.to === null ? ' MMR o más' : ` – ${band.to}`}` : '';
+/**
+ * A player's rank, drawn as in the game: the tier medal and, under it, the stars that tier has.
+ * The game ships them as two assets, so the badge is the icon plus one star strip per star count.
+ */
+export const MedalBadge: FC<{ medal: Medal | null }> = ({ medal }) => {
+  if (!medal) return <span class="pool-rank empty">Sin medalla</span>;
+  const high = medal.medal === 'divine' || medal.medal === 'immortal';
   return (
-    <span class={className} title={range === '' ? medal.label : `${medal.label} · ${range}`}>
-      <img src={rankIcon(medal.medal)} alt="" width="18" height="18" loading="lazy" />
-      {medal.label}
-      {medal.star > 0 ? (
-        <i aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((star) => (
-            <b class={star <= medal.star ? 'f' : ''}></b>
-          ))}
-        </i>
-      ) : null}
+    <span class={`pool-rank${high ? ' hi' : ''}${medal.medal === 'immortal' ? ' top' : ''}`}>
+      <img class="pool-rank-medal" src={rankIcon(medal.medal)} alt="" width="34" height="34" loading="lazy" />
+      <span class="pool-rank-text">
+        <b>{medal.label}</b>
+        {medal.star > 0 ? (
+          <img class="pool-rank-stars" src={`/assets/ranks/stars-${medal.star}.png`} alt={`${medal.star} de 5 estrellas`} loading="lazy" />
+        ) : null}
+      </span>
     </span>
   );
 };
@@ -97,6 +95,7 @@ const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts
               Dota dice {reference.label}
             </small>
           ) : null}
+          {player.apiLeaderboardRank === null ? null : <small class="pool-ref">Líder #{player.apiLeaderboardRank}</small>}
         </span>
       </td>
       <td data-label="Región">
@@ -109,7 +108,7 @@ const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts
         {player.mmr === null ? <span class="muted">—</span> : player.mmr.toLocaleString('es-PE')}
       </td>
       <td data-label="Medalla">
-        <MedalPill medal={medal} band={medal ? medalBand(cuts, medal.medal, medal.star) : null} />
+        <MedalBadge medal={medal} />
       </td>
       <td data-label="Roles">
         <RoleTags roles={player.roles} />
@@ -119,11 +118,7 @@ const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts
       </td>
       <td data-label="Acciones">
         <div class="pool-actions">
-          {player.accountId === null ? (
-            <a class="btn sm" href={`/admin/bolsa/${player.id}/editar`}>
-              Vincular
-            </a>
-          ) : (
+          {player.accountId === null ? null : (
             <form method="post" action={`/admin/bolsa/${player.id}/traer`}>
               <button class="btn sm" type="submit">
                 Traer
@@ -312,6 +307,7 @@ export interface PlayerFormValues {
 export interface LookupResult {
   nick: string | null;
   rankTier: number | null;
+  leaderboardRank: number | null;
 }
 
 export const PlayerFormView: FC<{
@@ -351,6 +347,7 @@ export const PlayerFormView: FC<{
         <div class="flash ok" role="status">
           Dota dice: <b>{lookup.nick ?? 'sin apodo'}</b>
           {reference ? ` · medalla de referencia ${reference.label}` : ' · sin medalla calibrada'}
+          {lookup.leaderboardRank === null ? '' : ` · líder #${lookup.leaderboardRank}`}
           {lookup.nick && values.name === '' ? ' · usa ese apodo como nombre si lo dejas vacío.' : ''}
         </div>
       ) : null}
@@ -360,15 +357,15 @@ export const PlayerFormView: FC<{
         <label class="f">
           ID de Dota (amigo)
           <span class="row-inline">
-            <input name="accountId" value={values.accountId} inputmode="numeric" placeholder="86745912" maxlength="10" />
-            <button class="btn sm" type="submit" name="accion" value="consultar" formmethod="get" formaction={editing ? `/admin/bolsa/${player.id}/editar` : '/admin/bolsa/nuevo'}>
+            <input name="accountId" value={values.accountId} inputmode="numeric" data-digits pattern="[0-9]{1,10}" title="Solo números: el ID de amigo, por ejemplo 86745912" placeholder="86745912" maxlength="10" />
+            <button class="btn sm" type="submit" name="accion" value="consultar" formmethod="get" formnovalidate formaction={editing ? `/admin/bolsa/${player.id}/editar` : '/admin/bolsa/nuevo'}>
               Consultar
             </button>
           </span>
         </label>
         <label class="f">
           Nombre
-          <input name="name" value={values.name} maxlength="60" placeholder="Cómo lo conoces" />
+          <input name="name" value={values.name} maxlength="60" required placeholder="Cómo lo conoces" />
         </label>
         <label class="f">
           Región
@@ -385,7 +382,8 @@ export const PlayerFormView: FC<{
         </label>
         <label class="f">
           MMR
-          <input name="mmr" value={values.mmr} inputmode="numeric" placeholder="5260" maxlength="7" />
+          <input name="mmr" value={values.mmr} inputmode="numeric" data-digits pattern="[0-9. ]{1,7}" title="Solo números: por ejemplo 5260" placeholder="5260" maxlength="7" />
+          <small class="muted">Dota no publica el MMR: solo su medalla. Este número lo pones tú.</small>
         </label>
         <label class="f">
           Estado
@@ -486,6 +484,8 @@ export const MedalsView: FC<{ cuts: MedalCutRow[]; regions: PoolRegion[]; player
                           name={`mmr:${cut.medal}:${cut.star}`}
                           value={String(cut.minMmr)}
                           inputmode="numeric"
+                          data-digits
+                          pattern="[0-9]{1,5}"
                           maxlength="5"
                           class="code-input"
                           aria-label={`Desde qué MMR empieza ${medalForMmr(cut.minMmr, cuts)?.label}`}
@@ -574,7 +574,7 @@ export interface ImportPreviewRow {
   mmr: number | null;
   roles: number[];
   sheetMedal: string;
-  medal: string | null;
+  medal: Medal | null;
   notes: string[];
 }
 
@@ -651,7 +651,9 @@ export const ImportView: FC<{ text: string; rows?: ImportPreviewRow[]; warnings?
                   <td data-label="Jugador">{row.name}</td>
                   <td data-label="Región">{row.region ? row.region : <span class="muted">{row.regionText === '' ? '—' : row.regionText}</span>}</td>
                   <td data-label="MMR">{row.mmr === null ? '—' : row.mmr.toLocaleString('es-PE')}</td>
-                  <td data-label="Medalla">{row.medal ?? <span class="muted">Sin medalla</span>}</td>
+                  <td data-label="Medalla">
+                    <MedalBadge medal={row.medal} />
+                  </td>
                   <td data-label="Roles">
                     <RoleTags roles={row.roles} />
                   </td>
