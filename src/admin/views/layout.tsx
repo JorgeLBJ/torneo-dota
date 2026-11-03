@@ -132,15 +132,23 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admi
               Torneo
               {current?.isActive ? <span class="pill next">Activo</span> : null}
             </small>
-            <Select data-nav-select aria-label="Torneo">
-              {nav.tournaments.map((t) => (
-                <option value={`/admin/t/${t.id}/${section}`} selected={t.id === current?.id}>
-                  {t.isActive ? '● ' : ''}
-                  {t.name}
-                </option>
-              ))}
-              <option value="/admin/torneos">+ Nuevo torneo…</option>
-            </Select>
+            {nav.tournaments.length === 0 ? (
+              // With no tournament there is nothing to navigate: a select whose only option is "+ Nuevo torneo…"
+              // is already selected, so choosing it fires no change event and looks broken. Link instead.
+              <a class="btn sm" href="/admin/torneos">
+                + Nuevo torneo…
+              </a>
+            ) : (
+              <Select data-nav-select aria-label="Torneo">
+                {nav.tournaments.map((t) => (
+                  <option value={`/admin/t/${t.id}/${section}`} selected={t.id === current?.id}>
+                    {t.isActive ? '● ' : ''}
+                    {t.name}
+                  </option>
+                ))}
+                <option value="/admin/torneos">+ Nuevo torneo…</option>
+              </Select>
+            )}
           </div>
           <nav class="side" aria-label="Secciones">
             <span class="navlbl">Gestión</span>
