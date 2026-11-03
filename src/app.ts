@@ -16,6 +16,7 @@ import { GSI_MAX_BODY_BYTES, gsiRoutes } from './gsi/routes.js';
 import { publicApp } from './public/routes.js';
 import { CapturedDotaSource } from './dota/captured.js';
 import { OpenDotaSource } from './dota/opendota.js';
+import { OpenDotaPlayerSource } from './dota/players.js';
 import { CachedDotaSource } from './dota/source.js';
 import { LocalImageStore } from './storage/local.js';
 
@@ -46,6 +47,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   const images = config.imageStore ?? null;
   // Matches our observers captured win; anything else goes to the configured source (cached OpenDota by default).
   const dota = new CapturedDotaSource(repo, config.dotaSource ?? new CachedDotaSource(new OpenDotaSource()));
+  const player = config.playerSource ?? new OpenDotaPlayerSource();
   const app = new Hono();
 
   const smallBodies = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.text('La solicitud es demasiado grande.', 413) });
@@ -100,7 +102,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   }
   app.get('/favicon.svg', (c) => c.body(FAVICON_SVG, 200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' }));
   app.get('/favicon.ico', (c) => c.body(null, 204));
-  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota }));
+  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota, player }));
   app.route('/', gsiRoutes({ repo, events }));
   app.route('/', publicApp({ repo, events, config, now, images }));
 

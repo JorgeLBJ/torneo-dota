@@ -499,3 +499,58 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .tour-delete[open] summary{border-color:var(--loss);color:var(--loss)}
 .tour-delete form{margin-top:8px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);min-width:min(280px,100%)}
 .tour-delete .err-text{margin:0}
+
+
+/* ---------- Bolsa de jugadores ---------- */
+.foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted)}
+.foot b{color:var(--fg);font-weight:600}
+.pool-counters{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline}
+.row-inline{display:flex;gap:8px;align-items:center}
+.row-inline input{flex:1;min-width:0}
+.pool-table th:last-child{width:170px}
+.pool-settings{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.medals-table input{width:100%;min-width:64px;height:var(--control-h-sm);padding:0 6px;text-align:right;font-variant-numeric:tabular-nums}
+.pool-filters{display:grid;gap:12px;align-items:end;grid-template-columns:minmax(180px,1fr) 170px auto 170px auto}
+.pool-who{display:grid;gap:1px;min-width:0}
+.pool-who b{font-weight:600}
+.pool-who small{font-size:11px;color:var(--muted);line-height:1.25}
+.pool-ref{color:var(--gold)}
+.pool-flag{display:inline-grid;place-items:center;min-width:32px;height:20px;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--fg)}
+.pool-flag.none{border-style:dashed;color:var(--muted)}
+.pool-acc{font:11.5px ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--muted);white-space:nowrap}
+.pool-acc.none{opacity:.5}
+.pool-medal{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pool-medal img{width:18px;height:18px;display:block;flex:none}
+.pool-medal i{display:inline-flex;gap:2px}
+.pool-medal i b{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.3}
+.pool-medal i b.f{opacity:1}
+.pool-medal.hi{border-color:rgba(230,182,95,.55);color:var(--gold);background:var(--gold-soft)}
+.pool-medal.top{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.pool-medal.top i b{opacity:.4}
+.pool-medal.top i b.f{opacity:1}
+.pool-medal.empty{border-style:dashed}
+.pool-role{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);background:var(--panel-2)}
+.pool-role + .pool-role{margin-left:3px}
+.pool-actions{display:flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}
+.pool-actions form{margin:0}
+.pool-delete{position:relative}
+.pool-delete summary{list-style:none;white-space:nowrap}
+.pool-delete summary::-webkit-details-marker{display:none}
+.pool-delete[open] summary{border-color:var(--loss);color:var(--loss)}
+.pool-delete form{margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);min-width:min(230px,100%)}
+.pool-delete .err-text{margin:0 0 8px}
+.pool-checks{display:flex;flex-wrap:wrap;gap:6px}
+.pool-check{display:inline-flex;align-items:center;gap:6px;padding:0 10px;height:var(--control-h-sm);border-radius:99px;border:1px solid var(--line);background:var(--panel-2);font-size:12px;cursor:pointer;color:var(--muted)}
+.pool-check:has(input:checked){border-color:var(--gold);color:var(--gold);background:var(--gold-soft)}
+.pool-check:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.pool-check input{width:auto;height:auto}
+.pill.off{color:var(--loss);border-color:rgba(229,117,128,.4)}
+@media (max-width:1024px){
+  .pool-filters{grid-template-columns:1fr 1fr}
+  .pool-settings{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .pool-filters{grid-template-columns:1fr}
+  .pool-table th:last-child{width:auto}
+  .pool-actions{justify-content:flex-start}
+}

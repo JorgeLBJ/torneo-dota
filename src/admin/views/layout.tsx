@@ -38,9 +38,24 @@ export interface NavInfo {
   publicUrl?: string;
   /** Final GSI captures no saved game uses yet (badge of "Capturas GSI"). */
   unlinkedCaptures?: number;
+  /** Players in the pool (badge of "Bolsa de jugadores"). */
+  poolCount?: number;
 }
 
-export type Section = 'torneos' | 'config' | 'reglas' | 'banners' | 'equipos' | 'fixture' | 'resultados' | 'playoffs' | 'usuarios' | 'observadores' | 'capturas' | 'cuenta';
+export type Section =
+  | 'torneos'
+  | 'config'
+  | 'reglas'
+  | 'banners'
+  | 'equipos'
+  | 'fixture'
+  | 'resultados'
+  | 'playoffs'
+  | 'usuarios'
+  | 'observadores'
+  | 'capturas'
+  | 'bolsa'
+  | 'cuenta';
 
 interface LayoutProps {
   title: string;
@@ -147,6 +162,10 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admi
             <a href="/admin/capturas" class={active === 'capturas' ? 'on' : ''} data-live-nav="capturas">
               Capturas GSI
               {nav.unlinkedCaptures ? badge(`${nav.unlinkedCaptures} sin vincular`) : null}
+            </a>
+            <a href="/admin/bolsa" class={active === 'bolsa' ? 'on' : ''}>
+              Bolsa de jugadores
+              {nav.poolCount ? badge(nav.poolCount) : null}
             </a>
             <a href="/admin/usuarios" class={active === 'usuarios' ? 'on' : ''}>
               Usuarios

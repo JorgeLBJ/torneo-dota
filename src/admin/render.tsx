@@ -16,7 +16,8 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
   // Archived tournaments leave the selector, except the one being viewed (so its own pages stay navigable).
   const tournaments = repo.listTournaments().filter((t) => !t.archivedAt || t.id === current?.id);
   const unlinkedCaptures = repo.countUnlinkedFinalGsiCaptures();
-  if (!current) return { tournaments, teamCount: 0, played: 0, total: 0, unlinkedCaptures };
+  const poolCount = repo.listPoolPlayers().length;
+  if (!current) return { tournaments, teamCount: 0, played: 0, total: 0, unlinkedCaptures, poolCount };
   const group = repo.listMatches(current.id, 'group');
   return {
     tournaments,
@@ -26,6 +27,7 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
     total: group.length,
     publicUrl: publicUrlFor(current),
     unlinkedCaptures,
+    poolCount,
   };
 }
 

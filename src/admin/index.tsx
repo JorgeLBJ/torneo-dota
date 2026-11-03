@@ -8,6 +8,7 @@ import { configRoutes } from './routes/config.js';
 import { dotaRoutes } from './routes/dota.js';
 import { fixtureRoutes } from './routes/fixture.js';
 import { observerRoutes } from './routes/observers.js';
+import { poolRoutes } from './routes/pool.js';
 import { playoffRoutes } from './routes/playoffs.js';
 import { resultRoutes } from './routes/results.js';
 import { rulesRoutes } from './routes/rules.js';
@@ -42,6 +43,7 @@ export function adminApp(deps: Deps) {
   app.use('/t/:tid/*', tournamentScope(deps));
   app.route('/', userRoutes(deps));
   app.route('/', observerRoutes(deps));
+  app.route('/', poolRoutes(deps));
   app.route('/', captureRoutes(deps));
   app.route('/', accountRoutes(deps));
   app.route('/', tournamentListRoutes(deps));

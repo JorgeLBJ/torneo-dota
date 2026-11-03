@@ -4,6 +4,7 @@ import type { AppConfig } from '../config.js';
 import type { Admin, Repository, Tournament } from '../db/repository.js';
 import type { Events } from '../events.js';
 import type { DotaMatchSource } from '../dota/source.js';
+import type { PlayerSource } from '../dota/players.js';
 import type { ImageStore } from '../storage/image-store.js';
 
 export interface Deps {
@@ -19,6 +20,8 @@ export interface Deps {
   images: ImageStore | null;
   /** Looks up Dota matches (server side only, so the browser never talks to the data provider). */
   dota: DotaMatchSource;
+  /** Looks up a Dota player profile on demand (never on a timer). */
+  player: PlayerSource;
   /** Image uploads, keyed by admin id. */
   uploadLimiter: LoginRateLimiter;
 }

@@ -4,6 +4,7 @@ import { bannerState, type BannerTab } from '../domain/banners.js';
 import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from '../domain/formats.js';
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
+import type { MedalKey, PoolStatus } from '../domain/pool.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 
 // All SQL of the application lives in this module.
@@ -162,6 +163,41 @@ const gameCols = (p: string, snapshot = true) => `${p}id, ${p}match_id AS matchI
   ${p}team1_kills AS team1Kills, ${p}team1_deaths AS team1Deaths, ${p}team2_kills AS team2Kills, ${p}team2_deaths AS team2Deaths,
   ${p}radiant_team_id AS radiantTeamId, ${p}dota_match_id AS dotaMatchId, ${snapshot ? `${p}dota_snapshot` : 'NULL'} AS dotaSnapshot, ${p}imported_at AS importedAt,
   CASE WHEN ${p}dota_snapshot IS NULL THEN NULL WHEN json_valid(${p}dota_snapshot) AND json_extract(${p}dota_snapshot, '$.source') = 'gsi' THEN 'gsi' ELSE 'opendota' END AS dotaSource`;
+
+export interface PoolPlayer {
+  id: number;
+  name: string;
+  /** Region code from pool_regions, or null when it is not set yet. */
+  region: string | null;
+  /** Nullable: without MMR the screen shows "Sin medalla" instead of guessing. */
+  mmr: number | null;
+  /** Dota friend id (32-bit); unique across the pool. */
+  accountId: number | null;
+  /** Nickname reported by Dota, kept as an alias: the admin's name is never overwritten. */
+  dotaNick: string | null;
+  status: PoolStatus;
+  notes: string | null;
+  /** Medal of the player's last parsed matches (rank_tier), for reference only. */
+  apiRankTier: number | null;
+  apiSyncedAt: string | null;
+  /** Positions 1–5, sorted. */
+  roles: number[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PoolPlayerInput = Pick<PoolPlayer, 'name' | 'region' | 'mmr' | 'accountId' | 'status' | 'notes' | 'roles'>;
+
+export interface PoolRegion {
+  code: string;
+  label: string;
+}
+
+export interface MedalCutRow {
+  medal: MedalKey;
+  star: number;
+  minMmr: number;
+}
 
 export interface Admin {
   id: number;
@@ -384,6 +420,13 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
   };
 }
 
+const POOL_COLS = `id, name, region, mmr, account_id AS accountId, dota_nick AS dotaNick, status, notes,
+  api_rank_tier AS apiRankTier, api_synced_at AS apiSyncedAt, created_at AS createdAt, updated_at AS updatedAt`;
+
+interface PoolPlayerRow extends Omit<PoolPlayer, 'roles'> {}
+
+const toPoolPlayer = (row: PoolPlayerRow, roles: number[]): PoolPlayer => ({ ...row, roles });
+
 export function createRepository(db: Database.Database, now: () => Date = () => new Date()) {
   const q = {
     insertTournament: db.prepare(
@@ -427,6 +470,34 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       `SELECT date, phase, start_times AS startTimes, slot_minutes AS slotMinutes
        FROM schedule_days WHERE tournament_id = ? ORDER BY position`,
     ),
+
+    // Bolsa de jugadores
+    insertPoolPlayer: db.prepare(
+      `INSERT INTO pool_players (name, region, mmr, account_id, dota_nick, status, notes, created_at, updated_at)
+       VALUES (@name, @region, @mmr, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
+    ),
+    poolPlayerById: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE id = ?`),
+    poolPlayerByAccount: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE account_id = ?`),
+    listPoolPlayers: db.prepare(`SELECT ${POOL_COLS} FROM pool_players ORDER BY name COLLATE NOCASE, id`),
+    updatePoolPlayer: db.prepare(
+      `UPDATE pool_players SET name = @name, region = @region, mmr = @mmr, account_id = @accountId,
+         dota_nick = @dotaNick, status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
+    ),
+    setPoolSync: db.prepare(
+      `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier, api_synced_at = @apiSyncedAt,
+         updated_at = @updatedAt WHERE id = @id`,
+    ),
+    deletePoolPlayer: db.prepare('DELETE FROM pool_players WHERE id = ?'),
+    deletePoolRoles: db.prepare('DELETE FROM pool_roles WHERE player_id = ?'),
+    insertPoolRole: db.prepare('INSERT INTO pool_roles (player_id, position) VALUES (?, ?)'),
+    listPoolRoles: db.prepare('SELECT player_id, position FROM pool_roles ORDER BY player_id, position'),
+    listRolesOfPlayer: db.prepare('SELECT position FROM pool_roles WHERE player_id = ? ORDER BY position').pluck(),
+    listMedalCuts: db.prepare('SELECT medal, star, min_mmr AS minMmr FROM medal_thresholds ORDER BY min_mmr'),
+    updateMedalCut: db.prepare('UPDATE medal_thresholds SET min_mmr = @minMmr WHERE medal = @medal AND star = @star'),
+    listPoolRegions: db.prepare('SELECT code, label FROM pool_regions ORDER BY code'),
+    insertPoolRegion: db.prepare('INSERT INTO pool_regions (code, label) VALUES (@code, @label)'),
+    deletePoolRegion: db.prepare('DELETE FROM pool_regions WHERE code = ?'),
+    poolRegionInUse: db.prepare('SELECT EXISTS(SELECT 1 FROM pool_players WHERE region = ?)').pluck(),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -737,6 +808,15 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     );
   });
 
+  const poolPlayerById = (id: number): PoolPlayer | undefined => {
+    const row = q.poolPlayerById.get(id) as PoolPlayerRow | undefined;
+    return row && toPoolPlayer(row, q.listRolesOfPlayer.all(id) as number[]);
+  };
+  const saveRoles = (playerId: number, roles: number[]): void => {
+    q.deletePoolRoles.run(playerId);
+    for (const position of roles) q.insertPoolRole.run(playerId, position);
+  };
+
   return {
     /** Runs several repository calls as one atomic unit: any throw rolls all of them back. */
     transaction: inTransaction,
@@ -824,6 +904,62 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       q.deleteTeam.run(id);
     },
     teamHasMatches: (teamId: number): boolean => q.teamHasMatches.get({ id: teamId }) === 1,
+
+    // Bolsa de jugadores (a global registry: it belongs to no tournament)
+    listPoolPlayers(): PoolPlayer[] {
+      const roles = new Map<number, number[]>();
+      for (const row of q.listPoolRoles.all() as { player_id: number; position: number }[]) {
+        const list = roles.get(row.player_id) ?? [];
+        list.push(row.position);
+        roles.set(row.player_id, list);
+      }
+      return (q.listPoolPlayers.all() as PoolPlayerRow[]).map((row) => toPoolPlayer(row, roles.get(row.id) ?? []));
+    },
+    getPoolPlayer: poolPlayerById,
+    findPoolPlayerByAccount(accountId: number): PoolPlayer | undefined {
+      const row = q.poolPlayerByAccount.get(accountId) as PoolPlayerRow | undefined;
+      return row && toPoolPlayer(row, q.listRolesOfPlayer.all(row.id) as number[]);
+    },
+    createPoolPlayer(input: PoolPlayerInput): PoolPlayer {
+      const stamp = now().toISOString();
+      return inTransaction(() => {
+        const info = q.insertPoolPlayer.run({ ...input, dotaNick: null, createdAt: stamp, updatedAt: stamp });
+        const id = Number(info.lastInsertRowid);
+        saveRoles(id, input.roles);
+        return requireRow(poolPlayerById(id), 'PoolPlayer');
+      });
+    },
+    updatePoolPlayer(id: number, input: PoolPlayerInput): PoolPlayer {
+      return inTransaction(() => {
+        const current = requireRow(poolPlayerById(id), 'PoolPlayer');
+        q.updatePoolPlayer.run({ ...input, dotaNick: current.dotaNick, id, updatedAt: now().toISOString() });
+        saveRoles(id, input.roles);
+        return requireRow(poolPlayerById(id), 'PoolPlayer');
+      });
+    },
+    deletePoolPlayer(id: number): void {
+      q.deletePoolPlayer.run(id);
+    },
+    /** Stores what the Dota lookup returned; the admin's name is untouched. */
+    syncPoolPlayer(id: number, synced: { dotaNick: string | null; apiRankTier: number | null; apiSyncedAt: string }): PoolPlayer {
+      requireRow(poolPlayerById(id), 'PoolPlayer');
+      q.setPoolSync.run({ ...synced, id, updatedAt: synced.apiSyncedAt });
+      return requireRow(poolPlayerById(id), 'PoolPlayer');
+    },
+    listMedalCuts: (): MedalCutRow[] => q.listMedalCuts.all() as MedalCutRow[],
+    saveMedalCuts(cuts: MedalCutRow[]): void {
+      inTransaction(() => {
+        for (const cut of cuts) q.updateMedalCut.run(cut);
+      });
+    },
+    listPoolRegions: (): PoolRegion[] => q.listPoolRegions.all() as PoolRegion[],
+    createPoolRegion(code: string, label: string): void {
+      q.insertPoolRegion.run({ code, label });
+    },
+    deletePoolRegion(code: string): void {
+      q.deletePoolRegion.run(code);
+    },
+    poolRegionInUse: (code: string): boolean => q.poolRegionInUse.get(code) === 1,
 
     // Matches
     insertMatches(matches: NewMatch[]): void {
