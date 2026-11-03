@@ -3,12 +3,13 @@
   "chosen": "01-tabla-operativa.html",
   "handoffs": {
     "01-tabla-operativa.html": {
-      "status": "in_progress",
+      "status": "implemented",
       "queued": false,
       "sentAt": "2026-11-03T23:23:17.785Z",
       "startedAt": "2026-11-03T23:23:23.303Z",
-      "implementedAt": null,
-      "note": "Starting the real implementation: data layer, admin screen and tests."
+      "implementedAt": "2026-11-03T23:41:17.961Z",
+      "note": "Implemented as /admin/bolsa: table with derived medals, filters, Dota lookup, medals/regions and the sheet import. 1418 tests pass; the only failure is a pre-existing clock-dependent public test.",
+      "previewUrl": "http://127.0.0.1:3210/admin/bolsa"
     }
   }
 }
