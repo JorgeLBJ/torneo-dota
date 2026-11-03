@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "chosen": "01-tabla-operativa.html",
+  "handoffs": {
+    "01-tabla-operativa.html": {
+      "status": "in_progress",
+      "queued": false,
+      "sentAt": "2026-11-03T23:23:17.785Z",
+      "startedAt": "2026-11-03T23:23:23.303Z",
+      "implementedAt": null,
+      "note": "Starting the real implementation: data layer, admin screen and tests."
+    }
+  }
+}

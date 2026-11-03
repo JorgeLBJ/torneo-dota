@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolsa de jugadores · Tabla operativa</title>
+<style>
+  :root{
+    --bg:#0c0e18; --panel:#141726; --panel-2:#1b1f33; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:40px; --control-h-sm:32px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  input:focus-visible,select:focus-visible,.btn:focus-visible{border-color:transparent}
+  a{color:var(--gold)}
+  html,body{height:100%}
+
+  .shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+  .brand{font-family:var(--fd);font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+  .brand em{font-style:normal;color:var(--gold)}
+  .tsel{display:grid;gap:4px}
+  .tsel small,.navlbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  select,input{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:0 12px;width:100%;height:var(--control-h);line-height:1.2}
+  select{appearance:none;-webkit-appearance:none;padding-right:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e6b65f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+  nav.side{display:grid;gap:2px}
+  nav.side a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;color:var(--muted);text-decoration:none;cursor:pointer}
+  nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+  nav.side a span{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold)}
+  main{padding:24px 32px 60px;display:grid;gap:18px;align-content:start;min-width:0}
+  .head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-family:var(--fd);font-weight:800;font-size:34px;line-height:1;text-transform:uppercase}
+  h1 em{font-style:normal;color:var(--gold)}
+  .sub{color:var(--muted);margin:4px 0 0}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--control-h);padding:0 16px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.sm{height:var(--control-h-sm);padding:0 12px;font-size:12px}
+  .btn.ghost{border-color:transparent;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+
+  /* Toolbar */
+  .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+  .toolbar .f{display:grid;gap:4px;font-size:12px;color:var(--muted);flex:0 0 168px}
+  .toolbar .f.grow{flex:1 1 280px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips .btn.on{border-color:var(--gold);color:var(--gold);background:var(--gold-soft)}
+  .spacer{flex:1}
+
+  /* Table */
+  .scroll-x{overflow-x:auto}
+  table{width:100%;border-collapse:collapse}
+  th{vertical-align:middle;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  td.n{font-variant-numeric:tabular-nums;font-weight:600}
+  .who{display:flex;align-items:center;gap:10px;min-width:0}
+  .who b{font-weight:600}
+  .who small{display:block;font-size:11px;color:var(--muted);line-height:1.2}
+  .avatar{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--panel-2);border:1px solid var(--line);font-family:var(--fd);font-weight:800;font-size:12px;color:var(--gold)}
+  .flag{display:inline-grid;place-items:center;min-width:30px;height:20px;padding:0 6px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.08em;color:var(--fg)}
+  .flag.none{border-style:dashed;color:var(--muted)}
+  .medal{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.04em;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .medal i{display:inline-flex;gap:2px}
+  .medal i b{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.35}
+  .medal i b.f{opacity:1}
+  .medal.hi{border-color:rgba(230,182,95,.55);color:var(--gold);background:var(--gold-soft)}
+  .medal.top{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .medal.top i b{opacity:.4}
+  .medal.top i b.f{opacity:1}
+  .medal.empty{border-style:dashed}
+  .role{display:inline-block;padding:2px 7px;border-radius:6px;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);background:var(--panel-2)}
+  .pill{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--win);border-color:rgba(95,211,162,.4);background:rgba(95,211,162,.08)}
+  .pill.next{color:var(--gold);border-color:rgba(230,182,95,.5);background:var(--gold-soft)}
+  .pill.off{color:var(--loss);border-color:rgba(229,117,128,.4)}
+  .fixed{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:5px;font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(230,182,95,.45);background:var(--gold-soft)}
+  .muted{color:var(--muted)}
+  .nick{color:var(--fg);opacity:.85}
+  .acc{font:11.5px ui-monospace,"Cascadia Mono",Consolas,monospace;color:var(--muted);white-space:nowrap}
+  .acc.none{opacity:.5}
+  .row-actions{display:flex;gap:2px;justify-content:flex-end;white-space:nowrap}
+  .row-actions .btn{width:auto}
+  .note{padding:10px 14px;border-radius:10px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.35);color:#f3dcae;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .note a{color:inherit}
+  .foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .foot b{color:var(--fg);font-weight:600}
+  .count{font-size:12px;color:var(--muted)}
+  .count b{color:var(--fg)}
+  .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);border:0}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">Torneos <em>Admin</em></div>
+    <div class="tsel">
+      <small>Torneo</small>
+      <select aria-label="Torneo"><option>Torneo All vs All · Oct 2026</option><option>+ Nuevo torneo…</option></select>
+    </div>
+    <nav class="side" aria-label="Secciones">
+      <span class="navlbl">Gestión</span>
+      <a href="#">Torneos</a>
+      <a href="#">Configuración</a>
+      <a href="#">Reglas</a>
+      <a href="#">Banners</a>
+      <a href="#">Equipos <span>7</span></a>
+      <a href="#">Fixture</a>
+      <a href="#">Resultados <span>12/21</span></a>
+      <a href="#">Playoffs</a>
+      <a href="#">Observadores</a>
+      <a href="#">Capturas GSI</a>
+      <a href="#" class="on" aria-current="page">Bolsa de jugadores <span>30</span></a>
+      <a href="#">Usuarios</a>
+    </nav>
+    <a class="btn sm" href="#">↗ Ver página pública</a>
+  </aside>
+
+  <main>
+    <header class="head">
+      <div>
+        <h1>Bolsa de <em>jugadores</em></h1>
+        <p class="sub">Quién está disponible para entrar a un torneo. El MMR que registras manda la medalla; Dota solo se consulta para contrastar, cuando tú lo pides.</p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button">Actualizar desde Dota</button>
+        <button class="btn" type="button">Importar hoja</button>
+        <button class="btn pri" type="button">Nuevo jugador</button>
+      </div>
+    </header>
+
+    <section class="card" style="padding:14px 18px">
+      <div class="toolbar">
+        <label class="f grow">Buscar
+          <input value="" placeholder="Nombre, apodo de Dota o ID">
+        </label>
+        <label class="f">Región
+          <select><option selected>Todas</option><option>PE · Perú</option><option>EU · Europa</option><option>Sin región</option></select>
+        </label>
+        <div class="f" style="flex:0 1 auto">
+          <span>Rol</span>
+          <div class="chips" role="group" aria-label="Filtrar por rol">
+            <button class="btn sm on" type="button">Todos</button>
+            <button class="btn sm" type="button">1</button>
+            <button class="btn sm" type="button">2</button>
+            <button class="btn sm" type="button">3</button>
+            <button class="btn sm" type="button">4</button>
+            <button class="btn sm" type="button">5</button>
+          </div>
+        </div>
+        <label class="f">Estado
+          <select><option selected>Todos</option><option>Confirmado</option><option>Por contactar</option><option>En duda</option><option>Descartado</option></select>
+        </label>
+      </div>
+    </section>
+
+    <section class="card" style="padding:0">
+      <div class="scroll-x">
+        <table>
+          <caption class="visually-hidden">Cantera: 30 jugadores registrados, 12 visibles con los filtros actuales</caption>
+          <thead>
+            <tr>
+              <th scope="col" style="padding-left:18px">Jugador</th>
+              <th scope="col">Región</th>
+              <th scope="col">ID de Dota</th>
+              <th scope="col" style="text-align:right">MMR</th>
+              <th scope="col">Medalla</th>
+              <th scope="col">Roles</th>
+              <th scope="col">Estado</th>
+              <th scope="col"><span class="visually-hidden">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">BG</span><span><b>Bg</b><small>Dota: <span class="nick">Bg</span></small></span></div></td>
+              <td><span class="flag">EU</span></td>
+              <td><span class="acc">111620041</span></td>
+              <td class="n" style="text-align:right">6 971</td>
+              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="role">S4</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">ID</span><span><b>Idl</b><small>Dota: <span class="nick">idl</span></small></span></div></td>
+              <td><span class="flag">EU</span></td>
+              <td><span class="acc">172888296</span></td>
+              <td class="n" style="text-align:right">6 349</td>
+              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="role">1</span> <span class="role">2</span> <span class="role">3</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">WA</span><span><b>Watsubro</b><small>Dota: <span class="nick">watsubro</span></small></span></div></td>
+              <td><span class="flag">EU</span></td>
+              <td><span class="acc">352853019</span></td>
+              <td class="n" style="text-align:right">5 953</td>
+              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="role">2</span> <span class="role">1</span></td>
+              <td><span class="pill">Por contactar</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">SU</span><span><b>Sumico</b><small>Dota: <span class="nick">sumico</span></small></span></div></td>
+              <td><span class="flag">PE</span></td>
+              <td><span class="acc">195422206</span></td>
+              <td class="n" style="text-align:right">5 619</td>
+              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span><span class="fixed" title="La hoja decía «Divine 5»; con la tabla de medallas (Divina V termina en 5 424) este MMR es Inmortal.">Corregido</span></td>
+              <td><span class="role">1</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">TR</span><span><b>Tradeo</b><small>Dota: <span class="nick">tradeo-</span></small></span></div></td>
+              <td><span class="flag">PE</span></td>
+              <td><span class="acc">82244413</span></td>
+              <td class="n" style="text-align:right">5 614</td>
+              <td><span class="medal top"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Inmortal</span></td>
+              <td><span class="role">1</span> <span class="role">2</span> <span class="role">3</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">VO</span><span><b>Vonn</b><small>Dota: <span class="nick">VaNN</span></small></span></div></td>
+              <td><span class="flag">EU</span></td>
+              <td><span class="acc">86745912</span></td>
+              <td class="n" style="text-align:right">5 260</td>
+              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Divina IV</span></td>
+              <td><span class="role">2</span> <span class="role">3</span> <span class="role">S4</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">NE</span><span><b>Neytan</b><small class="muted">Sin ID de Dota</small></span></div></td>
+              <td><span class="flag">EU</span></td>
+              <td><span class="acc none">—</span></td>
+              <td class="n" style="text-align:right">5 260</td>
+              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Divina IV</span></td>
+              <td><span class="role">2</span> <span class="role">1</span></td>
+              <td><span class="pill next">En duda</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Vincular</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">EL</span><span><b>Elfo</b><small>Dota: <span class="nick">elfoo</span></small></span></div></td>
+              <td><span class="flag">PE</span></td>
+              <td><span class="acc">35505059</span></td>
+              <td class="n" style="text-align:right">5 100</td>
+              <td><span class="medal hi"><i><b class="f"></b><b class="f"></b><b class="f"></b><b></b><b></b></i>Divina III</span></td>
+              <td><span class="role">S4</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">KR</span><span><b>Kris</b><small>Dota: <span class="nick">kris.</span></small></span></div></td>
+              <td><span class="flag">PE</span></td>
+              <td><span class="acc">94464318</span></td>
+              <td class="n" style="text-align:right">4 619</td>
+              <td><span class="medal"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b></i>Antigua V</span></td>
+              <td><span class="role">1</span></td>
+              <td><span class="pill ok">Confirmado</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">IK</span><span><b>iKeizy</b><small>Dota: <span class="nick">iKeizy</span></small></span></div></td>
+              <td><span class="flag none">—</span></td>
+              <td><span class="acc">145278785</span></td>
+              <td class="n" style="text-align:right">4 450</td>
+              <td><span class="medal"><i><b class="f"></b><b class="f"></b><b class="f"></b><b class="f"></b><b></b></i>Antigua IV</span></td>
+              <td><span class="role">S4</span> <span class="role">S5</span> <span class="role">1</span></td>
+              <td><span class="pill next">En duda</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Traer</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+            <tr>
+              <td style="padding-left:18px"><div class="who"><span class="avatar" aria-hidden="true">GR</span><span><b>Gremory</b><small class="muted">Sin ID de Dota · MMR pendiente</small></span></div></td>
+              <td><span class="flag">PE</span></td>
+              <td><span class="acc none">—</span></td>
+              <td class="n muted" style="text-align:right">—</td>
+              <td><span class="medal empty">Sin medalla</span></td>
+              <td><span class="role">2</span></td>
+              <td><span class="pill">Por contactar</span></td>
+              <td><div class="row-actions"><button class="btn sm" type="button">Vincular</button><button class="btn sm ghost" type="button">Editar</button></div></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="foot">
+      <span class="count">Mostrando <b>11</b> de <b>30</b> · 9 inmortal · 2 sin MMR · 1 sin región</span>
+      <div class="note">
+        <span>Medalla calculada desde el MMR: Divina usa 161 por estrella y <b>5 425</b> abre Inmortal. Sin cron: Dota se consulta al pulsar «Traer» o «Actualizar desde Dota».</span>
+        <a href="#">Ver tabla de medallas</a>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

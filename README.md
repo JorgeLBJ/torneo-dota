@@ -17,6 +17,7 @@ Aplicación web ligera y multitorneo para ligas de Dota 2. Genera un fixture de 
 - **Vista previa al compartir**: cada enlace público muestra en WhatsApp, Telegram o Discord una imagen y un texto que cambian según el estado del torneo (grupos, en vivo, semifinales, campeón). La imagen se regenera con `npm run render:og`.
 - **Imagen propia del equipo**: además de elegir un héroe, cada equipo puede subir una imagen. El panel la recorta a 16:9 (Cropper.js incluido en el proyecto, sin CDN), el servidor la valida y la convierte a WebP optimizado (512×288 y 1024×576), y se guarda en Cloudflare R2 (o en una carpeta local en desarrollo). El emblema es un héroe o la imagen propia, nunca los dos. Los cambios de la pantalla Equipos se preparan en las filas y se guardan todos juntos con «Guardar cambios», así que un héroe puede pasar de un equipo a otro en un solo guardado.
 - **Zonas horarias**: las horas de los partidos se guardan en UTC; cada visitante ve su hora local.
+- **Bolsa de jugadores**: un registro aparte de los torneos para anotar quién está disponible (nombre, región, ID de Dota, roles 1–5, estado) con la **medalla calculada desde el MMR**, importación desde una hoja de cálculo y actualización del apodo desde Dota cuando tú lo pidas. Ver «Bolsa de jugadores» más abajo.
 - **Panel de administración** (acceso con contraseña, varios administradores, todos con el mismo rol): torneos, reglas, equipos con emblema de héroe (127 héroes, retratos alojados en el propio proyecto) o con su propia imagen, fixture, resultados, playoffs y usuarios.
 
 ## Capturas de pantalla
@@ -103,6 +104,9 @@ El servidor lee estas variables de entorno:
 | `/admin/setup` | Configuración inicial (solo mientras no haya administradores; después, 404) |
 | `/admin/cuenta` | Cambiar tu propia contraseña |
 | `/admin/torneos`, `/admin/usuarios` | Lista de torneos y usuarios administradores |
+| `/admin/bolsa` | Bolsa de jugadores: tabla del registro, con filtros |
+| `/admin/bolsa/medallas` | Cortes de MMR por medalla y regiones |
+| `/admin/bolsa/importar` | Importar filas pegadas de la hoja de cálculo |
 | `/admin/t/:id/{config,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
 | `/assets/*` | CSS, JS, imágenes y retratos de héroes |
 
@@ -131,6 +135,19 @@ Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que
 ### Reglamento con formato
 
 En **Reglas** el reglamento se escribe con un editor de botones (título, subtítulo, negrita, cursiva, subrayado, tachado, listas con viñetas o numeradas con sangría, resaltado dorado/verde/rojo, nota destacada, enlace, separador y quitar formato) y una vista previa que usa la misma hoja de estilos (`public/rulebook.css`) y las mismas fuentes que la web pública. Lo que se pega de Word o WhatsApp se limpia en el navegador, y el servidor vuelve a filtrarlo al guardar y al mostrarlo con una lista estricta de etiquetas (sin scripts, estilos, imágenes ni enlaces `javascript:`; los enlaces solo `http(s)` y `mailto`, siempre con `rel="noopener noreferrer"`). El límite es de 60 000 caracteres. Un reglamento escrito con la sintaxis anterior (`## Título`, `- ítem`) se convierte solo hasta que se guarde desde el editor.
+
+### Bolsa de jugadores
+
+Un registro global (no pertenece a ningún torneo) de las personas que podrían entrar a uno. Vive en `/admin/bolsa` y sus datos no crean equipos.
+
+- **La medalla se calcula, nunca se escribe.** Cada jugador guarda su MMR y la medalla sale de la tabla `medal_thresholds`: 154 por estrella de Heraldo a Ancestral V, 161 en Divino (4 620–5 424) e Inmortal desde 5 425. Los cortes se editan en `/admin/bolsa/medallas` sin tocar código; sin MMR el jugador muestra «Sin medalla». Esa tabla reproduce los valores que la liga ya usaba en su hoja (5 260 → Divino IV, 5 100 → Divino III, 4 940 → Divino II).
+- **Roles y estados.** Cada jugador puede tener varias posiciones (1 Hard Carry, 2 Mid, 3 Off Lane, 4 Support 4, 5 Support 5) y un estado: por contactar, confirmado, en duda o descartado. La tabla filtra por región, rol, estado y texto (nombre, apodo o ID).
+- **ID de Dota opcional y único.** Es el ID de amigo de 32 bits, no el enlace de Steam. Al crearlo o editarlo puedes pulsar **Consultar**: la app pregunta a OpenDota en ese momento (no hay cron), muestra el apodo y la medalla de referencia, y rechaza un ID que ya pertenezca a otro jugador. La fila tiene **Traer** para repetir esa consulta, y la cabecera **Actualizar desde Dota** para hacerla con todos los jugadores visibles que tengan ID.
+- **El MMR registrado manda.** La API pública no entrega el MMR exacto (solo la medalla de las últimas partidas y, para Inmortal, el puesto de líder), así que el MMR se escribe a mano y la medalla de la API queda como referencia: si no coincide, la fila dice «Dota dice …».
+- **El apodo no pisa el nombre.** El apodo que devuelve Dota se guarda como alias y se muestra bajo el nombre; si dejas el nombre vacío y consultas, se usa el apodo.
+- **Importar la hoja.** En `/admin/bolsa/importar` se pegan las filas tal como salen de la hoja (Jugador · Región · Medalla · MMR · Roles, separadas por tabulación). La vista previa calcula la medalla de cada fila y avisa de las que no tienen MMR, de las regiones no configuradas y de las medallas de la hoja que no coinciden; **no se guarda nada** hasta pulsar «Importar jugadores». Las filas cuyo nombre ya existe se omiten.
+- **Regiones por tabla.** `pool_regions` viene con PE y EU; en la pantalla de medallas se agrega otra y no se puede quitar una que tenga jugadores.
+- Los iconos de medalla se sirven desde el propio proyecto (`public/ranks/`, 8 archivos de 64 px) y se descargan con `npm run fetch:ranks`, igual que los retratos de héroes.
 
 ### Zonas horarias
 
@@ -187,12 +204,12 @@ src/
   data/               lista de héroes
   storage/            puerto ImageStore y adaptadores (Cloudflare R2 con SigV4, carpeta local)
   images/             validación y conversión de imágenes con sharp
-  dota/               puerto DotaMatchSource, adaptador de OpenDota y mapeo a una ficha compacta de la partida
-migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 008_match_games.sql
+  dota/               puertos DotaMatchSource y PlayerSource, adaptadores de OpenDota, mapeo de la partida
+migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 018_bolsa_jugadores.sql
 deploy/               despliegue con Docker: compose, .env de ejemplo, bloque de Caddy y guía
 Dockerfile            imagen de producción (varias etapas, compila a dist/)
-public/               archivos estáticos: CSS, JS del cliente, retratos de héroes, imágenes
-scripts/              datos de ejemplo y descargador de retratos de héroes
+public/               archivos estáticos: CSS, JS del cliente, retratos de héroes, iconos de medalla, imágenes
+scripts/              datos de ejemplo y descargadores de retratos de héroes e iconos de medalla
 test/                 pruebas con Vitest (SQLite en memoria)
 odd/                  plan de la funcionalidad, maquetas y registro de revisiones
 docs/screenshots/     imágenes usadas en este README
@@ -212,6 +229,7 @@ docs/screenshots/     imágenes usadas en este README
 | `npm run seed:oct2026` | Carga el torneo de octubre de 2026 (idempotente) |
 | `npm run render:og` | Regenera `public/img/og.jpg` y `apple-touch-icon.png` con Chrome (necesita Chrome instalado o `CHROME_PATH`) |
 | `npm run fetch:heroes` | Descarga los retratos de héroes que falten en `public/heroes/` (ya están incluidos en el repositorio; usa `-- --force` para volver a descargarlos) |
+| `npm run fetch:ranks` | Descarga los iconos de medalla que falten en `public/ranks/` (ya están incluidos; usa `-- --force` para volver a descargarlos) |
 
 - **TDD:** primero se escribe la prueba que falla y después el código. Las pruebas de rutas usan `app.request()` sobre una base de datos en memoria.
 - **Commits:** [Conventional Commits](https://www.conventionalcommits.org) (`feat:`, `fix:`, `docs:`, ...), un cambio revisable por commit, con sus pruebas.
