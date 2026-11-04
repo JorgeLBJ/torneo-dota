@@ -56,8 +56,9 @@ Luego abre:
 - El código de configuración generado es aleatorio (192 bits), se imprime **una sola vez** en la salida del servidor y cambia en cada arranque. Para usar uno propio, define `ADMIN_SETUP_TOKEN`.
 - `/admin/setup` solo existe mientras no haya administradores; después responde 404. Los intentos tienen límite de frecuencia, igual que el inicio de sesión.
 - Después, gestiona los usuarios en el panel (**Usuarios**). Cada administrador puede cambiar su propia contraseña desde la barra lateral (**Cambiar contraseña**), lo que además cierra sus otras sesiones.
-- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `.env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
+- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026`, `npm run seed:bolsa` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `.env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
 - La base de datos SQLite se crea en `./data/torneos.db` en el primer arranque y se migra automáticamente.
+- Bolsa inicial: `npm run seed:bolsa` carga en la Bolsa de jugadores los 24 jugadores de la hoja de la liga (región, MMR y roles; la medalla sale del MMR) como «Confirmado» y añade la región US. Pensado para el primer despliegue: solo añade, se salta a quien ya exista con el mismo nombre (sin distinguir mayúsculas) y no modifica lo cargado a mano, así que se puede ejecutar dos veces. En la imagen Docker, que no incluye `tsx`, se ejecuta compilado contra la misma base del servidor: `docker exec <contenedor> node dist/seed-bolsa.js`.
 - Datos de demostración opcionales: `npm run seed:oct2026` crea *Torneo All vs All · Oct 2026* (7 equipos, 21 partidos) y lo deja activo. Se puede ejecutar dos veces sin problema (no hace nada si el torneo ya existe).
 
 Lista de pasos para un torneo nuevo (en el panel):
@@ -243,6 +244,7 @@ docs/screenshots/     imágenes usadas en este README
 | `npm test` | Ejecuta todas las pruebas una vez (`vitest run`) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run seed:oct2026` | Carga el torneo de octubre de 2026 (idempotente) |
+| `npm run seed:bolsa` | Carga la bolsa inicial de jugadores de la liga y la región US (idempotente) |
 | `npm run render:og` | Regenera `public/img/og.jpg` y `apple-touch-icon.png` con Chrome (necesita Chrome instalado o `CHROME_PATH`) |
 | `npm run fetch:heroes` | Descarga los retratos de héroes que falten en `public/heroes/` (ya están incluidos en el repositorio; usa `-- --force` para volver a descargarlos) |
 | `npm run fetch:ranks` | Descarga los iconos de medalla que falten en `public/ranks/` (ya están incluidos; usa `-- --force` para volver a descargarlos) |
