@@ -233,7 +233,7 @@ export const PreviaView: FC<{
                   return (
                     <label class="row">
                       <small>{teamName(slot)}</small>
-                      <Select name={`captain:${slot}`} data-captain-picker>
+                      <Select name={`captain:${slot}`} data-combobox data-combobox-inline>
                         <option value="" selected={current === null}>
                           Sin capitán
                         </option>

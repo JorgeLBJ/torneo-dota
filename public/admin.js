@@ -1790,8 +1790,8 @@
     pop.append(search, list);
     wrapper.append(trigger, pop);
 
-    var side = select.hasAttribute('data-combobox-side');
-    if (side) pop.classList.add('side');
+    var inline = select.hasAttribute('data-combobox-inline');
+    if (inline) pop.classList.add('inline');
     var options = function () {
       return Array.prototype.slice.call(select.options).map(function (option) {
         return { value: option.value, label: option.textContent };
@@ -1851,7 +1851,7 @@
       render('');
       // Near the bottom of the window the panel opens upwards instead of leaving the screen.
       pop.classList.remove('up');
-      if (!side && pop.getBoundingClientRect().bottom > window.innerHeight - 8) pop.classList.add('up');
+      if (!inline && pop.getBoundingClientRect().bottom > window.innerHeight - 8) pop.classList.add('up');
       search.focus();
     };
     trigger.addEventListener('click', function () {
@@ -1887,102 +1887,4 @@
     select.addEventListener('change', syncLabel);
     syncLabel();
   });
-})();
-
-// Captain picker: a native select turned into a button that opens a centered dialog with a search.
-(function () {
-  var selects = Array.prototype.slice.call(document.querySelectorAll('select[data-captain-picker]'));
-  if (selects.length === 0) return;
-  var normalize = function (text) {
-    return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-  };
-  var dialog = document.createElement('dialog');
-  dialog.className = 'draft-modal captain-picker';
-  dialog.innerHTML =
-    '<header><div><h2>Elegir capitán</h2><p class="muted" data-picker-title></p></div>' +
-    '<button class="close" type="button" data-picker-close aria-label="Cerrar">×</button></header>' +
-    '<div class="captain-picker-body"><input type="search" class="combo-search" placeholder="Buscar por nombre o apodo" data-picker-search aria-label="Buscar participante">' +
-    '<div class="combo-list" role="listbox" data-picker-list></div></div>';
-  document.body.appendChild(dialog);
-  var title = dialog.querySelector('[data-picker-title]');
-  var search = dialog.querySelector('[data-picker-search]');
-  var list = dialog.querySelector('[data-picker-list]');
-  var target = null;
-  var label = null;
-
-  var render = function (query) {
-    var needle = normalize(query);
-    list.textContent = '';
-    var items = Array.prototype.slice.call(target.options)
-      .filter(function (option) { return option.value === '' || needle === '' || normalize(option.textContent).indexOf(needle) !== -1; });
-    items.forEach(function (option) {
-      var item = document.createElement('button');
-      item.type = 'button';
-      item.className = 'combo-option';
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', String(option.value === target.value));
-      var name = document.createElement('span');
-      name.textContent = option.textContent;
-      item.appendChild(name);
-      item.addEventListener('click', function () {
-        target.value = option.value;
-        target.dispatchEvent(new Event('change', { bubbles: true }));
-        label.textContent = option.textContent;
-        dialog.close();
-      });
-      list.appendChild(item);
-    });
-    if (items.length === 0) {
-      var empty = document.createElement('div');
-      empty.className = 'combo-empty';
-      empty.textContent = 'Sin resultados';
-      list.appendChild(empty);
-    }
-  };
-
-  var open = function (select, labelEl, teamName) {
-    target = select;
-    label = labelEl;
-    title.textContent = teamName ? teamName + ' · elige al capitán' : 'Elige al capitán';
-    search.value = '';
-    render('');
-    dialog.showModal();
-    search.focus();
-  };
-
-  selects.forEach(function (select) {
-    var wrapper = document.createElement('div');
-    wrapper.className = 'combo';
-    select.parentNode.insertBefore(wrapper, select);
-    wrapper.appendChild(select);
-    select.classList.add('combo-native');
-    var trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.className = 'combo-trigger';
-    trigger.setAttribute('aria-haspopup', 'dialog');
-    var labelEl = document.createElement('span');
-    labelEl.className = 'combo-label';
-    var caret = document.createElement('span');
-    caret.className = 'combo-caret';
-    caret.textContent = '▾';
-    trigger.append(labelEl, caret);
-    wrapper.appendChild(trigger);
-    var sync = function () {
-      var current = select.options[select.selectedIndex];
-      labelEl.textContent = current ? current.textContent : '';
-    };
-    trigger.addEventListener('click', function () {
-      var row = trigger.closest('label');
-      var team = row && row.querySelector('small');
-      open(select, labelEl, team ? team.textContent : '');
-    });
-    select.addEventListener('change', sync);
-    sync();
-  });
-
-  search.addEventListener('input', function () { render(search.value); });
-  search.addEventListener('keydown', function (event) {
-    if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
-  });
-  dialog.querySelector('[data-picker-close]').addEventListener('click', function () { dialog.close(); });
 })();
