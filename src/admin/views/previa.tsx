@@ -307,7 +307,7 @@ export const PreviaView: FC<{
 
       {removing ? (
         <>
-        <dialog class="draft-modal draft-remove" id="removeDialog" data-auto-open aria-labelledby="removeTitle">
+        <dialog class="draft-modal draft-remove" id="removeDialog" data-auto-open open aria-labelledby="removeTitle">
           <header>
             <div>
               <h2 id="removeTitle">Quitar a {removing.name}</h2>
