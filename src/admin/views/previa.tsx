@@ -591,6 +591,13 @@ export const DraftTurnDialog: FC<{
               <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="stack" data-draft-assign>
                 <label class="f">
                   Elegir jugador para {team.name}
+                  <input
+                    type="search"
+                    placeholder="Buscar por nombre o apodo"
+                    autocomplete="off"
+                    data-draft-pick-search
+                    aria-label="Buscar jugador libre"
+                  />
                   <Select name="playerId" data-draft-pick>
                     {free.map((player) => (
                       <option value={String(player.id)} data-mmr={String(player.mmr)}>

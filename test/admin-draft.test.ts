@@ -116,6 +116,7 @@ describe('previa: the wheel', () => {
     expect(dialog).toContain('Team A');
     // Reopening a pending turn shows the winner without spinning again.
     expect(dialog).toContain('data-animate="0"');
+    expect(dialog).toContain('data-draft-pick-search');
     const animated = await (await t.get(`${url}/ruleta?turno=1&giro=1`, cookie)).text();
     expect(animated).toContain('data-animate="1"');
   });

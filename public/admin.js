@@ -1732,6 +1732,38 @@
     update();
   }
 
+  // Search inside the picker: filters the free players without leaving the turn.
+  var pickSearch = document.querySelector('[data-draft-pick-search]');
+  if (pickSearch && pick) {
+    var normalize = function (text) {
+      return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    };
+    var everyone = Array.prototype.slice.call(pick.options).map(function (option) {
+      return { value: option.value, label: option.textContent, mmr: option.getAttribute('data-mmr') };
+    });
+    pickSearch.addEventListener('input', function () {
+      var query = normalize(pickSearch.value);
+      var previous = pick.value;
+      var filtered = everyone.filter(function (option) {
+        return query === '' || normalize(option.label).indexOf(query) !== -1;
+      });
+      pick.textContent = '';
+      filtered.forEach(function (option) {
+        var item = document.createElement('option');
+        item.value = option.value;
+        item.textContent = option.label;
+        item.setAttribute('data-mmr', option.mmr);
+        pick.appendChild(item);
+      });
+      pick.value = filtered.some(function (option) { return option.value === previous; })
+        ? previous
+        : filtered.length > 0
+          ? filtered[0].value
+          : '';
+      pick.dispatchEvent(new Event('change'));
+    });
+  }
+
   var word = document.querySelector('[data-draft-word]');
   var invalidate = document.querySelector('[data-draft-invalidate-button]');
   if (word && invalidate) {
