@@ -44,13 +44,13 @@ describe('S1 migration 015 -> 017', () => {
       INSERT INTO promo_banners (tournament_id, name, alt_text, image_key, image_width, image_height, image_key_sm, image_width_sm, active)
         VALUES (1,'Final','Final','banners/1/x.webp',1920,1080,'banners/1/x-1280.webp',1280,1);
     `);
-    const before = dbHash(db, { skip: ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds'] });
+    const before = dbHash(db, { skip: ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks'] });
     db.close();
     db = openDatabase(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(20);
+    expect(db.pragma('user_version', { simple: true })).toBe(21);
     // The player pool (migration 018) adds new seeded tables; they hold no pre-existing row, so they are out of
     // this comparison of the rows that were there before the migration.
-    const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds'];
+    const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks'];
     expect(dbHash(db, { skip: poolTables, dropCols: { tournaments: ['format', 'archived_at'] } })).toBe(before);
     expect(db.prepare('SELECT format, archived_at FROM tournaments').get()).toEqual({ format: 'league_playoffs', archived_at: null });
     db.close();

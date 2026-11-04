@@ -10,16 +10,16 @@ Branch: feat/previa-draft · Delivery: ask-on-risk · Runner: `npx vitest run` +
 - S5 **Wheel mode is a setting** with three options (user: "que tenga todas las opciones anteriores, que eso se decida en una configuración"): `repeat` (the same captain can win again while it has slots), `round` (nobody repeats until every captain picked once), `serpentine` (fixed 1→N, N→1 order, no wheel).
 - S6 **Draft board**: the wheel picks the captain (per S5) and that captain chooses any free participant; a captain is already part of its team; a participant cannot be picked twice; **every pick is saved immediately**, so the draft can be left and resumed (user: "poderse retomar cuando quiera").
 - S7 **Confirmation**: when every team has five players the organizer confirms; if someone is missing the confirmation is refused with the missing slots. On confirm the teams are created in the tournament and it continues as **Liga + Playoffs** (round robin, table, top 4, semis and final), reusing the existing screens. After that the rosters can still be edited for extraordinary cases (user: "Igual se puede editar para cosas extraordinarias").
-- S8 **Public temporary link**, no login, that lists **only free participants** (not picked, not captains), sortable by MMR and filterable by role, available until the playoffs start (user chose "Solo libres": "Nadie ve los equipos ni las elecciones").
+- S8 **Public temporary link**, no login, with two sections: **Jugadores libres** (not picked, not captains; sortable by MMR, filterable by role) and **Equipos** (each team with its captain, current members, MMR total over the cap and free slots), available until the playoffs start (user: "en el link publico deberia haber una seccion para ver los equipos y que miembros tiene actualmente").
 - S9 The draft is made for streaming: large current-team and result, remaining budget visible, and the over-cap warning is impossible to miss (user: "La idea es que salga grande que no se puede en transmisión").
 - S10 Spanish UI, README section, tests for the rules above.
 
 ## Tasks
-- [ ] T1 New format + tournament state (`draft` open/confirmed), creation entry, hidden sections until confirmed, migration (S1)
-- [ ] T2 Participants and configuration: selection from the pool with MMR requirement, teams count, captains, cap, wheel mode, persistence and resume (S2, S3, S4, S5)
-- [ ] T3 Draft board: wheel (three modes), picks with over-cap confirmation, immediate save, undo last pick, server-side rules (S5, S6, S9)
-- [ ] T4 Confirmation into Liga + Playoffs: create teams, generate the round-robin fixture, guards for incomplete rosters and later roster edits (S7)
-- [ ] T5 Public free-players page with sorting and role filter, no auth, hidden once the playoffs start (S8)
+- [x] T1 New format + tournament state (`draft` open/confirmed), creation entry, hidden sections until confirmed, migration (S1) — commit pending
+- [x] T2 Participants and configuration: selection from the pool with MMR requirement, teams count, captains, cap, wheel mode, persistence and resume (S2, S3, S4, S5) — commit pending
+- [x] T3 Draft board: wheel (three modes), picks with over-cap confirmation, immediate save, undo last pick, server-side rules (S5, S6, S9) — commit pending; the explanatory text of the mockup is not shipped
+- [x] T4 Confirmation into Liga + Playoffs: create teams, generate the round-robin fixture, guards for incomplete rosters and later roster edits (S7) — commit pending
+- [x] T5 Public free-players page with sorting and role filter, no auth, hidden once the playoffs start (S8) — commit pending; the teams tab joined it and every name shows its medal (image + stars)
 - [ ] T6 Verify: tests per rule, full suite, typecheck, live preview; README (S10)
 
 ## Log
@@ -30,3 +30,5 @@ Branch: feat/previa-draft · Delivery: ask-on-risk · Runner: `npx vitest run` +
 - L5 (user, verbatim): "no olvides que si bien los Teams se crean como A, B, C podria ya nombrarlo en la etapa en caso ya tienen algun nombre, aunque es raro" — every team row has an editable name defaulting to Team A, B, C…; the artboards show the sixth team renamed «Lobos» (also in the draft board).
 - L6 (user, verbatim): "remover un usuario capitan deberia o que el usuario ya esta en un equipo deberia tener aviso de confirmacion" — a ✕ on a captain or an assigned player opens an alert dialog that lists what changes (team without captain, left slot, MMR out of the cap) with Cancelar and Quitar de todas formas; removing a free participant stays immediate. Artboard `05-confirmar-quitar.html`; captains carry a gold team chip in the participant list.
 - L7 (user, verbatim): "mejor no dejes cambiar nombre de team en las previas" — the editable team name added in L5 is removed: the previa shows fixed slots Team A, B, C… and no name field; artboards 01 and 02 were updated (the «Lobos» example is gone).
+- L12 (user, verbatim): "Creo que en el link publico deberia haber una seccion para ver los equipos y que miembros tiene actualmente" — the public page gains a second tab with the live rosters (captain, members, MMR accumulated and slots left); the free-players tab stays the planning view. Artboard 03 was updated with the tabs.
+- L13 (implementation): the previa lives in `src/domain/draft.ts` (roster, wheel modes, cap, confirmation), `src/admin/routes/previa.tsx`, `src/admin/views/previa.tsx`, migration 021 and `src/public/free.tsx`. The wheel animation, confetti, chime and the typed INVALIDAR gate are in `public/admin.js`; a draft tournament hides Equipos/Fixture/Resultados/Playoffs until confirmed and opens on /previa. A friendly 403/404 page (`src/http-errors.ts`) now covers unknown routes, the not-found handlers of both apps and cross-site form posts.

@@ -10,10 +10,12 @@ import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { AppConfig } from './config.js';
 import { clockOf } from './clock.js';
 import { createRepository } from './db/repository.js';
+import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
 import { GSI_MAX_BODY_BYTES, gsiRoutes } from './gsi/routes.js';
 import { publicApp } from './public/routes.js';
+import { freeRoutes } from './public/free.js';
 import { CapturedDotaSource } from './dota/captured.js';
 import { OpenDotaSource } from './dota/opendota.js';
 import { OpenDotaPlayerSource } from './dota/players.js';
@@ -104,7 +106,9 @@ export function createApp({ db, config }: CreateAppOptions) {
   app.get('/favicon.ico', (c) => c.body(null, 204));
   app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota, player }));
   app.route('/', gsiRoutes({ repo, events }));
+  app.route('/', freeRoutes({ repo }));
   app.route('/', publicApp({ repo, events, config, now, images }));
+  app.notFound((c) => c.html(errorPage({ status: 404 }), 404));
 
   return { app, repo, events };
 }

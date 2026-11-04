@@ -34,7 +34,7 @@
     {
       "file": "03-link-publico.html",
       "title": "Link público de libres",
-      "tradeoff": "Solo muestra jugadores libres, ordenables por MMR y rol; no revela equipos ni elecciones, así que no sirve para seguir el draft.",
+      "tradeoff": "Dos vistas en la misma página: libres para planificar y equipos para seguir el armado; ya no es una lista neutra.",
       "width": 1440,
       "height": 1240
     },

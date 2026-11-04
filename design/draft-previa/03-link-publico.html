@@ -49,6 +49,9 @@
   .role + .role{margin-left:3px}
   .empty{margin:0;padding:22px;text-align:center;color:var(--muted);font:500 14px/1.4 var(--fl);letter-spacing:.06em}
   .note{margin:14px 0 0;padding:12px 16px;border:1px solid var(--line-2);background:rgba(200,170,110,.06);font:500 14px/1.5 var(--fl);letter-spacing:.03em;color:var(--gold-hi)}
+  .tabs{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+  .tab{padding:12px 18px;border:0;background:none;color:var(--muted);font:700 14px/1 var(--fl);letter-spacing:.14em;text-transform:uppercase;cursor:pointer}
+  .tab[aria-selected="true"]{color:var(--gold-hi);box-shadow:inset 0 -2px 0 var(--gold)}
   .foot{margin-top:18px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;font:600 12px/1.4 var(--fl);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
   footer{border-top:1px solid var(--line);padding:22px 16px 34px;text-align:center;font:500 12px/1.5 var(--fl);letter-spacing:.14em;text-transform:uppercase;color:#6b6964}
 </style>
@@ -70,6 +73,11 @@
 
   <main>
     <div class="wrap">
+      <nav class="tabs" aria-label="Secciones">
+        <button class="tab" aria-selected="true" type="button">Jugadores libres</button>
+        <button class="tab" aria-selected="false" type="button">Equipos</button>
+      </nav>
+
       <div class="bar">
         <div class="filters" role="group" aria-label="Filtrar por rol">
           <button class="chip" aria-pressed="true">Todos</button>
@@ -110,7 +118,7 @@
         </table>
       </div>
 
-      <p class="note">Solo aparecen los jugadores libres. Los capitanes y los ya elegidos no figuran, y los equipos no se publican.</p>
+      <p class="note">La pestaña «Equipos» muestra el armado en vivo: capitán, miembros, MMR acumulado y cupos. La pestaña «Jugadores libres» es la que sirve para planificar.</p>
 
       <div class="foot">
         <span>Se actualiza cuando el organizador avanza la ruleta</span>

@@ -1,4 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono';
+import { errorPage } from './http-errors.js';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -23,6 +24,8 @@ export function sameOriginGuard(options: { trustProxy: boolean }): MiddlewareHan
     const forwarded = c.req.header('x-forwarded-host');
     if (options.trustProxy && forwarded) for (const h of forwarded.split(',')) allowed.add(h.trim());
     if (source === null || !allowed.has(source)) {
+      // A form post from another site gets a readable page; API-ish clients keep the plain text.
+      if ((c.req.header('accept') ?? '').includes('text/html')) return c.html(errorPage({ status: 403 }), 403);
       return c.text('Solicitud rechazada: origen no permitido.', 403);
     }
     return next();

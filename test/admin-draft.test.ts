@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { PoolPlayer, Tournament } from '../src/db/repository.js';
+import { flashText, makeApp, type TestApp } from './helpers/app.js';
+
+let t: TestApp;
+let cookie: string;
+let tournament: Tournament;
+let url: string;
+let players: PoolPlayer[] = [];
+
+beforeEach(async () => {
+  t = await makeApp();
+  cookie = await t.login();
+  tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
+  url = `/admin/t/${tournament.id}/previa`;
+  players = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
+    t.repo.createPoolPlayer({
+      name: `P${n}`,
+      region: 'PE',
+      mmr: 3000 + n * 100,
+      accountId: null,
+      status: 'confirmado',
+      notes: null,
+      roles: [2],
+    }),
+  );
+});
+afterEach(() => t.db.close());
+
+const addParticipants = (ids: number[]) => {
+  for (const id of ids) t.repo.addDraftParticipant(tournament.id, id);
+};
+
+const configure = (form: Record<string, string>) => t.post(url, form, cookie);
+
+describe('previa: setup', () => {
+  it('starts with settings and no teams', () => {
+    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({
+      teams: 6,
+      mmrCap: 24000,
+      wheelMode: 'repeat',
+      status: 'open',
+      pendingSlot: null,
+    });
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
+  });
+
+  it('adds only players with MMR', async () => {
+    const noMmr = t.repo.createPoolPlayer({ name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, status: 'por_contactar', notes: null, roles: [] });
+    const okRes = await t.post(`${url}/participantes`, { playerId: String(players[0]!.id) }, cookie);
+    expect(await flashText(t, okRes, cookie)).toContain('se añadió a la previa');
+    const bad = await t.post(`${url}/participantes`, { playerId: String(noMmr.id) }, cookie);
+    expect(await flashText(t, bad, cookie)).toContain('no tiene MMR');
+    expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(1);
+  });
+
+  it('saves teams, cap, wheel mode and captains', async () => {
+    addParticipants(players.map((p) => p.id));
+    const res = await configure({
+      teams: '2',
+      mmrCap: '25000',
+      wheelMode: 'serpentine',
+      'captain:1': String(players[0]!.id),
+      'captain:2': String(players[1]!.id),
+    });
+    expect(await flashText(t, res, cookie)).toContain('Previa guardada');
+    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 25000, wheelMode: 'serpentine' });
+    expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([
+      { slot: 1, playerId: players[0]!.id },
+      { slot: 2, playerId: players[1]!.id },
+    ]);
+  });
+
+  it('validates settings and captains with Spanish messages', async () => {
+    addParticipants(players.map((p) => p.id));
+    const badTeams = await configure({ teams: '1', mmrCap: '24000', wheelMode: 'repeat' });
+    expect(await flashText(t, badTeams, cookie)).toContain('entre 2 y 16 equipos');
+    const badCaptain = await configure({ teams: '2', mmrCap: '24000', wheelMode: 'repeat', 'captain:1': '999' });
+    expect(await flashText(t, badCaptain, cookie)).toContain('capitán');
+  });
+
+  it('asks before removing a captain and clears the team when confirmed', async () => {
+    addParticipants(players.map((p) => p.id));
+    t.repo.setDraftCaptain(tournament.id, 1, players[0]!.id);
+    const ask = await t.post(`${url}/participantes/${players[0]!.id}/eliminar`, {}, cookie);
+    const asked = await flashText(t, ask, cookie);
+    expect(asked).toContain('capitán de Team A');
+    expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(10);
+    const confirmed = await t.post(`${url}/participantes/${players[0]!.id}/eliminar`, { confirmar: '1' }, cookie);
+    expect(await flashText(t, confirmed, cookie)).toContain('se quitó de la previa');
+    expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(9);
+    expect(t.repo.getDraftState(tournament.id)?.captains).toHaveLength(0);
+  });
+});
+
+describe('previa: the wheel', () => {
+  const setup = async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({
+      teams: '2',
+      mmrCap: '24000',
+      wheelMode: 'serpentine',
+      'captain:1': String(players[0]!.id),
+      'captain:2': String(players[1]!.id),
+    });
+  };
+
+  it('spins deterministically in serpentine and saves the pending team', async () => {
+    await setup();
+    const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toContain('?turno=1');
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1);
+    const dialog = await (await t.get(`${url}/ruleta?turno=1`, cookie)).text();
+    expect(dialog).toContain('Turno pendiente');
+    expect(dialog).toContain('Team A');
+  });
+
+  it('assigns a free player and clears the turn', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const res = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    expect(await flashText(t, res, cookie)).toContain('se asignó a Team A');
+    const state = t.repo.getDraftState(tournament.id)!;
+    expect(state.picks).toEqual([{ slot: 1, playerId: players[2]!.id, round: 1, pickNumber: 1 }]);
+    expect(state.settings.pendingSlot).toBeNull();
+  });
+
+  it('refuses a pick for a team that did not win or a player already taken', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const wrong = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[0]!.id) }, cookie);
+    expect(await flashText(t, wrong, cookie)).toContain('ya está en un equipo');
+    const captain = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[1]!.id) }, cookie);
+    expect(await flashText(t, captain, cookie)).toContain('ya está en un equipo');
+  });
+
+  it('warns when a pick passes the cap and accepts it with confirmation', async () => {
+    await setup();
+    t.repo.updateDraftSettings(tournament.id, { mmrCap: 1000 });
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const warn = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    expect(await flashText(t, warn, cookie)).toContain('pasaría el tope');
+    expect(t.repo.getDraftState(tournament.id)?.picks).toHaveLength(0);
+    const forced = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id), confirmarSobreTope: '1' }, cookie);
+    expect(await flashText(t, forced, cookie)).toContain('se asignó');
+    expect(t.repo.getDraftState(tournament.id)?.picks).toHaveLength(1);
+  });
+
+  it('invalidates only after typing INVALIDAR', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const wrong = await t.post(`${url}/ruleta/invalidar`, { confirmar: 'NO' }, cookie);
+    expect(await flashText(t, wrong, cookie)).toContain('Escribe INVALIDAR');
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1);
+    const okRes = await t.post(`${url}/ruleta/invalidar`, { confirmar: 'invalidar' }, cookie);
+    expect(await flashText(t, okRes, cookie)).toContain('Giro invalidado');
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
+  });
+
+  it('confirms into teams and the round-robin fixture', async () => {
+    await setup();
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    const res = await t.post(`${url}/confirmar`, {}, cookie);
+    expect(res.status).toBe(303);
+    expect(await flashText(t, res, cookie)).toContain('Previa confirmada');
+    const teams = t.repo.listTeams(tournament.id);
+    expect(teams.map((team) => team.code)).toEqual(['A', 'B']);
+    expect(teams[0]!.captain).toBe(players[0]!.name);
+    expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(1);
+    expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
+  });
+});
+
+describe('previa: the public page', () => {
+  const setup = async () => {
+    addParticipants(players.map((p) => p.id));
+    t.repo.setDraftCaptain(tournament.id, 1, players[0]!.id);
+    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
+  };
+
+  it('lists the free players with their medals and the teams tab', async () => {
+    await setup();
+    const html = await (await t.get('/t/relampago/libres')).text();
+    expect(html).toContain('Jugadores libres');
+    expect(html).toContain('Medalla');
+    expect(html).toContain('Leyenda'); // 3 400 MMR falls in Leyenda III with the league table
+    expect(html).not.toContain(`<b>${players[0]!.name}</b>`); // the captain is not free
+    expect(html).toContain('?ver=equipos');
+    const teams = await (await t.get('/t/relampago/libres?ver=equipos')).text();
+    expect(teams).toContain('Equipo');
+    expect(teams).toContain(players[0]!.name);
+    expect(teams).toContain(players[2]!.name);
+  });
+
+  it('disappears once the playoffs start', async () => {
+    await setup();
+    t.repo.updateTournament(tournament.id, { semifinalGames: 1 });
+    expect((await t.get('/t/relampago/libres')).status).toBe(200);
+    const a = t.repo.createTeam(tournament.id, { code: 'A', name: 'Team A' });
+    const b = t.repo.createTeam(tournament.id, { code: 'B', name: 'Team B' });
+    t.repo.insertMatches([
+      { tournamentId: tournament.id, phase: 'semifinal', round: 1, matchNumber: 1, team1Id: a.id, team2Id: b.id },
+    ]);
+    const match = t.repo.listMatches(tournament.id, 'semifinal')[0]!;
+    t.repo.recordResult(match.id, { winnerId: a.id, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
+    expect((await t.get('/t/relampago/libres')).status).toBe(404);
+  });
+
+  it('is 404 for a tournament that is not a draft', async () => {
+    const other = t.repo.createTournament({ name: 'Liga', slug: 'liga' });
+    expect(other.format).toBe('league_playoffs');
+    expect((await t.get('/t/liga/libres')).status).toBe(404);
+  });
+});

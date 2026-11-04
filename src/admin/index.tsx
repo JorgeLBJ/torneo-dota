@@ -9,6 +9,8 @@ import { dotaRoutes } from './routes/dota.js';
 import { fixtureRoutes } from './routes/fixture.js';
 import { observerRoutes } from './routes/observers.js';
 import { poolRoutes } from './routes/pool.js';
+import { previaRoutes } from './routes/previa.js';
+import { errorPage } from '../http-errors.js';
 import { playoffRoutes } from './routes/playoffs.js';
 import { resultRoutes } from './routes/results.js';
 import { rulesRoutes } from './routes/rules.js';
@@ -47,6 +49,7 @@ export function adminApp(deps: Deps) {
   app.route('/', captureRoutes(deps));
   app.route('/', accountRoutes(deps));
   app.route('/', tournamentListRoutes(deps));
-  for (const routes of [configRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes]) app.route('/t/:tid', routes(deps));
+  for (const routes of [configRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes, previaRoutes]) app.route('/t/:tid', routes(deps));
+  app.notFound((c) => c.html(errorPage({ status: 404, area: 'admin' }), 404));
   return app;
 }

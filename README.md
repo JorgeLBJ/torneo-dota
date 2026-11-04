@@ -17,6 +17,7 @@ Aplicación web ligera y multitorneo para ligas de Dota 2. Genera un fixture de 
 - **Vista previa al compartir**: cada enlace público muestra en WhatsApp, Telegram o Discord una imagen y un texto que cambian según el estado del torneo (grupos, en vivo, semifinales, campeón). La imagen se regenera con `npm run render:og`.
 - **Imagen propia del equipo**: además de elegir un héroe, cada equipo puede subir una imagen. El panel la recorta a 16:9 (Cropper.js incluido en el proyecto, sin CDN), el servidor la valida y la convierte a WebP optimizado (512×288 y 1024×576), y se guarda en Cloudflare R2 (o en una carpeta local en desarrollo). El emblema es un héroe o la imagen propia, nunca los dos. Los cambios de la pantalla Equipos se preparan en las filas y se guardan todos juntos con «Guardar cambios», así que un héroe puede pasar de un equipo a otro en un solo guardado.
 - **Zonas horarias**: las horas de los partidos se guardan en UTC; cada visitante ve su hora local.
+- **Previa con ruleta (nuevo formato)**: antes de la liga se arman los equipos: eliges participantes de la bolsa (solo con MMR), cuántos equipos, un capitán por equipo y el tope de MMR. Una ruleta a pantalla completa sortea el turno, el capitán elige jugador con buscador y, al confirmar, el torneo sigue como Liga + Playoffs. Los jugadores libres y los equipos se publican en un link aparte. Ver «Previa y draft de equipos» más abajo.
 - **Bolsa de jugadores**: un registro aparte de los torneos para anotar quién está disponible (nombre, región, ID de Dota, roles 1–5, estado) con la **medalla calculada desde el MMR** y actualización del apodo desde Dota cuando tú lo pidas (con confirmación y ayuda visual). Ver «Bolsa de jugadores» más abajo.
 - **Panel de administración** (acceso con contraseña, varios administradores, todos con el mismo rol): torneos, reglas, equipos con emblema de héroe (127 héroes, retratos alojados en el propio proyecto) o con su propia imagen, fixture, resultados, playoffs y usuarios.
 
@@ -105,6 +106,9 @@ El servidor lee estas variables de entorno:
 | `/admin/cuenta` | Cambiar tu propia contraseña |
 | `/admin/torneos`, `/admin/usuarios` | Lista de torneos y usuarios administradores |
 | `/admin/bolsa` | Bolsa de jugadores: tabla del registro, con filtros |
+| `/admin/t/:id/previa` | Previa de un torneo con draft: participantes, equipos, capitanes, tope y modo de ruleta |
+| `/admin/t/:id/previa/ruleta` | Tablero y turno a pantalla completa de la ruleta |
+| `/t/:slug/libres` | Link público de la previa: jugadores libres y equipos armados |
 | `/admin/bolsa/medallas` | Cortes de MMR por medalla y regiones |
 | `/admin/t/:id/{config,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
 | `/assets/*` | CSS, JS, imágenes y retratos de héroes |
@@ -134,6 +138,17 @@ Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que
 ### Reglamento con formato
 
 En **Reglas** el reglamento se escribe con un editor de botones (título, subtítulo, negrita, cursiva, subrayado, tachado, listas con viñetas o numeradas con sangría, resaltado dorado/verde/rojo, nota destacada, enlace, separador y quitar formato) y una vista previa que usa la misma hoja de estilos (`public/rulebook.css`) y las mismas fuentes que la web pública. Lo que se pega de Word o WhatsApp se limpia en el navegador, y el servidor vuelve a filtrarlo al guardar y al mostrarlo con una lista estricta de etiquetas (sin scripts, estilos, imágenes ni enlaces `javascript:`; los enlaces solo `http(s)` y `mailto`, siempre con `rel="noopener noreferrer"`). El límite es de 60 000 caracteres. Un reglamento escrito con la sintaxis anterior (`## Título`, `- ítem`) se convierte solo hasta que se guarde desde el editor.
+
+### Previa y draft de equipos
+
+Un torneo puede crearse con el formato **Previa + Liga + Playoffs**. Nace en la previa: no tiene equipos, fixture ni resultados hasta que se confirman los equipos.
+
+1. **Participantes**: salen de la bolsa y solo se pueden añadir con MMR. La lista muestra a los elegidos con una ✕; si quitas a un capitán o a alguien ya asignado, pide confirmación y avisa de lo que cambia.
+2. **Equipos y capitanes**: eliges la cantidad de equipos (5 jugadores cada uno) y un capitán por equipo con un buscador sobre los participantes. Los equipos se llaman Team A, B, C… y el nombre no se cambia en la previa.
+3. **Tope de MMR**: 24 000 por defecto, editable. Si un pick lo pasa, la pantalla lo avisa en grande y se puede confirmar igual; no bloquea.
+4. **Ruleta**: botón **Girar a pantalla completa**; la ruleta gira lento en reposo, acelera y se detiene en el ganador, que suena y suelta confeti (se puede silenciar y respeta `prefers-reduced-motion`). El capitán que sale elige con un buscador entre los libres; cada giro y cada pick se guarda al instante, así que se puede cerrar y retomar. **Invalidar giro** solo se activa al escribir `INVALIDAR`.
+5. **Confirmar**: exige cinco jugadores por equipo y crea los equipos con su capitán; inmediatamente se genera el fixture de la liga y el torneo sigue con las pantallas de siempre.
+6. **Link público** `/t/:slug/libres`: pestaña de **jugadores libres** (ordenables por MMR, filtrables por rol, con su medalla en imagen y estrellas) y pestaña de **equipos** con capitán, miembros, MMR acumulado y cupos. Deja de existir cuando empiezan los playoffs.
 
 ### Bolsa de jugadores
 

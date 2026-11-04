@@ -24,7 +24,7 @@ export function tournamentListRoutes(deps: Deps) {
 
   app.get('/', (c) => {
     const active = repo.getActiveTournament();
-    return c.redirect(active ? tournamentHomePath(active) : '/admin/torneos', 303);
+    return c.redirect(active ? tournamentHomePath(active, active.format === 'draft_league') : '/admin/torneos', 303);
   });
 
   app.get('/torneos', (c) => {

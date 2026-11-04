@@ -5,6 +5,7 @@ import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from 
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
 import type { MedalKey, PoolStatus } from '../domain/pool.js';
+import type { DraftPlayer, DraftPick, DraftSettings, DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 
 // All SQL of the application lives in this module.
@@ -503,6 +504,47 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deletePoolRegion: db.prepare('DELETE FROM pool_regions WHERE code = ?'),
     poolRegionInUse: db.prepare('SELECT EXISTS(SELECT 1 FROM pool_players WHERE region = ?)').pluck(),
 
+    // Previa (draft)
+    insertDraftSettings: db.prepare(
+      `INSERT INTO draft_settings (tournament_id, teams, mmr_cap, wheel_mode, status, round, pending_slot, confirmed_at)
+       VALUES (@tournamentId, @teams, @mmrCap, @wheelMode, 'open', 1, NULL, NULL)`,
+    ),
+    draftSettingsByTournament: db.prepare(
+      `SELECT teams, mmr_cap AS mmrCap, wheel_mode AS wheelMode, status, round, pending_slot AS pendingSlot,
+         confirmed_at AS confirmedAt FROM draft_settings WHERE tournament_id = ?`,
+    ),
+    updateDraftSettings: db.prepare(
+      `UPDATE draft_settings SET teams = @teams, mmr_cap = @mmrCap, wheel_mode = @wheelMode, status = @status,
+         round = @round, pending_slot = @pendingSlot, confirmed_at = @confirmedAt WHERE tournament_id = @tournamentId`,
+    ),
+    listDraftParticipants: db.prepare(
+      `SELECT p.id, p.name, p.region, p.mmr, p.dota_nick AS dotaNick
+         FROM draft_participants dp JOIN pool_players p ON p.id = dp.player_id
+        WHERE dp.tournament_id = ? ORDER BY p.name COLLATE NOCASE`,
+    ),
+    listDraftParticipantRoles: db.prepare(
+      `SELECT dp.player_id AS playerId, r.position FROM draft_participants dp
+         JOIN pool_roles r ON r.player_id = dp.player_id
+        WHERE dp.tournament_id = ? ORDER BY r.position`,
+    ),
+    insertDraftParticipant: db.prepare('INSERT INTO draft_participants (tournament_id, player_id) VALUES (?, ?)'),
+    deleteDraftParticipant: db.prepare('DELETE FROM draft_participants WHERE tournament_id = ? AND player_id = ?'),
+    listDraftCaptains: db.prepare('SELECT slot, player_id AS playerId FROM draft_captains WHERE tournament_id = ? ORDER BY slot'),
+    upsertDraftCaptain: db.prepare(
+      'INSERT INTO draft_captains (tournament_id, slot, player_id) VALUES (?, ?, ?) ON CONFLICT(tournament_id, slot) DO UPDATE SET player_id = excluded.player_id',
+    ),
+    deleteDraftCaptain: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND slot = ?'),
+    deleteDraftCaptainOfPlayer: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND player_id = ?'),
+    listDraftPicks: db.prepare(
+      'SELECT slot, player_id AS playerId, round, pick_number AS pickNumber FROM draft_picks WHERE tournament_id = ? ORDER BY pick_number',
+    ),
+    countDraftPicks: db.prepare('SELECT COUNT(*) FROM draft_picks WHERE tournament_id = ?').pluck(),
+    insertDraftPick: db.prepare(
+      `INSERT INTO draft_picks (tournament_id, slot, player_id, round, pick_number, created_at)
+       VALUES (@tournamentId, @slot, @playerId, @round, @pickNumber, @createdAt)`,
+    ),
+    deleteDraftPicksOfPlayer: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND player_id = ?'),
+
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
     ),
@@ -821,6 +863,29 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     for (const position of roles) q.insertPoolRole.run(playerId, position);
   };
 
+  const draftSettingsOf = (tournamentId: number): DraftSettings | undefined =>
+    q.draftSettingsByTournament.get(tournamentId) as DraftSettings | undefined;
+  const draftStateOf = (tournamentId: number): DraftState | undefined => {
+    const settings = draftSettingsOf(tournamentId);
+    if (!settings) return undefined;
+    const roles = new Map<number, number[]>();
+    for (const row of q.listDraftParticipantRoles.all(tournamentId) as { playerId: number; position: number }[]) {
+      const list = roles.get(row.playerId) ?? [];
+      list.push(row.position);
+      roles.set(row.playerId, list);
+    }
+    const participants = (q.listDraftParticipants.all(tournamentId) as Omit<DraftPlayer, 'roles'>[]).map((row) => ({
+      ...row,
+      roles: roles.get(row.id) ?? [],
+    }));
+    return {
+      settings,
+      participants,
+      captains: q.listDraftCaptains.all(tournamentId) as DraftState['captains'],
+      picks: q.listDraftPicks.all(tournamentId) as DraftPick[],
+    };
+  };
+
   return {
     /** Runs several repository calls as one atomic unit: any throw rolls all of them back. */
     transaction: inTransaction,
@@ -828,8 +893,13 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     // Tournaments
     createTournament(input: { name: string; slug: string; qualifiers?: number; format?: TournamentFormat }): Tournament {
       const format = input.format ?? 'league_playoffs';
-      const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
-      return requireRow(tournamentById(Number(info.lastInsertRowid)), 'Tournament');
+      return inTransaction(() => {
+        const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
+        const id = Number(info.lastInsertRowid);
+        // A draft tournament starts in the previa: settings exist from day one, teams do not.
+        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: 24_000, wheelMode: 'repeat' });
+        return requireRow(tournamentById(id), 'Tournament');
+      });
     },
     getTournamentById: tournamentById,
     getTournamentBySlug(slug: string): Tournament | undefined {
@@ -967,6 +1037,45 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       q.deletePoolRegion.run(code);
     },
     poolRegionInUse: (code: string): boolean => q.poolRegionInUse.get(code) === 1,
+
+    // Previa (draft) of a draft_league tournament
+    getDraftSettings: draftSettingsOf,
+    getDraftState: draftStateOf,
+    updateDraftSettings(
+      tournamentId: number,
+      patch: Partial<Pick<DraftSettings, 'teams' | 'mmrCap' | 'wheelMode' | 'status' | 'round' | 'pendingSlot' | 'confirmedAt'>>,
+    ): DraftSettings {
+      const current = requireRow(draftSettingsOf(tournamentId), 'DraftSettings');
+      q.updateDraftSettings.run({ ...current, ...patch, tournamentId });
+      return requireRow(draftSettingsOf(tournamentId), 'DraftSettings');
+    },
+    addDraftParticipant(tournamentId: number, playerId: number): void {
+      q.insertDraftParticipant.run(tournamentId, playerId);
+    },
+    /** Removing a participant also drops their captaincy and their picks (the caller asks first). */
+    removeDraftParticipant(tournamentId: number, playerId: number): void {
+      inTransaction(() => {
+        q.deleteDraftCaptainOfPlayer.run(tournamentId, playerId);
+        q.deleteDraftPicksOfPlayer.run(tournamentId, playerId);
+        q.deleteDraftParticipant.run(tournamentId, playerId);
+      });
+    },
+    setDraftCaptain(tournamentId: number, slot: number, playerId: number | null): void {
+      if (playerId === null) q.deleteDraftCaptain.run(tournamentId, slot);
+      else q.upsertDraftCaptain.run(tournamentId, slot, playerId);
+    },
+    addDraftPick(tournamentId: number, slot: number, playerId: number, round: number): void {
+      inTransaction(() => {
+        q.insertDraftPick.run({
+          tournamentId,
+          slot,
+          playerId,
+          round,
+          pickNumber: (q.countDraftPicks.get(tournamentId) as number) + 1,
+          createdAt: now().toISOString(),
+        });
+      });
+    },
 
     // Matches
     insertMatches(matches: NewMatch[]): void {

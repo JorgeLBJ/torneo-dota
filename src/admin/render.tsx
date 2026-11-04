@@ -17,6 +17,7 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
   const tournaments = repo.listTournaments().filter((t) => !t.archivedAt || t.id === current?.id);
   const unlinkedCaptures = repo.countUnlinkedFinalGsiCaptures();
   const poolCount = repo.listPoolPlayers().length;
+  const draftOpen = current?.format === 'draft_league' ? repo.getDraftSettings(current.id)?.status === 'open' : false;
   if (!current) return { tournaments, teamCount: 0, played: 0, total: 0, unlinkedCaptures, poolCount };
   const group = repo.listMatches(current.id, 'group');
   return {
@@ -28,6 +29,7 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
     publicUrl: publicUrlFor(current),
     unlinkedCaptures,
     poolCount,
+    draftOpen,
   };
 }
 
