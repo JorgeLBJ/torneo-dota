@@ -495,6 +495,16 @@ describe('previa: Judgment Day round 1 fixes', () => {
     expect(after.settings.pendingSlot).toBeNull();
   });
 
+  it('a double-submitted confirmation creates the teams once and answers the second with a flash, not a 500', async () => {
+    await setup();
+    for (const index of [2, 3, 4, 5]) pick(1, index);
+    for (const index of [6, 7, 8, 9]) pick(2, index);
+    const [first, second] = await Promise.all([t.post(`${url}/confirmar`, {}, cookie), t.post(`${url}/confirmar`, {}, cookie)]);
+    expect([first.status, second.status]).toEqual([303, 303]);
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(2);
+    expect(await flashText(t, second, cookie)).toContain('La previa ya está confirmada');
+  });
+
   it('JD-C-003: refuses to reopen while a best-of series has a game saved but no winner yet', async () => {
     await setup();
     t.repo.updateTournament(tournament.id, { groupGames: 3 });

@@ -422,8 +422,12 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', checked.error);
       return c.redirect(back(tournament.id, '/confirmar'), 303);
     }
-    repo.transaction(() => {
-      for (const team of draftTeams(state)) {
+    // Re-read inside the transaction: a double-submitted confirm already created the teams, and the
+    // second request must get a flash instead of a 500 on the unique team code.
+    const created = repo.transaction(() => {
+      const fresh = stateOf(deps, tournament.id);
+      if (!fresh || !checkDraftOpen(fresh).ok) return false;
+      for (const team of draftTeams(fresh)) {
         repo.createTeam(tournament.id, {
           code: String.fromCharCode(64 + team.slot),
           name: team.name,
@@ -431,7 +435,12 @@ export function previaRoutes(deps: Deps) {
         });
       }
       repo.updateDraftSettings(tournament.id, { status: 'confirmed', confirmedAt: deps.now().toISOString() });
+      return true;
     });
+    if (!created) {
+      setFlash(c, 'error', 'La previa ya está confirmada.');
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
     try {
       regenerateFixture(repo, tournament);
     } catch (error) {
