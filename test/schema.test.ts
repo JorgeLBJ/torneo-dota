@@ -17,9 +17,9 @@ const seed = () => {
 };
 
 describe('001_init schema', () => {
-  it('enables foreign keys and sets user_version 24', () => {
+  it('enables foreign keys and sets user_version 25', () => {
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
-    expect(db.pragma('user_version', { simple: true })).toBe(24);
+    expect(db.pragma('user_version', { simple: true })).toBe(25);
   });
 
   it('defaults qualifiers to 4 and enforces unique slug', () => {

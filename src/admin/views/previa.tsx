@@ -1337,9 +1337,16 @@ export const DraftBoardView: FC<{
             </form>
           ) : null}
           {confirmed ? (
-            <a class="btn pri draft-spin-link" href={`/admin/t/${tournament.id}/resultados`}>
-              Ir a Resultados
-            </a>
+            // S13: after the previa comes the seeding; once seeded the tournament is a double elimination.
+            tournament.format === 'double_elimination' ? (
+              <a class="btn pri draft-spin-link" href={`/admin/t/${tournament.id}/playoffs`}>
+                Ir a las llaves
+              </a>
+            ) : (
+              <a class="btn pri draft-spin-link" href={`${base}/siembra`}>
+                Ir a la siembra
+              </a>
+            )
           ) : open.length === 0 ? (
             <a class="btn pri draft-spin-link" href={`${base}/confirmar`}>
               Revisar y confirmar
@@ -1385,7 +1392,7 @@ export const DraftBoardView: FC<{
                 </h3>
                 <p>
                   {open.length === 0
-                    ? 'Cada equipo tiene sus cinco jugadores: revisa y confirma para pasar a Liga + Playoffs.'
+                    ? 'Cada equipo tiene sus cinco jugadores: revisa y confirma para pasar a la siembra del playoff.'
                     : solo
                       ? `Solo ${open[0]!.label} tiene cupo: elige uno tras otro sin girar hasta llenarse.`
                       : choosing
@@ -1519,7 +1526,7 @@ export const DraftBoardView: FC<{
           {missing.length > 0 && !confirmed
             ? 'Cada elección se guarda al instante. Si cierras la página, al volver sigues donde estabas.'
             : confirmed
-              ? 'La previa está confirmada: los equipos juegan la liga.'
+              ? 'La previa está confirmada: sigue la siembra del playoff.'
               : 'Todos los equipos están completos: revisa y confirma.'}
         </span>
         <div class="actions">
@@ -1531,11 +1538,11 @@ export const DraftBoardView: FC<{
               Invalidar ronda {invalidRound}…
             </button>
           ) : null}
-          {confirmed ? (
+          {confirmed && tournament.format !== 'double_elimination' ? (
             <details class="pool-confirm">
               <summary class="btn danger">Reabrir previa</summary>
               <form method="post" action={`${base}/reabrir`}>
-                <p class="err-text">Quita los equipos y el fixture generados para corregir elecciones. Solo funciona si no hay resultados cargados.</p>
+                <p class="err-text">Quita los equipos y las letras de la siembra para corregir elecciones. Deja de funcionar al confirmar la siembra.</p>
                 <button class="btn danger" type="submit">
                   Reabrir y corregir
                 </button>
@@ -2395,8 +2402,8 @@ export const DraftTurnDialog: FC<{
               </h3>
               <p>
                 {confirmed
-                  ? 'La previa ya está confirmada: los equipos juegan la liga.'
-                  : `Los ${teams.length} equipos tienen sus cinco jugadores. Revisa los equipos sobre el tope y confirma para pasar a Liga + Playoffs.`}
+                  ? 'La previa ya está confirmada: sigue la siembra del playoff.'
+                  : `Los ${teams.length} equipos tienen sus cinco jugadores. Revisa los equipos sobre el tope y confirma para pasar a la siembra del playoff.`}
               </p>
               {confirmed ? (
                 <a class="btn pri" href={`${base}/ruleta`}>
@@ -2916,9 +2923,6 @@ export const DraftConfirmView: FC<{
   const average = Math.round(totals.reduce((sum, value) => sum + value, 0) / teams.length);
   const spread = Math.max(...totals) - Math.min(...totals);
   const n = teams.length;
-  const legs = tournament.groupLegs ?? 1;
-  const matches = ((n * (n - 1)) / 2) * legs;
-  const rounds = (n % 2 === 0 ? n - 1 : n) * legs;
   return (
     <>
       <div class="head draft-head">
@@ -2947,8 +2951,8 @@ export const DraftConfirmView: FC<{
             ))}
           </section>
           <p class="card draft-reopen">
-            <b>¿Hace falta un cambio después?</b> «Reabrir previa» borra los equipos y el fixture generados y vuelve al tablero con estas elecciones. Deja de
-            estar disponible en cuanto haya un resultado cargado.
+            <b>¿Hace falta un cambio después?</b> «Reabrir previa» borra los equipos y las letras de la siembra y vuelve al tablero con estas
+            elecciones. Deja de estar disponible al confirmar la siembra.
           </p>
         </div>
         <div class="draft-rcol">
@@ -3020,13 +3024,15 @@ export const DraftConfirmView: FC<{
                 Se crean <b>los {n} equipos</b> con estos {DRAFT_TEAM_SIZE} jugadores.
               </li>
               <li>
-                Se genera el fixture <b>todos contra todos</b>
-                {legs === 2 ? ' (ida y vuelta)' : ''}: {matches} partidos en {rounds} fechas.
+                Siguen como <b>«Team ?»</b>: no hay fixture todavía.
               </li>
               <li>
-                El torneo sigue como <b>Liga + Playoffs</b>: tabla, top 4, semifinales y final.
+                Se abre la <b>siembra del playoff</b>: cada equipo recibe su letra de la llave, por ruleta o a mano.
               </li>
-              <li>Se abren Equipos, Fixture, Resultados y Playoffs.</li>
+              <li>
+                Al confirmar la siembra el torneo sigue como <b>doble eliminación</b>
+                {n === 6 ? '.' : ` (por ahora solo para 6 equipos; esta previa tiene ${n}).`}
+              </li>
             </ol>
             <form method="post" action={`${base}/confirmar`} class="draft-confirm-form">
               {missing.length > 0 ? (
@@ -3041,7 +3047,7 @@ export const DraftConfirmView: FC<{
                 </label>
               ) : null}
               <button class="btn pri block draft-go" type="submit" disabled={missing.length > 0}>
-                Confirmar equipos y generar fixture
+                Confirmar equipos e ir a la siembra
               </button>
             </form>
           </section>

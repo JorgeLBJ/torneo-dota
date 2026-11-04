@@ -7,6 +7,8 @@ import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } fro
 import type { MedalKey, PoolStatus } from '../domain/pool.js';
 import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKind, type DraftSettings, type DraftSkip, type DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
+import type { Position } from '../domain/double-elimination.js';
+import type { Seed } from '../domain/seeding.js';
 
 // All SQL of the application lives in this module.
 
@@ -569,6 +571,13 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
          ON CONFLICT(tournament_id, round) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at`,
     ),
     deleteDraftRoundKind: db.prepare('DELETE FROM draft_round_kinds WHERE tournament_id = ? AND round = ?'),
+    listDraftSeeds: db.prepare('SELECT letter, slot FROM draft_seeds WHERE tournament_id = ? ORDER BY letter'),
+    insertDraftSeed: db.prepare(
+      'INSERT INTO draft_seeds (tournament_id, letter, slot, created_at) VALUES (@tournamentId, @letter, @slot, @createdAt)',
+    ),
+    deleteDraftSeed: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ? AND letter = ?'),
+    deleteDraftSeeds: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ?'),
+    setTournamentFormat: db.prepare('UPDATE tournaments SET format = ? WHERE id = ?'),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -1143,6 +1152,26 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     /** Forgets the kind of a round, so the organizer is asked again when it comes. */
     deleteDraftRoundKind(tournamentId: number, round: number): void {
       q.deleteDraftRoundKind.run(tournamentId, round);
+    },
+    /** The playoff letters given so far after the previa (S13), A → F. */
+    listDraftSeeds: (tournamentId: number): Seed[] => q.listDraftSeeds.all(tournamentId) as Seed[],
+    addDraftSeed(tournamentId: number, letter: Position, slot: number): void {
+      q.insertDraftSeed.run({ tournamentId, letter, slot, createdAt: now().toISOString() });
+    },
+    deleteDraftSeed(tournamentId: number, letter: Position): void {
+      q.deleteDraftSeed.run(tournamentId, letter);
+    },
+    /** Every letter goes (reopening the previa). */
+    clearDraftSeeds(tournamentId: number): void {
+      q.deleteDraftSeeds.run(tournamentId);
+    },
+    /**
+     * The only format change the app makes: a seeded draft tournament becomes a double elimination (S13), so the
+     * existing Llaves screens and the public playoffs take over. The format stays out of `updateTournament` on purpose.
+     */
+    setTournamentFormat(tournamentId: number, format: TournamentFormat): Tournament {
+      if (q.setTournamentFormat.run(format, tournamentId).changes === 0) throw new Error('Tournament not found');
+      return requireRow(tournamentById(tournamentId), 'Tournament');
     },
 
     // Matches

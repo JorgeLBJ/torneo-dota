@@ -86,12 +86,16 @@ export function tournamentHomePath(tournament: Pick<Tournament, 'id' | 'format'>
   return `/admin/t/${tournament.id}/${tournament.format === 'double_elimination' ? 'playoffs' : 'resultados'}`;
 }
 
-/** A double-elimination tournament has no group stage: no Fixture or Resultados, and its playoffs are "Llaves". */
-export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined, draftOpen = false): TournamentSection[] {
+/**
+ * A double-elimination tournament has no group stage: no Fixture or Resultados, and its playoffs are "Llaves".
+ * `seeding`: a draft tournament between the previa confirmation and the bracket (S13); like the open previa it has
+ * nothing to show in Equipos, Fixture, Resultados or Playoffs, and its Previa entry leads to the seeding.
+ */
+export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined, draftOpen = false, seeding = false): TournamentSection[] {
   if (tournament?.format === 'draft_league') {
     // The previa owns the team building: until it is confirmed there are no teams, fixture or results to show.
-    const base = draftOpen ? SECTIONS.filter((s) => s.key === 'config' || s.key === 'reglas' || s.key === 'banners') : SECTIONS;
-    return [...base, { key: 'previa', path: 'previa', label: 'Previa' }];
+    const base = draftOpen || seeding ? SECTIONS.filter((s) => s.key === 'config' || s.key === 'reglas' || s.key === 'banners') : SECTIONS;
+    return [...base, { key: 'previa', path: seeding ? 'previa/siembra' : 'previa', label: 'Previa' }];
   }
   if (tournament?.format !== 'double_elimination') return SECTIONS;
   return SECTIONS.filter((s) => s.key !== 'fixture' && s.key !== 'resultados').map((s) =>
@@ -127,7 +131,10 @@ const Document: FC<PropsWithChildren<{ title: string }>> = ({ title, children })
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admin, nav, flash, children }) => {
   const { current } = nav;
   const section = SECTIONS.find((s) => s.key === active)?.path ?? 'config';
-  const sections = sectionsFor(current, nav.draftOpen);
+  // Confirmed (not open) draft tournament with no league fixture: it is waiting for its seeding. A draft tournament
+  // confirmed before S13 has group matches and keeps every section.
+  const seeding = current?.format === 'draft_league' && !nav.draftOpen && nav.total === 0;
+  const sections = sectionsFor(current, nav.draftOpen, seeding);
   const badge = (value: string | number) => <span>{value}</span>;
   return (
     <Document title={title}>

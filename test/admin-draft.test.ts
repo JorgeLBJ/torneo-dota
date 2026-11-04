@@ -220,29 +220,41 @@ describe('previa: the wheel', () => {
     expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(0);
   });
 
+  // A draft tournament confirmed before S13 plays a league: its fixture is inserted here as that one had it.
+  const legacyLeagueMatch = () => {
+    const [a, b] = t.repo.listTeams(tournament.id);
+    t.repo.insertMatches([{ tournamentId: tournament.id, phase: 'group', round: 1, matchNumber: 1, team1Id: a!.id, team2Id: b!.id }]);
+    return t.repo.listMatches(tournament.id, 'group')[0]!;
+  };
+
   it('refuses to reopen once a result exists', async () => {
     await setup();
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
     await t.post(`${url}/confirmar`, {}, cookie);
-    const match = t.repo.listMatches(tournament.id, 'group')[0]!;
+    const match = legacyLeagueMatch();
     t.repo.recordResult(match.id, { winnerId: match.team1Id!, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
     const res = await t.post(`${url}/reabrir`, {}, cookie);
     expect(await flashText(t, res, cookie)).toContain('Ya hay resultados');
     expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
   });
 
-  it('confirms into teams and the round-robin fixture', async () => {
+  // S13: no round robin any more; the teams wait for their letter in the seeding of the playoff.
+  it('confirms into teams without letters and opens the seeding', async () => {
     await setup();
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
     const res = await t.post(`${url}/confirmar`, {}, cookie);
     expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${url}/siembra`);
     expect(await flashText(t, res, cookie)).toContain('Previa confirmada');
     const teams = t.repo.listTeams(tournament.id);
-    expect(teams.map((team) => team.code)).toEqual(['A', 'B']);
+    expect(teams.map((team) => [team.code, team.name])).toEqual([
+      ['1', 'Team ?'],
+      ['2', 'Team ?'],
+    ]);
     expect(teams[0]!.captain).toBe(players[0]!.name);
-    expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(1);
+    expect(t.repo.listMatches(tournament.id)).toHaveLength(0);
     expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
   });
 });
@@ -523,6 +535,9 @@ describe('previa: Judgment Day round 1 fixes', () => {
     for (const index of [2, 3, 4, 5]) pick(1, index);
     for (const index of [6, 7, 8, 9]) pick(2, index);
     await t.post(`${url}/confirmar`, {}, cookie);
+    // A draft tournament confirmed before S13 plays a league: its fixture is inserted as that one had it.
+    const [a, b] = t.repo.listTeams(tournament.id);
+    t.repo.insertMatches([{ tournamentId: tournament.id, phase: 'group', round: 1, matchNumber: 1, team1Id: a!.id, team2Id: b!.id }]);
     const match = t.repo.listMatches(tournament.id, 'group')[0]!;
     t.repo.saveGame(match.id, { gameNumber: 1, winnerId: match.team1Id!, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
     expect(t.repo.listMatches(tournament.id, 'group')[0]!.winnerId).toBeNull();
@@ -647,7 +662,7 @@ describe('previa: review before confirming (S7, S11)', () => {
     const accepted = await t.post(`${url}/confirmar`, { revisado: '1' }, cookie);
     expect(await flashText(t, accepted, cookie)).toContain('Previa confirmada');
     expect(t.repo.listTeams(tournament.id)).toHaveLength(2);
-    expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(1);
+    expect(t.repo.listMatches(tournament.id)).toHaveLength(0);
   });
 
   it('keeps refusing an incomplete roster with the missing slots', async () => {
@@ -1393,9 +1408,9 @@ describe('previa: «Team ?» with the captain as the title and the average MMR (
     const review = await (await t.get(`${url}/confirmar`, cookie)).text();
     noLetters(review);
     expect(review).toContain('Prom.');
-    // The tournament teams still get their codes on confirm: the letters live on outside the previa.
+    // The letters come from the seeding of the playoff (S13): on confirm the teams only get their slot number.
     await t.post(`${url}/confirmar`, { revisado: '1' }, cookie);
-    expect(t.repo.listTeams(tournament.id).map((entry) => entry.code)).toEqual(['A', 'B']);
+    expect(t.repo.listTeams(tournament.id).map((entry) => entry.code)).toEqual(['1', '2']);
   });
 });
 

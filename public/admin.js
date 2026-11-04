@@ -1582,6 +1582,239 @@
   });
 })();
 
+// The previa wheel kit: tick sound, chime, confetti, the spin easing and the spin itself, shared by the turn screen
+// of the previa and the seeding of the playoff (S13), so both wheels sound, move and land the same way. The sound
+// choice is one setting for both («draftSound» in localStorage).
+(function () {
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var muted = false;
+  try { muted = window.localStorage.getItem('draftSound') === 'off'; } catch (error) { /* private mode */ }
+
+  // One audio context for the ticks of the spin. Browsers start a context created outside a click suspended,
+  // so it is created (or resumed) on the «Girar» click, before the server answers.
+  var tickAudio = null;
+  function unlockAudio() {
+    if (muted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!tickAudio) tickAudio = new Ctx();
+      if (tickAudio.state === 'suspended') tickAudio.resume();
+    } catch (error) { tickAudio = null; /* audio is optional */ }
+  }
+  // A short wooden click, like a peg hitting the pointer. `speed` (0..1) makes the fast ticks a little
+  // brighter and softer, the last slow ones lower and clearer.
+  function tick(speed) {
+    if (muted || !tickAudio || tickAudio.state !== 'running') return;
+    try {
+      var now = tickAudio.currentTime;
+      var osc = tickAudio.createOscillator();
+      var gain = tickAudio.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1100 + 700 * speed + Math.random() * 60, now);
+      osc.frequency.exponentialRampToValueAtTime(380, now + 0.03);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14 - 0.06 * speed, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      osc.connect(gain).connect(tickAudio.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } catch (error) { /* audio is optional */ }
+  }
+  // Pegs per turn of the wheel, independent of the number of teams: two teams would otherwise give two
+  // ticks per turn. Ticks closer than TICK_GAP_MS merge, so the top speed hums instead of buzzing.
+  var PEGS = 24;
+  var TICK_GAP_MS = 32;
+
+  function chime() {
+    if (muted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      var now = ctx.currentTime;
+      [660, 990, 1320].forEach(function (freq, index) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        var at = now + index * 0.085;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.6);
+      });
+      window.setTimeout(function () { ctx.close(); }, 1400);
+    } catch (error) { /* audio is optional */ }
+  }
+
+  // Confetti from the wheel (`from`) over the full-screen canvas #confetti. The seeding ties it to the sound
+  // toggle («Sonido y confeti»); the turn screen always throws it. Never with reduced motion.
+  function confetti(color, from, options) {
+    if (reduce || (options && options.withSound && muted)) return;
+    var canvas = document.getElementById('confetti');
+    if (!canvas) return;
+    var ctx = canvas.getContext('2d');
+    var dpr = window.devicePixelRatio || 1;
+    canvas.width = window.innerWidth * dpr;
+    canvas.height = window.innerHeight * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var colors = [color || '#e6b65f', '#e6b65f', '#f0dcaa', '#eceef7'];
+    var origin = from ? from.getBoundingClientRect() : { left: window.innerWidth / 3, width: 0, top: window.innerHeight / 2, height: 0 };
+    var parts = [];
+    for (var i = 0; i < 150; i += 1) {
+      parts.push({
+        x: origin.left + origin.width / 2 + (Math.random() - 0.5) * 120,
+        y: origin.top + origin.height * 0.2,
+        vx: (Math.random() - 0.5) * 13,
+        vy: -Math.random() * 12 - 2,
+        size: 3 + Math.random() * 6,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.32,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    var start = performance.now();
+    function frame(time) {
+      var age = time - start;
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      parts.forEach(function (p) {
+        p.vy += 0.3;
+        p.vx *= 0.992;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, 1 - age / 2400);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        ctx.restore();
+      });
+      if (age < 2400) window.requestAnimationFrame(frame);
+      else ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  // Accelerate for the first 18 % (quadratic), then a long quartic deceleration; both halves meet with the
+  // same position and speed, so the motion has no kink.
+  function spinEase(t) {
+    var a = 0.18;
+    var c2 = 1 / (Math.pow(1 - a, 3) * (1 + a));
+    var c1 = (2 * c2 * Math.pow(1 - a, 3)) / a;
+    return t < a ? c1 * t * t : 1 - c2 * Math.pow(1 - t, 4);
+  }
+
+  // The hub shows a count, a letter or a captain's name: long names shrink to stay inside it (same rule as the server).
+  function hubSize(text) {
+    return String(text.length <= 2 ? 64 : Math.max(18, Math.min(40, Math.round(230 / text.length))));
+  }
+
+  // One wheel: the disc turns; the labels sit outside it and are moved to their slice's centre every frame,
+  // upright. `slice` numbers count from 1 clockwise from the pointer. `root` gets the class «spinning» while it
+  // turns. `finish()` lands a running spin at once (the seeding's Esc: the draw is already saved).
+  function wheel(options) {
+    var disc = options.disc;
+    var labels = options.labels || [];
+    var count = options.count || 2;
+    var labelR = options.labelR || 172;
+    var step = 360 / count;
+    var rotation = disc ? Number(disc.getAttribute('data-rotation')) || 0 : 0;
+    var running = null;
+    function place(angle) {
+      rotation = angle;
+      if (disc) disc.setAttribute('transform', 'rotate(' + angle.toFixed(2) + ')');
+      labels.forEach(function (label) {
+        var slot = Number(label.getAttribute('data-wheel-label'));
+        var rad = (((slot - 0.5) * step + angle) * Math.PI) / 180;
+        label.setAttribute('transform', 'translate(' + (labelR * Math.sin(rad)).toFixed(1) + ' ' + (-labelR * Math.cos(rad)).toFixed(1) + ')');
+      });
+    }
+    // Land somewhere inside the winning slice (not always its centre) while staying under the pointer. The slice
+    // always comes from the server's draw; the browser only animates it.
+    function spinTo(slice, done) {
+      var offset = (Math.random() - 0.5) * step * 0.7;
+      var target = (((360 - step * (slice - 0.5) + offset) % 360) + 360) % 360;
+      var start = rotation;
+      var delta = (((target - start) % 360) + 360) % 360;
+      if (options.win) options.win.setAttribute('d', 'M0 0');
+      if (reduce) {
+        place(target);
+        done();
+        return;
+      }
+      var total = (5 + Math.floor(Math.random() * 3)) * 360 + delta;
+      var duration = options.duration || 5000;
+      var began = null;
+      var lastPeg = Math.floor(start / (360 / PEGS));
+      var lastTickAt = -Infinity;
+      var lastAngle = start;
+      var lastNow = null;
+      if (options.root) options.root.classList.add('spinning');
+      if (options.hub) {
+        options.hub.textContent = '?';
+        options.hub.setAttribute('font-size', hubSize('?'));
+      }
+      if (options.hubKicker) options.hubKicker.textContent = 'Girando';
+      var me = { stopped: false, land: null };
+      running = me;
+      function land() {
+        if (me.stopped) return;
+        me.stopped = true;
+        running = null;
+        place(target);
+        if (options.root) options.root.classList.remove('spinning');
+        done();
+      }
+      me.land = land;
+      function frame(now) {
+        if (me.stopped) return;
+        if (began === null) began = now;
+        var t = Math.min(1, (now - began) / duration);
+        var angle = start + total * spinEase(t);
+        place(angle);
+        // A tick each time a peg passes the pointer: dense at full speed, spaced out as the wheel slows.
+        var peg = Math.floor(angle / (360 / PEGS));
+        if (peg !== lastPeg && now - lastTickAt >= TICK_GAP_MS) {
+          var degPerMs = lastNow === null ? 0 : (angle - lastAngle) / Math.max(1, now - lastNow);
+          tick(Math.min(1, degPerMs / 1.2));
+          lastTickAt = now;
+        }
+        lastPeg = peg;
+        lastAngle = angle;
+        lastNow = now;
+        if (t < 1) window.requestAnimationFrame(frame);
+        else land();
+      }
+      window.requestAnimationFrame(frame);
+    }
+    return {
+      place: place,
+      spinTo: spinTo,
+      spinning: function () { return running !== null; },
+      finish: function () { if (running && running.land) running.land(); }
+    };
+  }
+
+  window.draftWheelKit = {
+    reduce: reduce,
+    isMuted: function () { return muted; },
+    setMuted: function (value) {
+      muted = !!value;
+      try { window.localStorage.setItem('draftSound', muted ? 'off' : 'on'); } catch (error) { /* private mode */ }
+    },
+    unlockAudio: unlockAudio,
+    chime: chime,
+    confetti: confetti,
+    hubSize: hubSize,
+    wheel: wheel
+  };
+})();
+
 // Previa: add-participants dialog (no backdrop close), client-side filters, steppers, the config autosave,
 // the board helpers, and the full-screen turn (in-place spin, picker, over-cap dialog, invalidation).
 (function () {
@@ -2096,8 +2329,6 @@
   var disc = turn.querySelector('#draftDisc');
   var count = wheel ? Number(wheel.getAttribute('data-count')) || 2 : 2;
   var labelR = wheel ? Number(wheel.getAttribute('data-label-r')) || 172 : 172;
-  var step = 360 / count;
-  var rotation = disc ? Number(disc.getAttribute('data-rotation')) || 0 : 0;
   var hub = turn.querySelector('[data-wheel-hub]');
   var hubKicker = turn.querySelector('[data-wheel-kicker]');
   var win = turn.querySelector('[data-wheel-win]');
@@ -2106,186 +2337,16 @@
   var roundNo = Number(turn.getAttribute('data-round')) || 1;
   var turnNo = Number(turn.getAttribute('data-turn-no')) || 1;
   var spins = Number(turn.getAttribute('data-spins')) || 1;
-  var muted = false;
-  try { muted = window.localStorage.getItem('draftSound') === 'off'; } catch (error) { /* private mode */ }
-
-  // One audio context for the ticks of the spin. Browsers start a context created outside a click suspended,
-  // so it is created (or resumed) on the «Girar» click, before the server answers.
-  var tickAudio = null;
-  function unlockAudio() {
-    if (muted) return;
-    try {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      if (!tickAudio) tickAudio = new Ctx();
-      if (tickAudio.state === 'suspended') tickAudio.resume();
-    } catch (error) { tickAudio = null; /* audio is optional */ }
-  }
-  // A short wooden click, like a peg hitting the pointer. `speed` (0..1) makes the fast ticks a little
-  // brighter and softer, the last slow ones lower and clearer.
-  function tick(speed) {
-    if (muted || !tickAudio || tickAudio.state !== 'running') return;
-    try {
-      var now = tickAudio.currentTime;
-      var osc = tickAudio.createOscillator();
-      var gain = tickAudio.createGain();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(1100 + 700 * speed + Math.random() * 60, now);
-      osc.frequency.exponentialRampToValueAtTime(380, now + 0.03);
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(0.14 - 0.06 * speed, now + 0.003);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
-      osc.connect(gain).connect(tickAudio.destination);
-      osc.start(now);
-      osc.stop(now + 0.05);
-    } catch (error) { /* audio is optional */ }
-  }
-  // Pegs per turn of the wheel, independent of the number of teams: two teams would otherwise give two
-  // ticks per turn. Ticks closer than TICK_GAP_MS merge, so the top speed hums instead of buzzing.
-  var PEGS = 24;
-  var TICK_GAP_MS = 32;
-
-  // The disc turns; the labels sit outside it and are moved to their slice's centre every frame, upright.
-  function place(angle) {
-    rotation = angle;
-    if (disc) disc.setAttribute('transform', 'rotate(' + angle.toFixed(2) + ')');
-    labels.forEach(function (label) {
-      var slot = Number(label.getAttribute('data-wheel-label'));
-      var rad = (((slot - 0.5) * step + angle) * Math.PI) / 180;
-      label.setAttribute('transform', 'translate(' + (labelR * Math.sin(rad)).toFixed(1) + ' ' + (-labelR * Math.cos(rad)).toFixed(1) + ')');
-    });
-  }
-  // Accelerate for the first 18 % (quadratic), then a long quartic deceleration; both halves meet with the
-  // same position and speed, so the motion has no kink.
-  function spinEase(t) {
-    var a = 0.18;
-    var c2 = 1 / (Math.pow(1 - a, 3) * (1 + a));
-    var c1 = (2 * c2 * Math.pow(1 - a, 3)) / a;
-    return t < a ? c1 * t * t : 1 - c2 * Math.pow(1 - t, 4);
-  }
-  // Land somewhere inside the winning slice (not always its centre) while staying under the pointer. The slot
-  // always comes from the server, which only draws teams still to pick in the round: a hatched slice is never
-  // a target.
-  function spinTo(slot, done) {
-    var offset = (Math.random() - 0.5) * step * 0.7;
-    var target = (((360 - step * (slot - 0.5) + offset) % 360) + 360) % 360;
-    var start = rotation;
-    var delta = (((target - start) % 360) + 360) % 360;
-    if (win) win.setAttribute('d', 'M0 0');
-    if (reduce) {
-      place(target);
-      done();
-      return;
-    }
-    var total = (5 + Math.floor(Math.random() * 3)) * 360 + delta;
-    var duration = 5000;
-    var began = null;
-    var lastPeg = Math.floor(start / (360 / PEGS));
-    var lastTickAt = -Infinity;
-    var lastAngle = start;
-    var lastNow = null;
-    turn.classList.add('spinning');
-    if (hub) {
-      hub.textContent = '?';
-      hub.setAttribute('font-size', hubSize('?'));
-    }
-    if (hubKicker) hubKicker.textContent = 'Girando';
-    function frame(now) {
-      if (began === null) began = now;
-      var t = Math.min(1, (now - began) / duration);
-      var angle = start + total * spinEase(t);
-      place(angle);
-      // A tick each time a peg passes the pointer: dense at full speed, spaced out as the wheel slows.
-      var peg = Math.floor(angle / (360 / PEGS));
-      if (peg !== lastPeg && now - lastTickAt >= TICK_GAP_MS) {
-        var degPerMs = lastNow === null ? 0 : (angle - lastAngle) / Math.max(1, now - lastNow);
-        tick(Math.min(1, degPerMs / 1.2));
-        lastTickAt = now;
-      }
-      lastPeg = peg;
-      lastAngle = angle;
-      lastNow = now;
-      if (t < 1) window.requestAnimationFrame(frame);
-      else {
-        place(target);
-        turn.classList.remove('spinning');
-        done();
-      }
-    }
-    window.requestAnimationFrame(frame);
-  }
-
-  function chime() {
-    if (muted) return;
-    try {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return;
-      var ctx = new Ctx();
-      var now = ctx.currentTime;
-      [660, 990, 1320].forEach(function (freq, index) {
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.value = freq;
-        var at = now + index * 0.085;
-        gain.gain.setValueAtTime(0.0001, at);
-        gain.gain.exponentialRampToValueAtTime(0.16, at + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
-        osc.connect(gain).connect(ctx.destination);
-        osc.start(at);
-        osc.stop(at + 0.6);
-      });
-      window.setTimeout(function () { ctx.close(); }, 1400);
-    } catch (error) { /* audio is optional */ }
-  }
-
-  function confetti(color) {
-    if (reduce) return;
-    var canvas = document.getElementById('confetti');
-    if (!canvas) return;
-    var ctx = canvas.getContext('2d');
-    var dpr = window.devicePixelRatio || 1;
-    canvas.width = window.innerWidth * dpr;
-    canvas.height = window.innerHeight * dpr;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var colors = [color || '#e6b65f', '#e6b65f', '#f0dcaa', '#eceef7'];
-    var origin = wheel ? wheel.getBoundingClientRect() : { left: window.innerWidth / 3, width: 0, top: window.innerHeight / 2, height: 0 };
-    var parts = [];
-    for (var i = 0; i < 150; i += 1) {
-      parts.push({
-        x: origin.left + origin.width / 2 + (Math.random() - 0.5) * 120,
-        y: origin.top + origin.height * 0.2,
-        vx: (Math.random() - 0.5) * 13,
-        vy: -Math.random() * 12 - 2,
-        size: 3 + Math.random() * 6,
-        rot: Math.random() * Math.PI,
-        vr: (Math.random() - 0.5) * 0.32,
-        color: colors[Math.floor(Math.random() * colors.length)]
-      });
-    }
-    var start = performance.now();
-    function frame(time) {
-      var age = time - start;
-      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-      parts.forEach(function (p) {
-        p.vy += 0.3;
-        p.vx *= 0.992;
-        p.x += p.vx;
-        p.y += p.vy;
-        p.rot += p.vr;
-        ctx.save();
-        ctx.globalAlpha = Math.max(0, 1 - age / 2400);
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.rot);
-        ctx.fillStyle = p.color;
-        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
-        ctx.restore();
-      });
-      if (age < 2400) window.requestAnimationFrame(frame);
-      else ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
-    }
-    window.requestAnimationFrame(frame);
-  }
+  // Sound, confetti and the spin itself come from the shared wheel kit (the seeding of the playoff uses it too).
+  var kit = window.draftWheelKit;
+  var wheelCtl = kit.wheel({ root: turn, disc: disc, labels: labels, count: count, labelR: labelR, hub: hub, hubKicker: hubKicker, win: win });
+  var unlockAudio = kit.unlockAudio;
+  var chime = kit.chime;
+  var hubSize = kit.hubSize;
+  // The slot always comes from the server, which only draws teams still to pick in the round: a hatched slice is
+  // never a target.
+  function spinTo(slot, done) { wheelCtl.spinTo(slot, done); }
+  function confetti(color) { kit.confetti(color, wheel); }
 
   // Team details for a slot: the server-rendered list, with the spin answer on top when it has them. `name` is
   // what the previa calls the team: its captain, or «Team ?» (the letters are reserved for the playoff, L42).
@@ -2309,10 +2370,6 @@
       else if (typeof fromServer.average === 'number') info.avg = 'Prom. ' + fmt(fromServer.average);
     }
     return info;
-  }
-  // The hub shows a count or a captain's name: long names shrink to stay inside it (same rule as the server).
-  function hubSize(text) {
-    return String(text.length <= 2 ? 64 : Math.max(18, Math.min(40, Math.round(230 / text.length))));
   }
 
   // ---- Picker: search (name or Dota alias, accent-insensitive), role chips, «Solo los que entran en el tope»,
@@ -2667,14 +2724,14 @@
   var sound = turn.querySelector('[data-draft-sound]');
   if (sound) {
     var paint = function () {
+      var muted = kit.isMuted();
       sound.setAttribute('aria-pressed', String(!muted));
       sound.setAttribute('aria-label', muted ? 'Sonido del sorteo: no' : 'Sonido del sorteo: sí');
       sound.title = muted ? 'Sonido del sorteo: no' : 'Sonido del sorteo: sí';
     };
     paint();
     sound.addEventListener('click', function () {
-      muted = !muted;
-      try { window.localStorage.setItem('draftSound', muted ? 'off' : 'on'); } catch (error) { /* private mode */ }
+      kit.setMuted(!kit.isMuted());
       paint();
     });
   }
@@ -2747,6 +2804,457 @@
   wordDialog(document.getElementById('draftInvalidate'), '[data-draft-invalidate-open]', '[data-draft-invalidate-close]', '[data-draft-word]', '[data-draft-invalidate-button]', 'INVALIDAR');
   wordDialog(document.getElementById('draftSkip'), '[data-draft-skip-open]', '[data-draft-skip-close]', '[data-draft-skip-word]', '[data-draft-skip-button]', 'SALTAR');
 })();
+// Seeding of the playoff after the previa (S13, design/siembra-playoff 01/03/04). Every action works as a plain form
+// post; with JavaScript nothing navigates: a free letter opens its stage in place, a spin asks the server for the
+// draw (?json=1), the shared previa wheel lands on it and reveals it, and the screen content is then refreshed from
+// the server-rendered page. Assign by hand and «Quitar» post in place too.
+(function () {
+  var kit = window.draftWheelKit;
+  if (!kit || !document.querySelector('[data-seed-page]')) return;
+  var current = function () { return document.querySelector('[data-seed-page]'); };
+  var stageOf = function () { var page = current(); return page && page.querySelector('[data-seed-stage]'); };
+  var each = function (root, selector, fn) { Array.prototype.forEach.call(root.querySelectorAll(selector), fn); };
+  var escapeHtml = function (text) {
+    return String(text).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; });
+  };
+  var postForm = function (form) {
+    return fetch(form.getAttribute('action') + '?json=1', {
+      method: 'POST',
+      body: new URLSearchParams(new FormData(form)),
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' }
+    }).then(function (response) {
+      return response.json().then(
+        function (data) { return { ok: response.ok, data: data }; },
+        function () { return { ok: false, data: null }; }
+      );
+    });
+  };
+  var colorOf = function (slot) {
+    var node = current() && current().querySelector('[data-seed-strip="' + slot + '"]');
+    return (node && node.style.getPropertyValue('--tc')) || 'var(--gold)';
+  };
+  var say = function (text) {
+    var live = current() && current().querySelector('[data-seed-live]');
+    if (!live) return;
+    live.textContent = '';
+    window.setTimeout(function () { live.textContent = text; }, 30);
+  };
+
+  // ---- The bracket is laid out at the artboard size: zoom it to the card (zoom keeps the layout and the tooltips).
+  function fit() {
+    var page = current();
+    if (!page) return;
+    each(page, '[data-seed-fit]', function (body) {
+      var bk = body.querySelector('.seed-bk');
+      if (!bk) return;
+      var w = Number(bk.getAttribute('data-w')) || 930;
+      var h = Number(bk.getAttribute('data-h')) || 560;
+      var scale = Math.min(body.clientWidth / w, body.clientHeight / h, 1.35);
+      if (!(scale > 0)) return;
+      bk.style.zoom = String(scale);
+      body.classList.add('fit');
+    });
+  }
+
+  // ---- Refresh in place: the server renders the new state; the page swaps it without navigating.
+  function refresh(message, after) {
+    return fetch(window.location.pathname, { credentials: 'same-origin', headers: { Accept: 'text/html' } })
+      .then(function (response) { return response.text().then(function (html) { return { response: response, html: html }; }); })
+      .then(function (result) {
+        var doc = new DOMParser().parseFromString(result.html, 'text/html');
+        var fresh = doc.querySelector('[data-seed-page]');
+        // Seeding confirmed elsewhere, previa reopened…: the server answered another screen, follow it.
+        if (!fresh) {
+          window.location.assign(result.response.url || window.location.pathname);
+          return;
+        }
+        var old = current();
+        var toast = old.parentNode && old.parentNode.querySelector(':scope > .flash');
+        if (toast) toast.remove();
+        old.replaceWith(document.importNode(fresh, true));
+        if (message) {
+          var res = current().querySelector('[data-seed-res]');
+          if (res) res.innerHTML = message;
+        }
+        fit();
+        if (after) after();
+      })
+      .catch(function () { window.location.reload(); });
+  }
+
+  function placedMessage(data) {
+    var text = '<b style="color:' + colorOf(data.slot) + '">' + escapeHtml(data.captain) + '</b> → lugar <b>' + escapeHtml(data.letter) + '</b> · ' + escapeHtml(data.fate);
+    if (data.auto) {
+      text += '<span class="auto">Solo quedaba ' + escapeHtml(data.auto.captain) + ': entró solo en ' + escapeHtml(data.auto.letter) + ', sin girar.</span>';
+    }
+    return text;
+  }
+  function markFresh(letters) {
+    letters.forEach(function (letter) {
+      var seat = current().querySelector('.seat[data-seed-letter="' + letter + '"]');
+      if (seat && !kit.reduce) seat.classList.add('fresh');
+    });
+  }
+
+  // ---- Stage of one letter (04) -----------------------------------------------------------------------------
+  var openLetter = null;
+  var wheelCtl = null;
+  var revealed = null; // the placement shown in the stage: closing refreshes the page
+  var lastFocus = null;
+
+  function setLetter(stage, letter) {
+    var fates = {};
+    try { fates = JSON.parse(stage.getAttribute('data-fates') || '{}'); } catch (error) { /* keep the rendered text */ }
+    each(stage, '[data-seed-l]', function (node) { node.textContent = letter; });
+    each(stage, '[data-seed-letter-input]', function (input) { input.value = letter; });
+    var fate = fates[letter];
+    if (fate) {
+      each(stage, '[data-seed-series]', function (node) { node.textContent = fate.series; });
+      each(stage, '[data-seed-fate]', function (node) { node.textContent = fate.text; });
+    }
+    var big = stage.querySelector('[data-seed-lbig]');
+    if (big) {
+      big.textContent = letter;
+      big.classList.remove('on');
+      big.style.removeProperty('--tc');
+    }
+    var hub = stage.querySelector('[data-wheel-hub]');
+    if (hub) {
+      hub.textContent = letter;
+      hub.setAttribute('font-size', kit.hubSize(letter));
+    }
+    var kicker = stage.querySelector('[data-wheel-kicker]');
+    if (kicker) kicker.textContent = 'Lugar';
+  }
+  function setInert(on) {
+    var page = current();
+    each(page, ':scope > header, :scope > main, :scope > footer', function (node) {
+      if (on) node.setAttribute('inert', '');
+      else node.removeAttribute('inert');
+    });
+  }
+  function paintSound() {
+    var button = stageOf() && stageOf().querySelector('[data-seed-sound]');
+    if (button) button.setAttribute('aria-pressed', String(!kit.isMuted()));
+  }
+
+  function openStage(letter, spinNow) {
+    var page = current();
+    var stage = stageOf();
+    if (!stage || openLetter !== null) return;
+    // Only a free letter opens: a filled one is changed with «Quitar».
+    if (!page.querySelector('.seat.slot[data-seed-letter="' + letter + '"]')) return;
+    lastFocus = document.activeElement;
+    openLetter = letter;
+    revealed = null;
+    setLetter(stage, letter);
+    each(page, '.seat.sel', function (seat) { seat.classList.remove('sel'); });
+    var seat = page.querySelector('.seat.slot[data-seed-letter="' + letter + '"]');
+    if (seat) seat.classList.add('sel');
+    var wheelNode = stage.querySelector('[data-wheel]');
+    wheelCtl = wheelNode
+      ? kit.wheel({
+          root: page,
+          disc: wheelNode.querySelector('.w-disc'),
+          labels: Array.prototype.slice.call(wheelNode.querySelectorAll('[data-wheel-label]')),
+          count: Number(wheelNode.getAttribute('data-count')) || 2,
+          labelR: Number(wheelNode.getAttribute('data-label-r')) || 172,
+          hub: wheelNode.querySelector('[data-wheel-hub]'),
+          hubKicker: wheelNode.querySelector('[data-wheel-kicker]'),
+          win: wheelNode.querySelector('[data-wheel-win]')
+        })
+      : null;
+    // A fresh start angle per stage, so two spins in a row never look alike.
+    if (wheelCtl && !kit.reduce) wheelCtl.place(-Math.random() * 360);
+    stage.hidden = false;
+    setInert(true);
+    paintSound();
+    // A flash of the previous request would sit over the stage: the stage tells its own result.
+    var toast = page.parentNode && page.parentNode.querySelector(':scope > .flash');
+    if (toast) toast.remove();
+    var first = stage.querySelector('[data-seed-spin-button]') || stage.querySelector('.solo .btn') || stage.querySelector('[data-seed-close].btn');
+    if (spinNow && stage.querySelector('[data-seed-spin]')) spin();
+    else if (first) first.focus();
+  }
+
+  function closeStage() {
+    var stage = stageOf();
+    if (!stage || openLetter === null) return;
+    // The draw is saved before the wheel moves: Esc during a spin lands it at once instead of hiding the result.
+    if (wheelCtl && wheelCtl.spinning()) {
+      wheelCtl.finish();
+      return;
+    }
+    var letter = openLetter;
+    openLetter = null;
+    stage.hidden = true;
+    setInert(false);
+    each(current(), '.seat.sel', function (seat) { seat.classList.remove('sel'); });
+    if (revealed) {
+      var done = revealed;
+      revealed = null;
+      refresh(placedMessage(done), function () {
+        markFresh(done.auto ? [done.letter, done.auto.letter] : [done.letter]);
+        var target = current().querySelector('.seat[data-seed-letter="' + done.letter + '"] .seed-rm') || current().querySelector('[data-seed-next]');
+        if (target) target.focus();
+      });
+      return;
+    }
+    var back = current().querySelector('[data-seed-open="' + letter + '"]') || lastFocus;
+    if (back && back.focus) back.focus();
+  }
+
+  function stageError(message) {
+    var box = stageOf() && stageOf().querySelector('[data-seed-error]');
+    if (box) {
+      box.textContent = message;
+      box.hidden = false;
+    }
+  }
+
+  function spin() {
+    var stage = stageOf();
+    var form = stage && stage.querySelector('[data-seed-spin]');
+    var button = form && form.querySelector('[data-seed-spin-button]');
+    if (!form || !wheelCtl || wheelCtl.spinning() || revealed || (button && button.disabled)) return;
+    kit.unlockAudio();
+    if (button) {
+      button.disabled = true;
+      button.textContent = 'Girando…';
+    }
+    var error = stage.querySelector('[data-seed-error]');
+    if (error) error.hidden = true;
+    each(stage, '[data-seed-hand]', function (hand) { hand.disabled = true; });
+    var foot = stage.querySelector('[data-seed-sfn]');
+    if (foot) foot.textContent = 'El sorteo ya se hizo en el servidor: Esc muestra el resultado al instante.';
+    say('Girando para el lugar ' + openLetter);
+    postForm(form)
+      .then(function (result) {
+        var data = result.data;
+        if (!result.ok || !data || data.ok === false) {
+          stageError((data && data.error) || 'No se pudo girar la ruleta. Inténtalo de nuevo.');
+          if (button) {
+            button.disabled = false;
+            button.textContent = 'Girar para el lugar ' + openLetter;
+          }
+          each(stage, '[data-seed-hand]', function (hand) { hand.disabled = false; });
+          return;
+        }
+        var label = stage.querySelector('[data-wheel-label][data-team-slot="' + data.slot + '"]');
+        var slice = label ? Number(label.getAttribute('data-wheel-label')) : 1;
+        wheelCtl.spinTo(slice, function () { reveal(data, slice); });
+      })
+      .catch(function () {
+        stageError('No hay conexión con el servidor. Inténtalo de nuevo.');
+        if (button) {
+          button.disabled = false;
+          button.textContent = 'Girar para el lugar ' + openLetter;
+        }
+      });
+  }
+
+  function reveal(data, slice) {
+    var stage = stageOf();
+    revealed = data;
+    var color = colorOf(data.slot);
+    var wheelNode = stage.querySelector('[data-wheel]');
+    if (wheelNode) wheelNode.style.setProperty('--tc', color);
+    // As in artboard 04 the hub keeps the letter, in the team's colour; the captain is in the result line below.
+    var hub = stage.querySelector('[data-wheel-hub]');
+    if (hub) {
+      hub.textContent = data.letter;
+      hub.setAttribute('font-size', kit.hubSize(data.letter));
+    }
+    var kicker = stage.querySelector('[data-wheel-kicker]');
+    if (kicker) kicker.textContent = 'Salió';
+    var path = stage.querySelector('[data-slice="' + slice + '"]');
+    var win = stage.querySelector('[data-wheel-win]');
+    if (win && path) win.setAttribute('d', path.getAttribute('d'));
+    var big = stage.querySelector('[data-seed-lbig]');
+    if (big) {
+      big.classList.add('on');
+      big.style.setProperty('--tc', color);
+    }
+    var res = stage.querySelector('[data-seed-wres]');
+    if (res) {
+      res.innerHTML =
+        '<div class="big"><span>Salió <span style="color:' + color + '">' + escapeHtml(data.captain) + '</span></span>' +
+        '<span class="muted" aria-hidden="true">→</span><span class="sr-only">lugar</span>' +
+        '<span class="badge" style="--tc:' + color + '">' + escapeHtml(data.letter) + '</span></div>' +
+        '<p>' + escapeHtml(data.fate) +
+        (data.auto ? ' · solo quedaba <b>' + escapeHtml(data.auto.captain) + '</b>: entró solo en <b>' + escapeHtml(data.auto.letter) + '</b>' : '') +
+        '</p>';
+    }
+    var actions = stage.querySelector('[data-seed-wact]');
+    if (actions) {
+      var left = Number(current().getAttribute('data-free')) - 1 - (data.auto ? 1 : 0);
+      actions.innerHTML =
+        '<button class="btn pri seed-spin" type="button" data-seed-done>Listo · volver a la llave</button>' +
+        (data.next && left > 1 ? '<button class="btn" type="button" data-seed-again="' + escapeHtml(data.next) + '">Girar la siguiente letra (' + escapeHtml(data.next) + ')</button>' : '');
+    }
+    var hand = stage.querySelector('[data-seed-mcp]');
+    if (hand) hand.innerHTML = 'El lugar <b>' + escapeHtml(data.letter) + '</b> ya tiene equipo.';
+    each(stage, '[data-seed-hand]', function (button) { button.disabled = true; });
+    var foot = stage.querySelector('[data-seed-sfn]');
+    if (foot) foot.textContent = 'El lugar ya quedó guardado; puedes quitarlo desde la llave.';
+    each(stage, '.sf [data-seed-close]', function (link) { link.textContent = 'Cerrar'; });
+    kit.confetti(color, wheelNode, { withSound: true });
+    kit.chime();
+    say('Salió ' + data.captain + ': lugar ' + data.letter + (data.auto ? '. ' + data.auto.captain + ' entró solo en ' + data.auto.letter : ''));
+    var done = stage.querySelector('[data-seed-done]');
+    if (done) done.focus();
+  }
+
+  // ---- Events (delegated: the page content is swapped after every change) -----------------------------------
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (!target.closest || !current()) return;
+    var openLink = target.closest('[data-seed-open]');
+    if (openLink && openLetter === null) {
+      event.preventDefault();
+      openStage(openLink.getAttribute('data-seed-open'), false);
+      return;
+    }
+    if (target.closest('[data-seed-close]') || target.closest('.seed-scrim')) {
+      event.preventDefault();
+      closeStage();
+      return;
+    }
+    if (target.closest('[data-seed-done]')) {
+      closeStage();
+      return;
+    }
+    var again = target.closest('[data-seed-again]');
+    if (again) {
+      var next = again.getAttribute('data-seed-again');
+      var data = revealed;
+      revealed = null;
+      openLetter = null;
+      stageOf().hidden = true;
+      setInert(false);
+      refresh(placedMessage(data), function () {
+        markFresh(data.auto ? [data.letter, data.auto.letter] : [data.letter]);
+        openStage(next, true);
+      });
+      return;
+    }
+    if (target.closest('[data-seed-sound]')) {
+      kit.setMuted(!kit.isMuted());
+      paintSound();
+      return;
+    }
+    var confirmOpen = target.closest('[data-seed-confirm-open]');
+    if (confirmOpen) {
+      var dialog = document.getElementById(confirmOpen.getAttribute('data-seed-confirm-open'));
+      if (dialog && typeof dialog.showModal === 'function') {
+        event.preventDefault();
+        dialog.showModal();
+      }
+      return;
+    }
+    if (target.closest('[data-seed-confirm-cancel]')) {
+      var open = target.closest('dialog');
+      if (open) open.close();
+    }
+  });
+
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!current() || !current().contains(form) || !window.fetch) return;
+    if (form.hasAttribute('data-seed-next-form')) {
+      var button = form.querySelector('[data-seed-next]');
+      var letter = button && button.getAttribute('data-seed-next');
+      if (!letter || !stageOf()) return;
+      event.preventDefault();
+      openStage(letter, true);
+      return;
+    }
+    if (form.hasAttribute('data-seed-spin')) {
+      event.preventDefault();
+      spin();
+      return;
+    }
+    if (form.hasAttribute('data-seed-assign')) {
+      event.preventDefault();
+      each(form, 'button', function (button) { button.disabled = true; });
+      postForm(form).then(function (result) {
+        var data = result.data;
+        if (!result.ok || !data || data.ok === false) {
+          stageError((data && data.error) || 'No se pudo asignar. Inténtalo de nuevo.');
+          each(form, 'button', function (button) { button.disabled = false; });
+          return;
+        }
+        // Assigned by hand: no reveal, the stage closes and the bracket shows the team in place.
+        openLetter = null;
+        revealed = null;
+        if (stageOf()) stageOf().hidden = true;
+        setInert(false);
+        say(data.captain + ' asignado a mano al lugar ' + data.letter + (data.auto ? '. ' + data.auto.captain + ' entró solo en ' + data.auto.letter : ''));
+        refresh(placedMessage(data), function () {
+          markFresh(data.auto ? [data.letter, data.auto.letter] : [data.letter]);
+          var focus = current().querySelector('.seat[data-seed-letter="' + data.letter + '"] .seed-rm');
+          if (focus) focus.focus();
+        });
+      });
+      return;
+    }
+    if (form.hasAttribute('data-seed-quitar')) {
+      event.preventDefault();
+      postForm(form).then(function (result) {
+        var data = result.data;
+        if (!result.ok || !data || data.ok === false) {
+          var res = current().querySelector('[data-seed-res]');
+          if (res) res.textContent = (data && data.error) || 'No se pudo quitar. Inténtalo de nuevo.';
+          else window.location.reload();
+          return;
+        }
+        say(data.message);
+        refresh(escapeHtml(data.message), function () {
+          var link = current().querySelector('[data-seed-open="' + data.letter + '"]');
+          if (link) link.focus();
+        });
+      });
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (openLetter === null) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeStage();
+      return;
+    }
+    // Keep the focus inside the stage while it is open.
+    if (event.key === 'Tab') {
+      var stage = stageOf();
+      var focusable = Array.prototype.filter.call(stage.querySelectorAll('button:not([disabled]), a[href]:not([tabindex="-1"])'), function (node) {
+        return node.offsetParent !== null;
+      });
+      if (focusable.length === 0) return;
+      var first = focusable[0];
+      var last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+  });
+
+  window.addEventListener('resize', fit);
+  fit();
+  // `?lugar=X` (no-JS path) rendered the stage open: wire it as an open stage.
+  var initial = stageOf();
+  if (initial && !initial.hidden) {
+    var letter = initial.getAttribute('data-letter');
+    initial.hidden = true;
+    openStage(letter, false);
+  }
+})();
+
 // Searchable dropdown, portal edition: the panel lives in <body> with fixed coordinates, so no card
 // clips it and the page never reflows. Without JavaScript the native select stays visible. Options may
 // carry data-label (shorter text), data-hint (a medal pill) and data-meta (a right-aligned value); disabled

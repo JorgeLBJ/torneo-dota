@@ -26,15 +26,33 @@ import {
   pendingAfterChange,
   roundPicks,
   staleRoundKinds,
+  TEAM_UNKNOWN,
   teamLabel,
 } from '../../domain/draft.js';
+import {
+  checkSeedingConfirm,
+  checkSeedingStage,
+  clearSeed,
+  drawSeed,
+  letterFateText,
+  nextFreeLetter,
+  placeSeed,
+  seedingComplete,
+  type Seed,
+  type SeedingState,
+} from '../../domain/seeding.js';
+import type { Tournament } from '../../db/repository.js';
+import { assignPositions } from '../../services/double-elimination.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { fail, ok, type Checked } from '../validate.js';
 import { PreviaView, DraftBoardView, DraftConfirmView, DraftTurnDialog } from '../views/previa.js';
-import { regenerateFixture } from '../../services/fixture.js';
+import { SeedingView } from '../views/seeding.js';
+
+/** A refusal found after the seeding writes began: thrown so the transaction rolls back. */
+class SeedingRefused extends Error {}
 
 const back = (tid: number, rest = '') => `/admin/t/${tid}/previa${rest}`;
 
@@ -627,6 +645,11 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', 'La previa todavía está abierta.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
+    // Once seeded the teams carry their letters and the bracket exists (S13): the previa is history from there.
+    if (tournament.format === 'double_elimination') {
+      setFlash(c, 'error', 'La siembra ya está confirmada: la previa ya no se puede reabrir.');
+      return c.redirect(`/admin/t/${tournament.id}/playoffs`, 303);
+    }
     // Any stored game counts, not only a decided series: reopening deletes the matches and their games cascade.
     const played =
       repo.listTournamentGames(tournament.id).length > 0 ||
@@ -638,11 +661,14 @@ export function previaRoutes(deps: Deps) {
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
     repo.transaction(() => {
+      // Matches go first (a legacy draft tournament may have a league fixture); the seeds point at draft slots, so
+      // they would describe teams that no longer exist.
       repo.replaceGroupMatches(tournament.id, [], { clearPlayoffs: true });
+      repo.clearDraftSeeds(tournament.id);
       for (const team of repo.listTeams(tournament.id)) repo.deleteTeam(team.id);
       repo.updateDraftSettings(tournament.id, { status: 'open', confirmedAt: null });
     });
-    setFlash(c, 'warn', 'Previa reabierta: se quitaron los equipos y el fixture. Puedes corregir las elecciones.');
+    setFlash(c, 'warn', 'Previa reabierta: se quitaron los equipos y la siembra. Puedes corregir las elecciones.');
     return c.redirect(back(tournament.id), 303);
   });
 
@@ -687,12 +713,11 @@ export function previaRoutes(deps: Deps) {
     const created = repo.transaction(() => {
       const fresh = stateOf(deps, tournament.id);
       if (!fresh || !checkDraftOpen(fresh).ok) return false;
+      // S13: the letters belong to the playoff seeding, so the teams start as «Team ?». The code must be unique and
+      // tie the team to its draft slot until the seeding renames it: the slot number does both, and a digit never
+      // collides with the letter codes A–F given when the seeding is confirmed.
       for (const team of draftTeams(fresh)) {
-        repo.createTeam(tournament.id, {
-          code: String.fromCharCode(64 + team.slot),
-          name: team.name,
-          captain: team.players[0]?.name ?? '',
-        });
+        repo.createTeam(tournament.id, { code: String(team.slot), name: TEAM_UNKNOWN, captain: team.captain ?? team.players[0]?.name ?? '' });
       }
       repo.updateDraftSettings(tournament.id, { status: 'confirmed', confirmedAt: deps.now().toISOString() });
       return true;
@@ -701,14 +726,185 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', 'La previa ya está confirmada.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
-    try {
-      regenerateFixture(repo, tournament);
-    } catch (error) {
-      setFlash(c, 'warn', 'Equipos creados. El fixture no se pudo generar: ' + (error as Error).message);
-      return c.redirect(`/admin/t/${tournament.id}/fixture`, 303);
+    setFlash(c, 'ok', 'Previa confirmada: equipos creados. Ahora sortea las letras de la llave.');
+    return c.redirect(back(tournament.id, '/siembra'), 303);
+  });
+
+  // ---------------------------------------------------------------------------------------------------------
+  // Seeding of the playoff (S13, design/siembra-playoff 01/03/04): every team of the confirmed previa gets one
+  // letter of the six-team double elimination, by wheel (drawn here, only animated in the browser) or by hand.
+
+  /** The seeding as stored: the draft slots of the confirmed previa and the letters given so far. */
+  const seedingOf = (tournamentId: number, state: DraftState): SeedingState => ({
+    slots: Array.from({ length: state.settings.teams }, (_, index) => index + 1),
+    seeds: repo.listDraftSeeds(tournamentId),
+  });
+
+  /**
+   * Seeding exists between the previa confirmation and the bracket. A legacy draft tournament that already plays
+   * its league (confirmed before S13, with a fixture) has nothing to seed.
+   */
+  const seedingStage = (tournament: Tournament, state: DraftState): Checked<true> => {
+    const stage = checkSeedingStage({ draftStatus: state.settings.status, format: tournament.format });
+    if (!stage.ok) return stage;
+    if (repo.listMatches(tournament.id, 'group').length > 0) return fail('Este torneo ya juega la liga: no tiene siembra.');
+    return ok(true);
+  };
+
+  const seedBack = (tid: number) => back(tid, '/siembra');
+  const captainOf = (state: DraftState, slot: number) => draftTeams(state).find((team) => team.slot === slot)?.captain ?? TEAM_UNKNOWN;
+  const placedText = (state: DraftState, placed: Seed[]) => {
+    const [first, auto] = placed;
+    const text = `${captainOf(state, first!.slot)} → lugar ${first!.letter} · ${letterFateText(first!.letter)}.`;
+    return auto ? `${text} Solo quedaba ${captainOf(state, auto.slot)}: entró solo en ${auto.letter}, sin girar.` : text;
+  };
+
+  app.get('/previa/siembra', (c) => {
+    const tournament = c.get('tournament');
+    const state = stateOf(deps, tournament.id);
+    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (tournament.format === 'double_elimination') return c.redirect(`/admin/t/${tournament.id}/playoffs`, 303);
+    const stage = seedingStage(tournament, state);
+    if (!stage.ok) {
+      setFlash(c, 'warn', stage.error);
+      return c.redirect(back(tournament.id), 303);
     }
-    setFlash(c, 'ok', 'Previa confirmada: equipos creados y fixture generado.');
-    return c.redirect(`/admin/t/${tournament.id}/resultados`, 303);
+    // `?lugar=C` opens the stage of that letter (artboard 04) without JavaScript; the script opens it in place.
+    const lugar = (c.req.query('lugar') ?? '').trim().toUpperCase();
+    return renderPage(
+      c,
+      deps,
+      { title: 'Siembra del playoff', active: 'previa', tournament },
+      <SeedingView tournament={tournament} state={state} teams={draftTeams(state)} seeding={seedingOf(tournament.id, state)} open={lugar} />,
+    );
+  });
+
+  /**
+   * One placement (wheel or by hand), read-checked-written in one transaction after the only await, so two
+   * overlapping requests for the same letter cannot both pass. `?json=1` answers what the in-place reveal needs:
+   * { ok, letter, slot, captain, fate, auto: { letter, slot, captain } | null, complete, next }.
+   */
+  const placeRoute = (kind: 'girar' | 'asignar') =>
+    app.post(`/previa/siembra/${kind}`, async (c) => {
+      const tournament = c.get('tournament');
+      const body = await readBody(c);
+      const json = c.req.query('json') === '1';
+      type Outcome =
+        | { kind: 'missing' }
+        | { kind: 'refused'; message: string }
+        | { kind: 'placed'; placed: Seed[]; state: DraftState; after: SeedingState };
+      const outcome = repo.transaction((): Outcome => {
+        const state = stateOf(deps, tournament.id);
+        const fresh = repo.getTournamentById(tournament.id);
+        if (!state || !fresh) return { kind: 'missing' };
+        const stage = seedingStage(fresh, state);
+        if (!stage.ok) return { kind: 'refused', message: stage.error };
+        const seeding = seedingOf(tournament.id, state);
+        const checked =
+          kind === 'girar' ? drawSeed(seeding, str(body, 'letra')) : placeSeed(seeding, str(body, 'letra'), Number(str(body, 'slot')));
+        if (!checked.ok) return { kind: 'refused', message: checked.error };
+        for (const seed of checked.value) repo.addDraftSeed(tournament.id, seed.letter, seed.slot);
+        return { kind: 'placed', placed: checked.value, state, after: { ...seeding, seeds: [...seeding.seeds, ...checked.value] } };
+      });
+      if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+      if (outcome.kind === 'refused') {
+        if (json) return c.json({ ok: false, error: outcome.message }, 400);
+        setFlash(c, 'error', outcome.message);
+        return c.redirect(seedBack(tournament.id), 303);
+      }
+      const { placed, state, after } = outcome;
+      const [first, auto] = placed;
+      if (json) {
+        return c.json({
+          ok: true,
+          letter: first!.letter,
+          slot: first!.slot,
+          captain: captainOf(state, first!.slot),
+          fate: letterFateText(first!.letter),
+          auto: auto ? { letter: auto.letter, slot: auto.slot, captain: captainOf(state, auto.slot) } : null,
+          complete: seedingComplete(after),
+          next: nextFreeLetter(after),
+        });
+      }
+      setFlash(c, 'ok', placedText(state, placed));
+      return c.redirect(seedBack(tournament.id), 303);
+    });
+  placeRoute('girar');
+  placeRoute('asignar');
+
+  app.post('/previa/siembra/quitar', async (c) => {
+    const tournament = c.get('tournament');
+    const body = await readBody(c);
+    const json = c.req.query('json') === '1';
+    type Outcome = { kind: 'missing' } | { kind: 'refused'; message: string } | { kind: 'cleared'; seed: Seed; state: DraftState };
+    const outcome = repo.transaction((): Outcome => {
+      const state = stateOf(deps, tournament.id);
+      const fresh = repo.getTournamentById(tournament.id);
+      if (!state || !fresh) return { kind: 'missing' };
+      const stage = seedingStage(fresh, state);
+      if (!stage.ok) return { kind: 'refused', message: stage.error };
+      const checked = clearSeed(seedingOf(tournament.id, state), str(body, 'letra'));
+      if (!checked.ok) return { kind: 'refused', message: checked.error };
+      repo.deleteDraftSeed(tournament.id, checked.value.letter);
+      return { kind: 'cleared', seed: checked.value, state };
+    });
+    if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (outcome.kind === 'refused') {
+      if (json) return c.json({ ok: false, error: outcome.message }, 400);
+      setFlash(c, 'error', outcome.message);
+      return c.redirect(seedBack(tournament.id), 303);
+    }
+    const { seed, state } = outcome;
+    const message = `${captainOf(state, seed.slot)} vuelve a «Sin lugar»; ${seed.letter} quedó libre.`;
+    if (json) return c.json({ ok: true, letter: seed.letter, slot: seed.slot, message });
+    setFlash(c, 'ok', message);
+    return c.redirect(seedBack(tournament.id), 303);
+  });
+
+  // Confirming the seeding (rule 4): in one transaction the teams take their letter (code and «Team X»), the
+  // tournament becomes a double elimination (so the existing Llaves screens and the public playoffs work as they
+  // are) and the teams are placed in A–F with the same service the Llaves form uses.
+  app.post('/previa/siembra/confirmar', (c) => {
+    const tournament = c.get('tournament');
+    type Outcome = { kind: 'missing' } | { kind: 'refused'; message: string } | { kind: 'done' };
+    let outcome: Outcome;
+    try {
+      outcome = repo.transaction((): Outcome => {
+        const state = stateOf(deps, tournament.id);
+        const fresh = repo.getTournamentById(tournament.id);
+        if (!state || !fresh) return { kind: 'missing' };
+        const stage = seedingStage(fresh, state);
+        if (!stage.ok) return { kind: 'refused', message: stage.error };
+        const checked = checkSeedingConfirm(seedingOf(tournament.id, state));
+        if (!checked.ok) return { kind: 'refused', message: checked.error };
+        const byCode = new Map(repo.listTeams(tournament.id).map((team) => [team.code, team]));
+        const ids: number[] = [];
+        for (const seed of checked.value) {
+          const team = byCode.get(String(seed.slot));
+          if (!team) return { kind: 'refused', message: 'Los equipos no coinciden con la previa: reábrela y vuelve a confirmarla.' };
+          ids.push(team.id);
+        }
+        // Digit codes before, letters after: renaming one by one never collides on the unique team code.
+        checked.value.forEach((seed, index) => repo.updateTeam(ids[index]!, { code: seed.letter, name: `Team ${seed.letter}` }));
+        const switched = repo.setTournamentFormat(tournament.id, 'double_elimination');
+        const placed = assignPositions(repo, switched, ids);
+        // Throwing rolls the whole transaction back: no half-renamed teams after a refusal.
+        if (!placed.ok) throw new SeedingRefused(placed.error);
+        return { kind: 'done' };
+      });
+    } catch (error) {
+      if (!(error instanceof SeedingRefused)) throw error;
+      outcome = { kind: 'refused', message: error.message };
+    }
+    if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (outcome.kind === 'refused') {
+      setFlash(c, 'error', outcome.message);
+      // A second submit of an already confirmed seeding lands on the bracket, not on a seeding that is gone.
+      const seeded = repo.getTournamentById(tournament.id)?.format === 'double_elimination';
+      return c.redirect(seeded ? `/admin/t/${tournament.id}/playoffs` : seedBack(tournament.id), 303);
+    }
+    setFlash(c, 'ok', 'Siembra confirmada: los equipos son Team A … Team F y las llaves están generadas.');
+    return c.redirect(`/admin/t/${tournament.id}/playoffs`, 303);
   });
 
   return app;

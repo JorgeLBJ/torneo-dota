@@ -34,6 +34,19 @@ import {
   type DraftPlayer,
   type DraftState,
 } from '../src/domain/draft.js';
+import {
+  SEED_WRONG_COUNT,
+  checkSeedTeamCount,
+  checkSeedingConfirm,
+  checkSeedingStage,
+  clearSeed,
+  drawSeed,
+  nextFreeLetter,
+  placeSeed,
+  seedingComplete,
+  unassignedSlots,
+  type SeedingState,
+} from '../src/domain/seeding.js';
 
 const player = (id: number, name: string, mmr: number, roles: number[] = [2]): DraftPlayer => ({
   id,
@@ -569,6 +582,111 @@ describe('invalidating a whole round (T23)', () => {
     expect(checkInvalidateRound({ ...s, settings: { ...s.settings, status: 'confirmed' } }, 'INVALIDAR RONDA 2')).toEqual({
       ok: false,
       error: 'La previa está confirmada: reábrela para hacer cambios.',
+    });
+  });
+});
+
+describe('seeding the playoff after the previa (S13, T26)', () => {
+  const seeding = (seeds: SeedingState['seeds'] = [], teams = 6): SeedingState => ({
+    slots: Array.from({ length: teams }, (_, index) => index + 1),
+    seeds,
+  });
+
+  it('lists the teams without a letter and the next free letter in A → F order', () => {
+    const state = seeding([
+      { letter: 'A', slot: 3 },
+      { letter: 'C', slot: 1 },
+    ]);
+    expect(unassignedSlots(state)).toEqual([2, 4, 5, 6]);
+    expect(nextFreeLetter(state)).toBe('B');
+    expect(nextFreeLetter(seeding())).toBe('A');
+    expect(seedingComplete(state)).toBe(false);
+  });
+
+  it('places a team on a free letter and refuses a taken letter, a placed team or an unknown one', () => {
+    const state = seeding([{ letter: 'A', slot: 3 }]);
+    expect(placeSeed(state, 'B', 5)).toEqual({ ok: true, value: [{ letter: 'B', slot: 5 }] });
+    expect(placeSeed(state, 'b', 5)).toEqual({ ok: true, value: [{ letter: 'B', slot: 5 }] });
+    expect(placeSeed(state, 'A', 5)).toEqual({ ok: false, error: 'El lugar A ya tiene equipo: quítalo antes de cambiarlo.' });
+    expect(placeSeed(state, 'B', 3)).toEqual({ ok: false, error: 'Ese equipo ya tiene el lugar A.' });
+    expect(placeSeed(state, 'B', 9)).toEqual({ ok: false, error: 'Ese equipo no está en la previa.' });
+    expect(placeSeed(state, 'G', 5)).toEqual({ ok: false, error: 'Elige un lugar de la A a la F.' });
+  });
+
+  it('places the last team by itself when one team and one letter remain', () => {
+    const state = seeding([
+      { letter: 'A', slot: 1 },
+      { letter: 'B', slot: 2 },
+      { letter: 'C', slot: 3 },
+      { letter: 'E', slot: 4 },
+    ]);
+    expect(placeSeed(state, 'F', 6)).toEqual({
+      ok: true,
+      value: [
+        { letter: 'F', slot: 6 },
+        { letter: 'D', slot: 5 },
+      ],
+    });
+  });
+
+  it('draws uniformly among the unassigned teams only, for the next free letter by default', () => {
+    const state = seeding([{ letter: 'A', slot: 2 }]);
+    // Five teams left: 0 → the first, 0.99 → the last, 0.5 → the middle one; slot 2 is never drawn.
+    expect(drawSeed(state, '', () => 0)).toEqual({ ok: true, value: [{ letter: 'B', slot: 1 }] });
+    expect(drawSeed(state, '', () => 0.99)).toEqual({ ok: true, value: [{ letter: 'B', slot: 6 }] });
+    expect(drawSeed(state, 'E', () => 0.5)).toEqual({ ok: true, value: [{ letter: 'E', slot: 4 }] });
+    expect(drawSeed(state, 'A', () => 0)).toEqual({ ok: false, error: 'El lugar A ya tiene equipo: quítalo antes de cambiarlo.' });
+    const counts = new Map<number, number>();
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let index = 0; index < 5000; index += 1) {
+      const drawn = drawSeed(state, '', random);
+      if (drawn.ok) counts.set(drawn.value[0]!.slot, (counts.get(drawn.value[0]!.slot) ?? 0) + 1);
+    }
+    expect([...counts.keys()].sort()).toEqual([1, 3, 4, 5, 6]);
+    for (const value of counts.values()) expect(Math.abs(value / 5000 - 0.2)).toBeLessThan(0.03);
+  });
+
+  it('clears a filled letter and refuses an empty one', () => {
+    const state = seeding([{ letter: 'C', slot: 4 }]);
+    expect(clearSeed(state, 'c')).toEqual({ ok: true, value: { letter: 'C', slot: 4 } });
+    expect(clearSeed(state, 'D')).toEqual({ ok: false, error: 'El lugar D ya está libre.' });
+    expect(clearSeed(state, '')).toEqual({ ok: false, error: 'Elige un lugar de la A a la F.' });
+  });
+
+  it('confirms only with the six letters, in A → F order', () => {
+    const full = seeding([
+      { letter: 'F', slot: 1 },
+      { letter: 'A', slot: 2 },
+      { letter: 'B', slot: 3 },
+      { letter: 'C', slot: 4 },
+      { letter: 'D', slot: 5 },
+      { letter: 'E', slot: 6 },
+    ]);
+    expect(seedingComplete(full)).toBe(true);
+    const confirmed = checkSeedingConfirm(full);
+    expect(confirmed.ok && confirmed.value.map((seed) => seed.letter).join('')).toBe('ABCDEF');
+    expect(checkSeedingConfirm(seeding([{ letter: 'A', slot: 1 }]))).toEqual({ ok: false, error: 'Faltan lugares por llenar: B, C, D, E y F.' });
+  });
+
+  it('is a six-team bracket: any other number of teams is refused with the count', () => {
+    expect(checkSeedTeamCount(6)).toEqual({ ok: true, value: true });
+    expect(checkSeedTeamCount(5)).toEqual({ ok: false, error: 'La llave de doble eliminación es para 6 equipos; esta previa tiene 5.' });
+    expect(SEED_WRONG_COUNT(8)).toBe('La llave de doble eliminación es para 6 equipos; esta previa tiene 8.');
+    expect(placeSeed(seeding([], 5), 'A', 1)).toEqual({ ok: false, error: SEED_WRONG_COUNT(5) });
+    expect(drawSeed(seeding([], 8), '', () => 0)).toEqual({ ok: false, error: SEED_WRONG_COUNT(8) });
+    expect(checkSeedingConfirm(seeding([], 4))).toEqual({ ok: false, error: SEED_WRONG_COUNT(4) });
+  });
+
+  it('only seeds a confirmed previa that is still a draft tournament', () => {
+    expect(checkSeedingStage({ draftStatus: 'confirmed', format: 'draft_league' })).toEqual({ ok: true, value: true });
+    expect(checkSeedingStage({ draftStatus: 'open', format: 'draft_league' })).toEqual({
+      ok: false,
+      error: 'Confirma la previa antes de sembrar el playoff.',
+    });
+    expect(checkSeedingStage({ draftStatus: 'confirmed', format: 'double_elimination' })).toEqual({
+      ok: false,
+      error: 'La siembra ya está confirmada: las llaves están generadas.',
     });
   });
 });

@@ -44,14 +44,22 @@ export function adminApp(deps: Deps) {
   app.use('*', requireAdmin(deps));
   app.route('/', logoutRoutes(deps));
   app.use('/t/:tid/*', tournamentScope(deps));
-  // A draft tournament has no teams, fixture or results until its previa is confirmed: keep direct URLs out too.
+  // A draft tournament has no teams, fixture or results until its previa is confirmed, nor a bracket until its
+  // playoff is seeded (S13): keep direct URLs out too. Seeding ends by switching the format to double elimination;
+  // a draft tournament confirmed before S13 already plays its league (it has group matches) and stays open.
   app.use('/t/:tid/*', async (c, next) => {
     const tournament = c.get('tournament');
-    if (tournament.format === 'draft_league' && deps.repo.getDraftSettings(tournament.id)?.status === 'open') {
+    if (tournament.format === 'draft_league') {
       const section = c.req.path.split('/')[4] ?? '';
-      if (['equipos', 'fixture', 'resultados', 'playoffs'].includes(section)) {
+      const hidden = ['equipos', 'fixture', 'resultados', 'playoffs'].includes(section);
+      const status = hidden ? deps.repo.getDraftSettings(tournament.id)?.status : undefined;
+      if (status === 'open') {
         setFlash(c, 'warn', 'La previa está abierta: los equipos se arman en la ruleta y todavía no hay fixture ni resultados.');
         return c.redirect(`/admin/t/${tournament.id}/previa`, 303);
+      }
+      if (status === 'confirmed' && deps.repo.listMatches(tournament.id, 'group').length === 0) {
+        setFlash(c, 'warn', 'Falta la siembra del playoff: cada equipo recibe su letra antes de generar las llaves.');
+        return c.redirect(`/admin/t/${tournament.id}/previa/siembra`, 303);
       }
     }
     return next();
