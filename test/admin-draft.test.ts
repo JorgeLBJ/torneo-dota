@@ -221,6 +221,24 @@ describe('previa: the wheel', () => {
     expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
   });
 
+  it('starts a new round instead of claiming the teams are complete', async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({
+      teams: '2',
+      mmrCap: '24000',
+      wheelMode: 'round',
+      'captain:1': String(players[0]!.id),
+      'captain:2': String(players[1]!.id),
+    });
+    // Picks seeded outside the route (a repaired database): both teams already picked in round 1.
+    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
+    t.repo.addDraftPick(tournament.id, 2, players[3]!.id, 1);
+    const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toContain('?turno=1');
+    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ round: 2, pendingSlot: expect.any(Number) });
+  });
+
   it('confirms into teams and the round-robin fixture', async () => {
     await setup();
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);

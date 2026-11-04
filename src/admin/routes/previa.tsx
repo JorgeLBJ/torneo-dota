@@ -9,6 +9,7 @@ import {
   checkPick,
   draftFreePlayers,
   draftMissing,
+  draftOpenSlots,
   draftTeams,
   nextDraftSlot,
   parseDraftSettings,
@@ -190,6 +191,16 @@ export function previaRoutes(deps: Deps) {
     if (state.settings.pendingSlot !== null) {
       setFlash(c, 'warn', `${teamName(state.settings.pendingSlot)} todavía no eligió. Asigna o invalida el giro.`);
       return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
+    }
+    // Round mode: if every team with room already picked in this round, the wheel starts the next one.
+    if (state.settings.wheelMode === 'round') {
+      const open = draftOpenSlots(state);
+      const everyonePicked = open.length > 0 && open.every((candidate) => state.picks.some((pick) => pick.round === state.settings.round && pick.slot === candidate));
+      if (everyonePicked) {
+        const round = state.settings.round + 1;
+        repo.updateDraftSettings(tournament.id, { round });
+        state.settings.round = round;
+      }
     }
     const slot = nextDraftSlot(state);
     if (slot === null) {
