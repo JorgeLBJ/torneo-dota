@@ -2082,6 +2082,42 @@
   var muted = false;
   try { muted = window.localStorage.getItem('draftSound') === 'off'; } catch (error) { /* private mode */ }
 
+  // One audio context for the ticks of the spin. Browsers start a context created outside a click suspended,
+  // so it is created (or resumed) on the «Girar» click, before the server answers.
+  var tickAudio = null;
+  function unlockAudio() {
+    if (muted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      if (!tickAudio) tickAudio = new Ctx();
+      if (tickAudio.state === 'suspended') tickAudio.resume();
+    } catch (error) { tickAudio = null; /* audio is optional */ }
+  }
+  // A short wooden click, like a peg hitting the pointer. `speed` (0..1) makes the fast ticks a little
+  // brighter and softer, the last slow ones lower and clearer.
+  function tick(speed) {
+    if (muted || !tickAudio || tickAudio.state !== 'running') return;
+    try {
+      var now = tickAudio.currentTime;
+      var osc = tickAudio.createOscillator();
+      var gain = tickAudio.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1100 + 700 * speed + Math.random() * 60, now);
+      osc.frequency.exponentialRampToValueAtTime(380, now + 0.03);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(0.14 - 0.06 * speed, now + 0.003);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+      osc.connect(gain).connect(tickAudio.destination);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    } catch (error) { /* audio is optional */ }
+  }
+  // Pegs per turn of the wheel, independent of the number of teams: two teams would otherwise give two
+  // ticks per turn. Ticks closer than TICK_GAP_MS merge, so the top speed hums instead of buzzing.
+  var PEGS = 24;
+  var TICK_GAP_MS = 32;
+
   // The disc turns; the labels sit outside it and are moved to their slice's centre every frame, upright.
   function place(angle) {
     rotation = angle;
@@ -2117,13 +2153,28 @@
     var total = (5 + Math.floor(Math.random() * 3)) * 360 + delta;
     var duration = 5000;
     var began = null;
+    var lastPeg = Math.floor(start / (360 / PEGS));
+    var lastTickAt = -Infinity;
+    var lastAngle = start;
+    var lastNow = null;
     turn.classList.add('spinning');
     if (hub) hub.textContent = '?';
     if (hubKicker) hubKicker.textContent = 'Girando';
     function frame(now) {
       if (began === null) began = now;
       var t = Math.min(1, (now - began) / duration);
-      place(start + total * spinEase(t));
+      var angle = start + total * spinEase(t);
+      place(angle);
+      // A tick each time a peg passes the pointer: dense at full speed, spaced out as the wheel slows.
+      var peg = Math.floor(angle / (360 / PEGS));
+      if (peg !== lastPeg && now - lastTickAt >= TICK_GAP_MS) {
+        var degPerMs = lastNow === null ? 0 : (angle - lastAngle) / Math.max(1, now - lastNow);
+        tick(Math.min(1, degPerMs / 1.2));
+        lastTickAt = now;
+      }
+      lastPeg = peg;
+      lastAngle = angle;
+      lastNow = now;
       if (t < 1) window.requestAnimationFrame(frame);
       else {
         place(target);
@@ -2592,6 +2643,7 @@
     spinForm.addEventListener('submit', function (event) {
       event.preventDefault();
       if (spinButton && spinButton.disabled) return;
+      unlockAudio();
       if (spinButton) {
         spinButton.disabled = true;
         spinButton.textContent = 'Girando…';
