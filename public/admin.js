@@ -1978,7 +1978,7 @@
       var form = event.target.closest('form[action$="/participantes"]');
       if (!form) return;
       event.preventDefault();
-      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
+      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
         .then(function (response) { return response.json(); })
         .then(function (data) {
           if (!data || !data.ok) throw new Error('no');
