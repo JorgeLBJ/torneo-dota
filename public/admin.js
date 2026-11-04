@@ -1756,6 +1756,7 @@
   var normalize = function (text) {
     return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   };
+  var closeOpen = null;
   document.querySelectorAll('select[data-combobox]').forEach(function (select) {
     var wrapper = document.createElement('div');
     wrapper.className = 'combo';
@@ -1789,6 +1790,8 @@
     pop.append(search, list);
     wrapper.append(trigger, pop);
 
+    var side = select.hasAttribute('data-combobox-side');
+    if (side) pop.classList.add('side');
     var options = function () {
       return Array.prototype.slice.call(select.options).map(function (option) {
         return { value: option.value, label: option.textContent };
@@ -1802,6 +1805,7 @@
     var close = function () {
       pop.hidden = true;
       trigger.setAttribute('aria-expanded', 'false');
+      if (closeOpen === close) closeOpen = null;
     };
     var choose = function (value) {
       select.value = value;
@@ -1838,14 +1842,19 @@
       });
     };
     var open = function () {
+      // Only one panel at a time: opening another captain closes the previous one.
+      if (closeOpen && closeOpen !== close) closeOpen();
+      closeOpen = close;
       pop.hidden = false;
       trigger.setAttribute('aria-expanded', 'true');
       search.value = '';
       render('');
+      // Near the bottom of the window the panel opens upwards instead of leaving the screen.
+      pop.classList.remove('up');
+      if (!side && pop.getBoundingClientRect().bottom > window.innerHeight - 8) pop.classList.add('up');
       search.focus();
     };
-    trigger.addEventListener('click', function (event) {
-      event.stopPropagation();
+    trigger.addEventListener('click', function () {
       if (pop.hidden) open();
       else close();
     });
