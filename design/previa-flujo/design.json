@@ -1,0 +1,63 @@
+{
+  "title": "Previa · flujo mejorado",
+  "brief": "Propuesta única y coherente de todo el flujo de la previa (configurar, añadir participantes, tablero, ruleta en vivo, aviso de tope, confirmación y link público) con mejores estilos sobre los tokens del panel y de la página pública, para aprobar el estilo antes de tocar código.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-configurar.html",
+      "title": "Configurar la previa",
+      "tradeoff": "Una sola pantalla con progreso real por paso y un checklist «Listo para girar» que explica por qué la ruleta está bloqueada; a 1440 px la lista de participantes necesita scroll interno.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-anadir-participantes.html",
+      "title": "Añadir participantes (modal)",
+      "tradeoff": "Agrupa disponibles, sin MMR (deshabilitados con el motivo) y ya añadidos plegados, y cada fila cambia a «Añadido ✓» sin cerrar; no se cierra con el fondo, lo que exige Esc, ✕ o Listo.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-tablero.html",
+      "title": "Tablero entre giros",
+      "tradeoff": "Los seis equipos con sus cinco cupos siempre a la vista y el tope en cada tarjeta (Team E en rojo); los libres y el historial quedan en una columna estrecha.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-ruleta-giro.html",
+      "title": "Ruleta en vivo: salió Team C",
+      "tradeoff": "Pantalla completa para transmitir: rueda con un color por equipo y etiquetas siempre derechas, ganador y elección en la misma vista con la vista previa del tope; sin barra lateral, el resto del panel queda a un clic de «Cerrar».",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-sobre-tope.html",
+      "title": "Aviso de tope sobre la ruleta",
+      "tradeoff": "Diálogo enorme con la cuenta completa y las alternativas que sí entran; el foco cae en «Elegir a otro», así que forzar el pase exige un clic deliberado.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-confirmar.html",
+      "title": "Revisión final y confirmación",
+      "tradeoff": "Explica qué va a pasar y pide marcar que se revisaron los equipos sobre el tope antes de confirmar; añade un clic pero evita confirmar sin mirar.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-link-publico.html",
+      "title": "Link público · Equipos",
+      "tradeoff": "Estilo de la página pública (Cinzel, oro, filo recto) con medallas dibujadas como insignias; las tarjetas son altas y la página necesita scroll para ver los seis equipos.",
+      "width": 1440,
+      "height": 1280
+    },
+    {
+      "file": "08-link-publico-movil.html",
+      "title": "Link público · móvil",
+      "tradeoff": "Una columna con una tira de accesos a cada equipo y su total; se ve un equipo por pantalla, así que comparar equipos exige desplazarse.",
+      "width": 390,
+      "height": 844
+    }
+  ]
+}

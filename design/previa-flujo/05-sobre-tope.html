@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Previa · Aviso de tope — Team C</title>
+<style>
+:root{--bg:#0c0e18;--panel:#141726;--panel-2:#1b1f33;--line:#272c45;--fg:#eceef7;--muted:#8d93b0;--gold:#e6b65f;--gold-soft:rgba(230,182,95,.14);--win:#5fd3a2;--loss:#e57580;--fd:"Saira Condensed","Arial Narrow",sans-serif;--fb:"Figtree","Segoe UI",system-ui,sans-serif;--control-h:40px;--control-h-sm:32px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input:focus-visible,.btn:focus-visible,.chip:focus-visible,.combo:focus-visible{border-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);height:100vh;overflow:hidden}
+aside.side{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px 16px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.brand{font:800 22px/1 var(--fd);letter-spacing:.04em;text-transform:uppercase}
+.brand em{font-style:normal;color:var(--gold)}
+.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tsel{display:grid;gap:6px}
+.tsel .row{display:flex;align-items:center;gap:8px}
+.tsel button{height:var(--control-h);border-radius:9px;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 12px;cursor:pointer;width:100%}
+.tsel button svg{color:var(--gold)}
+nav.side{display:grid;gap:6px}
+nav.side ul{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+nav.side a{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:9px;color:var(--muted);text-decoration:none}
+nav.side a:hover{color:var(--fg)}
+nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+nav.side .cnt{display:inline-flex;align-items:center;min-width:22px;height:20px;padding:0 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold);font-size:11px;font-weight:700}
+.locked{margin-top:6px;padding:9px 10px;border:1px dashed var(--line);border-radius:10px;font-size:12px;color:var(--muted);display:grid;gap:2px}
+.locked b{color:var(--fg);font-weight:600;display:flex;gap:6px;align-items:center}
+.side-foot{margin-top:auto;display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+main{padding:22px 32px 22px;display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0;overflow:hidden}
+h1{margin:0;font:800 34px/1 var(--fd);text-transform:uppercase}
+h2{margin:0;font:700 20px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.03em}
+h3{margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--control-h);padding:0 18px;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;color:var(--fg)}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.btn.pri:hover{filter:brightness(1.07);color:#1a1405}
+.btn.sm{height:var(--control-h-sm);padding:0 13px;font-size:12px}
+.btn.block{width:100%}
+.btn.danger{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,var(--line))}
+.btn.danger:hover{border-color:var(--loss);color:var(--loss)}
+.btn:disabled,.btn[aria-disabled="true"]{background:var(--panel-2);border-color:var(--line);color:var(--muted);cursor:not-allowed;filter:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--win);border-color:color-mix(in srgb,var(--win) 40%,transparent);background:color-mix(in srgb,var(--win) 10%,transparent)}
+.pill.next{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft)}
+.pill.bad{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 45%,transparent);background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.pill.live{background:var(--loss);border-color:var(--loss);color:#1a1405}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#1a1405;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.badge{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;font:800 16px/1 var(--fd);color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent);flex:none}
+.badge.sm{width:22px;height:22px;font-size:13px;border-radius:8px}
+.roles{display:inline-flex;gap:3px}
+.role{display:inline-grid;place-items:center;height:18px;padding:0 5px;border:1px solid var(--line);border-radius:8px;font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+.medal{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 5px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.medal svg{width:13px;height:13px;flex:none}
+.medal.div{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 38%,transparent)}
+.medal.anc{color:var(--fg)}
+.medal.imm{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.medal.none{border-style:dashed}
+.medal.short{padding:0 6px 0 4px;font-size:10.5px}
+.capm{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:var(--tc);color:#1a1405;font:800 10px/1 var(--fb)}
+.bar{height:8px;border-radius:12px;background:var(--panel-2);overflow:hidden;position:relative;border:1px solid var(--line)}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--tc,var(--gold));border-radius:12px}
+.bar.over>i{background:var(--loss)}
+.in{height:var(--control-h);border-radius:9px;background:var(--panel-2);border:1px solid var(--line);padding:0 12px;width:100%}
+.search{position:relative}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search .in{padding-left:36px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{height:26px;padding:0 9px;border-radius:99px;border:1px solid var(--line);background:transparent;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.chip:hover{color:var(--fg)}
+.chip[aria-pressed="true"]{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 50%,transparent);background:var(--gold-soft)}
+.chips .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.ok-t{color:var(--win)}.bad-t{color:var(--loss)}.gold-t{color:var(--gold)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0;padding:0;list-style:none}
+.steps a{display:grid;grid-template-columns:30px 1fr;gap:0 10px;align-items:center;padding:9px 14px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-decoration:none;color:var(--fg)}
+.steps a:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.steps .n{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 15px/1 var(--fd);border:1px solid var(--line);color:var(--muted)}
+.steps b{font-weight:700;font-size:13px}
+.steps small{grid-column:2;color:var(--muted);font-size:12px}
+.steps .st{display:none}
+.steps b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps small{white-space:nowrap}
+.steps .warn small{color:var(--gold)}.steps .bad small{color:var(--loss)}.steps .done small{color:var(--win)}
+.steps .done .n{background:color-mix(in srgb,var(--win) 14%,transparent);border-color:color-mix(in srgb,var(--win) 45%,transparent);color:var(--win)}
+.steps .cur{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.steps .cur .n{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.steps .warn .n{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,transparent);background:var(--gold-soft)}
+.steps .lock{background:transparent}
+.steps .prog{grid-column:1/-1;margin-top:7px;height:4px}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.ph .crumb{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.ph .act{display:flex;gap:10px;align-items:center}
+.saved{font-size:12px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.saved::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--win)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+body{overflow:hidden}
+.turn{height:100vh;display:grid;grid-template-rows:60px minmax(0,1fr) 112px;background:radial-gradient(900px 600px at 28% 52%,var(--gold-soft),transparent 70%),var(--bg)}
+.tb{display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--panel)}
+.tb .ttl{font:800 22px/1 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.tb .ttl em{font-style:normal;color:var(--gold)}
+.tb .meta{font-size:13px;color:var(--muted)}
+.tb .meta b{color:var(--fg)}
+.tb .sp{flex:1}
+.snd[aria-pressed="true"]{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.stage{display:grid;grid-template-columns:600px minmax(0,1fr);gap:36px;padding:20px 40px 16px;min-height:0}
+.wcol{display:grid;justify-items:center;align-content:center;gap:16px}
+.wheel{position:relative;width:540px;height:540px}
+.wheel svg{display:block;width:100%;height:100%;overflow:visible}
+.ticks{animation:idle 90s linear infinite;transform-origin:0 0}
+@keyframes idle{to{transform:rotate(360deg)}}
+.wl{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;line-height:1;color:#1a1405;pointer-events:none;white-space:nowrap}
+.wl b{font:800 26px/1 var(--fd);text-transform:uppercase;letter-spacing:.02em}
+.wl span{font-size:12px;font-weight:700;margin-top:3px}
+.hub{position:absolute;left:50%;top:50%;width:132px;height:132px;margin:-66px 0 0 -66px;border-radius:50%;background:var(--panel);border:4px solid var(--tc);box-shadow:0 0 0 6px var(--bg),0 20px 60px rgba(0,0,0,.6);display:grid;place-items:center;align-content:center;gap:2px}
+.hub b{font:800 64px/.9 var(--fd);color:var(--tc)}
+.hub span{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+.spinbtn{min-width:260px;height:52px;font-size:17px}
+.wcol small{color:var(--muted);font-size:12px}
+.pcol{display:flex;flex-direction:column;gap:14px;min-height:0;max-width:640px}
+.winner{flex:none;border-radius:14px;border:1px solid color-mix(in srgb,var(--tc) 55%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--tc) 14%,var(--panel)),var(--panel) 60%);padding:16px 20px;display:grid;grid-template-columns:auto 1fr;gap:4px 20px;align-items:center}
+.winner .k{grid-column:1/-1;font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.winner h2{font:800 68px/.9 var(--fd);color:var(--tc);letter-spacing:.01em}
+.winner .cap{display:grid;gap:4px;font-size:14px}
+.winner .cap b{font-size:18px}
+.winner .nums{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:8px}
+.winner .nums div{border:1px solid var(--line);border-radius:10px;padding:6px 12px;background:var(--panel)}
+.winner .nums b{display:block;font:800 24px/1 var(--fd)}
+.winner .nums span{font-size:12px;color:var(--muted)}
+.picker{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:16px}
+.picker .lbl2{display:flex;justify-content:space-between;align-items:center}
+.opts{list-style:none;margin:0;padding:0;display:grid;gap:4px;overflow:auto;min-height:0}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) 0 60px 128px;gap:10px;align-items:center;padding:5px 10px;border-radius:10px;border:1px solid transparent;background:var(--panel-2);cursor:pointer}
+.opt:hover{border-color:var(--line)}
+.opt[aria-selected="true"]{border-color:var(--gold);background:var(--gold-soft)}
+.opt .nm{font-weight:700;display:flex;gap:8px;align-items:center}
+.opt .nm small{font-weight:400;color:var(--muted)}
+.opt .mmr{text-align:right;font:700 18px/1 var(--fd)}
+.fit{justify-self:end;font-size:11px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.fit.fin{color:var(--win);background:color-mix(in srgb,var(--win) 10%,transparent)}
+.fit.fout{color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.prev{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:8px}
+.prev .eq{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.prev .eq span{font-size:14px;color:var(--muted)}
+.prev .eq span b{color:var(--fg)}
+.prev .verdict{font:800 24px/1 var(--fd);text-transform:uppercase;letter-spacing:.02em}
+.pbar{position:relative;height:14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden}
+.pbar i{position:absolute;top:0;bottom:0}
+.pbar .capl{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--fg)}
+.acts{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.acts .pri{height:50px;padding:0 26px;font-size:16px}
+.strip{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:12px 40px 16px;border-top:1px solid var(--line);background:var(--panel)}
+.st{border:1px solid var(--line);border-radius:12px;padding:8px 12px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;background:var(--panel-2)}
+.st.now{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc)}
+.st.over{border-color:color-mix(in srgb,var(--loss) 60%,var(--line))}
+.st .n{font-weight:700;font-size:13px;line-height:1.2}
+.st .n small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.st .v{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.st .v b{color:var(--fg);font:700 15px/1 var(--fd)}
+.st .bar{grid-column:1/-1;height:6px}
+body.spinning .pcol{opacity:.25;transition:opacity .3s}
+body.spinning .hub b{color:var(--muted)}
+.pop-in{animation:popin .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes popin{from{transform:scale(.92);opacity:.2}}
+dialog{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6);padding:22px;width:460px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog p{color:var(--muted);font-size:13px}
+dialog .row{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);display:grid;place-items:center;z-index:20}
+.ocap{width:860px;border-radius:14px;background:var(--panel);border:2px solid var(--loss);box-shadow:0 20px 60px rgba(0,0,0,.6);overflow:hidden}
+.ocap .head{padding:24px 32px 18px;background:color-mix(in srgb,var(--loss) 12%,var(--panel));border-bottom:1px solid color-mix(in srgb,var(--loss) 40%,transparent);display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:center}
+.ocap .ico{grid-row:span 2;width:84px;height:84px;border-radius:50%;display:grid;place-items:center;background:var(--loss);color:#1a1405;font:800 52px/1 var(--fd)}
+.ocap .k{font-size:12px;font-weight:800;letter-spacing:.16em;color:var(--loss);text-transform:uppercase}
+.ocap h2{font:800 54px/.95 var(--fd);text-transform:uppercase}
+.ocap h2 em{font-style:normal;color:var(--loss)}
+.ocap .body{padding:22px 32px;display:grid;gap:18px}
+.math{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:10px;text-align:center}
+.math div{border:1px solid var(--line);border-radius:12px;padding:12px 8px;background:var(--panel-2)}
+.math b{display:block;font:800 34px/1 var(--fd)}
+.math span{font-size:12px;color:var(--muted)}
+.math i{font:800 28px/1 var(--fd);font-style:normal;color:var(--muted)}
+.math .x{border-color:var(--loss);background:color-mix(in srgb,var(--loss) 12%,transparent)}
+.math .x b{color:var(--loss)}
+.bigbar{position:relative;height:22px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);overflow:hidden}
+.bigbar i{position:absolute;top:0;bottom:0}
+.bigbar .capl{position:absolute;top:0;bottom:0;width:3px;background:var(--fg)}
+.scale{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px}
+.alt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+.alt .tag{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:99px;border:1px solid color-mix(in srgb,var(--win) 45%,transparent);background:color-mix(in srgb,var(--win) 10%,transparent);color:var(--fg);font-weight:600}
+.alt .tag small{color:var(--win);font-weight:700}
+.ocap .foot{padding:18px 32px 24px;display:flex;justify-content:space-between;align-items:center;gap:16px;border-top:1px solid var(--line)}
+.ocap .foot p{margin:0;font-size:13px;color:var(--muted);max-width:360px}
+.ocap .foot .btn{height:56px;padding:0 28px;font-size:17px}
+.btn.force{border-color:var(--loss);color:var(--loss);background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.btn.force:hover{background:var(--loss);color:#1a1405}
+</style>
+</head>
+<body>
+<div class="turn" inert aria-hidden="true">
+<header class="tb"><span class="ttl">Previa <em>·</em> Ruleta</span><span class="pill live">En vivo</span><span class="meta"><b>Ronda 4 de 4</b> · 18 de 24 elecciones · una vez por ronda</span><span class="sp"></span>
+  <button class="btn sm snd" type="button" aria-pressed="true" id="snd">♪ Sonido: sí</button><a class="btn sm" href="#">Cerrar (se guarda)</a></header>
+<div class="stage">
+  <section class="wcol" aria-label="Ruleta">
+    <div class="wheel" id="wheel" style="--tc:#5fd3a2">
+      <svg viewBox="-300 -300 600 600" role="img" aria-label="Ruleta de seis equipos; salió Team C">
+        <circle r="296" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/>
+        <g class="ticks" stroke="var(--gold)" stroke-width="2" opacity=".55"><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(0)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(5)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(10)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(15)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(20)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(25)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(30)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(35)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(40)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(45)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(50)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(55)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(60)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(65)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(70)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(75)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(80)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(85)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(90)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(95)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(100)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(105)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(110)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(115)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(120)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(125)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(130)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(135)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(140)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(145)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(150)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(155)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(160)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(165)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(170)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(175)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(180)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(185)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(190)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(195)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(200)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(205)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(210)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(215)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(220)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(225)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(230)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(235)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(240)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(245)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(250)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(255)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(260)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(265)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(270)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(275)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(280)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(285)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(290)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(295)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(300)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(305)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(310)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(315)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(320)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(325)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(330)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(335)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(340)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(345)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(350)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(355)"/></g>
+        <g id="disc" transform="rotate(240)"><path d="M0 0 L-131.00 -226.90 A262 262 0 0 1 131.00 -226.90 Z" fill="#e6b65f" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 -226.90 A262 262 0 0 1 262.00 -0.00 Z" fill="#6fa8ff" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="#5fd3a2" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 226.90 A262 262 0 0 1 -131.00 226.90 Z" fill="#c58cff" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-131.00 226.90 A262 262 0 0 1 -262.00 0.00 Z" fill="#ff8f6b" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-262.00 0.00 A262 262 0 0 1 -131.00 -226.90 Z" fill="#62d0e0" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round" id="winpath"/></g>
+        <circle r="262" fill="none" stroke="var(--gold)" stroke-width="3"/>
+        <polygon points="-20,-304 20,-304 0,-252" fill="var(--gold)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"/>
+      </svg>
+      <div class="wl" style="left:139.1px;top:345.6px"><b>Team A</b><span>Tradeo</span></div><div class="wl" style="left:139.1px;top:194.4px"><b>Team B</b><span>Sumico</span></div><div class="wl" style="left:270.0px;top:118.8px"><b>Team C</b><span>Neytan</span></div><div class="wl" style="left:400.9px;top:194.4px"><b>Team D</b><span>Phirulays</span></div><div class="wl" style="left:400.9px;top:345.6px"><b>Team E</b><span>Akira</span></div><div class="wl" style="left:270.0px;top:421.2px"><b>Team F</b><span>Vonn</span></div>
+      <div class="hub" aria-hidden="true"><span>Salió</span><b id="hubl">C</b></div>
+    </div>
+    <button class="btn pri spinbtn" type="button" id="spin">Girar</button>
+    <small>Demo del giro en este mockup: vuelve a caer en Team C.</small>
+  </section>
+  <div class="pcol" aria-live="polite">
+    <section class="winner pop-in" id="winner" style="--tc:#5fd3a2" aria-label="Resultado del giro">
+      <span class="k">Salió · ronda 4 · giro #19</span>
+      <h2>Team C</h2>
+      <div class="cap"><span class="muted">Capitán</span><span><b>Neytan</b> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino IV</span></span></div>
+      <div class="nums"><div><b class="num">20 145</b><span>de 24 000 MMR</span></div><div><b class="num" style="color:var(--tc)">3 855</b><span>le quedan antes del tope</span></div><div><b class="num">1</b><span>cupo libre</span></div></div>
+    </section>
+    <section class="card picker" aria-labelledby="pk">
+      <div class="lbl2"><h3 id="pk">Elegir jugador para Team C</h3><span class="muted" style="font-size:12px">6 libres · MMR ↓</span></div>
+      <div class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input class="in" type="search" id="ps" placeholder="Buscar libre por nombre o alias" aria-label="Buscar jugador libre" aria-controls="opts"></div>
+      <ul class="opts" id="opts" role="listbox" aria-label="Jugadores libres"><li class="opt" role="option" aria-selected="true" tabindex="0" data-mmr="5100" data-name="Elfo"><span class="nm">Elfo <small>PE</small> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino III</span> <span class="roles"><span class="role">S4</span></span></span><span></span><span class="mmr num">5 100</span><span class="fit fout">+1 245 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4780" data-name="Pancho"><span class="nm">Pancho <small>PE</small> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino I</span> <span class="roles"><span class="role">MID</span><span class="role">OFF</span></span></span><span></span><span class="mmr num">4 780</span><span class="fit fout">+925 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4500" data-name="Fenix"><span class="nm">Fenix <small>EU</small> <span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral V</span> <span class="roles"><span class="role">S4</span><span class="role">S5</span></span></span><span></span><span class="mmr num">4 500</span><span class="fit fout">+645 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4450" data-name="iKeizy"><span class="nm">iKeizy <small>PE</small> <span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral IV</span> <span class="roles"><span class="role">HC</span><span class="role">S4</span><span class="role">S5</span></span></span><span></span><span class="mmr num">4 450</span><span class="fit fout">+595 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="3790" data-name="Yuyo"><span class="nm">Yuyo <small>EU</small> <span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda V</span> <span class="roles"><span class="role">OFF</span><span class="role">S4</span></span></span><span></span><span class="mmr num">3 790</span><span class="fit fin">entra · sobran 65</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="3560" data-name="Nube"><span class="nm">Nube <small>PE</small> <span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda IV</span> <span class="roles"><span class="role">S5</span></span></span><span></span><span class="mmr num">3 560</span><span class="fit fin">entra · sobran 295</span></li></ul>
+      <div class="prev" id="prev">
+        <div class="eq"><span class="num">20 145 + <b id="pv-p">Elfo 5 100</b> = <b id="pv-t">25 245</b> / 24 000</span><span class="verdict bad-t" id="pv-v">Se pasa por 1 245</span></div>
+        <div class="pbar" aria-hidden="true"><i style="left:0;width:71.95%;background:#5fd3a2"></i><i id="pv-in" style="left:71.95%;width:13.77%;background:var(--gold)"></i><i id="pv-out" style="left:85.71%;width:4.45%;background:var(--loss)"></i><span class="capl" style="left:85.71%"></span></div>
+      </div>
+      <div class="acts"><button class="btn danger" type="button" id="inv">Invalidar giro…</button><button class="btn pri" type="button" id="assign">Asignar Elfo a Team C</button></div>
+    </section>
+  </div>
+</div>
+<footer class="strip" aria-label="Presupuesto de los equipos"><div class="st" style="--tc:#e6b65f"><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><span class="n">Team A<small>Tradeo · 4/5</small></span>
+    <span class="v"><b class="num">19 434</b><span class="" style="font-weight:600">quedan 4 566</span></span><span class="bar"><i style="width:81.0%"></i></span></div><div class="st" style="--tc:#6fa8ff"><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><span class="n">Team B<small>Sumico · 4/5</small></span>
+    <span class="v"><b class="num">18 509</b><span class="" style="font-weight:600">quedan 5 491</span></span><span class="bar"><i style="width:77.1%"></i></span></div><div class="st now" style="--tc:#5fd3a2"><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><span class="n">Team C · <span class="gold-t">eligiendo</span><small>Neytan · 4/5</small></span>
+    <span class="v"><b class="num">20 145</b><span class="" style="font-weight:600">quedan 3 855</span></span><span class="bar"><i style="width:83.9%"></i></span></div><div class="st" style="--tc:#c58cff"><span class="badge sm" style="--tc:#c58cff" aria-hidden="true">D</span><span class="n">Team D<small>Phirulays · 4/5</small></span>
+    <span class="v"><b class="num">19 820</b><span class="" style="font-weight:600">quedan 4 180</span></span><span class="bar"><i style="width:82.6%"></i></span></div><div class="st over" style="--tc:#ff8f6b"><span class="badge sm" style="--tc:#ff8f6b" aria-hidden="true">E</span><span class="n">Team E<small>Akira · 4/5</small></span>
+    <span class="v"><b class="num">24 621</b><span class="bad-t" style="font-weight:600">+621</span></span><span class="bar over"><i style="width:100.0%"></i></span></div><div class="st" style="--tc:#62d0e0"><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><span class="n">Team F<small>Vonn · 4/5</small></span>
+    <span class="v"><b class="num">18 979</b><span class="" style="font-weight:600">quedan 5 021</span></span><span class="bar"><i style="width:79.1%"></i></span></div></footer>
+</div>
+<div class="scrim">
+  <section class="ocap" role="alertdialog" aria-modal="true" aria-labelledby="ot" aria-describedby="od" style="--tc:#5fd3a2">
+    <div class="head"><span class="ico" aria-hidden="true">!</span><span class="k">Aviso de tope · no bloquea</span>
+      <h2 id="ot">Team C se pasa del tope <em>por 1 245</em></h2></div>
+    <div class="body" id="od">
+      <div class="math" aria-label="Cálculo">
+        <div><b class="num">20 145</b><span>Team C hoy (4 jugadores)</span></div><i aria-hidden="true">+</i>
+        <div><b class="num">5 100</b><span>Elfo · Divino III · S4</span></div><i aria-hidden="true">=</i>
+        <div><b class="num">25 245</b><span>total con Elfo</span></div><i aria-hidden="true">−</i>
+        <div class="x"><b class="num">24 000</b><span>tope → exceso 1 245</span></div>
+      </div>
+      <div><div class="bigbar" role="img" aria-label="25 245 sobre un tope de 24 000"><i style="left:0;width:71.95%;background:#5fd3a2"></i><i style="left:71.95%;width:13.77%;background:var(--gold)"></i><i style="left:85.71%;width:4.45%;background:var(--loss)"></i><span class="capl" style="left:85.71%"></span></div>
+        <div class="scale"><span>0</span><span>Tope 24 000</span><span>28 000</span></div></div>
+      <div class="alt"><span class="muted">Entran en el tope:</span><span class="tag">Yuyo 3 790 <small>sobran 65</small></span><span class="tag">Nube 3 560 <small>sobran 295</small></span></div>
+    </div>
+    <div class="foot"><p>Si lo asignas, Team C queda marcado en rojo en el tablero, en la revisión final y en el link público.</p>
+      <div style="display:flex;gap:12px"><button class="btn force" type="button">Asignar igual</button><button class="btn pri" type="button" autofocus>Elegir a otro</button></div></div>
+  </section>
+</div>
+<script>document.querySelector('.ocap .pri').focus()</script>
+</body>
+</html>
