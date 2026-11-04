@@ -16,6 +16,9 @@ import {
   directSlot,
   draftOverCap,
   draftReadiness,
+  draftRound,
+  draftRounds,
+  directTurn,
   nextDraftSlot,
   parseDraftSettings,
   pendingAfterChange,
@@ -85,6 +88,7 @@ const state = (patch: Partial<DraftState['settings']> = {}, overrides: Partial<D
     { slot: 2, playerId: 12, pickNumber: 6 },
     { slot: 2, playerId: 13, pickNumber: 7 },
   ],
+  skips: overrides.skips ?? [],
 });
 
 describe('draft teams', () => {
@@ -117,21 +121,22 @@ describe('draft teams', () => {
 });
 
 describe('the wheel', () => {
-  it('draws at random among every team with room, the same team can win again', () => {
-    const empty = state({ teams: 3 }, { picks: [] });
+  it('draws at random among the teams that have not picked in the round', () => {
+    const empty = state({ teams: 3 }, { picks: [], captains: [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }, { slot: 3, playerId: 3 }] });
     expect(nextDraftSlot(empty, () => 0)).toBe(1);
     expect(nextDraftSlot(empty, () => 0.5)).toBe(2);
     expect(nextDraftSlot(empty, () => 0.99)).toBe(3);
+    // Team A already picked in round 1: it cannot win again until the round is over.
     const afterA = { ...empty, picks: [{ slot: 1, playerId: 7, pickNumber: 1 }] };
-    expect(nextDraftSlot(afterA, () => 0)).toBe(1);
+    expect(nextDraftSlot(afterA, () => 0)).toBe(2);
+    expect(nextDraftSlot(afterA, () => 0.99)).toBe(3);
   });
 
   it('never lands on a complete team', () => {
-    // Team B is full: with three teams only A and C stay in the draw, whatever the random says.
-    const bFull = state({ teams: 3 });
-    expect(nextDraftSlot(bFull, () => 0)).toBe(1);
-    expect(nextDraftSlot(bFull, () => 0.5)).toBe(3);
-    expect(nextDraftSlot(bFull, () => 0.999)).toBe(3);
+    // Team B is full and Team A has three picks: round 4 has only Team A, so the draw has one outcome.
+    expect(nextDraftSlot(state(), () => 0.99)).toBe(1);
+    const bFull = state({ teams: 3 }, { captains: [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }, { slot: 3, playerId: 3 }] });
+    expect(draftRound(bFull).remaining).not.toContain(2);
   });
 
   it('returns no slot when every team is complete', () => {
@@ -141,9 +146,13 @@ describe('the wheel', () => {
     expect(nextDraftSlot(full, () => 0)).toBeNull();
   });
 
-  it('skips the wheel when exactly one team still has room', () => {
-    expect(directSlot(state())).toBe(1); // Team B is full, only Team A has room
-    expect(directSlot(state({ teams: 3 }))).toBeNull(); // A and C have room: the wheel spins
+  it('skips the wheel when one team alone is left in the round, without randomness', () => {
+    const two = state({}, { picks: [{ slot: 1, playerId: 7, pickNumber: 1 }] });
+    let calls = 0;
+    expect(nextDraftSlot(two, () => { calls += 1; return 0; })).toBe(2);
+    expect(calls).toBe(0);
+    expect(directSlot(two)).toBe(2);
+    expect(directSlot(state({}, { picks: [] }))).toBeNull(); // A and B both still to pick: the wheel spins
     const full = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
     expect(directSlot(full)).toBeNull();
   });
@@ -286,25 +295,110 @@ describe('readiness and review', () => {
 });
 
 describe('a direct turn after the roster changes', () => {
-  // state(): Team B is full and Team A alone has room, so Team A's pending turn is a direct one.
+  // state(): Team B is full and Team A alone has room in round 4 (reverse), so Team A's turn is direct.
   const direct = () => state({ pendingSlot: 1 });
   const bPick = () => direct().picks.find((pick) => pick.slot === 2)!;
 
-  it('drops the direct turn when removing a player reopens another team, so the wheel has to spin', () => {
+  it('moves the turn to the head of the reverse queue when removing a player reopens another team', () => {
+    // Removing B's first pick leaves A and B with three picks: round 4 follows round 3 reversed (A then B → B first).
     const removed = bPick().playerId;
     const next = { teams: 2, captains: direct().captains, picks: direct().picks.filter((pick) => pick.playerId !== removed) };
-    expect(pendingAfterChange(direct(), next)).toBeNull();
+    expect(pendingAfterChange(direct(), next)).toBe(2);
   });
 
   it('keeps the direct turn when the change leaves that team alone with room', () => {
     expect(pendingAfterChange(direct(), { teams: 2, captains: direct().captains, picks: direct().picks })).toBe(1);
   });
 
-  it('keeps a spun turn when another team reopens (the wheel already chose it)', () => {
-    const spun = state({ teams: 3, pendingSlot: 1 }, { captains: [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }, { slot: 3, playerId: 3 }] });
-    const removed = spun.picks.find((pick) => pick.slot === 2)!.playerId;
-    const next = { teams: 3, captains: spun.captains, picks: spun.picks.filter((pick) => pick.playerId !== removed) };
+  it('keeps a spun turn while that team is still to pick in the same wheel round', () => {
+    const captains = [1, 2, 3, 4].map((slot) => ({ slot, playerId: slot }));
+    const picks = [{ slot: 3, playerId: 7, pickNumber: 1 }, { slot: 2, playerId: 8, pickNumber: 2 }];
+    const spun = state({ teams: 4, pendingSlot: 1 }, { captains, picks });
+    const next = { teams: 4, captains, picks: picks.filter((pick) => pick.playerId !== 8) };
     expect(pendingAfterChange(spun, next)).toBe(1);
+  });
+});
+
+/** Six teams, every captain set (players 1-6 lead A-F); picks come from players 7 onwards in the given order. */
+const six = (order: number[], skips: DraftState['skips'] = []): DraftState => ({
+  ...state({ teams: 6 }),
+  captains: [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, playerId: slot })),
+  picks: order.map((slot, index) => ({ slot, playerId: 7 + index, pickNumber: index + 1 })),
+  skips,
+});
+const [A, B, C, D, E, F] = [1, 2, 3, 4, 5, 6] as const;
+const R1 = [D, B, A, F, C, E];
+
+describe('rounds (S5)', () => {
+  it('starts in round 1 of 4, a wheel round where every team is still to pick', () => {
+    expect(draftRound(six([]))).toEqual({ number: 1, total: 4, kind: 'wheel', order: [], remaining: [A, B, C, D, E, F], queue: [] });
+  });
+
+  it('keeps a team that already picked out of the rest of the wheel round', () => {
+    expect(draftRound(six([D, B]))).toMatchObject({ number: 1, kind: 'wheel', order: [D, B], remaining: [A, C, E, F], queue: [] });
+    expect(nextDraftSlot(six([D, B]), () => 0)).toBe(A);
+    expect(nextDraftSlot(six([D, B]), () => 0.99)).toBe(F);
+  });
+
+  it('turns the last team of a wheel round into a direct turn', () => {
+    expect(directSlot(six([D, B, A, F, C]))).toBe(E);
+    expect(directTurn(six([D, B, A, F, C]))).toBe(E);
+    expect(directSlot(six([D, B, A, F]))).toBeNull();
+  });
+
+  it('follows the wheel round reversed in round 2, with no randomness', () => {
+    expect(draftRound(six(R1))).toEqual({ number: 2, total: 4, kind: 'reverse', order: [], remaining: [A, B, C, D, E, F], queue: [E, C, F, A, B, D] });
+    let calls = 0;
+    expect(nextDraftSlot(six(R1), () => { calls += 1; return 0.99; })).toBe(E);
+    expect(calls).toBe(0);
+    expect(directTurn(six(R1))).toBe(E);
+  });
+
+  it('moves a SALTAR team to the end of the queue: E, C picked, then F moved → A, B, D, F', () => {
+    const picked = [...R1, E, C];
+    expect(draftRound(six(picked)).queue).toEqual([F, A, B, D]);
+    const moved = six(picked, [{ round: 2, slot: F }]);
+    expect(draftRound(moved)).toMatchObject({ number: 2, kind: 'reverse', order: [E, C], queue: [A, B, D, F] });
+    expect(directTurn(moved)).toBe(A);
+    // Two moves keep the order they happened in.
+    expect(draftRound(six(picked, [{ round: 2, slot: F }, { round: 2, slot: A }])).queue).toEqual([B, D, F, A]);
+    // A move recorded for another round does not touch this one.
+    expect(draftRound(six(picked, [{ round: 4, slot: F }])).queue).toEqual([F, A, B, D]);
+  });
+
+  it('brings every team back to the wheel in round 3', () => {
+    const r2 = [E, C, F, A, B, D];
+    expect(draftRound(six([...R1, ...r2]))).toEqual({ number: 3, total: 4, kind: 'wheel', order: [], remaining: [A, B, C, D, E, F], queue: [] });
+    expect(directTurn(six([...R1, ...r2]))).toBeNull();
+  });
+
+  it('leaves full teams out of every round', () => {
+    // Team A was filled ahead (four picks): round 1 continues without it.
+    const s: DraftState = { ...six([]), picks: [7, 8, 9, 10].map((playerId, index) => ({ slot: A, playerId, pickNumber: index + 1 })) };
+    expect(draftRound(s)).toMatchObject({ number: 1, kind: 'wheel', order: [A], remaining: [B, C, D, E, F] });
+  });
+
+  it('lists every round for the grid with each pick, its place in the round and the moved teams', () => {
+    const rounds = draftRounds(six([...R1, E, C, A], [{ round: 2, slot: F }]));
+    expect(rounds.map((round) => [round.number, round.kind])).toEqual([[1, 'wheel'], [2, 'reverse'], [3, 'wheel'], [4, 'reverse']]);
+    expect(rounds[0]!.picks).toEqual(R1.map((slot, index) => ({ slot, playerId: 7 + index, ordinal: index + 1 })));
+    expect(rounds[1]).toEqual({
+      number: 2,
+      kind: 'reverse',
+      picks: [
+        { slot: E, playerId: 13, ordinal: 1 },
+        { slot: C, playerId: 14, ordinal: 2 },
+        { slot: A, playerId: 15, ordinal: 3 },
+      ],
+      skipped: [F],
+    });
+    expect(rounds[2]).toEqual({ number: 3, kind: 'wheel', picks: [], skipped: [] });
+  });
+
+  it('gives no turn while a team has no captain (JD-S-001)', () => {
+    const s = { ...six([D, B, A, F, C]), captains: six([]).captains.filter((captain) => captain.slot !== B) };
+    expect(directSlot(s)).toBe(E);
+    expect(directTurn(s)).toBeNull();
   });
 });
 

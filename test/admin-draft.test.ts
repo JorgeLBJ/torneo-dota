@@ -140,14 +140,15 @@ describe('previa: the wheel', () => {
     expect(screenshot).not.toContain('Turno pendiente · salió');
   });
 
-  it('assigns a free player and clears the turn', async () => {
+  it('assigns a free player and hands the turn to the last team of the round', async () => {
     await setup();
     await t.post(`${url}/ruleta/girar`, {}, cookie);
     const res = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
     expect(await flashText(t, res, cookie)).toContain('se asignó a Team A');
     const state = t.repo.getDraftState(tournament.id)!;
     expect(state.picks).toEqual([{ slot: 1, playerId: players[2]!.id, pickNumber: 1 }]);
-    expect(state.settings.pendingSlot).toBeNull();
+    // Team A already picked in round 1: Team B is the only one left in it, so it picks without spinning.
+    expect(state.settings.pendingSlot).toBe(2);
   });
 
   it('refuses a pick for a team that did not win or a player already taken', async () => {
@@ -311,6 +312,7 @@ describe('previa: hardening', () => {
       slot: 1,
       team: { slot: 1, name: 'Team A', captain: players[0]!.name, mmr: players[0]!.mmr },
       direct: false,
+      kind: 'wheel',
     });
   });
 
@@ -413,6 +415,7 @@ describe('previa: pure chance and direct assignment (S5)', () => {
       slot: 2,
       team: { slot: 2, name: 'Team B', captain: players[1]!.name, mmr: players[1]!.mmr },
       direct: true,
+      kind: 'wheel',
     });
     expect(random).not.toHaveBeenCalled();
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
@@ -426,8 +429,7 @@ describe('previa: pure chance and direct assignment (S5)', () => {
   it('keeps the last team with room as the pending turn after each pick until it is full', async () => {
     await setup();
     for (const index of [2, 3, 4]) pick(1, index);
-    for (const index of [5, 6, 7]) pick(2, index); // both teams 4/5
-    vi.mocked(Math.random).mockReturnValue(0.99); // Team B wins the spin
+    for (const index of [5, 6, 7]) pick(2, index); // both teams 4/5: round 4 is reverse, A picked last in round 3
     await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
     const filled = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[8]!.id) }, cookie);
@@ -451,15 +453,20 @@ describe('previa: pure chance and direct assignment (S5)', () => {
     await t.post(`${url}/ruleta/deshacer`, {}, cookie);
     expect(t.repo.getDraftState(tournament.id)!.picks.map((entry) => entry.pickNumber)).toEqual([1, 2, 3, 4, 5, 6]);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
-    // Two more undos empty Team B's picks, the third takes Team A's last pick: two teams with room again.
+    // Two more undos empty Team B's picks, the third takes Team A's last pick: Team B is still to pick in
+    // round 1 and alone in it, so it keeps a direct turn.
     for (let step = 0; step < 3; step += 1) await t.post(`${url}/ruleta/deshacer`, {}, cookie);
     expect(t.repo.getDraftState(tournament.id)!.picks).toHaveLength(3);
-    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
   });
 
   it('still refuses undo while a real spin is pending', async () => {
-    await setup();
-    pick(1, 2);
+    addParticipants(players.map((p) => p.id));
+    await configure({
+      teams: '3', mmrCap: '24000',
+      'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id), 'captain:3': String(players[9]!.id),
+    });
+    pick(1, 2); // round 1 still has B and C: the wheel really spins
     await t.post(`${url}/ruleta/girar`, {}, cookie);
     const res = await t.post(`${url}/ruleta/deshacer`, {}, cookie);
     expect(await flashText(t, res, cookie)).toContain('Hay un giro pendiente');
@@ -815,5 +822,139 @@ describe('previa: bulk add and the pool status (S12)', () => {
     expect(parts).toMatch(/aria-pressed="true" data-filter-status="en_duda"/);
     expect(parts).toMatch(/aria-pressed="true" data-filter-status="confirmado"/);
     expect(parts).not.toContain('data-filter-status="descartado"');
+  });
+});
+
+describe('previa: rounds, reverse queue and SALTAR (S5)', () => {
+  const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
+  // Three teams led by P1, P2, P3; P4-P10 plus five extras are free to pick.
+  const setup = async () => {
+    const extras = [11, 12, 13, 14, 15].map((n) =>
+      t.repo.createPoolPlayer({ name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+    );
+    players = [...players, ...extras];
+    addParticipants(players.map((p) => p.id));
+    await configure({
+      teams: '3', mmrCap: '24000',
+      'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id), 'captain:3': String(players[2]!.id),
+    });
+  };
+  let next = 3;
+  const free = () => String(players[next++]!.id);
+  const pick = (slot: number) => t.repo.addDraftPick(tournament.id, slot, players[next++]!.id);
+  const assign = () => t.post(`${url}/ruleta/asignar`, { playerId: free(), confirmarSobreTope: '1' }, cookie);
+  const pending = () => t.repo.getDraftSettings(tournament.id)?.pendingSlot;
+  const saltar = (confirmar: string, json = false) => t.post(`${url}/ruleta/saltar${json ? '?json=1' : ''}`, { confirmar }, cookie);
+  // The team card counts the captain plus the picks so far.
+  const team = (slot: number) => {
+    const state = t.repo.getDraftState(tournament.id)!;
+    const ids = [players[slot - 1]!.id, ...state.picks.filter((entry) => entry.slot === slot).map((entry) => entry.playerId)];
+    const mmr = ids.reduce((sum, id) => sum + players.find((p) => p.id === id)!.mmr!, 0);
+    return { slot, name: `Team ${String.fromCharCode(64 + slot)}`, captain: players[slot - 1]!.name, mmr };
+  };
+  beforeEach(() => {
+    next = 3;
+  });
+
+  it('spins only among the teams that have not picked in the wheel round', async () => {
+    await setup();
+    pick(1); // Team A picked in round 1
+    const res = await t.post(`${url}/ruleta/girar?json=1`, {}, cookie);
+    expect(await res.json()).toEqual({ slot: 2, team: team(2), direct: false, kind: 'wheel' });
+    expect(pending()).toBe(2);
+  });
+
+  it('gives the last team of a wheel round its turn without randomness', async () => {
+    await setup();
+    pick(1);
+    pick(2);
+    const random = vi.mocked(Math.random);
+    random.mockClear();
+    const res = await t.post(`${url}/ruleta/girar?json=1`, {}, cookie);
+    expect(await res.json()).toEqual({ slot: 3, team: team(3), direct: true, kind: 'wheel' });
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it('runs a reverse round as a queue: no randomness, the head is always the pending turn', async () => {
+    await setup();
+    pick(1);
+    pick(2);
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // direct: Team C, last of round 1
+    await assign();
+    // Round 1 went A, B, C: round 2 starts with C.
+    expect(pending()).toBe(3);
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: null });
+    const random = vi.mocked(Math.random);
+    random.mockClear();
+    const res = await t.post(`${url}/ruleta/girar?json=1`, {}, cookie);
+    expect(await res.json()).toEqual({ slot: 3, team: team(3), direct: true, kind: 'reverse' });
+    await assign();
+    expect(pending()).toBe(2);
+    await assign();
+    expect(pending()).toBe(1);
+    await assign();
+    expect(pending()).toBeNull(); // round 3 is a wheel round with three teams: spin again
+    expect(random).not.toHaveBeenCalled();
+  });
+
+  it('moves the current team to the end of the queue after typing SALTAR', async () => {
+    await setup();
+    for (const slot of [1, 2, 3]) pick(slot); // round 2 queue: C, B, A
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(pending()).toBe(3);
+    const before = JSON.stringify(t.repo.getDraftState(tournament.id));
+    const wrong = await saltar('nada');
+    expect(await flashText(t, wrong, cookie)).toContain('Escribe SALTAR para pasar el turno al final.');
+    expect(JSON.stringify(t.repo.getDraftState(tournament.id))).toBe(before);
+    const res = await saltar('saltar', true);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, slot: 2, team: team(2), direct: true, kind: 'reverse', moved: 3 });
+    expect(t.repo.getDraftState(tournament.id)?.skips).toEqual([{ round: 2, slot: 3 }]);
+    expect(pending()).toBe(2);
+    await assign();
+    expect(pending()).toBe(1);
+    await assign();
+    expect(pending()).toBe(3); // the moved team keeps its pick, at the end
+    const last = await saltar('SALTAR');
+    expect(await flashText(t, last, cookie)).toContain('Es el último de la ronda: no hay a quién pasarle el turno.');
+    const json = await saltar('SALTAR', true);
+    expect(json.status).toBe(400);
+    expect(await json.json()).toEqual({ ok: false, error: 'Es el último de la ronda: no hay a quién pasarle el turno.' });
+    expect(t.repo.getDraftState(tournament.id)?.skips).toEqual([{ round: 2, slot: 3 }]);
+    const form = await t.post(`${url}/ruleta/saltar`, { confirmar: 'SALTAR' }, cookie);
+    expect(form.status).toBe(303);
+  });
+
+  it('refuses SALTAR in a wheel round, without a pending turn and once confirmed', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // round 1: a spun turn
+    const wheel = await saltar('SALTAR');
+    expect(await flashText(t, wheel, cookie)).toContain('Solo se puede saltar en una ronda inversa.');
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: null });
+    for (const slot of [1, 2, 3]) pick(slot);
+    const none = await saltar('SALTAR', true);
+    expect(await none.json()).toEqual({ ok: false, error: 'No hay un turno pendiente.' });
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: 3, status: 'confirmed' });
+    const before = JSON.stringify(t.repo.getDraftState(tournament.id));
+    const locked = await saltar('SALTAR');
+    expect(await flashText(t, locked, cookie)).toContain(LOCKED);
+    expect(JSON.stringify(t.repo.getDraftState(tournament.id))).toBe(before);
+  });
+
+  it('undoes across rounds: the moves of a round that is undone are forgotten', async () => {
+    await setup();
+    for (const slot of [1, 2, 3]) pick(slot);
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // round 2: C
+    await saltar('SALTAR'); // queue B, A, C
+    await assign(); // B
+    expect(pending()).toBe(1);
+    await t.post(`${url}/ruleta/deshacer`, {}, cookie); // B's round 2 pick: still round 2, the move stays
+    expect(t.repo.getDraftState(tournament.id)?.skips).toEqual([{ round: 2, slot: 3 }]);
+    expect(pending()).toBe(2);
+    await t.post(`${url}/ruleta/deshacer`, {}, cookie); // C's round 1 pick: back to round 1, C alone in it
+    expect(t.repo.getDraftState(tournament.id)?.skips).toEqual([]);
+    expect(pending()).toBe(3);
+    await assign();
+    expect(pending()).toBe(3); // round 2 starts again with C, no longer moved
   });
 });

@@ -5,7 +5,7 @@ import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from 
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
 import type { MedalKey, PoolStatus } from '../domain/pool.js';
-import type { DraftPlayer, DraftPick, DraftSettings, DraftState } from '../domain/draft.js';
+import type { DraftPlayer, DraftPick, DraftSettings, DraftSkip, DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 
 // All SQL of the application lives in this module.
@@ -557,6 +557,11 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deleteLastDraftPick: db.prepare(
       'DELETE FROM draft_picks WHERE tournament_id = ? AND pick_number = (SELECT MAX(pick_number) FROM draft_picks WHERE tournament_id = ?)',
     ),
+    listDraftSkips: db.prepare('SELECT round, slot FROM draft_round_skips WHERE tournament_id = ? ORDER BY id'),
+    insertDraftSkip: db.prepare(
+      'INSERT INTO draft_round_skips (tournament_id, round, slot, created_at) VALUES (@tournamentId, @round, @slot, @createdAt)',
+    ),
+    deleteDraftSkipsAfter: db.prepare('DELETE FROM draft_round_skips WHERE tournament_id = ? AND round > ?'),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -896,6 +901,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       participants,
       captains: q.listDraftCaptains.all(tournamentId) as DraftState['captains'],
       picks: q.listDraftPicks.all(tournamentId) as DraftPick[],
+      skips: q.listDraftSkips.all(tournamentId) as DraftSkip[],
     };
   };
 
@@ -1107,6 +1113,14 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
           createdAt: now().toISOString(),
         });
       });
+    },
+    /** Records a SALTAR move: in reverse round `round`, team `slot` goes to the end of the queue. */
+    addDraftSkip(tournamentId: number, round: number, slot: number): void {
+      q.insertDraftSkip.run({ tournamentId, round, slot, createdAt: now().toISOString() });
+    },
+    /** Forgets the moves of rounds after `round` (an undo or a removal stepped the draft back). */
+    deleteDraftSkipsAfter(tournamentId: number, round: number): void {
+      q.deleteDraftSkipsAfter.run(tournamentId, round);
     },
 
     // Matches

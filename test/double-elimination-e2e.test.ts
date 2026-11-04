@@ -47,10 +47,10 @@ describe('S1 migration 015 -> 017', () => {
     const before = dbHash(db, { skip: ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks'] });
     db.close();
     db = openDatabase(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(22);
+    expect(db.pragma('user_version', { simple: true })).toBe(23);
     // The player pool (migration 018) adds new seeded tables; they hold no pre-existing row, so they are out of
     // this comparison of the rows that were there before the migration.
-    const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks'];
+    const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks', 'draft_round_skips'];
     expect(dbHash(db, { skip: poolTables, dropCols: { tournaments: ['format', 'archived_at'] } })).toBe(before);
     expect(db.prepare('SELECT format, archived_at FROM tournaments').get()).toEqual({ format: 'league_playoffs', archived_at: null });
     db.close();
