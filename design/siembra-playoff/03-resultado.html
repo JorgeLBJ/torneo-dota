@@ -127,6 +127,20 @@ dialog .row{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
 .map li{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;white-space:nowrap}
 .map li .ar{color:var(--muted);font-weight:600}
 dialog h2{font-size:22px}
+/* Every filled slot can be cleared on its own */
+.seat{position:relative}
+.seat .rm{margin-left:auto;flex:none;height:22px;padding:0 8px;border:1px solid var(--line);border-radius:99px;background:var(--panel);color:var(--muted);font-size:11px;font-weight:700;cursor:pointer;line-height:1;opacity:0}
+.seat .rm+.bye-t,.seat .bye-t+.rm{margin-left:6px}
+.seat:hover .rm,.seat:focus-within .rm{opacity:1}
+.seat:hover .bye-t,.seat:focus-within .bye-t{display:none}
+.seat .rm:hover{border-color:var(--loss);color:var(--loss)}
+.seat .rm:focus-visible{border-color:transparent}
+.seat.free{padding:0}
+.seat.free a{display:flex;align-items:center;gap:8px;width:100%;height:100%;padding:0 9px;color:var(--gold);font-weight:800;text-decoration:none;box-shadow:inset 0 0 0 2px var(--gold);background:var(--gold-soft)}
+.seat.free a:focus-visible{outline-offset:-2px}
+.li.gap{border-style:dashed}
+.li.gap .nm{color:var(--muted)}
+.seat.bye .who small{display:none}
 </style>
 </head>
 <body>
@@ -152,9 +166,9 @@ dialog h2{font-size:22px}
  <div class="row"><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="button" id="doConfirm">Confirmar y generar llaves</button></div>
 </dialog>
 <dialog id="dlgR" aria-labelledby="drt">
- <h2 id="drt">¿Volver a sortear?</h2>
- <p>Se borran las <b>6 letras</b> y vuelven los seis equipos a la ruleta como «Team ?». La llave no cambia: solo se vuelve a decidir quién ocupa cada letra.</p>
- <div class="row"><button class="btn" type="button" data-close>Cancelar</button><a class="btn danger" href="01-letras-por-ruleta.html">Borrar letras y volver a la ruleta</a></div>
+ <h2 id="drt">¿Sortear todo de nuevo?</h2>
+ <p>Se borran las <b>6 letras</b> y los seis equipos vuelven a «Sin lugar» como «Team ?». Si solo quieres corregir un lugar, cancela y usa <b>Quitar</b> en ese lugar.</p>
+ <div class="row"><button class="btn" type="button" data-close>Cancelar</button><a class="btn danger" href="01-letras-por-ruleta.html">Borrar las 6 letras</a></div>
 </dialog>
 <p class="sr" aria-live="assertive" id="live"></p>
 <script>
@@ -245,7 +259,9 @@ const N=TEAMS.length,T=template(N,'de');
 /* Result of the wheel: A Narumi, B Idl, C Omi, D Watsubro, E Sumico, F Cristiano */
 const SEQ=[0,3,2,5,4,1];
 const S={confirmed:false};
-const teamAt=L=>TEAMS[SEQ[L.charCodeAt(0)-65]];
+const teamAt=L=>{const i=SEQ[L.charCodeAt(0)-65];return i==null?null:TEAMS[i]};
+const gaps=()=>SEQ.map((t,k)=>t==null?LET(k):null).filter(Boolean);
+const backHref=()=>'01-letras-por-ruleta.html'+(gaps().length?'#vacio='+gaps().join(','):'');
 const tName=L=>S.confirmed?'Team '+L:'Team ?';
 const r1=T.ms.filter(m=>m.side==='U'&&m.round===1);
 const ORD=['Primer','Segundo','Tercer','Cuarto','Quinto','Sexto','Séptimo','Octavo'];
@@ -257,29 +273,43 @@ function fate(L){const m=T.ms.find(m=>m.side==='U'&&(m.a.x===L||m.b.x===L)),o=m.
 const SH=32,HH=20;
 function seat(s){const st=`height:${SH}px`;
  if(!s.x)return`<div class="seat" style="${st}"><span class="src">${srcTxt(s)}</span></div>`;
- const t=teamAt(s.x);
- return`<div class="seat${s.bye?' bye':''}" style="${st}"><span class="badge sm" style="--tc:${t.c}">${s.x}</span><span class="who" style="color:${t.c}">${t.cap}<small>${tName(s.x)}</small></span>${s.bye?'<span class="bye-t">★ bye</span>':''}</div>`}
-function ghost(s){const t=teamAt(s.x);return`<span class="badge sm" style="--tc:${t.c}">${s.x}</span><span>${t.cap} pasa directo a R2</span>`}
+ const t=teamAt(s.x),k=s.x.charCodeAt(0)-65;
+ if(!t)return`<div class="seat free${s.bye?' bye':''}" style="${st}"><a href="${backHref()}" aria-label="Lugar ${s.x} libre: volver a la siembra para llenarlo"><span class="badge sm q">${s.x}</span>Libre · volver a la siembra</a></div>`;
+ const rm=S.confirmed?'':`<button class="rm" type="button" data-rm="${k}" aria-label="Quitar a ${t.cap} del lugar ${s.x}">Quitar</button>`;
+ return`<div class="seat${s.bye?' bye':''}" style="${st}"><span class="badge sm" style="--tc:${t.c}">${s.x}</span><span class="who" style="color:${t.c}">${t.cap}<small>${tName(s.x)}</small></span>${s.bye?'<span class="bye-t">★ bye</span>':''}${rm}</div>`}
+function ghost(s){const t=teamAt(s.x);return t?`<span class="badge sm" style="--tc:${t.c}">${s.x}</span><span>${t.cap} pasa directo a R2</span>`:`<span class="badge sm q">${s.x}</span><span>Libre · pasa directo a R2</span>`}
 const cls=m=>r1.includes(m)?'first':'';
 const tag=m=>r1.includes(m)?`<span class="tg">${ORD[r1.indexOf(m)]} partido</span>`:'';
 function drawBk(){const b=$('bbody');drawBracket($('bk'),T,{w:b.clientWidth,h:b.clientHeight,bw:226,sh:SH,hh:HH,lab:18,zg:22,ghostH:36,seat,ghost,cls,tag})}
 
-function listHTML(){return SEQ.map((ti,k)=>{const t=TEAMS[ti],L=LET(k),over=t.tot-CAP;
+function listHTML(){return SEQ.map((ti,k)=>{const L=LET(k);
+ if(ti==null)return`<li class="li gap" style="--tc:var(--muted)"><span class="badge q">${L}</span><span class="nm">Lugar libre<small>Se llena en la siembra</small></span><span class="mm">${fate(L)}</span></li>`;
+ const t=TEAMS[ti],over=t.tot-CAP;
  return`<li class="li${S.confirmed?' done':''}" style="--tc:${t.c}"><span class="badge" style="--tc:${t.c}">${L}</span><span class="nm">${t.cap}<small>${S.confirmed?`<span class="to">Team ${L}</span> · antes «Team ?»`:`Team ? → <span class="to">Team ${L}</span>`}</small></span><span class="mm">Prom. <b class="num">${fmt(avg(t))}</b><span class="num${over>0?' bad-t':''}">Total ${fmt(t.tot)}</span>${fate(L)}</span></li>`}).join('')}
 function actsHTML(){
  const a=teamAt('A'),b=teamAt('B');
  if(S.confirmed)return`<div class="flash ok">✓ <b>Llaves generadas:</b> ${T.ms.length} series. El primer partido es <b>S1 · Team A (${a.cap}) vs Team B (${b.cap})</b>.</div>
   <a class="btn pri" href="#">Ir a la llave del torneo</a>
   <p>Los equipos ya se llaman <b>Team A … Team F</b> en la llave, los partidos y el link público. La siembra quedó fija.</p>`;
+ const g=gaps();
+ if(g.length){const out=TEAMS.filter((_,i)=>!SEQ.includes(i)).map(t=>`<b style="color:${t.c}">${t.cap}</b>`).join(', ');
+  return`<div class="flash warn">Falta llenar <b>${g.join(', ')}</b>. ${out} ${g.length>1?'quedaron':'quedó'} sin lugar; el resto de la llave no cambia.</div>
+  <a class="btn pri" href="${backHref()}">← Volver a la siembra (${g.join(', ')})</a>
+  <div class="row"><button class="btn" type="button" id="redo">↺ Sortear todo</button></div>
+  <p>En la siembra solo ${g.length>1?'esos lugares están libres':'ese lugar está libre'}: se gira o se asigna a mano sin tocar las demás letras.</p>`}
  return`<button class="btn pri" type="button" id="confirm">Confirmar siembra y generar llaves</button>
-  <div class="row"><button class="btn" type="button" id="redo">↺ Volver a sortear</button><a class="btn" href="01-letras-por-ruleta.html">← Ver la ruleta</a></div>
+  <div class="row"><a class="btn" href="${backHref()}">← Volver a la siembra</a><button class="btn" type="button" id="redo">↺ Sortear todo</button></div>
+  <p>Para corregir un solo lugar pasa el cursor sobre él y usa <b>Quitar</b>; las demás letras se quedan.</p>
   <p>Al confirmar se crean las <b>${T.ms.length} series</b> (${nU} superiores, ${nL} inferiores y la gran final) y cada equipo recibe su letra: <b>Team A, Team B…</b> Hasta entonces todos siguen como «Team ?».</p>`}
 function render(){
- $('state').outerHTML=S.confirmed?'<span class="pill ok" id="state">✓ Llaves generadas</span>':'<span class="pill next" id="state">Siembra lista · sin confirmar</span>';
+ $('state').outerHTML=S.confirmed?'<span class="pill ok" id="state">✓ Llaves generadas</span>':gaps().length?`<span class="pill next" id="state">Falta ${gaps().join(', ')} · sin confirmar</span>`:'<span class="pill next" id="state">Siembra lista · sin confirmar</span>';
  $('meta').innerHTML=`<b>${T.ms.length} series</b> · ${r1.map(m=>m.code).join(' y ')} abren la llave`;
  $('bksub').innerHTML=`Cada lugar muestra letra, capitán y color. ${T.byes.join(' y ')} esperan en la ronda 2; ${r1.map(m=>m.a.x+'–'+m.b.x).join(' y ')} juegan primero.`;
- $('lsts').textContent=S.confirmed?'con su nombre final':'en el orden de la ruleta';
+ $('lsts').textContent=S.confirmed?'con su nombre final':gaps().length?`${N-gaps().length} de ${N} lugares`:'en el orden de la siembra';
  $('ls').innerHTML=listHTML();$('acts').innerHTML=actsHTML();drawBk()}
+$('bk').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const k=+b.dataset.rm,t=TEAMS[SEQ[k]];
+ SEQ[k]=null;render();$('live').textContent=`${t.cap} sale del lugar ${LET(k)}; las demás letras no cambian`;
+ (document.querySelector(`.seat.free a[href*="${LET(k)}"]`)||document.querySelector('#acts .btn.pri')).focus()});
 $('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='confirm'){$('dcp').innerHTML=`Se generan <b>${T.ms.length} series</b> (${nU} superiores, ${nL} inferiores y la gran final) y cada equipo pasa de «Team ?» a su letra:`;
   $('dcm').innerHTML=SEQ.map((ti,k)=>`<li><span class="badge sm" style="--tc:${TEAMS[ti].c}">${LET(k)}</span><span style="color:${TEAMS[ti].c}">${TEAMS[ti].cap}</span><span class="ar">→ Team ${LET(k)}</span></li>`).join('');$('dlgC').showModal()}
