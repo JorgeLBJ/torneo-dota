@@ -81,6 +81,14 @@ export function previaRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
   const { repo } = deps;
 
+  // The public Previa tab follows the draft live: after every previa change (any POST that did not fail),
+  // tell the public site so its open pages refresh. A refused POST answers a redirect too, which only
+  // re-renders the same data.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.method === 'POST' && c.res.status < 400) deps.events.tournamentChanged(c.get('tournament').id);
+  });
+
   app.get('/previa', (c) => {
     const tournament = c.get('tournament');
     const state = stateOf(deps, tournament.id);

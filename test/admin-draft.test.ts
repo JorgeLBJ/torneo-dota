@@ -1398,3 +1398,16 @@ describe('previa: «Team ?» with the captain as the title and the average MMR (
     expect(t.repo.listTeams(tournament.id).map((entry) => entry.code)).toEqual(['A', 'B']);
   });
 });
+
+describe('previa: the public tab follows the draft live', () => {
+  it('tells the public site the tournament changed after every previa change', async () => {
+    let fired = 0;
+    t.events.onTournamentChanged(tournament.id, () => fired++);
+    addParticipants(players.map((p) => p.id));
+    await t.post(url, { teams: '2', mmrCap: '24200', 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) }, cookie);
+    expect(fired).toBeGreaterThan(0);
+    const before = fired;
+    await t.post(`${url}/participantes/${players[9]!.id}/eliminar`, {}, cookie);
+    expect(fired).toBeGreaterThan(before);
+  });
+});
