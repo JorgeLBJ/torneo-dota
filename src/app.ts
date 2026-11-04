@@ -108,7 +108,17 @@ export function createApp({ db, config }: CreateAppOptions) {
   app.route('/', gsiRoutes({ repo, events }));
   app.route('/', freeRoutes({ repo }));
   app.route('/', publicApp({ repo, events, config, now, images }));
-  app.notFound((c) => c.html(errorPage({ status: 404 }), 404));
+  // Anything under /admin keeps the panel's look; inside a tournament whose previa is still open the second
+  // way out is that previa, otherwise the tournament list. The public 404 stays as it was.
+  app.notFound((c) => {
+    const path = c.req.path;
+    if (path !== '/admin' && !path.startsWith('/admin/')) return c.html(errorPage({ status: 404 }), 404);
+    const tid = Number(/^\/admin\/t\/(\d+)(?:\/|$)/.exec(path)?.[1] ?? 0);
+    const tournament = tid ? repo.getTournamentById(tid) : undefined;
+    const draftOpen = tournament?.format === 'draft_league' && repo.getDraftSettings(tid)?.status === 'open';
+    const links = draftOpen ? [{ href: `/admin/t/${tid}/previa`, label: 'Ir a la previa' }] : [{ href: '/admin/torneos', label: 'Ver torneos' }];
+    return c.html(errorPage({ status: 404, area: 'admin', links }), 404);
+  });
 
   return { app, repo, events };
 }

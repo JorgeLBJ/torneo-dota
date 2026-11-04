@@ -8,6 +8,8 @@ export interface ErrorPageOptions {
   area?: 'public' | 'admin';
   /** Optional extra line, e.g. which tournament was missing. */
   detail?: string;
+  /** Admin only: the secondary links after «Volver al panel» (default: «Ver torneos»). */
+  links?: { href: string; label: string }[];
 }
 
 const COPY: Record<403 | 404 | 500, { kicker: string; title: string; message: string }> = {
@@ -31,9 +33,10 @@ const COPY: Record<403 | 404 | 500, { kicker: string; title: string; message: st
 const escape = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function errorPage({ status, area = 'public', detail }: ErrorPageOptions): string {
+export function errorPage({ status, area = 'public', detail, links }: ErrorPageOptions): string {
   const copy = COPY[status];
   const admin = area === 'admin';
+  if (admin) return adminErrorPage(status, detail, links ?? [{ href: '/admin/torneos', label: 'Ver torneos' }]);
   const home = admin ? '/admin' : '/';
   const homeLabel = admin ? 'Volver al panel' : 'Ir a la portada';
   const secondary = admin ? '/admin/torneos' : '/t';
@@ -87,6 +90,65 @@ export function errorPage({ status, area = 'public', detail }: ErrorPageOptions)
       <a class="btn" href="${secondary}">${secondaryLabel}</a>
     </div>
     <footer>${admin ? 'Torneos Admin' : 'Resultados oficiales del torneo · Dota 2 es una marca de Valve Corporation'}</footer>
+  </main>
+</body>
+</html>`;
+}
+
+const ADMIN_FONTS =
+  'https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap';
+
+/**
+ * The backoffice variant: the panel's own tokens (dark navy, Saira Condensed + Figtree, gold pill buttons),
+ * so an error inside the admin does not look like the public site. Still one self-contained document.
+ */
+function adminErrorPage(status: 403 | 404 | 500, detail: string | undefined, links: { href: string; label: string }[]): string {
+  const copy = COPY[status];
+  return `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${copy.title} · Torneos Admin</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="${ADMIN_FONTS}">
+<style>
+  :root{
+    --bg:#0c0e18; --panel:#141726; --panel-2:#1b1f33; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14);
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(900px 600px at 50% 30%,var(--gold-soft),transparent 70%),var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+  .card{width:min(560px,100%);display:grid;gap:14px;justify-items:start;padding:28px 30px 26px;background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+  .brand{font:800 20px/1 var(--fd);letter-spacing:.04em;text-transform:uppercase}
+  .brand em{font-style:normal;color:var(--gold)}
+  .kicker{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:99px;border:1px solid color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft);color:var(--gold);font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+  .status{margin:4px 0 0;font:800 96px/.85 var(--fd);color:var(--gold);letter-spacing:.02em}
+  h1{margin:0;font:800 34px/1 var(--fd);text-transform:uppercase}
+  p{margin:0;color:var(--muted);max-width:52ch}
+  p.detail{color:var(--fg);padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2)}
+  .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:99px;border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:600;white-space:nowrap}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.pri:hover{filter:brightness(1.07);color:#1a1405}
+  .btn:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">Torneos <em>Admin</em></div>
+    <span class="kicker">${copy.kicker}</span>
+    <p class="status">${status}</p>
+    <h1>${copy.title}</h1>
+    <p>${copy.message}</p>
+    ${detail ? `<p class="detail">${escape(detail)}</p>` : ''}
+    <div class="actions">
+      <a class="btn pri" href="/admin">Volver al panel</a>
+      ${links.map((link) => `<a class="btn" href="${escape(link.href)}">${escape(link.label)}</a>`).join('')}
+    </div>
   </main>
 </body>
 </html>`;
