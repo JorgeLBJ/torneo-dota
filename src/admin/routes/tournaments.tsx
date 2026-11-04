@@ -56,7 +56,7 @@ export function tournamentListRoutes(deps: Deps) {
     if (!repo.getActiveTournament()) repo.setActiveTournament(tournament.id);
     deps.events.tournamentChanged(tournament.id);
     setFlash(c, 'ok', `Torneo "${tournament.name}" creado.`);
-    return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    return c.redirect(`/admin/t/${tournament.id}/${tournament.format === 'draft_league' ? 'previa' : 'config'}`, 303);
   });
 
   app.post('/t/:tid/activar', (c) => {

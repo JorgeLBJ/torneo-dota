@@ -48,8 +48,14 @@ export const WheelSvg: FC<{ count: number; className?: string; id?: string }> = 
     const end = start + 360 / count;
     const a = point(start);
     const b = point(end);
-    const mid = point(start + 360 / count / 2);
-    return { d: `M${cx} ${cy} L${a.x.toFixed(1)} ${a.y.toFixed(1)} A${r} ${r} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)} Z`, mid, label: teamName(index + 1) };
+    const midAngle = start + 360 / count / 2;
+    const mid = point(midAngle);
+    return {
+      d: `M${cx} ${cy} L${a.x.toFixed(1)} ${a.y.toFixed(1)} A${r} ${r} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)} Z`,
+      mid,
+      angle: midAngle + 90,
+      label: teamName(index + 1),
+    };
   });
   return (
     <svg class={className} id={id} viewBox="0 0 320 320" role="img" aria-label={`Ruleta de ${count} equipos`}>
@@ -59,7 +65,14 @@ export const WheelSvg: FC<{ count: number; className?: string; id?: string }> = 
       ))}
       <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e6b65f" stroke-opacity=".4" />
       {slices.map((slice) => (
-        <text x={slice.mid.x} y={slice.mid.y} text-anchor="middle" dominant-baseline="middle" class="draft-wheel-label">
+        <text
+          x={slice.mid.x}
+          y={slice.mid.y}
+          text-anchor="middle"
+          dominant-baseline="middle"
+          transform={`rotate(${slice.angle} ${slice.mid.x} ${slice.mid.y})`}
+          class="draft-wheel-label"
+        >
           {slice.label}
         </text>
       ))}
