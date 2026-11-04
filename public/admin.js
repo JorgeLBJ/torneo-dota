@@ -1687,6 +1687,23 @@
     requestAnimationFrame(frame);
   }
 
+  // A CSS transition only runs when the value really changes: reset to 0, force a
+  // layout, then set the target on the next frame, so every spin animates even if
+  // the wheel lands on the same slice twice.
+  function spinDisc(element, angle, seconds) {
+    element.classList.remove('idle');
+    element.classList.add('spinning');
+    element.style.transition = 'none';
+    element.style.transform = 'rotate(0deg)';
+    void element.getBoundingClientRect();
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        element.style.transition = 'transform ' + seconds + 's cubic-bezier(.16,.72,.14,1)';
+        element.style.transform = 'rotate(' + angle + 'deg)';
+      });
+    });
+  }
+
   if (disc && pending > 0) {
     var slice = 360 / teams;
     var landing = ((360 - slice * (pending - 0.5)) % 360 + 360) % 360;
@@ -1694,9 +1711,8 @@
     disc.classList.remove('idle');
     disc.classList.add('spinning');
     if (turn.getAttribute('data-animate') === '1') {
-      disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
-      disc.style.transform = 'rotate(' + angle + 'deg)';
-      window.setTimeout(function () { confetti(); chime(); }, reduce ? 700 : 4300);
+      spinDisc(disc, angle, reduce ? 1.4 : 4.2);
+      window.setTimeout(function () { confetti(); chime(); }, reduce ? 1500 : 4300);
     } else {
       // Reopening a pending turn: show the winner under the pointer without spinning again.
       disc.style.transition = 'none';
@@ -1745,10 +1761,7 @@
           if (!data || !data.slot) throw new Error('no slot');
           var slice = 360 / teams;
           var landing = ((360 - slice * (data.slot - 0.5)) % 360 + 360) % 360;
-          disc.classList.remove('idle');
-    disc.classList.add('spinning');
-          disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
-          disc.style.transform = 'rotate(' + (360 * 5 + landing) + 'deg)';
+          spinDisc(disc, 360 * 5 + landing, reduce ? 1.4 : 4.2);
           window.setTimeout(function () {
             confetti();
             chime();
@@ -1756,7 +1769,7 @@
               // The picker comes from the server; the winner is already revealed, so nothing re-animates.
               window.location.href = action.replace(/\/girar$/, '') + '?turno=1';
             }, 700);
-          }, reduce ? 700 : 4300);
+          }, reduce ? 1500 : 4300);
         })
         .catch(function () {
           spinForm.submit();
