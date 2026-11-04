@@ -363,6 +363,9 @@ export const PlayerFormView: FC<{
 
       <form method="post" action={action} class="card row-form" data-pool-form>
         <h2>{editing ? `Datos de ${player.name}` : 'Datos del jugador'}</h2>
+        <p class="muted" style="grid-column:1 / -1">
+          Dota no publica el MMR: lo escribes tú y la medalla se calcula con la tabla. Si Dota reporta otra medalla, se muestra como referencia.
+        </p>
         <label class="f">
           ID de Dota (amigo)
           <span class="row-inline">
@@ -392,7 +395,6 @@ export const PlayerFormView: FC<{
         <label class="f">
           MMR
           <input name="mmr" value={values.mmr} inputmode="numeric" data-digits pattern="[0-9. ]{1,7}" title="Solo números: por ejemplo 5260" placeholder="5260" maxlength="7" />
-          <small class="muted">Dota no publica el MMR: solo su medalla. Este número lo pones tú.</small>
         </label>
         <label class="f">
           Estado
