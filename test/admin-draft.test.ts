@@ -66,7 +66,7 @@ describe('previa: setup', () => {
     expect(await flashText(t, res, cookie)).toContain('Previa guardada');
     expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 25000, wheelMode: 'serpentine' });
     const page = await (await t.get(url, cookie)).text();
-    expect(page).toContain('data-combobox-inline');
+    expect(page).toContain('data-combobox-side');
     expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([
       { slot: 1, playerId: players[0]!.id },
       { slot: 2, playerId: players[1]!.id },

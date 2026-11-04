@@ -710,5 +710,6 @@ dialog.draft-turn[open]{animation:draft-turn-in .22s ease-out}
 .combo-option[aria-selected="true"]{color:var(--gold);background:var(--gold-soft)}
 .combo-empty{padding:8px 9px;font-size:12px;color:var(--muted)}
 
-/* Inline variant: the list grows inside the row instead of floating over the next one. */
-.combo-pop.inline{position:static;margin-top:4px;width:100%;box-shadow:none}
+/* Portal dropdown: fixed panel anchored to the trigger, never clipped by a card. */
+.combo-portal{position:fixed;z-index:120;display:grid;gap:6px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);box-shadow:0 14px 40px rgba(0,0,0,.55)}
+.combo-portal[hidden]{display:none}

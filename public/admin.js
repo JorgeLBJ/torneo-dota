@@ -1750,20 +1750,119 @@
     });
   }
 })();
-// Searchable dropdown: a native <select> is upgraded to a button with a panel that has its own search.
-// Without JavaScript the native select stays visible, so every form keeps working.
+// Searchable dropdown, portal edition: the panel lives in <body> with fixed coordinates, so no card
+// clips it and the page never reflows. Without JavaScript the native select stays visible.
 (function () {
+  var selects = Array.prototype.slice.call(document.querySelectorAll('select[data-combobox]'));
+  if (selects.length === 0) return;
   var normalize = function (text) {
     return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   };
-  var closeOpen = null;
-  document.querySelectorAll('select[data-combobox]').forEach(function (select) {
+
+  var portal = document.createElement('div');
+  portal.className = 'combo-portal';
+  portal.hidden = true;
+  var search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'combo-search';
+  search.placeholder = 'Buscar…';
+  search.setAttribute('aria-label', 'Buscar en la lista');
+  var list = document.createElement('div');
+  list.className = 'combo-list';
+  list.setAttribute('role', 'listbox');
+  portal.append(search, list);
+  document.body.appendChild(portal);
+
+  var current = null; // { select, trigger }
+
+  var optionsOf = function (select) {
+    return Array.prototype.slice.call(select.options).map(function (option) {
+      return { value: option.value, label: option.textContent };
+    });
+  };
+  var render = function (query) {
+    var needle = normalize(query);
+    list.textContent = '';
+    var items = optionsOf(current.select).filter(function (option) {
+      return needle === '' || normalize(option.label).indexOf(needle) !== -1;
+    });
+    if (items.length === 0) {
+      var empty = document.createElement('div');
+      empty.className = 'combo-empty';
+      empty.textContent = 'Sin resultados';
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach(function (option, index) {
+      var item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'combo-option' + (index === 0 ? ' active' : '');
+      item.dataset.value = option.value;
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', String(option.value === current.select.value));
+      item.textContent = option.label;
+      item.addEventListener('click', function () {
+        choose(option.value);
+      });
+      list.appendChild(item);
+    });
+  };
+  var close = function () {
+    if (!current) return;
+    current.trigger.setAttribute('aria-expanded', 'false');
+    portal.hidden = true;
+    current = null;
+  };
+  var choose = function (value) {
+    if (!current) return;
+    var select = current.select;
+    select.value = value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    close();
+  };
+  var place = function (trigger, side) {
+    var rect = trigger.getBoundingClientRect();
+    var width = Math.max(rect.width, 280);
+    var margin = 8;
+    portal.style.width = Math.min(width, window.innerWidth - margin * 2) + 'px';
+    portal.hidden = false;
+    var height = portal.offsetHeight;
+    var left;
+    var top;
+    if (side) {
+      // Beside the field: the next team stays visible and clickable.
+      left = rect.left - portal.offsetWidth - margin;
+      top = rect.top;
+      if (left < margin) {
+        left = Math.min(rect.left, window.innerWidth - portal.offsetWidth - margin);
+        top = rect.bottom + 4;
+      }
+    } else {
+      left = rect.left;
+      top = rect.bottom + 4;
+      if (top + height > window.innerHeight - margin) top = rect.top - height - 4;
+    }
+    top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
+    left = Math.max(margin, Math.min(left, window.innerWidth - portal.offsetWidth - margin));
+    portal.style.left = left + 'px';
+    portal.style.top = top + 'px';
+  };
+  var open = function (select, trigger) {
+    close();
+    current = { select: select, trigger: trigger };
+    trigger.setAttribute('aria-expanded', 'true');
+    search.value = '';
+    render('');
+    place(trigger, select.hasAttribute('data-combobox-side'));
+    search.focus();
+  };
+
+  selects.forEach(function (select) {
     var wrapper = document.createElement('div');
     wrapper.className = 'combo';
     select.parentNode.insertBefore(wrapper, select);
     wrapper.appendChild(select);
     select.classList.add('combo-native');
-
     var trigger = document.createElement('button');
     trigger.type = 'button';
     trigger.className = 'combo-trigger';
@@ -1775,116 +1874,49 @@
     caret.className = 'combo-caret';
     caret.textContent = '▾';
     trigger.append(label, caret);
-
-    var pop = document.createElement('div');
-    pop.className = 'combo-pop';
-    pop.hidden = true;
-    var search = document.createElement('input');
-    search.type = 'search';
-    search.className = 'combo-search';
-    search.placeholder = 'Buscar…';
-    search.setAttribute('aria-label', 'Buscar en la lista');
-    var list = document.createElement('div');
-    list.className = 'combo-list';
-    list.setAttribute('role', 'listbox');
-    pop.append(search, list);
-    wrapper.append(trigger, pop);
-
-    var inline = select.hasAttribute('data-combobox-inline');
-    if (inline) pop.classList.add('inline');
-    var options = function () {
-      return Array.prototype.slice.call(select.options).map(function (option) {
-        return { value: option.value, label: option.textContent };
-      });
-    };
-    var syncLabel = function () {
-      var current = select.options[select.selectedIndex];
-      label.textContent = current ? current.textContent : '';
+    wrapper.appendChild(trigger);
+    var sync = function () {
+      var option = select.options[select.selectedIndex];
+      label.textContent = option ? option.textContent : '';
       trigger.classList.toggle('empty', !select.value);
     };
-    var close = function () {
-      pop.hidden = true;
-      trigger.setAttribute('aria-expanded', 'false');
-      if (closeOpen === close) closeOpen = null;
-    };
-    var choose = function (value) {
-      select.value = value;
-      select.dispatchEvent(new Event('change', { bubbles: true }));
-      syncLabel();
-      close();
-      trigger.focus();
-    };
-    var render = function (query) {
-      var needle = normalize(query);
-      list.textContent = '';
-      var items = options().filter(function (option) {
-        return needle === '' || normalize(option.label).indexOf(needle) !== -1;
-      });
-      if (items.length === 0) {
-        var empty = document.createElement('div');
-        empty.className = 'combo-empty';
-        empty.textContent = 'Sin resultados';
-        list.appendChild(empty);
-        return;
-      }
-      items.forEach(function (option, index) {
-        var item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'combo-option' + (index === 0 ? ' active' : '');
-        item.dataset.value = option.value;
-        item.setAttribute('role', 'option');
-        item.setAttribute('aria-selected', String(option.value === select.value));
-        item.textContent = option.label;
-        item.addEventListener('click', function () {
-          choose(option.value);
-        });
-        list.appendChild(item);
-      });
-    };
-    var open = function () {
-      // Only one panel at a time: opening another captain closes the previous one.
-      if (closeOpen && closeOpen !== close) closeOpen();
-      closeOpen = close;
-      pop.hidden = false;
-      trigger.setAttribute('aria-expanded', 'true');
-      search.value = '';
-      render('');
-      // Near the bottom of the window the panel opens upwards instead of leaving the screen.
-      pop.classList.remove('up');
-      if (!inline && pop.getBoundingClientRect().bottom > window.innerHeight - 8) pop.classList.add('up');
-      search.focus();
-    };
-    trigger.addEventListener('click', function () {
-      if (pop.hidden) open();
-      else close();
+    trigger.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (current && current.trigger === trigger) close();
+      else open(select, trigger);
     });
-    search.addEventListener('input', function () {
-      render(search.value);
-    });
-    search.addEventListener('keydown', function (event) {
-      var all = Array.prototype.slice.call(list.querySelectorAll('.combo-option'));
-      var active = list.querySelector('.combo-option.active');
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        if (all.length === 0) return;
-        var index = active ? all.indexOf(active) : -1;
-        index = event.key === 'ArrowDown' ? Math.min(all.length - 1, index + 1) : Math.max(0, index - 1);
-        all.forEach(function (item) { item.classList.remove('active'); });
-        all[index].classList.add('active');
-        all[index].scrollIntoView({ block: 'nearest' });
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        if (active) choose(active.dataset.value);
-      } else if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        trigger.focus();
-      }
-    });
-    document.addEventListener('click', function (event) {
-      if (!wrapper.contains(event.target)) close();
-    });
-    select.addEventListener('change', syncLabel);
-    syncLabel();
+    select.addEventListener('change', sync);
+    sync();
   });
+
+  search.addEventListener('input', function () { render(search.value); });
+  search.addEventListener('keydown', function (event) {
+    var all = Array.prototype.slice.call(list.querySelectorAll('.combo-option'));
+    var active = list.querySelector('.combo-option.active');
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (all.length === 0) return;
+      var index = active ? all.indexOf(active) : -1;
+      index = event.key === 'ArrowDown' ? Math.min(all.length - 1, index + 1) : Math.max(0, index - 1);
+      all.forEach(function (item) { item.classList.remove('active'); });
+      all[index].classList.add('active');
+      all[index].scrollIntoView({ block: 'nearest' });
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (active) choose(active.dataset.value);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      var trigger = current && current.trigger;
+      close();
+      if (trigger) trigger.focus();
+    }
+  });
+  document.addEventListener('pointerdown', function (event) {
+    if (!current) return;
+    if (portal.contains(event.target) || current.trigger.contains(event.target)) return;
+    close();
+    // The click that follows this pointerdown lands on the other trigger and opens it.
+  });
+  window.addEventListener('scroll', close, true);
+  window.addEventListener('resize', close);
 })();
