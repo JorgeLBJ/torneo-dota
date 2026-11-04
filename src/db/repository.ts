@@ -5,7 +5,7 @@ import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from 
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
 import type { MedalKey, PoolStatus } from '../domain/pool.js';
-import type { DraftPlayer, DraftPick, DraftSettings, DraftSkip, DraftState } from '../domain/draft.js';
+import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKind, type DraftSettings, type DraftSkip, type DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 
 // All SQL of the application lives in this module.
@@ -562,6 +562,13 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       'INSERT INTO draft_round_skips (tournament_id, round, slot, created_at) VALUES (@tournamentId, @round, @slot, @createdAt)',
     ),
     deleteDraftSkipsAfter: db.prepare('DELETE FROM draft_round_skips WHERE tournament_id = ? AND round > ?'),
+    deleteDraftPickByNumber: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND pick_number = ?'),
+    listDraftRoundKinds: db.prepare('SELECT round, kind FROM draft_round_kinds WHERE tournament_id = ? ORDER BY round'),
+    upsertDraftRoundKind: db.prepare(
+      `INSERT INTO draft_round_kinds (tournament_id, round, kind, created_at) VALUES (@tournamentId, @round, @kind, @createdAt)
+         ON CONFLICT(tournament_id, round) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at`,
+    ),
+    deleteDraftRoundKind: db.prepare('DELETE FROM draft_round_kinds WHERE tournament_id = ? AND round = ?'),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -902,6 +909,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       captains: q.listDraftCaptains.all(tournamentId) as DraftState['captains'],
       picks: q.listDraftPicks.all(tournamentId) as DraftPick[],
       skips: q.listDraftSkips.all(tournamentId) as DraftSkip[],
+      roundKinds: q.listDraftRoundKinds.all(tournamentId) as DraftState['roundKinds'],
     };
   };
 
@@ -916,7 +924,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
         const id = Number(info.lastInsertRowid);
         // A draft tournament starts in the previa: settings exist from day one, teams do not.
-        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: 24_000 });
+        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: DRAFT_CAP_DEFAULT });
         return requireRow(tournamentById(id), 'Tournament');
       });
     },
@@ -1121,6 +1129,20 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     /** Forgets the moves of rounds after `round` (an undo or a removal stepped the draft back). */
     deleteDraftSkipsAfter(tournamentId: number, round: number): void {
       q.deleteDraftSkipsAfter.run(tournamentId, round);
+    },
+    /** Deletes the given picks (an invalidated round); their players return to the free list. */
+    deleteDraftPicks(tournamentId: number, pickNumbers: number[]): void {
+      inTransaction(() => {
+        for (const pickNumber of pickNumbers) q.deleteDraftPickByNumber.run(tournamentId, pickNumber);
+      });
+    },
+    /** Stores (or changes) the kind chosen for a round from the second on (L42). */
+    setDraftRoundKind(tournamentId: number, round: number, kind: DraftRoundKind): void {
+      q.upsertDraftRoundKind.run({ tournamentId, round, kind, createdAt: now().toISOString() });
+    },
+    /** Forgets the kind of a round, so the organizer is asked again when it comes. */
+    deleteDraftRoundKind(tournamentId: number, round: number): void {
+      q.deleteDraftRoundKind.run(tournamentId, round);
     },
 
     // Matches

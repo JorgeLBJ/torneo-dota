@@ -4,14 +4,21 @@ import { fail, ok, type Checked } from '../checked.js';
 export const DRAFT_TEAM_SIZE = 5;
 export const DRAFT_TEAMS_MIN = 2;
 export const DRAFT_TEAMS_MAX = 16;
-export const DRAFT_CAP_DEFAULT = 24_000;
+/** Default cap for NEW tournaments (L42); existing tournaments keep the cap they were saved with. */
+export const DRAFT_CAP_DEFAULT = 24_200;
 export const DRAFT_CAP_MIN = 1_000;
 export const DRAFT_CAP_MAX = 100_000;
 
 export type DraftStatus = 'open' | 'confirmed';
 
-/** `Team A`, `Team B`… for slots 1, 2… (the names stay fixed during the previa). */
+/**
+ * `Team A`, `Team B`… for slots 1, 2…: the name the team gets in the tournament once the previa is confirmed.
+ * The previa screens never show it (L42: the letters are reserved for the playoff); they use `teamLabel`.
+ */
 export const teamName = (slot: number): string => `Team ${String.fromCharCode(64 + slot)}`;
+
+/** What the previa shows instead of the letter: the stakeholder assigns the letters later, for the playoff. */
+export const TEAM_UNKNOWN = 'Team ?';
 
 export interface DraftSettings {
   teams: number;
@@ -43,6 +50,8 @@ export interface DraftSkip {
   slot: number;
 }
 
+export type DraftRoundKind = 'wheel' | 'reverse';
+
 export interface DraftState {
   settings: DraftSettings;
   participants: DraftPlayer[];
@@ -50,12 +59,21 @@ export interface DraftState {
   picks: DraftPick[];
   /** SALTAR moves in the order they happened (the queue applies them in that order). */
   skips: DraftSkip[];
+  /** The kind chosen for rounds 2..4 (L42); round 1 is always the wheel and is never stored. */
+  roundKinds: { round: number; kind: DraftRoundKind }[];
 }
 
 export interface DraftTeam {
   slot: number;
+  /** `Team A`…: only for the teams created on confirm. Screens show `label`. */
   name: string;
   captainId: number | null;
+  /** The captain's name, or null while the team has none. */
+  captain: string | null;
+  /** The captain's name, or «Team ?» (L42). */
+  label: string;
+  /** Rounded average MMR of the current players, null with none (L42: the picker balances against it). */
+  average: number | null;
   /** Captain first, then the picks in pick order. */
   players: DraftPlayer[];
   mmr: number;
@@ -78,17 +96,38 @@ export function draftTeams(state: DraftState): DraftTeam[] {
       .filter((player): player is DraftPlayer => player !== undefined);
     const captain = captainId === null ? undefined : players.get(captainId);
     const roster = [...(captain ? [captain] : []), ...picked];
+    const mmr = roster.reduce((sum, player) => sum + player.mmr, 0);
     return {
       slot,
       name: teamName(slot),
       captainId,
+      captain: captain?.name ?? null,
+      label: captain?.name ?? TEAM_UNKNOWN,
+      average: teamAverage({ mmr, players: roster }),
       players: roster,
-      mmr: roster.reduce((sum, player) => sum + player.mmr, 0),
+      mmr,
       slotsLeft: Math.max(0, DRAFT_TEAM_SIZE - roster.length),
       full: roster.length >= DRAFT_TEAM_SIZE,
     };
   });
 }
+
+/** Total of the current players over their count, rounded; null with no players (shown as «—»). */
+export function teamAverage(team: { mmr: number; players: readonly unknown[] }): number | null {
+  return team.players.length === 0 ? null : Math.round(team.mmr / team.players.length);
+}
+
+/** How the previa names a team (L42): its captain, or «Team ?» while it has none. */
+export function teamLabel(state: DraftState, slot: number): string {
+  const captainId = state.captains.find((captain) => captain.slot === slot)?.playerId;
+  return state.participants.find((player) => player.id === captainId)?.name ?? TEAM_UNKNOWN;
+}
+
+/** «el equipo de Narumi» for sentences where the bare captain name would read as the player. */
+const teamPhrase = (state: DraftState, slot: number): string => {
+  const label = teamLabel(state, slot);
+  return label === TEAM_UNKNOWN ? TEAM_UNKNOWN : `el equipo de ${label}`;
+};
 
 /** Captains and picked players cannot be chosen again. */
 export function assignedIds(state: DraftState): Set<number> {
@@ -111,10 +150,14 @@ export function draftOpenSlots(state: DraftState): number[] {
 /** Every team picks once per round, so a draft of teams of five has four rounds (captains are not picks). */
 export const DRAFT_ROUNDS = DRAFT_TEAM_SIZE - 1;
 
-export type DraftRoundKind = 'wheel' | 'reverse';
-
-/** Odd rounds spin the wheel; even rounds follow the previous wheel round reversed (S5). */
-export const roundKind = (round: number): DraftRoundKind => (round % 2 === 1 ? 'wheel' : 'reverse');
+/**
+ * The kind of a round (L42): round 1 is always the wheel; any later round has the kind the organizer chose
+ * for it, or null while nobody chose yet.
+ */
+export function roundKind(state: DraftState, round: number): DraftRoundKind | null {
+  if (round <= 1) return 'wheel';
+  return state.roundKinds.find((entry) => entry.round === round)?.kind ?? null;
+}
 
 /**
  * The round of a pick is derived, not stored: the k-th pick of a team (by pick number) belongs to round k.
@@ -141,7 +184,8 @@ function roundOrder(state: DraftState, round: number): number[] {
 export interface DraftRound {
   number: number;
   total: number;
-  kind: DraftRoundKind;
+  /** Null while the organizer has not chosen the kind of this round (round 2 onwards). */
+  kind: DraftRoundKind | null;
   /** Slots that already picked in this round, in order. */
   order: number[];
   /** Teams with room that have not picked in this round yet, by slot. */
@@ -160,12 +204,14 @@ export function draftRound(state: DraftState): DraftRound {
   const open = draftOpenSlots(state);
   const lowest = Math.min(...open.map((slot) => (counts.get(slot) ?? 0) + 1));
   const number = open.length === 0 ? DRAFT_ROUNDS : Math.min(DRAFT_ROUNDS, lowest);
-  const kind = roundKind(number);
   const remaining = open.filter((slot) => (counts.get(slot) ?? 0) < number);
+  // A round with a single team left has one possible order, so it is never asked: it reads as the wheel's
+  // «last one picks without spinning». This only happens after removals or teams filled ahead.
+  const kind = roundKind(state, number) ?? (remaining.length <= 1 ? 'wheel' : null);
   const order = roundOrder(state, number);
-  if (kind === 'wheel') return { number, total: DRAFT_ROUNDS, kind, order, remaining, queue: [] };
-  // The last to pick in the wheel round picks first here. A team missing from that order (its pick there was
-  // removed with the participant) still gets its turn, after the others.
+  if (kind !== 'reverse') return { number, total: DRAFT_ROUNDS, kind, order, remaining, queue: [] };
+  // The last to pick in the previous round (whatever its kind) picks first here. A team missing from that order
+  // (its pick there was removed with the participant) still gets its turn, after the others.
   const reversed = roundOrder(state, number - 1).reverse();
   let queue = [...reversed.filter((slot) => remaining.includes(slot)), ...remaining.filter((slot) => !reversed.includes(slot))];
   for (const skip of state.skips) {
@@ -176,7 +222,8 @@ export function draftRound(state: DraftState): DraftRound {
 
 export interface DraftRoundSummary {
   number: number;
-  kind: DraftRoundKind;
+  /** Null while the round has no chosen kind («Por elegir modo» in the grid). */
+  kind: DraftRoundKind | null;
   /** The picks of this round in order; `ordinal` is the place in the round (1 = first to pick). */
   picks: { slot: number; playerId: number; ordinal: number }[];
   /** Teams moved to the end of this round with SALTAR, in the order they were moved (no repeats). */
@@ -192,7 +239,7 @@ export function draftRounds(state: DraftState): DraftRoundSummary[] {
     for (const skip of state.skips) if (skip.round === number && !skipped.includes(skip.slot)) skipped.push(skip.slot);
     return {
       number,
-      kind: roundKind(number),
+      kind: roundKind(state, number),
       picks: rounds
         .filter((entry) => entry.round === number)
         .map((entry, place) => ({ slot: entry.pick.slot, playerId: entry.pick.playerId, ordinal: place + 1 })),
@@ -216,7 +263,8 @@ export function liveSkips(state: DraftState): DraftSkip[] {
  */
 export function directSlot(state: DraftState): number | null {
   const round = draftRound(state);
-  if (round.remaining.length === 0) return null;
+  // No kind chosen yet: nobody has a turn until the organizer picks ruleta or inversa.
+  if (round.remaining.length === 0 || round.kind === null) return null;
   if (round.kind === 'reverse') return round.queue[0] ?? null;
   return round.remaining.length === 1 ? round.remaining[0]! : null;
 }
@@ -229,8 +277,8 @@ export function directSlot(state: DraftState): number | null {
 export function nextDraftSlot(state: DraftState, random: () => number = Math.random): number | null {
   const direct = directSlot(state);
   if (direct !== null) return direct;
-  const { remaining } = draftRound(state);
-  if (remaining.length === 0) return null;
+  const { remaining, kind } = draftRound(state);
+  if (remaining.length === 0 || kind !== 'wheel') return null;
   return remaining[Math.min(remaining.length - 1, Math.floor(random() * remaining.length))] ?? null;
 }
 
@@ -268,10 +316,11 @@ export function canConfirmDraft(state: DraftState): Checked<true> {
   // A roster past five would become a real team with an extra player: it has to be fixed before confirming.
   const oversized = draftTeams(state).find((team) => team.players.length > DRAFT_TEAM_SIZE);
   if (oversized) {
-    return fail(`${oversized.name} tiene ${oversized.players.length} jugadores: deshaz elecciones hasta dejar ${DRAFT_TEAM_SIZE}.`);
+    const who = teamPhrase(state, oversized.slot);
+    return fail(`${who.charAt(0).toUpperCase()}${who.slice(1)} tiene ${oversized.players.length} jugadores: deshaz elecciones hasta dejar ${DRAFT_TEAM_SIZE}.`);
   }
   if (missing.length > 0) {
-    const detail = missing.map((m) => `${teamName(m.slot)}: falta${m.missing === 1 ? '' : 'n'} ${m.missing}`).join(' · ');
+    const detail = missing.map((m) => `${teamLabel(state, m.slot)}: falta${m.missing === 1 ? '' : 'n'} ${m.missing}`).join(' · ');
     return fail(`Faltan jugadores para confirmar: ${detail}.`);
   }
   return ok(true);
@@ -325,12 +374,12 @@ export function checkCaptain(state: DraftState, slot: number, playerId: number |
   const player = state.participants.find((p) => p.id === playerId);
   if (!player) return fail('Elige un capitán de la lista de participantes.');
   const pick = state.picks.find((p) => p.playerId === playerId);
-  if (pick) return fail(`${player.name} ya fue elegido por ${teamName(pick.slot)}: no puede ser capitán.`);
+  if (pick) return fail(`${player.name} ya fue elegido por ${teamPhrase(state, pick.slot)}: no puede ser capitán.`);
   const owner = state.captains.find((c) => c.playerId === playerId && c.slot !== slot);
-  if (owner) return fail(`Ese jugador ya es capitán de ${teamName(owner.slot)}.`);
+  if (owner) return fail('Ese jugador ya es capitán de otro equipo.');
   // The captain counts in the roster: a team whose picks already fill it would end with six players.
   if (state.picks.filter((p) => p.slot === slot).length >= DRAFT_TEAM_SIZE) {
-    return fail(`${teamName(slot)} ya tiene sus cinco jugadores: no puede sumar un capitán.`);
+    return fail('Ese equipo ya tiene sus cinco jugadores: no puede sumar un capitán.');
   }
   return ok(playerId);
 }
@@ -369,10 +418,10 @@ export function checkDraftOpen(state: DraftState): Checked<true> {
 export function canSpin(state: DraftState): Checked<true> {
   const open = checkDraftOpen(state);
   if (!open.ok) return open;
-  const missing = draftTeams(state).filter((team) => team.captainId === null);
-  if (missing.length > 0) {
-    return fail(`Falta capitán en ${missing.map((team) => team.name).join(', ')}: elígelos en la configuración.`);
-  }
+  // A team without captain has no name to show (the letters are reserved, L42), so the message counts them.
+  const missing = draftTeams(state).filter((team) => team.captainId === null).length;
+  if (missing === 1) return fail('Falta 1 capitán: elígelo en la configuración.');
+  if (missing > 1) return fail(`Faltan ${missing} capitanes: elígelos en la configuración.`);
   return ok(true);
 }
 
@@ -420,7 +469,13 @@ export function draftReadiness(state: DraftState): DraftReadiness {
  */
 export function pendingAfterChange(
   state: DraftState,
-  next: { teams: number; captains: { slot: number; playerId: number }[]; picks?: DraftPick[]; skips?: DraftSkip[] },
+  next: {
+    teams: number;
+    captains: { slot: number; playerId: number }[];
+    picks?: DraftPick[];
+    skips?: DraftSkip[];
+    roundKinds?: DraftState['roundKinds'];
+  },
 ): number | null {
   const changed: DraftState = {
     ...state,
@@ -428,6 +483,7 @@ export function pendingAfterChange(
     captains: next.captains,
     picks: next.picks ?? state.picks,
     skips: next.skips ?? state.skips,
+    roundKinds: next.roundKinds ?? state.roundKinds,
   };
   const pending = state.settings.pendingSlot;
   if (pending !== null && pending <= next.teams && pending !== directSlot(state)) {
@@ -463,13 +519,91 @@ export function checkSkip(state: DraftState, typed: string): Checked<DraftSkip> 
 /** A pick has to be a free participant of the pool and go to the team that won the wheel. */
 export function checkPick(state: DraftState, slot: number, playerId: number): Checked<DraftPlayer> {
   if (state.settings.pendingSlot === null) return fail('Primero gira la ruleta para saber qué equipo elige.');
-  if (state.settings.pendingSlot !== slot) return fail(`Ahora elige ${teamName(state.settings.pendingSlot)}.`);
+  if (state.settings.pendingSlot !== slot) return fail(`Ahora elige ${teamLabel(state, state.settings.pendingSlot)}.`);
   const team = draftTeams(state).find((candidate) => candidate.slot === slot);
-  if (!team || team.full) return fail(`${teamName(slot)} ya tiene sus cinco jugadores.`);
+  if (!team || team.full) return fail(`${team?.label ?? TEAM_UNKNOWN} ya tiene sus cinco jugadores.`);
   // The captain is who picks; picks taken without one would overflow the roster once a captain is set.
-  if (team.captainId === null) return fail(`${teamName(slot)} no tiene capitán: elígelo antes de asignar.`);
+  if (team.captainId === null) return fail('Ese equipo no tiene capitán: elígelo antes de asignar.');
   const player = state.participants.find((p) => p.id === playerId);
   if (!player) return fail('Ese jugador no está entre los participantes.');
   if (assignedIds(state).has(playerId)) return fail(`${player.name} ya está en un equipo.`);
   return ok(player);
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// Round kinds chosen per round and invalidating a whole round (L42, T23).
+
+/** Rounds (by derived round number) that have at least one pick. */
+function roundsWithPicks(state: DraftState): Set<number> {
+  return new Set(pickRounds(state).map((entry) => entry.round));
+}
+
+/**
+ * The choice of «ruleta» or «inversa» for the current round. Round 1 is always the wheel; any later round can
+ * be chosen, and changed (the organizer's «retroceder»), only while it has no picks: after the first pick the
+ * order already depends on it.
+ */
+export function checkRoundKind(state: DraftState, value: string): Checked<{ round: number; kind: DraftRoundKind }> {
+  const open = checkDraftOpen(state);
+  if (!open.ok) return open;
+  const typed = value.trim().toLowerCase();
+  const kind: DraftRoundKind | null = typed === 'ruleta' ? 'wheel' : typed === 'inversa' ? 'reverse' : null;
+  if (kind === null) return fail('Elige «ruleta» o «inversa».');
+  const round = draftRound(state);
+  if (round.number <= 1) return fail('La ronda 1 siempre es con ruleta.');
+  if (draftOpenSlots(state).length === 0) return fail('Todos los equipos están completos.');
+  if (round.order.length > 0) return fail(`La ronda ${round.number} ya empezó: su modo queda fijo. Invalida la ronda para cambiarlo.`);
+  return ok({ round: round.number, kind });
+}
+
+/**
+ * Stored choices that no longer belong to a played round: rounds past the first left without picks (after an
+ * undo, a removal or an invalidated round). The next time that round comes, the organizer is asked again.
+ */
+export function staleRoundKinds(state: DraftState): number[] {
+  const played = roundsWithPicks(state);
+  return state.roundKinds
+    .filter((entry) => entry.round > 1 && !played.has(entry.round))
+    .map((entry) => entry.round)
+    .sort((a, b) => a - b);
+}
+
+/**
+ * The only round that can be invalidated: the most recent one with picks, i.e. the current round when it has
+ * picks, otherwise the last completed one (L42: never an earlier round). Null when nothing was picked.
+ */
+export function roundToInvalidate(state: DraftState): number | null {
+  const round = draftRound(state);
+  if (round.order.length > 0) return round.number;
+  const previous = round.number - 1;
+  return previous >= 1 && roundsWithPicks(state).has(previous) ? previous : null;
+}
+
+export const invalidateRoundWord = (round: number): string => `INVALIDAR RONDA ${round}`;
+
+/**
+ * Invalidating a whole round deletes its picks (they go back to the free list), its SALTAR moves and its kind.
+ * The typed text names the round, so the organizer confirms the round they mean and no other.
+ */
+export function checkInvalidateRound(state: DraftState, typed: string): Checked<{ round: number; pickNumbers: number[] }> {
+  const open = checkDraftOpen(state);
+  if (!open.ok) return open;
+  const round = roundToInvalidate(state);
+  if (round === null) return fail('No hay elecciones que invalidar.');
+  if (typed.trim().replace(/\s+/g, ' ').toUpperCase() !== invalidateRoundWord(round)) {
+    return fail(`Escribe ${invalidateRoundWord(round)} para confirmar.`);
+  }
+  const pickNumbers = pickRounds(state)
+    .filter((entry) => entry.round === round)
+    .map((entry) => entry.pick.pickNumber);
+  return ok({ round, pickNumbers });
+}
+
+/** The picks of a round as the dialog lists them: who goes back to the free list. */
+export function roundPicks(state: DraftState, round: number): { slot: number; player: DraftPlayer }[] {
+  const players = byId(state);
+  return pickRounds(state)
+    .filter((entry) => entry.round === round)
+    .map((entry) => ({ slot: entry.pick.slot, player: players.get(entry.pick.playerId) }))
+    .filter((entry): entry is { slot: number; player: DraftPlayer } => entry.player !== undefined);
 }

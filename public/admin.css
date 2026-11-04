@@ -932,7 +932,8 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-wheel .w-label .pill text{font:700 16px var(--fb);letter-spacing:.06em;fill:var(--fg)}
 .draft-wheel .w-label .pill.lock text{fill:var(--muted)}
 .draft-wheel .w-hub .k{font:800 15px var(--fb);letter-spacing:.14em;fill:var(--muted);text-transform:uppercase}
-.draft-wheel .w-hub .l{font:800 72px var(--fd);fill:var(--tc)}
+/* Size comes from the font-size attribute: the hub shows a count or a captain's name (L42). */
+.draft-wheel .w-hub .l{font-family:var(--fd);font-weight:800;fill:var(--tc)}
 .draft-wheel.calm .w-ticks{animation:none}
 .draft-turn.spinning .draft-wheel .w-hub .l{fill:var(--muted)}
 .draft-turn.spinning .draft-rcol2 .draft-picker{opacity:.3;transition:opacity .3s}
@@ -1111,6 +1112,45 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-strip .tag.ok-text{color:var(--win)}
 .draft-strip .tag.fg{color:var(--fg)}
 .draft-strip .v{grid-column:1/-1;display:flex;justify-content:space-between;gap:6px;font-size:12px;color:var(--muted);font-weight:600}
+.draft-strip .v .avg{color:var(--fg);font-variant-numeric:tabular-nums}
+
+/* L42 · «Team ?»: the captain is the team title, «Team ?» a small subtitle; the letters are reserved for the playoff. */
+.draft-tt{flex:1;min-width:0;display:grid;gap:2px}
+.draft-tt h3{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.draft-tt .tq{font:600 11px/1 var(--fb);letter-spacing:.08em;color:var(--muted);text-transform:uppercase}
+.draft-avg{font-size:12px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
+.draft-tcard .budget .draft-avg{justify-self:start}
+.draft-tt .tq .draft-avg{font-size:11px;letter-spacing:.02em;text-transform:none;color:var(--fg)}
+.draft-rgrid thead th .tn .tl{display:grid;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.draft-rgrid thead th .tn .tl small{font:600 10px/1 var(--fb);letter-spacing:.04em;color:var(--muted);text-transform:none}
+.draft-rgrid th.rh.q{white-space:normal}
+.draft-rgrid th.rh .kq{font:700 12px/1.1 var(--fb);letter-spacing:.04em;color:var(--gold)}
+.draft-gridwrap.compact .draft-rgrid thead th .tn .tl small{white-space:normal;line-height:1.15}
+.draft-kind-change button{white-space:nowrap}
+.draft-rs li.q{border-style:dashed}
+.draft-rs li.q.c{border-style:solid}
+
+/* L42 · the kind of each round from round 2: two big options, then a discreet «Cambiar a …» while the round
+   has no picks. */
+.draft-kind{width:100%;max-width:640px;padding:20px 22px;display:grid;gap:10px}
+.draft-kind .k{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.draft-kind h2{margin:0;font:800 30px/1 var(--fd);text-transform:uppercase}
+.draft-kind p{margin:0;font-size:13px}
+.draft-kind-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.draft-kind-opt{display:grid;gap:8px;justify-items:start;text-align:left;padding:18px 18px 16px;border:2px solid var(--line);border-radius:14px;background:var(--panel-2);color:var(--fg);font:inherit;cursor:pointer;transition:border-color .15s,background .15s}
+.draft-kind-opt svg{width:26px;height:26px;color:var(--gold)}
+.draft-kind-opt b{font:800 28px/1 var(--fd);text-transform:uppercase;letter-spacing:.03em}
+.draft-kind-opt span{font-size:14px;color:var(--muted);line-height:1.35}
+.draft-kind-opt:hover:not(:disabled),.draft-kind-opt:focus-visible{border-color:var(--gold);background:var(--gold-soft)}
+.draft-kind-opt:disabled{opacity:.5;cursor:not-allowed}
+.draft-kind-change{display:inline}
+.btn.danger-ghost{background:transparent;border-color:color-mix(in srgb,var(--loss) 45%,var(--line));color:var(--loss)}
+.btn.danger-ghost:hover{background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.draft-freed{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-height:220px;overflow-y:auto}
+.draft-freed li{display:grid;grid-template-columns:24px minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:5px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font-size:13px}
+.draft-freed .badge.draft-badge{width:22px;height:22px;font-size:13px}
+.draft-freed .num{font-variant-numeric:tabular-nums;color:var(--muted)}
+@media (max-width:720px){.draft-kind-opts{grid-template-columns:1fr}}
 .draft-strip .v b{color:var(--fg);font:700 15px/1 var(--fd);font-variant-numeric:tabular-nums}
 .draft-strip .draft-bar{grid-column:1/-1;height:6px}
 

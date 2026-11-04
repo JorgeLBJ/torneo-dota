@@ -23,6 +23,14 @@ import {
   parseDraftSettings,
   pendingAfterChange,
   teamName,
+  teamLabel,
+  teamAverage,
+  roundKind,
+  checkRoundKind,
+  roundToInvalidate,
+  checkInvalidateRound,
+  staleRoundKinds,
+  TEAM_UNKNOWN,
   type DraftPlayer,
   type DraftState,
 } from '../src/domain/draft.js';
@@ -89,6 +97,7 @@ const state = (patch: Partial<DraftState['settings']> = {}, overrides: Partial<D
     { slot: 2, playerId: 13, pickNumber: 7 },
   ],
   skips: overrides.skips ?? [],
+  roundKinds: overrides.roundKinds ?? [],
 });
 
 describe('draft teams', () => {
@@ -163,7 +172,7 @@ describe('the MMR cap', () => {
     const check = capCheck(state(), 1, P.find((p) => p.id === 23)!); // Team A 21 461 + Cristiano 6 500
     expect(check.total).toBe(21461 + 6500);
     expect(check.over).toBe(true);
-    expect(check.excess).toBe(21461 + 6500 - 24000);
+    expect(check.excess).toBe(21461 + 6500 - DRAFT_CAP_DEFAULT);
   });
 
   it('accepts a pick inside the cap', () => {
@@ -220,9 +229,14 @@ describe('hardening rules', () => {
   it('spins only when every team has a captain and lists the missing ones', () => {
     expect(canSpin(state()).ok).toBe(true);
     const threeTeams = state({ teams: 3 }, { picks: [] });
+    // The letters are reserved for the playoff (L42): a team without captain has no name to show, so it is counted.
     expect(canSpin({ ...threeTeams, captains: [{ slot: 2, playerId: 2 }] })).toEqual({
       ok: false,
-      error: 'Falta capitán en Team A, Team C: elígelos en la configuración.',
+      error: 'Faltan 2 capitanes: elígelos en la configuración.',
+    });
+    expect(canSpin({ ...threeTeams, captains: [{ slot: 2, playerId: 2 }, { slot: 3, playerId: 3 }] })).toEqual({
+      ok: false,
+      error: 'Falta 1 capitán: elígelo en la configuración.',
     });
     expect(canSpin(state({ status: 'confirmed' })).ok).toBe(false);
   });
@@ -231,7 +245,7 @@ describe('hardening rules', () => {
     // Kris (10) was picked by Team B.
     expect(checkCaptain(state({ teams: 3 }), 3, 10)).toEqual({
       ok: false,
-      error: 'Kris ya fue elegido por Team B: no puede ser capitán.',
+      error: 'Kris ya fue elegido por el equipo de Idl: no puede ser capitán.',
     });
   });
 
@@ -276,12 +290,12 @@ describe('readiness and review', () => {
 
   it('lists the teams over the cap with their excess', () => {
     // Team B (Idl, Tester, Kris, SilentHex, Mythiseh) = 24 208.
-    expect(draftOverCap(state())).toEqual([{ slot: 2, excess: 6349 + 4940 + 4619 + 4150 + 4150 - 24000 }]);
+    expect(draftOverCap(state({ mmrCap: 24000 }))).toEqual([{ slot: 2, excess: 6349 + 4940 + 4619 + 4150 + 4150 - 24000 }]);
     expect(draftOverCap(state({ mmrCap: 30000 }))).toEqual([]);
   });
 
   it('confirms an over-cap draft only after the review is ticked', () => {
-    const complete = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
+    const complete = state({ mmrCap: 24000 }, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
     expect(checkConfirmReview(complete, false)).toEqual({
       ok: false,
       error: 'Marca «Revisé los equipos sobre el tope» para confirmar.',
@@ -303,7 +317,10 @@ describe('a direct turn after the roster changes', () => {
     // Removing B's first pick leaves A and B with three picks: round 4 follows round 3 reversed (A then B → B first).
     const removed = bPick().playerId;
     const next = { teams: 2, captains: direct().captains, picks: direct().picks.filter((pick) => pick.playerId !== removed) };
-    expect(pendingAfterChange(direct(), next)).toBe(2);
+    const chosen = { ...direct(), roundKinds: [{ round: 4, kind: 'reverse' as const }] };
+    expect(pendingAfterChange(chosen, next)).toBe(2);
+    // Without a chosen kind for round 4 nobody has a turn: the screen asks ruleta or inversa first.
+    expect(pendingAfterChange(direct(), next)).toBeNull();
   });
 
   it('keeps the direct turn when the change leaves that team alone with room', () => {
@@ -320,12 +337,19 @@ describe('a direct turn after the roster changes', () => {
 });
 
 /** Six teams, every captain set (players 1-6 lead A-F); picks come from players 7 onwards in the given order. */
-const six = (order: number[], skips: DraftState['skips'] = []): DraftState => ({
+const six = (order: number[], skips: DraftState['skips'] = [], roundKinds: DraftState['roundKinds'] = []): DraftState => ({
   ...state({ teams: 6 }),
   captains: [1, 2, 3, 4, 5, 6].map((slot) => ({ slot, playerId: slot })),
   picks: order.map((slot, index) => ({ slot, playerId: 7 + index, pickNumber: index + 1 })),
   skips,
+  roundKinds,
 });
+/** The chosen kinds of rounds 2..4 (L42): the organizer picks one before each round from the second on. */
+const KINDS: DraftState['roundKinds'] = [
+  { round: 2, kind: 'reverse' },
+  { round: 3, kind: 'wheel' },
+  { round: 4, kind: 'reverse' },
+];
 const [A, B, C, D, E, F] = [1, 2, 3, 4, 5, 6] as const;
 const R1 = [D, B, A, F, C, E];
 
@@ -346,30 +370,30 @@ describe('rounds (S5)', () => {
     expect(directSlot(six([D, B, A, F]))).toBeNull();
   });
 
-  it('follows the wheel round reversed in round 2, with no randomness', () => {
-    expect(draftRound(six(R1))).toEqual({ number: 2, total: 4, kind: 'reverse', order: [], remaining: [A, B, C, D, E, F], queue: [E, C, F, A, B, D] });
+  it('follows the wheel round reversed in round 2 once «inversa» is chosen, with no randomness', () => {
+    expect(draftRound(six(R1, [], KINDS))).toEqual({ number: 2, total: 4, kind: 'reverse', order: [], remaining: [A, B, C, D, E, F], queue: [E, C, F, A, B, D] });
     let calls = 0;
-    expect(nextDraftSlot(six(R1), () => { calls += 1; return 0.99; })).toBe(E);
+    expect(nextDraftSlot(six(R1, [], KINDS), () => { calls += 1; return 0.99; })).toBe(E);
     expect(calls).toBe(0);
-    expect(directTurn(six(R1))).toBe(E);
+    expect(directTurn(six(R1, [], KINDS))).toBe(E);
   });
 
   it('moves a SALTAR team to the end of the queue: E, C picked, then F moved → A, B, D, F', () => {
     const picked = [...R1, E, C];
-    expect(draftRound(six(picked)).queue).toEqual([F, A, B, D]);
-    const moved = six(picked, [{ round: 2, slot: F }]);
+    expect(draftRound(six(picked, [], KINDS)).queue).toEqual([F, A, B, D]);
+    const moved = six(picked, [{ round: 2, slot: F }], KINDS);
     expect(draftRound(moved)).toMatchObject({ number: 2, kind: 'reverse', order: [E, C], queue: [A, B, D, F] });
     expect(directTurn(moved)).toBe(A);
     // Two moves keep the order they happened in.
-    expect(draftRound(six(picked, [{ round: 2, slot: F }, { round: 2, slot: A }])).queue).toEqual([B, D, F, A]);
+    expect(draftRound(six(picked, [{ round: 2, slot: F }, { round: 2, slot: A }], KINDS)).queue).toEqual([B, D, F, A]);
     // A move recorded for another round does not touch this one.
-    expect(draftRound(six(picked, [{ round: 4, slot: F }])).queue).toEqual([F, A, B, D]);
+    expect(draftRound(six(picked, [{ round: 4, slot: F }], KINDS)).queue).toEqual([F, A, B, D]);
   });
 
   it('brings every team back to the wheel in round 3', () => {
     const r2 = [E, C, F, A, B, D];
-    expect(draftRound(six([...R1, ...r2]))).toEqual({ number: 3, total: 4, kind: 'wheel', order: [], remaining: [A, B, C, D, E, F], queue: [] });
-    expect(directTurn(six([...R1, ...r2]))).toBeNull();
+    expect(draftRound(six([...R1, ...r2], [], KINDS))).toEqual({ number: 3, total: 4, kind: 'wheel', order: [], remaining: [A, B, C, D, E, F], queue: [] });
+    expect(directTurn(six([...R1, ...r2], [], KINDS))).toBeNull();
   });
 
   it('leaves full teams out of every round', () => {
@@ -379,8 +403,9 @@ describe('rounds (S5)', () => {
   });
 
   it('lists every round for the grid with each pick, its place in the round and the moved teams', () => {
-    const rounds = draftRounds(six([...R1, E, C, A], [{ round: 2, slot: F }]));
-    expect(rounds.map((round) => [round.number, round.kind])).toEqual([[1, 'wheel'], [2, 'reverse'], [3, 'wheel'], [4, 'reverse']]);
+    const rounds = draftRounds(six([...R1, E, C, A], [{ round: 2, slot: F }], KINDS.slice(0, 1)));
+    // Round 3 and 4 have no choice yet: the grid reads «Por elegir modo» (null).
+    expect(rounds.map((round) => [round.number, round.kind])).toEqual([[1, 'wheel'], [2, 'reverse'], [3, null], [4, null]]);
     expect(rounds[0]!.picks).toEqual(R1.map((slot, index) => ({ slot, playerId: 7 + index, ordinal: index + 1 })));
     expect(rounds[1]).toEqual({
       number: 2,
@@ -392,7 +417,7 @@ describe('rounds (S5)', () => {
       ],
       skipped: [F],
     });
-    expect(rounds[2]).toEqual({ number: 3, kind: 'wheel', picks: [], skipped: [] });
+    expect(rounds[2]).toEqual({ number: 3, kind: null, picks: [], skipped: [] });
   });
 
   it('gives no turn while a team has no captain (JD-S-001)', () => {
@@ -409,7 +434,7 @@ describe('captainless teams (JD-S-001)', () => {
 
   it('refuses a pick for the pending team while it has no captain', () => {
     const s: DraftState = { ...withPicks([], [{ slot: 2, playerId: 2 }]), settings: { ...base.settings, pendingSlot: 1 } };
-    expect(checkPick(s, 1, 3)).toEqual({ ok: false, error: 'Team A no tiene capitán: elígelo antes de asignar.' });
+    expect(checkPick(s, 1, 3)).toEqual({ ok: false, error: 'Ese equipo no tiene capitán: elígelo antes de asignar.' });
   });
 
   it('refuses a captain for a team whose picks already fill the roster', () => {
@@ -417,7 +442,7 @@ describe('captainless teams (JD-S-001)', () => {
     const s = withPicks(picks, [{ slot: 2, playerId: 2 }]);
     const single = checkCaptain(s, 1, 8);
     expect(single.ok).toBe(false);
-    if (!single.ok) expect(single.error).toContain('Team A ya tiene sus cinco jugadores');
+    if (!single.ok) expect(single.error).toContain('Ese equipo ya tiene sus cinco jugadores');
     expect(checkCaptainSet(s, [{ slot: 1, playerId: 8 }, { slot: 2, playerId: 2 }]).ok).toBe(false);
   });
 
@@ -428,6 +453,122 @@ describe('captainless teams (JD-S-001)', () => {
     ];
     const checked = canConfirmDraft(withPicks(picks, [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }]));
     expect(checked.ok).toBe(false);
-    if (!checked.ok) expect(checked.error).toContain('Team A tiene 6 jugadores');
+    if (!checked.ok) expect(checked.error).toContain('El equipo de Bg tiene 6 jugadores');
+  });
+});
+
+
+// ---------------------------------------------------------------------------------------------------------
+// T22 (L42): the letters are reserved for the playoff, the captain names the team, and each team shows its average.
+
+describe('team labels and averages (T22)', () => {
+  it('names a team by its captain and falls back to «Team ?» without one', () => {
+    expect(TEAM_UNKNOWN).toBe('Team ?');
+    expect(teamLabel(state(), 1)).toBe('Bg');
+    expect(teamLabel(state(), 2)).toBe('Idl');
+    expect(teamLabel({ ...state(), captains: [{ slot: 2, playerId: 2 }] }, 1)).toBe('Team ?');
+    const [a] = draftTeams(state());
+    expect(a).toMatchObject({ name: 'Team A', captain: 'Bg', label: 'Bg' });
+    expect(draftTeams({ ...state(), captains: [] })[0]).toMatchObject({ captain: null, label: 'Team ?' });
+  });
+
+  it('averages the MMR of the current players, rounded, and has none without players', () => {
+    const [a, b] = draftTeams(state());
+    expect(teamAverage(a!)).toBe(Math.round((6971 + 5100 + 4940 + 4450) / 4));
+    expect(a!.average).toBe(teamAverage(a!));
+    expect(teamAverage(b!)).toBe(Math.round((6349 + 4940 + 4619 + 4150 + 4150) / 5));
+    const empty = draftTeams({ ...state(), captains: [], picks: [] })[0]!;
+    expect(teamAverage(empty)).toBeNull();
+    expect(empty.average).toBeNull();
+  });
+
+  it('uses the captain in the turn messages', () => {
+    expect(checkPick(state({ pendingSlot: 1 }), 2, 6)).toEqual({ ok: false, error: 'Ahora elige Bg.' });
+  });
+
+  it('defaults the cap to 24 200', () => {
+    expect(DRAFT_CAP_DEFAULT).toBe(24_200);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------
+// T23 (L42): round 1 is always the wheel; from round 2 on the organizer chooses ruleta or inversa per round.
+
+describe('the kind of each round is chosen (T23)', () => {
+  it('starts round 1 with the wheel and leaves round 2 without a kind until it is chosen', () => {
+    expect(roundKind(six([]), 1)).toBe('wheel');
+    expect(roundKind(six(R1), 2)).toBeNull();
+    expect(draftRound(six(R1))).toEqual({ number: 2, total: 4, kind: null, order: [], remaining: [A, B, C, D, E, F], queue: [] });
+    // No kind, no turn: neither a direct one nor a spin.
+    expect(directSlot(six(R1))).toBeNull();
+    expect(directTurn(six(R1))).toBeNull();
+    expect(nextDraftSlot(six(R1), () => 0)).toBeNull();
+  });
+
+  it('runs a round chosen as «ruleta» as a wheel among the teams still to pick', () => {
+    const wheel = six([...R1, E], [], [{ round: 2, kind: 'wheel' }]);
+    expect(draftRound(wheel)).toMatchObject({ number: 2, kind: 'wheel', order: [E], remaining: [A, B, C, D, F], queue: [] });
+    expect(directTurn(wheel)).toBeNull();
+    expect(nextDraftSlot(wheel, () => 0)).toBe(A);
+  });
+
+  it('reverses the previous round whatever its kind: a wheel round 2 followed by an inversa round 3', () => {
+    const r2 = [B, F, A, D, C, E];
+    const s = six([...R1, ...r2], [], [{ round: 2, kind: 'wheel' }, { round: 3, kind: 'reverse' }]);
+    expect(draftRound(s)).toMatchObject({ number: 3, kind: 'reverse', queue: [E, C, D, A, F, B] });
+    expect(directTurn(s)).toBe(E);
+  });
+
+  it('accepts a choice for the current round while it has no picks and refuses it otherwise', () => {
+    expect(checkRoundKind(six(R1), 'inversa')).toEqual({ ok: true, value: { round: 2, kind: 'reverse' } });
+    expect(checkRoundKind(six(R1), 'RULETA')).toEqual({ ok: true, value: { round: 2, kind: 'wheel' } });
+    // Changing it back before the first pick is the organizer's «retroceder».
+    expect(checkRoundKind(six(R1, [], [{ round: 2, kind: 'reverse' }]), 'ruleta')).toEqual({ ok: true, value: { round: 2, kind: 'wheel' } });
+    expect(checkRoundKind(six([]), 'inversa')).toEqual({ ok: false, error: 'La ronda 1 siempre es con ruleta.' });
+    expect(checkRoundKind(six([D]), 'ruleta')).toEqual({ ok: false, error: 'La ronda 1 siempre es con ruleta.' });
+    expect(checkRoundKind(six([...R1, E], [], [{ round: 2, kind: 'reverse' }]), 'ruleta')).toEqual({
+      ok: false,
+      error: 'La ronda 2 ya empezó: su modo queda fijo. Invalida la ronda para cambiarlo.',
+    });
+    expect(checkRoundKind(six(R1), 'serpiente')).toEqual({ ok: false, error: 'Elige «ruleta» o «inversa».' });
+    expect(checkRoundKind({ ...six(R1), settings: { ...six(R1).settings, status: 'confirmed' } }, 'inversa')).toEqual({
+      ok: false,
+      error: 'La previa está confirmada: reábrela para hacer cambios.',
+    });
+  });
+
+  it('forgets the choice of every round past the first that is left with no picks', () => {
+    const kinds: DraftState['roundKinds'] = [{ round: 2, kind: 'reverse' }, { round: 3, kind: 'wheel' }];
+    // Round 2 complete and round 3 chosen but not started: undoing the last pick of round 2 empties round 3.
+    expect(staleRoundKinds(six([...R1, E, C, F, A, B, D], [], kinds))).toEqual([3]);
+    expect(staleRoundKinds(six([...R1, E, C, F, A, B], [], kinds))).toEqual([3]);
+    expect(staleRoundKinds(six([...R1], [], kinds))).toEqual([2, 3]);
+    expect(staleRoundKinds(six([...R1, E, C, F, A, B, D, A], [], kinds))).toEqual([]);
+  });
+});
+
+describe('invalidating a whole round (T23)', () => {
+  const kinds: DraftState['roundKinds'] = [{ round: 2, kind: 'reverse' }, { round: 3, kind: 'wheel' }];
+
+  it('targets only the most recent round with picks: the current one, or the last completed', () => {
+    expect(roundToInvalidate(six([]))).toBeNull();
+    expect(roundToInvalidate(six([D, B]))).toBe(1);
+    expect(roundToInvalidate(six(R1))).toBe(1); // round 2 has no picks yet
+    expect(roundToInvalidate(six([...R1, E], [], kinds))).toBe(2);
+    expect(roundToInvalidate(six([...R1, E, C, F, A, B, D], [], kinds))).toBe(2); // round 3 chosen but empty
+  });
+
+  it('requires typing «INVALIDAR RONDA N» for that N and returns the picks it removes', () => {
+    const s = six([...R1, E, C], [], kinds);
+    expect(checkInvalidateRound(s, 'invalidar ronda 2')).toEqual({ ok: true, value: { round: 2, pickNumbers: [7, 8] } });
+    expect(checkInvalidateRound(s, '  INVALIDAR   RONDA 2 ')).toEqual({ ok: true, value: { round: 2, pickNumbers: [7, 8] } });
+    // Never an earlier round (L42: «No es que yo pueda invalidar la ronda 2 mientras estoy en la ronda 4»).
+    expect(checkInvalidateRound(s, 'INVALIDAR RONDA 1')).toEqual({ ok: false, error: 'Escribe INVALIDAR RONDA 2 para confirmar.' });
+    expect(checkInvalidateRound(s, 'INVALIDAR')).toEqual({ ok: false, error: 'Escribe INVALIDAR RONDA 2 para confirmar.' });
+    expect(checkInvalidateRound(six([]), 'INVALIDAR RONDA 1')).toEqual({ ok: false, error: 'No hay elecciones que invalidar.' });
+    expect(checkInvalidateRound({ ...s, settings: { ...s.settings, status: 'confirmed' } }, 'INVALIDAR RONDA 2')).toEqual({
+      ok: false,
+      error: 'La previa está confirmada: reábrela para hacer cambios.',
+    });
   });
 });

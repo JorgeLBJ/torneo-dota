@@ -2058,8 +2058,35 @@
     });
   });
 
+  // ---- «Invalidar ronda N» (board and turn screen): the submit stays disabled until the typed text names that
+  // round; the server checks it again. The dialog lives on whichever screen is open, never both.
+  (function () {
+    var dialog = document.getElementById('draftInvalidateRound');
+    if (!dialog) return;
+    var field = dialog.querySelector('[data-draft-round-word]');
+    var confirm = dialog.querySelector('[data-draft-round-button]');
+    var word = field ? field.getAttribute('data-draft-round-word') : '';
+    document.querySelectorAll('[data-draft-round-open]').forEach(function (button) {
+      button.addEventListener('click', function () {
+        if (field) field.value = '';
+        if (confirm) confirm.disabled = true;
+        dialog.showModal();
+        if (field) field.focus();
+      });
+    });
+    dialog.querySelectorAll('[data-draft-round-close]').forEach(function (button) {
+      button.addEventListener('click', function () { dialog.close(); });
+    });
+    if (field && confirm) {
+      field.addEventListener('input', function () {
+        confirm.disabled = field.value.trim().replace(/\s+/g, ' ').toUpperCase() !== word;
+      });
+    }
+  })();
+
   // ---- Full-screen turn by rounds ---------------------------------------------------------------------
-  // The wheel (odd rounds) or the reverse queue (even rounds), the round grid and the scalable picker. A spin
+  // The wheel or the reverse queue (the kind is chosen per round from round 2, L42), the round grid and the
+  // scalable picker. A spin
   // happens in place: the server picks the team, the wheel lands on it and the page fills the winner without
   // navigating. Assigning, invalidating and SALTAR are ordinary form posts.
   var turn = document.querySelector('.draft-turn');
@@ -2158,7 +2185,10 @@
     var lastAngle = start;
     var lastNow = null;
     turn.classList.add('spinning');
-    if (hub) hub.textContent = '?';
+    if (hub) {
+      hub.textContent = '?';
+      hub.setAttribute('font-size', hubSize('?'));
+    }
     if (hubKicker) hubKicker.textContent = 'Girando';
     function frame(now) {
       if (began === null) began = now;
@@ -2257,13 +2287,15 @@
     window.requestAnimationFrame(frame);
   }
 
-  // Team details for a slot: the server-rendered list, with the spin answer on top when it has them.
+  // Team details for a slot: the server-rendered list, with the spin answer on top when it has them. `name` is
+  // what the previa calls the team: its captain, or «Team ?» (the letters are reserved for the playoff, L42).
   function teamInfo(slot, fromServer) {
     var row = turn.querySelector('[data-turn-teams] [data-slot="' + slot + '"]');
     var info = {
       slot: slot,
-      name: row ? row.getAttribute('data-name') : 'Team ' + String.fromCharCode(64 + slot),
+      name: row ? row.getAttribute('data-name') : 'Team ?',
       captain: row ? row.getAttribute('data-captain') : '',
+      avg: row ? row.getAttribute('data-avg') : '',
       mmr: row ? Number(row.getAttribute('data-mmr')) || 0 : 0,
       size: row ? Number(row.getAttribute('data-size')) || 0 : 0,
       left: row ? Number(row.getAttribute('data-left')) || 0 : 0,
@@ -2273,8 +2305,14 @@
       if (fromServer.name) info.name = fromServer.name;
       if (fromServer.captain) info.captain = fromServer.captain;
       if (typeof fromServer.mmr === 'number') info.mmr = fromServer.mmr;
+      if (fromServer.average === null) info.avg = 'Prom. —';
+      else if (typeof fromServer.average === 'number') info.avg = 'Prom. ' + fmt(fromServer.average);
     }
     return info;
+  }
+  // The hub shows a count or a captain's name: long names shrink to stay inside it (same rule as the server).
+  function hubSize(text) {
+    return String(text.length <= 2 ? 64 : Math.max(18, Math.min(40, Math.round(230 / text.length))));
   }
 
   // ---- Picker: search (name or Dota alias, accent-insensitive), role chips, «Solo los que entran en el tope»,
@@ -2551,14 +2589,18 @@
       if (stage) stage.style.setProperty('--tc', info.color);
       if (wheel) wheel.style.setProperty('--tc', info.color);
     }
-    if (hub) hub.textContent = String.fromCharCode(64 + info.slot);
+    if (hub) {
+      hub.textContent = info.name;
+      hub.setAttribute('font-size', hubSize(info.name));
+    }
     if (hubKicker) hubKicker.textContent = 'Salió';
     var slice = turn.querySelector('[data-slice="' + info.slot + '"]');
     if (win && slice) win.setAttribute('d', slice.getAttribute('d'));
     var each = function (selector, fn) { turn.querySelectorAll(selector).forEach(fn); };
     each('[data-turn-kicker]', function (node) { node.textContent = 'Salió · giro ' + turnNo + ' de ' + spins + ' · ronda ' + roundNo; });
     each('[data-turn-name]', function (node) { node.textContent = info.name; });
-    each('[data-turn-captain]', function (node) { node.textContent = info.captain || 'sin capitán'; });
+    each('[data-turn-captain]', function (node) { node.textContent = info.captain || 'Sin capitán'; });
+    each('[data-turn-avg]', function (node) { node.textContent = info.avg || ''; });
     each('[data-turn-mmr]', function (node) { node.textContent = fmt(info.mmr); });
     var left = cap - info.mmr;
     each('[data-turn-rem]', function (node) {

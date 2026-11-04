@@ -9,7 +9,9 @@ import {
   checkCaptainSet,
   checkConfirmReview,
   checkDraftOpen,
+  checkInvalidateRound,
   checkPick,
+  checkRoundKind,
   checkSkip,
   directSlot,
   directTurn,
@@ -22,7 +24,9 @@ import {
   nextDraftSlot,
   parseDraftSettings,
   pendingAfterChange,
-  teamName,
+  roundPicks,
+  staleRoundKinds,
+  teamLabel,
 } from '../../domain/draft.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
@@ -43,11 +47,34 @@ function requireDraft(deps: Deps, tournamentId: number): Checked<DraftState> {
   return state ? ok(state) : fail('La previa de este torneo no existe.');
 }
 
-/** The team card the in-place wheel shows for a turn (JSON answers of girar and saltar). */
+/**
+ * The team card the in-place wheel shows for a turn (JSON answers of girar, saltar and modo). `name` is what the
+ * previa calls the team: its captain, or «Team ?» (L42: the letters are reserved for the playoff).
+ */
 function turnTeam(state: DraftState, slot: number) {
   const team = draftTeams(state).find((candidate) => candidate.slot === slot)!;
-  const captain = state.participants.find((player) => player.id === team.captainId)?.name ?? null;
-  return { slot, name: team.name, captain, mmr: team.mmr };
+  return { slot, name: team.label, captain: team.captain, mmr: team.mmr, average: team.average };
+}
+
+/** «P4, P5 y P6» for the flash messages. */
+const listNames = (names: string[]) => names.join(', ').replace(/, ([^,]+)$/, ' y $1');
+
+/**
+ * Drops the stored kinds of rounds left without picks (undo, removal, invalidated round) and returns the state
+ * without them. The SALTAR moves of those rounds go too: they only ordered a round that now starts over.
+ */
+function dropStaleKinds(deps: Deps, tournamentId: number, state: DraftState): DraftState {
+  const stale = staleRoundKinds(state);
+  if (stale.length === 0) return state;
+  for (const round of stale) deps.repo.deleteDraftRoundKind(tournamentId, round);
+  // Rounds without picks are the current one and the ones after it, so «from the first stale round on» is exact.
+  const from = Math.min(...stale);
+  deps.repo.deleteDraftSkipsAfter(tournamentId, from - 1);
+  return {
+    ...state,
+    roundKinds: state.roundKinds.filter((entry) => !stale.includes(entry.round)),
+    skips: state.skips.filter((skip) => skip.round < from),
+  };
 }
 
 export function previaRoutes(deps: Deps) {
@@ -63,9 +90,9 @@ export function previaRoutes(deps: Deps) {
     const removingCaptain = removing ? state.captains.find((captain) => captain.playerId === removing.id) : undefined;
     const removingPick = removing ? state.picks.find((pick) => pick.playerId === removing.id) : undefined;
     const removingWhere = removingCaptain
-      ? `capitán de ${teamName(removingCaptain.slot)}`
+      ? 'capitán de su equipo'
       : removingPick
-        ? `jugador de ${teamName(removingPick.slot)}`
+        ? `jugador del equipo de ${teamLabel(state, removingPick.slot)}`
         : undefined;
     const pool = repo.listPoolPlayers();
     const inPrevia = new Set(state.participants.map((p) => p.id));
@@ -255,7 +282,7 @@ export function previaRoutes(deps: Deps) {
     const captainOf = state.captains.find((captain) => captain.playerId === playerId);
     const picked = state.picks.find((pick) => pick.playerId === playerId);
     if ((captainOf || picked) && str(body, 'confirmar') !== '1') {
-      const where = captainOf ? `capitán de ${teamName(captainOf.slot)}` : `jugador de ${teamName(picked!.slot)}`;
+      const where = captainOf ? 'capitán de su equipo' : `jugador del equipo de ${teamLabel(state, picked!.slot)}`;
       setFlash(c, 'warn', `${player.name} es ${where}. Si lo quitas, ese equipo queda incompleto: confirma desde la lista.`);
       return c.redirect(`${back(tournament.id)}?quitar=${player.id}`, 303);
     }
@@ -267,15 +294,18 @@ export function previaRoutes(deps: Deps) {
       picks: state.picks.filter((pick) => pick.playerId !== player.id),
     };
     const skips = liveSkips(removedState);
-    const pendingSlot = pendingAfterChange(state, {
-      teams: state.settings.teams,
-      captains: removedState.captains,
-      picks: removedState.picks,
-      skips,
-    });
     repo.transaction(() => {
       repo.removeDraftParticipant(tournament.id, player.id);
       repo.deleteDraftSkipsAfter(tournament.id, draftRound(removedState).number);
+      // A removed pick can empty a round: its chosen kind goes too, so that round is asked again (L42).
+      const kept = picked ? dropStaleKinds(deps, tournament.id, removedState) : removedState;
+      const pendingSlot = pendingAfterChange(state, {
+        teams: state.settings.teams,
+        captains: removedState.captains,
+        picks: removedState.picks,
+        skips,
+        roundKinds: kept.roundKinds,
+      });
       if (pendingSlot !== state.settings.pendingSlot) repo.updateDraftSettings(tournament.id, { pendingSlot });
     });
     setFlash(c, 'ok', `${player.name} se quitó de la previa.`);
@@ -334,9 +364,14 @@ export function previaRoutes(deps: Deps) {
     if (state.settings.pendingSlot !== null) {
       return refuse(
         'warn',
-        `${teamName(state.settings.pendingSlot)} todavía no eligió. Asigna o invalida el giro.`,
+        `${teamLabel(state, state.settings.pendingSlot)} todavía no eligió. Asigna o invalida el giro.`,
         `${back(tournament.id, '/ruleta')}?turno=1`,
       );
+    }
+    // From round 2 on nobody has a turn until the organizer chooses how the round is played (L42).
+    const current = draftRound(state);
+    if (current.kind === null && current.remaining.length > 0) {
+      return refuse('error', `Elige el modo de la ronda ${current.number}: ruleta o inversa.`, `${back(tournament.id, '/ruleta')}?pantalla=1`);
     }
     // No randomness for a direct turn (S5): the head of a reverse round's queue, or the last team of a wheel
     // round. Otherwise the wheel draws among the teams that have not picked in this round.
@@ -362,7 +397,7 @@ export function previaRoutes(deps: Deps) {
     type Outcome =
       | { kind: 'missing' }
       | { kind: 'refused'; flash: 'error' | 'warn'; message: string; to: string }
-      | { kind: 'assigned'; slot: number; name: string };
+      | { kind: 'assigned'; slot: number; name: string; team: string };
     const outcome = repo.transaction((): Outcome => {
       const state = stateOf(deps, tournament.id);
       if (!state) return { kind: 'missing' };
@@ -377,7 +412,7 @@ export function previaRoutes(deps: Deps) {
         return {
           kind: 'refused',
           flash: 'warn',
-          message: `${teamName(slot)} pasaría el tope por ${(cap.excess).toLocaleString('es-PE')}. Confirma la elección para continuar.`,
+          message: `${teamLabel(state, slot)} pasaría el tope por ${(cap.excess).toLocaleString('es-PE')}. Confirma la elección para continuar.`,
           to: `${back(tournament.id, '/ruleta')}?turno=1`,
         };
       }
@@ -385,14 +420,14 @@ export function previaRoutes(deps: Deps) {
       const after: DraftState = { ...state, picks: [...state.picks, { slot, playerId, pickNumber: Number.MAX_SAFE_INTEGER }] };
       repo.addDraftPick(tournament.id, slot, playerId);
       repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
-      return { kind: 'assigned', slot, name: checked.value.name };
+      return { kind: 'assigned', slot, name: checked.value.name, team: teamLabel(state, slot) };
     });
     if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     if (outcome.kind === 'refused') {
       setFlash(c, outcome.flash, outcome.message);
       return c.redirect(outcome.to, 303);
     }
-    setFlash(c, 'ok', `${outcome.name} se asignó a ${teamName(outcome.slot)}.`);
+    setFlash(c, 'ok', `${outcome.team} eligió a ${outcome.name}.`);
     // Stay in the full-screen wheel: the next spin is one click away.
     return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
   });
@@ -438,8 +473,9 @@ export function previaRoutes(deps: Deps) {
     const removed = repo.transaction(() => {
       const last = repo.undoLastDraftPick(tournament.id);
       if (!last) return null;
-      // Undo can step back into the previous round: the moves of any later round no longer apply.
-      const undone: DraftState = { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) };
+      // Undo can step back into the previous round: the moves of any later round no longer apply, and a round
+      // left without picks forgets its chosen kind (round 1 is never stored), so it is asked again.
+      const undone = dropStaleKinds(deps, tournament.id, { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) });
       const after: DraftState = { ...undone, skips: liveSkips(undone) };
       repo.deleteDraftSkipsAfter(tournament.id, draftRound(undone).number);
       repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
@@ -483,7 +519,95 @@ export function previaRoutes(deps: Deps) {
       const { slot, state, moved } = outcome;
       return c.json({ ok: true, slot, team: slot === null ? null : turnTeam(state, slot), direct: true, kind: 'reverse', moved });
     }
-    setFlash(c, 'warn', `${teamName(outcome.moved)} pasó al final de la ronda.`);
+    setFlash(c, 'warn', `${teamLabel(outcome.state, outcome.moved)} pasó al final de la ronda.`);
+    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
+  });
+
+  // L42: before any pick of round 2, 3… the organizer chooses «ruleta» or «inversa» for it, and can change it while
+  // the round has no picks. `?json=1` answers { ok, round, kind, pending, team } or 400 { ok: false, error }.
+  app.post('/previa/ruleta/modo', async (c) => {
+    const tournament = c.get('tournament');
+    const body = await readBody(c);
+    const json = c.req.query('json') === '1';
+    type Outcome =
+      | { kind: 'missing' }
+      | { kind: 'refused'; message: string }
+      | { kind: 'chosen'; round: number; chosen: 'wheel' | 'reverse'; slot: number | null; state: DraftState };
+    // Read-check-write in one transaction after the only await, like the other turn mutations.
+    const outcome = repo.transaction((): Outcome => {
+      const state = stateOf(deps, tournament.id);
+      if (!state) return { kind: 'missing' };
+      const checked = checkRoundKind(state, str(body, 'modo'));
+      if (!checked.ok) return { kind: 'refused', message: checked.error };
+      const { round, kind } = checked.value;
+      repo.setDraftRoundKind(tournament.id, round, kind);
+      // The round has no picks, so a SALTAR move made under the previous choice only reordered nothing yet:
+      // a new choice starts the round clean.
+      repo.deleteDraftSkipsAfter(tournament.id, round - 1);
+      const after: DraftState = {
+        ...state,
+        roundKinds: [...state.roundKinds.filter((entry) => entry.round !== round), { round, kind }],
+        skips: state.skips.filter((skip) => skip.round < round),
+      };
+      // Inversa: the queue head picks at once. Ruleta: no turn until the spin (unless one team alone is left).
+      // A spin result of this round is dropped too: the round has no picks, so nothing else changes.
+      const slot = directTurn(after);
+      repo.updateDraftSettings(tournament.id, { pendingSlot: slot });
+      return { kind: 'chosen', round, chosen: kind, slot, state: after };
+    });
+    if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (outcome.kind === 'refused') {
+      if (json) return c.json({ ok: false, error: outcome.message }, 400);
+      setFlash(c, 'error', outcome.message);
+      return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
+    }
+    const { round, chosen, slot, state } = outcome;
+    if (json) return c.json({ ok: true, round, kind: chosen, pending: slot, team: slot === null ? null : turnTeam(state, slot) });
+    const who = slot === null ? '' : ` Ahora elige ${teamLabel(state, slot)}.`;
+    setFlash(c, 'ok', `Ronda ${round} ${chosen === 'wheel' ? 'con ruleta' : 'inversa'}.${who}`);
+    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
+  });
+
+  // L42: invalidating a whole round, only the most recent one with picks. Its picks go back to the free list and
+  // its SALTAR moves and chosen kind are forgotten, all in one transaction. `?json=1` answers
+  // { ok, round, freed: [names] } or 400 { ok: false, error }.
+  app.post('/previa/ruleta/invalidar-ronda', async (c) => {
+    const tournament = c.get('tournament');
+    const body = await readBody(c);
+    const json = c.req.query('json') === '1';
+    type Outcome = { kind: 'missing' } | { kind: 'refused'; message: string } | { kind: 'done'; round: number; freed: string[] };
+    const outcome = repo.transaction((): Outcome => {
+      const state = stateOf(deps, tournament.id);
+      if (!state) return { kind: 'missing' };
+      const checked = checkInvalidateRound(state, str(body, 'confirmar'));
+      if (!checked.ok) return { kind: 'refused', message: checked.error };
+      const { round, pickNumbers } = checked.value;
+      const freed = roundPicks(state, round).map((entry) => entry.player.name);
+      repo.deleteDraftPicks(tournament.id, pickNumbers);
+      repo.deleteDraftSkipsAfter(tournament.id, round - 1);
+      const cleared = dropStaleKinds(deps, tournament.id, {
+        ...state,
+        picks: state.picks.filter((pick) => !pickNumbers.includes(pick.pickNumber)),
+        skips: state.skips.filter((skip) => skip.round < round),
+      });
+      // Any pending turn belonged to the invalidated round or the one after it: it is cleared (a direct turn
+      // only survives in the degenerate case of a single team with room).
+      repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(cleared) });
+      return { kind: 'done', round, freed };
+    });
+    if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (outcome.kind === 'refused') {
+      if (json) return c.json({ ok: false, error: outcome.message }, 400);
+      setFlash(c, 'error', outcome.message);
+      return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
+    }
+    if (json) return c.json({ ok: true, round: outcome.round, freed: outcome.freed });
+    const { round, freed } = outcome;
+    setFlash(
+      c,
+      'warn',
+      `Ronda ${round} invalidada: ${listNames(freed)} ${freed.length === 1 ? 'vuelve' : 'vuelven'} a la lista de libres.`,
+    );
     return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
   });
 
