@@ -25,61 +25,135 @@ const Roles: FC<{ roles: number[] }> = ({ roles }) =>
     </span>
   );
 
-const PlayerLine: FC<{ player: DraftPlayer }> = ({ player }) => (
-  <span class="pool-who">
-    <b>{player.name}</b>
+// The team chip sits next to the name (artboard 01) so the roles, MMR and ✕ columns stay aligned
+// whether or not the player already belongs to a team.
+const PlayerLine: FC<{ player: Pick<DraftPlayer, 'name' | 'region' | 'dotaNick'>; chip?: unknown }> = ({ player, chip }) => (
+  <span class="pool-who draft-who">
+    <span class="draft-who-name">
+      <b>{player.name}</b>
+      {chip ?? null}
+    </span>
     <small>
-      {player.region ?? 'Sin región'} · {player.mmr.toLocaleString('es-PE')} MMR
+      {player.dotaNick ? `Dota: ${player.dotaNick}` : 'Sin ID de Dota'} · {player.region ?? 'sin región'}
     </small>
   </span>
 );
 
-/** An SVG disc with one slice per team; the pointer sits at the top. */
-export const WheelSvg: FC<{ count: number; className?: string; id?: string }> = ({ count, className = 'draft-wheel', id }) => {
+/**
+ * One hue per slice, ordered so neighbours never look alike; deep jewel tones that sit on the
+ * dark/gold panel. Each colour carries the label ink with the higher contrast (all ≥ 4.5:1).
+ */
+const WHEEL_COLORS: { fill: string; ink: string }[] = [
+  { fill: '#c99a45', ink: '#12141f' },
+  { fill: '#3d6fd6', ink: '#ffffff' },
+  { fill: '#2f9a76', ink: '#12141f' },
+  { fill: '#8a5ad0', ink: '#ffffff' },
+  { fill: '#d2683c', ink: '#12141f' },
+  { fill: '#c2425a', ink: '#ffffff' },
+  { fill: '#2794ad', ink: '#12141f' },
+  { fill: '#6e8a2c', ink: '#12141f' },
+  { fill: '#b4479b', ink: '#ffffff' },
+  { fill: '#4b56b8', ink: '#ffffff' },
+  { fill: '#cf8a2e', ink: '#12141f' },
+  { fill: '#3f8f5a', ink: '#12141f' },
+  { fill: '#9e4b3a', ink: '#ffffff' },
+  { fill: '#5a6fa0', ink: '#ffffff' },
+  { fill: '#a0457a', ink: '#ffffff' },
+  { fill: '#24786e', ink: '#ffffff' },
+];
+
+/** The colour of a team's slice, reused by the history chips so both read as the same team. */
+export const wheelColor = (slot: number) => WHEEL_COLORS[(slot - 1) % WHEEL_COLORS.length]!;
+
+/** Letter of a slot (1 → A): what the hub shows once the wheel lands. */
+export const slotLetter = (slot: number) => teamName(slot).replace(/^Team\s+/, '');
+
+/**
+ * The wheel: a rotating group (slices, separators and labels) under a static layer (gold rim, ticks,
+ * hub and pointer), so only the slices spin and the hub text stays upright. Angles are measured
+ * clockwise from the top, where the pointer sits; slot k's centre is at (k − ½)·360/n.
+ */
+export const WheelSvg: FC<{ count: number; className?: string; id?: string; idle?: boolean; hub?: string; landedSlot?: number | null }> = ({
+  count,
+  className = 'draft-wheel',
+  id,
+  idle = false,
+  hub = 'GIRAR',
+  landedSlot = null,
+}) => {
   const cx = 160;
   const cy = 160;
-  const r = 150;
-  const point = (angle: number) => {
+  const r = 146;
+  const step = 360 / count;
+  const at = (angle: number, radius: number) => {
     const rad = (angle * Math.PI) / 180;
-    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+    return { x: cx + radius * Math.sin(rad), y: cy - radius * Math.cos(rad) };
   };
+  const fmt = (value: number) => value.toFixed(1);
+  // Fewer slices leave room for a bigger label; 16 slices still fit a 10.5-unit font across the slice.
+  const fontSize = count <= 4 ? 17 : count <= 8 ? 14.5 : count <= 12 ? 12.5 : 10.5;
   const slices = Array.from({ length: count }, (_, index) => {
-    const start = -90 + (360 / count) * index;
-    const end = start + 360 / count;
-    const a = point(start);
-    const b = point(end);
-    const midAngle = start + 360 / count / 2;
-    const mid = point(midAngle);
+    const start = step * index;
+    const mid = start + step / 2;
+    const a = at(start, r);
+    const b = at(start + step, r);
+    const large = step > 180 ? 1 : 0;
+    // Labels run along the radius, starting near the rim and reading inward, the same way on every
+    // slice, so the winner reads top-to-bottom under the pointer and nothing is upside down there.
+    const anchor = at(mid, r - 20);
     return {
-      d: `M${cx} ${cy} L${a.x.toFixed(1)} ${a.y.toFixed(1)} A${r} ${r} 0 0 1 ${b.x.toFixed(1)} ${b.y.toFixed(1)} Z`,
-      mid,
-      angle: midAngle + 90,
+      d: `M${cx} ${cy} L${fmt(a.x)} ${fmt(a.y)} A${r} ${r} 0 ${large} 1 ${fmt(b.x)} ${fmt(b.y)} Z`,
+      edge: a,
+      anchor,
+      rotate: mid + 90,
+      color: wheelColor(index + 1),
       label: teamName(index + 1),
     };
   });
+  // A pending turn reopened without animation is drawn already landed, so nothing jumps on load.
+  const initial = landedSlot ? `transform:rotate(${(360 - step * (landedSlot - 0.5)).toFixed(2)}deg)` : undefined;
   return (
-    <svg class={className} id={id} viewBox="0 0 320 320" role="img" aria-label={`Ruleta de ${count} equipos`}>
-      <circle cx={cx} cy={cy} r={r + 2} fill="#12141f" stroke="#272c45" />
-      {slices.map((slice, index) => (
-        <path d={slice.d} fill={index % 2 === 0 ? '#e6b65f' : '#1a1e2e'} fill-opacity={index % 2 === 0 ? '.24' : '1'} />
-      ))}
-      <circle cx={cx} cy={cy} r={r} fill="none" stroke="#e6b65f" stroke-opacity=".4" />
-      {slices.map((slice) => (
-        <text
-          x={slice.mid.x}
-          y={slice.mid.y}
-          text-anchor="middle"
-          dominant-baseline="middle"
-          transform={`rotate(${slice.angle} ${slice.mid.x} ${slice.mid.y})`}
-          class="draft-wheel-label"
-        >
-          {slice.label}
+    <svg class={className} viewBox="0 0 320 320" role="img" aria-label={`Ruleta de ${count} equipos`}>
+      <circle cx={cx} cy={cy} r={r + 8} fill="#0b0d16" />
+      <g class={`wheel-rot${idle ? ' idle' : ''}`} id={id} style={initial}>
+        {slices.map((slice) => (
+          <path d={slice.d} fill={slice.color.fill} />
+        ))}
+        {count > 1
+          ? slices.map((slice) => (
+              <line x1={cx} y1={cy} x2={fmt(slice.edge.x)} y2={fmt(slice.edge.y)} stroke="#0b0d16" stroke-opacity=".55" stroke-width="1.2" />
+            ))
+          : null}
+        {slices.map((slice) => (
+          <text
+            x={fmt(slice.anchor.x)}
+            y={fmt(slice.anchor.y)}
+            text-anchor="start"
+            dominant-baseline="central"
+            transform={`rotate(${fmt(slice.rotate)} ${fmt(slice.anchor.x)} ${fmt(slice.anchor.y)})`}
+            class="draft-wheel-label"
+            fill={slice.color.ink}
+            font-size={String(fontSize)}
+          >
+            {slice.label}
+          </text>
+        ))}
+      </g>
+      <g class="wheel-static" aria-hidden="true">
+        <circle cx={cx} cy={cy} r={r + 1.5} fill="none" stroke="#e6b65f" stroke-width="3" />
+        <circle cx={cx} cy={cy} r={r + 6.5} fill="none" stroke="#e6b65f" stroke-opacity=".25" />
+        {Array.from({ length: 48 }, (_, index) => {
+          const outer = at(index * 7.5, r + 6);
+          const inner = at(index * 7.5, r + (index % 2 === 0 ? 3.5 : 4.6));
+          return <line x1={fmt(outer.x)} y1={fmt(outer.y)} x2={fmt(inner.x)} y2={fmt(inner.y)} stroke="#e6b65f" stroke-opacity=".55" />;
+        })}
+        <circle cx={cx} cy={cy} r="44" fill="#12141f" stroke="#e6b65f" stroke-width="2" />
+        <circle cx={cx} cy={cy} r="38" fill="none" stroke="#e6b65f" stroke-opacity=".25" />
+        <text x={cx} y={cy} text-anchor="middle" dominant-baseline="central" class={`draft-wheel-center${hub.length <= 2 ? ' letter' : ''}`} data-wheel-hub>
+          {hub}
         </text>
-      ))}
-      <circle cx={cx} cy={cy} r="48" fill="#12141f" stroke="#e6b65f" />
-      <text x={cx} y={cy + 5} text-anchor="middle" class="draft-wheel-center">
-        GIRAR
-      </text>
+        <path d="M147 0 H173 L160 26 Z" fill="#e6b65f" stroke="#0b0d16" stroke-width="1.5" stroke-linejoin="round" class="draft-wheel-pointer" />
+      </g>
     </svg>
   );
 };
@@ -102,7 +176,15 @@ const Steps: FC<{ active: 1 | 2 | 3 | 4 }> = ({ active }) => (
 export const PreviaView: FC<{
   tournament: Tournament;
   state: DraftState;
-  available: { id: number; name: string; mmr: number; region: string | null; roles: number[]; dotaNick: string | null }[];
+  available: {
+    id: number;
+    name: string;
+    mmr: number;
+    region: string | null;
+    roles: number[];
+    dotaNick: string | null;
+    accountId?: number | null;
+  }[];
   teams: DraftTeam[];
   missing: { slot: number; missing: number }[];
   capDefault: number;
@@ -152,23 +234,23 @@ export const PreviaView: FC<{
             Solo jugadores con MMR. La ✕ quita al jugador; si es capitán o ya está en un equipo, primero pide confirmación y avisa de lo
             que cambia.
           </p>
-          <div class="draft-list">
+          <div class="draft-list draft-participants">
             {participants.length === 0 ? <p class="muted">Todavía no hay participantes. Añádelos desde la bolsa.</p> : null}
             {participants.map((player) => {
               const captainOf = captains.find((captain) => captain.playerId === player.id);
               const picked = state.picks.find((pick) => pick.playerId === player.id);
+              const chip = captainOf ? (
+                <span class="cap" title={`Capitán de ${teamName(captainOf.slot)}`}>
+                  Capitán · {teamName(captainOf.slot)}
+                </span>
+              ) : picked ? (
+                <span class="tag" title={`Jugador de ${teamName(picked.slot)}`}>
+                  {teamName(picked.slot)}
+                </span>
+              ) : null;
               return (
                 <div class="draft-row">
-                  <PlayerLine player={player} />
-                  {captainOf ? (
-                    <span class="cap" title={`Capitán de ${teamName(captainOf.slot)}`}>
-                      Capitán · {teamName(captainOf.slot)}
-                    </span>
-                  ) : picked ? (
-                    <span class="tag" title={`Jugador de ${teamName(picked.slot)}`}>
-                      {teamName(picked.slot)}
-                    </span>
-                  ) : null}
+                  <PlayerLine player={player} chip={chip} />
                   <Roles roles={player.roles} />
                   <span class="mmr">{player.mmr.toLocaleString('es-PE')}</span>
                   {open ? (
@@ -191,12 +273,14 @@ export const PreviaView: FC<{
                         </button>
                       </form>
                     )
-                  ) : null}
+                  ) : (
+                    <span />
+                  )}
                 </div>
               );
             })}
           </div>
-          <div class="count">
+          <div class="count draft-count">
             <span>
               <b>{participants.length}</b> participantes
             </span>
@@ -217,10 +301,27 @@ export const PreviaView: FC<{
           <h2>Equipos y reglas</h2>
           <form method="post" action={`/admin/t/${tournament.id}/previa`} class="stack">
             <div class="grid2">
-              <label class="f">
-                Cantidad de equipos
-                <input name="teams" value={String(state.settings.teams)} inputmode="numeric" data-digits pattern="[0-9]{1,2}" maxlength="2" />
-              </label>
+              <div class="f">
+                <span id="teamsLabel">Cantidad de equipos</span>
+                {/* Without JavaScript the input still takes a typed number; the server bounds it to 2..16. */}
+                <div class="draft-stepper" data-draft-stepper data-min="2" data-max="16">
+                  <button type="button" data-step="-1" aria-label="Menos equipos" disabled={state.settings.teams <= 2}>
+                    −
+                  </button>
+                  <input
+                    name="teams"
+                    value={String(state.settings.teams)}
+                    inputmode="numeric"
+                    data-digits
+                    pattern="[0-9]{1,2}"
+                    maxlength="2"
+                    aria-labelledby="teamsLabel"
+                  />
+                  <button type="button" data-step="1" aria-label="Más equipos" disabled={state.settings.teams >= 16}>
+                    +
+                  </button>
+                </div>
+              </div>
               <label class="f">
                 Tope de MMR por equipo
                 <input name="mmrCap" value={String(state.settings.mmrCap)} inputmode="numeric" data-digits pattern="[0-9]{1,6}" maxlength="6" />
@@ -280,6 +381,7 @@ export const PreviaView: FC<{
           <div>
             <h2 id="addTitle">Añadir participantes</h2>
             <p class="muted">Busca y añade de uno en uno. Solo aparecen jugadores con MMR; los que ya están no figuran.</p>
+            <p class="draft-modal-hint">No se cierra al pulsar fuera: solo con ✕, Cerrar o Esc.</p>
           </div>
           <button class="close" type="button" data-draft-close aria-label="Cerrar">
             ×
@@ -287,13 +389,13 @@ export const PreviaView: FC<{
         </header>
         <label class="f">
           Buscar
-          <input data-draft-search placeholder="Nombre, apodo o ID" />
+          <input type="search" data-draft-search placeholder="Nombre, apodo o ID" autocomplete="off" />
         </label>
         <div class="draft-modal-list" data-draft-candidates>
           {available.length === 0 ? <p class="muted">No quedan jugadores con MMR fuera de la previa.</p> : null}
           {available.map((player) => (
-            <div class="draft-row" data-name={`${player.name} ${player.dotaNick ?? ''}`}>
-              <PlayerLine player={{ ...player, dotaNick: player.dotaNick, roles: player.roles }} />
+            <div class="draft-row" data-name={[player.name, player.dotaNick ?? '', player.accountId ?? '', player.id].join(' ')}>
+              <PlayerLine player={player} />
               <Roles roles={player.roles} />
               <span class="mmr">{player.mmr.toLocaleString('es-PE')}</span>
               <form method="post" action={`/admin/t/${tournament.id}/previa/participantes`}>
@@ -302,11 +404,17 @@ export const PreviaView: FC<{
                   Añadir
                 </button>
               </form>
+              <p class="draft-row-error" data-draft-row-error hidden />
             </div>
           ))}
+          <p class="muted draft-modal-empty" data-draft-empty hidden>
+            Ningún jugador coincide con la búsqueda.
+          </p>
         </div>
         <footer>
-          <span class="muted">{participants.length} participantes en la previa</span>
+          <span class="muted">
+            <b data-draft-count>{participants.length}</b> participantes en la previa
+          </span>
           <button class="btn" type="button" data-draft-close>
             Cerrar
           </button>
@@ -428,7 +536,12 @@ const TeamCard: FC<{ team: DraftTeam; cap: number; highlight?: boolean }> = ({ t
   return (
     <div class={`draft-team${highlight ? ' turn' : ''}`}>
       <header>
-        <b>{team.name}</b>
+        <b>
+          <span class="draft-chip" style={`--tc:${wheelColor(team.slot).fill}`} aria-hidden="true">
+            {slotLetter(team.slot)}
+          </span>
+          {team.name}
+        </b>
         <small class={over ? 'over' : ''}>
           {team.mmr.toLocaleString('es-PE')} / {cap.toLocaleString('es-PE')}
         </small>
@@ -437,11 +550,11 @@ const TeamCard: FC<{ team: DraftTeam; cap: number; highlight?: boolean }> = ({ t
         <i class={over ? 'over' : ''} style={`width:${pct}%`} />
       </div>
       <div class="draft-slots">
-        {team.players.map((player, index) => (
+        {team.players.map((player) => (
           <div>
             <span>
               {player.name}
-              {index === 0 ? <em> · capitán</em> : null}
+              {player.id === team.captainId ? <em> · capitán</em> : null}
             </span>
             <span>{player.mmr.toLocaleString('es-PE')}</span>
           </div>
@@ -501,7 +614,11 @@ export const DraftBoardView: FC<{
         <section class="card draft-wheel-card">
           <h2>Ruleta</h2>
           <div class="draft-wheel-wrap">
-            <WheelSvg count={state.settings.teams} />
+            <WheelSvg
+              count={state.settings.teams}
+              landedSlot={pending}
+              hub={pending !== null ? slotLetter(pending) : confirmed ? '✓' : 'GIRAR'}
+            />
           </div>
           {pending !== null && !turnOpen ? (
             <a class="btn pri" href={`?turno=1`}>
@@ -593,9 +710,15 @@ export const DraftTurnDialog: FC<{
   const pending = state.settings.pendingSlot;
   const team = teams.find((candidate) => candidate.slot === pending) ?? null;
   const byId = new Map(state.participants.map((player) => [player.id, player]));
+  const captainName = (entry: DraftTeam) => (entry.captainId === null ? null : (byId.get(entry.captainId)?.name ?? null));
   const history = [...state.picks].sort((a, b) => b.pickNumber - a.pickNumber).slice(0, 5);
   const candidate = free[0] ?? null;
   const cap = team && candidate ? capCheck(state, team.slot, candidate) : null;
+  const mmrCap = state.settings.mmrCap;
+  const fmt = (value: number) => value.toLocaleString('es-PE');
+  // A reopened pending turn is drawn already landed; an animated reveal (?giro=1, the no-fetch path)
+  // starts idle and spins to the winner in the browser.
+  const landed = team !== null && !animate;
   return (
     <dialog
       class="draft-turn"
@@ -603,18 +726,23 @@ export const DraftTurnDialog: FC<{
       data-teams={String(state.settings.teams)}
       data-pending={String(team?.slot ?? 0)}
       data-animate={animate ? '1' : '0'}
+      data-picks={String(state.picks.length)}
       aria-labelledby="turnTitle"
     >
       <canvas id="confetti" aria-hidden="true" />
       <header class="draft-turn-top">
-        <h2 id="turnTitle">Previa · ruleta</h2>
+        <h2 id="turnTitle">
+          Previa <em>·</em> ruleta
+        </h2>
         <div class="meta">
           <span class="live-badge">EN VIVO</span>
-          <span>Ronda {state.settings.round}</span>
+          <span data-turn-round>Ronda {state.settings.round}</span>
           <span>·</span>
-          <span>{state.participants.length - free.length} de {state.participants.length} asignados</span>
+          <span>
+            {state.participants.length - free.length} de {state.participants.length} asignados
+          </span>
         </div>
-        <div style="display:flex;gap:8px;align-items:center">
+        <div class="draft-turn-tools">
           <button class="btn sm ghost" type="button" data-draft-sound aria-pressed="true" title="Sonido del sorteo">
             🔊 Sonido
           </button>
@@ -624,138 +752,173 @@ export const DraftTurnDialog: FC<{
         </div>
       </header>
 
+      {/* Fallback data per slot: if the spin answer lacks the team details, the reveal reads them here. */}
+      <ul hidden data-turn-teams>
+        {teams.map((entry) => (
+          <li
+            data-slot={String(entry.slot)}
+            data-name={entry.name}
+            data-captain={captainName(entry) ?? ''}
+            data-mmr={String(entry.mmr)}
+            data-color={wheelColor(entry.slot).fill}
+          />
+        ))}
+      </ul>
+
       <div class="draft-turn-body">
-        <section class="draft-turn-wheel">
-          <WheelSvg count={state.settings.teams} id="draftDisc" className={team === null ? 'disc idle' : 'disc'} />
-          <span class="pointer" aria-hidden="true" />
+        <section class="draft-turn-wheel" aria-label="Ruleta">
+          <div class="draft-turn-disc">
+            <WheelSvg
+              count={state.settings.teams}
+              id="draftDisc"
+              className="disc"
+              idle={team === null || animate}
+              hub={landed && team ? slotLetter(team.slot) : 'GIRAR'}
+              landedSlot={landed && team ? team.slot : null}
+            />
+          </div>
           {team === null ? (
-            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`} data-draft-spin style="width:min(430px,100%)">
-              <button class="btn pri" type="submit" style="width:100%">
+            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`} data-draft-spin class="draft-spin-form">
+              <button class="btn pri draft-spin" type="submit" data-draft-spin-button>
                 Girar la ruleta
               </button>
             </form>
           ) : (
-            <button class="btn" type="button" disabled title="Asigna al jugador para volver a girar">
+            <button class="btn draft-spin" type="button" disabled title="Asigna al jugador para volver a girar">
               Girar de nuevo
             </button>
           )}
-          <ul class="draft-history">
-            {history.length === 0 ? (
-              <li>
-                <span>Sin elecciones todavía</span>
-                <span />
-              </li>
-            ) : (
-              history.map((pick) => (
-                <li>
-                  <span>Ronda {pick.round}</span>
-                  <span>
-                    <b>{teamName(pick.slot)}</b> eligió a {byId.get(pick.playerId)?.name ?? '—'}
-                  </span>
-                </li>
-              ))
-            )}
+          <ol class="draft-history" data-draft-history aria-label="Últimas elecciones">
             {team ? (
-              <li>
-                <span>Ronda {state.settings.round}</span>
-                <span>
-                  <b>{team.name}</b> · esperando elección
+              <li class="pending">
+                <span class="n">#{state.picks.length + 1}</span>
+                <span class="r">R{state.settings.round}</span>
+                <span class="draft-chip" style={`--tc:${wheelColor(team.slot).fill}`} title={team.name}>
+                  {slotLetter(team.slot)}
                 </span>
+                <span class="who">{team.name} · esperando elección…</span>
+                <span class="mmr" />
               </li>
             ) : null}
-          </ul>
+            {history.map((pick) => {
+              const player = byId.get(pick.playerId);
+              return (
+                <li>
+                  <span class="n">#{pick.pickNumber}</span>
+                  <span class="r">R{pick.round}</span>
+                  <span class="draft-chip" style={`--tc:${wheelColor(pick.slot).fill}`} title={teamName(pick.slot)}>
+                    {slotLetter(pick.slot)}
+                  </span>
+                  <span class="who">{player?.name ?? '—'}</span>
+                  <span class="mmr">{player ? fmt(player.mmr) : ''}</span>
+                </li>
+              );
+            })}
+            {history.length === 0 && team === null ? (
+              <li class="empty" data-draft-history-empty>
+                <span class="who">Sin elecciones todavía</span>
+              </li>
+            ) : null}
+          </ol>
         </section>
 
         <section class="draft-turn-side">
-          {team === null ? (
+          <div class="draft-winner" data-turn-idle hidden={team !== null}>
+            <small>La ruleta está lista</small>
+            <b class="draft-winner-team">Gira para empezar</b>
+            <span class="draft-winner-cap">El capitán que salga elige entre {free.length} jugadores libres.</span>
+          </div>
+          <p class="draft-turn-error" data-turn-error role="alert" hidden />
+
+          {/* Always rendered: after an in-place spin the browser fills the team and shows it, no reload. */}
+          <div class="draft-turn-panel" data-turn-panel hidden={team === null}>
             <div class="draft-winner">
-              <small>La ruleta está lista</small>
-              <b>Gira para empezar</b>
-              <span>El capitán que salga elige entre {free.length} jugadores libres.</span>
+              <small data-turn-state>{team ? 'Turno pendiente · salió' : ''}</small>
+              <b class="draft-winner-team" data-turn-name>
+                {team?.name ?? ''}
+              </b>
+              <span class="draft-winner-cap">
+                Capitán: <strong data-turn-captain>{team ? (captainName(team) ?? 'sin capitán') : ''}</strong> ·{' '}
+                <span data-turn-mmr>{team ? fmt(team.mmr) : ''}</span> / {fmt(mmrCap)} MMR
+              </span>
             </div>
-          ) : (
-            <>
-              <div class="draft-winner">
-                <small>Turno pendiente · salió</small>
-                <b>{team.name}</b>
+            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="draft-assign" data-draft-assign>
+              <label class="f">
                 <span>
-                  Capitán: <b>{team.players[0]?.name ?? 'sin capitán'}</b> · {team.mmr.toLocaleString('es-PE')} /{' '}
-                  {state.settings.mmrCap.toLocaleString('es-PE')}
+                  Elegir jugador para <span data-turn-name>{team?.name ?? ''}</span>
                 </span>
+                <Select name="playerId" data-draft-pick data-combobox>
+                  {free.map((player) => (
+                    <option value={String(player.id)} data-mmr={String(player.mmr)}>
+                      {player.name} · {fmt(player.mmr)} MMR
+                    </option>
+                  ))}
+                </Select>
+              </label>
+              <div class={`cap-box${cap?.over ? ' over' : ''}`} data-draft-cap data-team-mmr={String(team?.mmr ?? 0)} data-cap={String(mmrCap)}>
+                <span class="big" data-draft-cap-big>
+                  {cap?.over ? `Se pasa del tope por ${fmt(cap.excess)}` : 'Dentro del tope'}
+                </span>
+                <span class="cap-math" data-draft-cap-math />
+                <p class="muted" data-draft-cap-note>
+                  El tope se comprueba con el jugador elegido; si se pasa, se avisa en grande y se puede confirmar igual.
+                </p>
+                <input type="hidden" name="confirmarSobreTope" value="0" data-draft-over />
               </div>
-              <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="stack" data-draft-assign>
-                <label class="f">
-                  Elegir jugador para {team.name}
-                  <Select name="playerId" data-draft-pick data-combobox>
-                    {free.map((player) => (
-                      <option value={String(player.id)} data-mmr={String(player.mmr)}>
-                        {player.name} · {player.mmr.toLocaleString('es-PE')} MMR
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-                <div class="cap-box" data-draft-cap data-team-mmr={String(team.mmr)} data-cap={String(state.settings.mmrCap)}>
-                  <span class="big" data-draft-cap-big>
-                    {cap?.over ? `Se pasa del tope por ${cap.excess.toLocaleString('es-PE')}` : 'Dentro del tope'}
-                  </span>
-                  <p class="muted" data-draft-cap-note>
-                    El tope se comprueba con el jugador elegido; si se pasa, se avisa en grande y se puede confirmar igual.
-                  </p>
-                  <input type="hidden" name="confirmarSobreTope" value="0" data-draft-over />
-                </div>
-                <div class="actions">
-                  <button class="btn pri" type="submit">
-                    Asignar al equipo
-                  </button>
-                </div>
-              </form>
-              <button class="btn sm ghost danger" type="button" data-draft-invalidate-open>
-                Invalidar giro…
-              </button>
-              <dialog class="draft-modal draft-invalidate" id="draftInvalidate" aria-labelledby="invalidateTitle">
-                <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/invalidar`}>
-                  <header>
-                    <div>
-                      <h2 id="invalidateTitle">Invalidar el giro</h2>
-                    </div>
-                    <button class="close" type="button" data-draft-invalidate-close aria-label="Cerrar">
-                      ×
-                    </button>
-                  </header>
-                  <div class="draft-invalidate-body">
-                    <div class="draft-invalidate-team">
-                      <b>{team.name}</b>
-                      <span>{team.players[0]?.name ?? 'sin capitán'} · capitán</span>
-                      <span class="tag">Giro vigente</span>
-                    </div>
-                    <p>
-                      Se anula el turno de <b>{team.name}</b> y la ruleta vuelve a girar. <b>No se asigna ningún jugador</b> y no se
-                      descuenta nada del tope.
-                    </p>
-                    <p class="muted">
-                      Solo para emergencias: el capitán no está, la ruleta salió mal por un error técnico o se transmitió el turno
-                      equivocado.
-                    </p>
-                    <label class="f">
-                      <span>
-                        Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar
-                      </span>
-                      <input name="confirmar" placeholder="INVALIDAR" data-draft-word autocomplete="off" />
-                    </label>
-                    <p class="muted">Se escribe para que nadie invalide un giro por accidente. El botón se activa solo cuando coincide.</p>
+              <div class="draft-assign-actions">
+                <button class="btn ghost danger sm" type="button" data-draft-invalidate-open>
+                  Invalidar giro…
+                </button>
+                <button class="btn pri" type="submit">
+                  Asignar al equipo
+                </button>
+              </div>
+            </form>
+            <dialog class="draft-modal draft-invalidate" id="draftInvalidate" aria-labelledby="invalidateTitle">
+              <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/invalidar`}>
+                <header>
+                  <div>
+                    <h2 id="invalidateTitle">Invalidar el giro</h2>
                   </div>
-                  <footer>
-                    <button class="btn" type="button" data-draft-invalidate-close>
-                      Cancelar
-                    </button>
-                    <button class="btn danger" type="submit" disabled data-draft-invalidate-button>
-                      Invalidar giro
-                    </button>
-                  </footer>
-                </form>
-              </dialog>
-            </>
-          )}
+                  <button class="close" type="button" data-draft-invalidate-close aria-label="Cerrar">
+                    ×
+                  </button>
+                </header>
+                <div class="draft-invalidate-body">
+                  <div class="draft-invalidate-team">
+                    <b data-turn-name>{team?.name ?? ''}</b>
+                    <span>
+                      <span data-turn-captain>{team ? (captainName(team) ?? 'sin capitán') : ''}</span> · capitán
+                    </span>
+                    <span class="tag">Giro vigente</span>
+                  </div>
+                  <p>
+                    Se anula el turno de <b data-turn-name>{team?.name ?? ''}</b> y la ruleta vuelve a girar.{' '}
+                    <b>No se asigna ningún jugador</b> y no se descuenta nada del tope.
+                  </p>
+                  <p class="muted">
+                    Solo para emergencias: el capitán no está, la ruleta salió mal por un error técnico o se transmitió el turno
+                    equivocado.
+                  </p>
+                  <label class="f">
+                    <span>
+                      Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar
+                    </span>
+                    <input name="confirmar" placeholder="INVALIDAR" data-draft-word autocomplete="off" />
+                  </label>
+                  <p class="muted">Se escribe para que nadie invalide un giro por accidente. El botón se activa solo cuando coincide.</p>
+                </div>
+                <footer>
+                  <button class="btn" type="button" data-draft-invalidate-close>
+                    Cancelar
+                  </button>
+                  <button class="btn danger" type="submit" disabled data-draft-invalidate-button>
+                    Invalidar giro
+                  </button>
+                </footer>
+              </form>
+            </dialog>
+          </div>
         </section>
       </div>
     </dialog>

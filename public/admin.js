@@ -1582,39 +1582,81 @@
   });
 })();
 
-// Previa: add-participants dialog (no backdrop close), the wheel turn, the cap preview and the invalidation word.
+// Previa: add-participants dialog (no backdrop close), the teams stepper, the wheel turn, the cap
+// preview and the invalidation word.
 (function () {
+  // Same folding as the searchable dropdown: "José" matches "jose" and "JOSE".
+  var fold = function (text) {
+    return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  };
+
   var modal = document.getElementById('addParticipants');
   if (modal) {
+    // showModal() gives the backdrop and the focus trap; a native modal dialog only closes on Esc
+    // or our buttons, never on a backdrop click, which is what the organizer asked for.
     document.querySelectorAll('[data-draft-open]').forEach(function (button) {
       button.addEventListener('click', function () {
-        modal.showModal();
-        var search = modal.querySelector('[data-draft-search]');
-        if (search) search.focus();
+        if (!modal.open) modal.showModal();
+        var field = modal.querySelector('[data-draft-search]');
+        if (field) field.focus();
       });
     });
-    document.querySelectorAll('[data-draft-close]').forEach(function (button) {
+    modal.querySelectorAll('[data-draft-close]').forEach(function (button) {
       button.addEventListener('click', function () { modal.close(); });
     });
     var search = modal.querySelector('[data-draft-search]');
+    var empty = modal.querySelector('[data-draft-empty]');
     if (search) {
       search.addEventListener('input', function () {
-        var query = search.value.trim().toLowerCase();
+        var needle = fold(search.value);
+        var shown = 0;
         modal.querySelectorAll('[data-name]').forEach(function (row) {
-          var name = (row.getAttribute('data-name') || '').toLowerCase();
-          row.hidden = query !== '' && name.indexOf(query) === -1;
+          var hit = needle === '' || fold(row.getAttribute('data-name')).indexOf(needle) !== -1;
+          row.hidden = !hit;
+          if (hit) shown += 1;
         });
+        if (empty) empty.hidden = shown > 0 || modal.querySelectorAll('[data-name]').length === 0;
       });
     }
   }
 
+  // Teams stepper: − and + keep the value inside 2..16; the input still posts `teams`.
+  document.querySelectorAll('[data-draft-stepper]').forEach(function (box) {
+    var input = box.querySelector('input');
+    if (!input) return;
+    var min = Number(box.getAttribute('data-min')) || 2;
+    var max = Number(box.getAttribute('data-max')) || 16;
+    var buttons = Array.prototype.slice.call(box.querySelectorAll('[data-step]'));
+    var sync = function () {
+      var value = Number(input.value);
+      buttons.forEach(function (button) {
+        var down = Number(button.getAttribute('data-step')) < 0;
+        button.disabled = input.value !== '' && isFinite(value) && (down ? value <= min : value >= max);
+      });
+    };
+    buttons.forEach(function (button) {
+      button.addEventListener('click', function () {
+        var value = Number(input.value);
+        if (input.value === '' || !isFinite(value)) value = min;
+        value = Math.min(max, Math.max(min, value + Number(button.getAttribute('data-step'))));
+        input.value = String(value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        sync();
+      });
+    });
+    input.addEventListener('input', sync);
+    sync();
+  });
+
   var turn = document.querySelector('.draft-turn');
   if (!turn) return;
   var disc = turn.querySelector('#draftDisc');
+  var hub = turn.querySelector('[data-wheel-hub]');
   var teams = Number(turn.getAttribute('data-teams')) || 6;
   var pending = Number(turn.getAttribute('data-pending')) || 0;
   var muted = false;
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var fmt = function (value) { return Number(value || 0).toLocaleString('es-PE'); };
 
   function chime() {
     if (muted) return;
@@ -1687,40 +1729,185 @@
     requestAnimationFrame(frame);
   }
 
-  // A CSS transition only runs when the value really changes: reset to 0, force a
-  // layout, then set the target on the next frame, so every spin animates even if
-  // the wheel lands on the same slice twice.
-  function spinDisc(element, angle, seconds) {
-    element.classList.remove('idle');
-    element.classList.add('spinning');
-    element.style.transition = 'none';
-    element.style.transform = 'rotate(0deg)';
-    void element.getBoundingClientRect();
-    requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        element.style.transition = 'transform ' + seconds + 's cubic-bezier(.16,.72,.14,1)';
-        element.style.transform = 'rotate(' + angle + 'deg)';
+  // The angle the disc shows right now, idle animation included, read from the computed matrix.
+  function currentAngle() {
+    var matrix = window.getComputedStyle(disc).transform;
+    var parts = matrix && matrix.match(/matrix\(([^)]+)\)/);
+    if (!parts) return 0;
+    var v = parts[1].split(',').map(Number);
+    return ((Math.atan2(v[1], v[0]) * 180) / Math.PI + 360) % 360;
+  }
+  function setAngle(degrees) {
+    disc.style.transform = 'rotate(' + degrees.toFixed(2) + 'deg)';
+  }
+  // Freeze the idle drift where it is (read first, pin it inline, then drop the animation), so the
+  // spin starts from the angle the audience sees instead of jumping back to zero.
+  function stopIdle() {
+    var angle = currentAngle();
+    setAngle(angle);
+    disc.classList.remove('idle');
+    return angle;
+  }
+  // Accelerate for the first 18 % (quadratic), then a long quartic deceleration; both halves meet
+  // with the same position and speed, so the motion has no kink.
+  function spinEase(t) {
+    var a = 0.18;
+    var c2 = 1 / (Math.pow(1 - a, 3) * (1 + a));
+    var c1 = (2 * c2 * Math.pow(1 - a, 3)) / a;
+    return t < a ? c1 * t * t : 1 - c2 * Math.pow(1 - t, 4);
+  }
+  // Land somewhere inside the winning slice (not always its centre) while staying under the pointer.
+  function spinTo(slot, done) {
+    var step = 360 / teams;
+    var start = stopIdle();
+    var offset = (Math.random() - 0.5) * step * 0.7;
+    var target = 360 - step * (slot - 0.5) + offset;
+    var delta = (((target - start) % 360) + 360) % 360;
+    var turns = reduce ? 1 : 5 + Math.floor(Math.random() * 3);
+    var total = turns * 360 + delta;
+    var duration = reduce ? 1200 : 5000;
+    var began = null;
+    turn.classList.add('spinning');
+    function frame(now) {
+      if (began === null) began = now;
+      var t = Math.min(1, (now - began) / duration);
+      var eased = reduce ? 1 - Math.pow(1 - t, 3) : spinEase(t);
+      setAngle(start + total * eased);
+      if (t < 1) requestAnimationFrame(frame);
+      else {
+        turn.classList.remove('spinning');
+        done();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  // Team details for a slot: the JSON answer first, the server-rendered list as the fallback.
+  function teamInfo(slot, fromServer) {
+    var row = turn.querySelector('[data-turn-teams] [data-slot="' + slot + '"]');
+    var info = {
+      slot: slot,
+      name: row ? row.getAttribute('data-name') : 'Team ' + String.fromCharCode(64 + slot),
+      captain: row ? row.getAttribute('data-captain') : '',
+      mmr: row ? Number(row.getAttribute('data-mmr')) || 0 : 0,
+      color: row ? row.getAttribute('data-color') : ''
+    };
+    if (fromServer) {
+      if (fromServer.name) info.name = fromServer.name;
+      if (fromServer.captain !== undefined) info.captain = fromServer.captain || '';
+      if (typeof fromServer.mmr === 'number') info.mmr = fromServer.mmr;
+    }
+    return info;
+  }
+
+  var capBox = turn.querySelector('[data-draft-cap]');
+  var pick = turn.querySelector('[data-draft-pick]');
+  function updateCap() {
+    if (!capBox || !pick) return;
+    var teamMmr = Number(capBox.getAttribute('data-team-mmr')) || 0;
+    var cap = Number(capBox.getAttribute('data-cap')) || 0;
+    var option = pick.options[pick.selectedIndex];
+    var mmr = option ? Number(option.getAttribute('data-mmr')) || 0 : 0;
+    var total = teamMmr + mmr;
+    var over = option ? total > cap : false;
+    capBox.classList.toggle('over', over);
+    var big = capBox.querySelector('[data-draft-cap-big]');
+    if (big) big.textContent = over ? 'Se pasa del tope por ' + fmt(total - cap) : 'Queda margen de ' + fmt(Math.max(0, cap - total));
+    var math = capBox.querySelector('[data-draft-cap-math]');
+    if (math) math.textContent = option ? fmt(teamMmr) + ' + ' + fmt(mmr) + ' = ' + fmt(total) + ' / ' + fmt(cap) : '';
+    var note = capBox.querySelector('[data-draft-cap-note]');
+    if (note) {
+      note.textContent = over
+        ? 'Puedes asignarlo igual: queda marcado el exceso en el equipo. O elige a otro jugador.'
+        : 'Entra sin problema: el equipo queda dentro del tope.';
+    }
+    var hidden = capBox.querySelector('[data-draft-over]');
+    if (hidden) hidden.value = over ? '1' : '0';
+  }
+  if (pick) pick.addEventListener('change', updateCap);
+  updateCap();
+
+  var panel = turn.querySelector('[data-turn-panel]');
+  var idleCard = turn.querySelector('[data-turn-idle]');
+  var errorBox = turn.querySelector('[data-turn-error]');
+  var spinForm = turn.querySelector('form[data-draft-spin]');
+  var spinButton = turn.querySelector('[data-draft-spin-button]');
+
+  function showError(message) {
+    if (!errorBox) return;
+    errorBox.textContent = message;
+    errorBox.hidden = false;
+  }
+
+  // Fill the always-rendered assign panel with the winner and slide it in: no reload, no navigation.
+  function reveal(info, round) {
+    turn.setAttribute('data-pending', String(info.slot));
+    if (hub) {
+      hub.textContent = String.fromCharCode(64 + info.slot);
+      hub.classList.add('letter');
+    }
+    turn.querySelectorAll('[data-turn-name]').forEach(function (node) { node.textContent = info.name; });
+    turn.querySelectorAll('[data-turn-captain]').forEach(function (node) { node.textContent = info.captain || 'sin capitán'; });
+    turn.querySelectorAll('[data-turn-mmr]').forEach(function (node) { node.textContent = fmt(info.mmr); });
+    turn.querySelectorAll('[data-turn-state]').forEach(function (node) { node.textContent = 'Turno pendiente · salió'; });
+    if (round) {
+      var roundLabel = turn.querySelector('[data-turn-round]');
+      if (roundLabel) roundLabel.textContent = 'Ronda ' + round;
+    }
+    if (capBox) capBox.setAttribute('data-team-mmr', String(info.mmr));
+    updateCap();
+
+    var history = turn.querySelector('[data-draft-history]');
+    if (history && !history.querySelector('li.pending')) {
+      var empty = history.querySelector('[data-draft-history-empty]');
+      if (empty) empty.remove();
+      var item = document.createElement('li');
+      item.className = 'pending';
+      var cells = [
+        ['n', '#' + ((Number(turn.getAttribute('data-picks')) || 0) + 1)],
+        ['r', 'R' + (round || '')],
+        ['draft-chip', String.fromCharCode(64 + info.slot)],
+        ['who', info.name + ' · esperando elección…'],
+        ['mmr', '']
+      ];
+      cells.forEach(function (cell) {
+        var span = document.createElement('span');
+        span.className = cell[0];
+        span.textContent = cell[1];
+        if (cell[0] === 'draft-chip' && info.color) span.style.setProperty('--tc', info.color);
+        item.appendChild(span);
       });
+      history.insertBefore(item, history.firstChild);
+    }
+
+    if (spinButton) {
+      spinButton.disabled = true;
+      spinButton.classList.remove('pri');
+      spinButton.textContent = 'Girar de nuevo';
+      spinButton.title = 'Asigna al jugador para volver a girar';
+    }
+    if (errorBox) errorBox.hidden = true;
+    if (idleCard) idleCard.hidden = true;
+    if (panel) {
+      panel.hidden = false;
+      panel.classList.remove('reveal');
+      void panel.offsetWidth;
+      panel.classList.add('reveal');
+    }
+    confetti();
+    chime();
+  }
+
+  if (disc && pending > 0 && turn.getAttribute('data-animate') === '1') {
+    // The no-fetch path (?giro=1): the panel is already rendered, hide it until the wheel lands.
+    if (panel) panel.hidden = true;
+    if (idleCard) idleCard.hidden = false;
+    requestAnimationFrame(function () {
+      spinTo(pending, function () { reveal(teamInfo(pending, null), null); });
     });
   }
 
-  if (disc && pending > 0) {
-    var slice = 360 / teams;
-    var landing = ((360 - slice * (pending - 0.5)) % 360 + 360) % 360;
-    var angle = 360 * 5 + landing;
-    disc.classList.remove('idle');
-    disc.classList.add('spinning');
-    if (turn.getAttribute('data-animate') === '1') {
-      spinDisc(disc, angle, reduce ? 1.4 : 4.2);
-      window.setTimeout(function () { confetti(); chime(); }, reduce ? 1500 : 4300);
-    } else {
-      // Reopening a pending turn: show the winner under the pointer without spinning again.
-      disc.style.transition = 'none';
-      disc.style.transform = 'rotate(' + landing + 'deg)';
-    }
-  }
-
-  var sound = document.querySelector('[data-draft-sound]');
+  var sound = turn.querySelector('[data-draft-sound]');
   if (sound) {
     sound.addEventListener('click', function () {
       muted = !muted;
@@ -1729,50 +1916,46 @@
     });
   }
 
-  var capBox = document.querySelector('[data-draft-cap]');
-  var pick = document.querySelector('[data-draft-pick]');
-  if (capBox && pick) {
-    var update = function () {
-      var teamMmr = Number(capBox.getAttribute('data-team-mmr')) || 0;
-      var cap = Number(capBox.getAttribute('data-cap')) || 0;
-      var option = pick.options[pick.selectedIndex];
-      var mmr = option ? Number(option.getAttribute('data-mmr')) || 0 : 0;
-      var total = teamMmr + mmr;
-      var over = total > cap;
-      capBox.classList.toggle('over', over);
-      var big = capBox.querySelector('[data-draft-cap-big]');
-      if (big) big.textContent = over ? 'Se pasa del tope por ' + (total - cap).toLocaleString('es-PE') : 'Dentro del tope';
-      var hidden = capBox.querySelector('[data-draft-over]');
-      if (hidden) hidden.value = over ? '1' : '0';
-    };
-    pick.addEventListener('change', update);
-    update();
-  }
-
-  // Spin without reloading the page: ask the server for the winner, animate it, then show the picker.
-  var spinForm = turn.querySelector('form[data-draft-spin]');
-  if (spinForm && window.fetch) {
+  // Spin in place: ask the server for the winner, animate to it, then reveal the picker. Errors stay
+  // on screen in the side panel; the wheel keeps idling so the organizer can retry.
+  if (spinForm && disc && window.fetch) {
     spinForm.addEventListener('submit', function (event) {
       event.preventDefault();
-      var action = spinForm.getAttribute('action');
-      fetch(action + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
-          if (!data || !data.slot) throw new Error('no slot');
-          var slice = 360 / teams;
-          var landing = ((360 - slice * (data.slot - 0.5)) % 360 + 360) % 360;
-          spinDisc(disc, 360 * 5 + landing, reduce ? 1.4 : 4.2);
-          window.setTimeout(function () {
-            confetti();
-            chime();
-            window.setTimeout(function () {
-              // The picker comes from the server; the winner is already revealed, so nothing re-animates.
-              window.location.href = action.replace(/\/girar$/, '') + '?turno=1';
-            }, 700);
-          }, reduce ? 1500 : 4300);
+      if (spinButton && spinButton.disabled) return;
+      if (spinButton) {
+        spinButton.disabled = true;
+        spinButton.textContent = 'Girando…';
+      }
+      if (errorBox) errorBox.hidden = true;
+      var fail = function (message) {
+        showError(message);
+        if (spinButton) {
+          spinButton.disabled = false;
+          spinButton.textContent = 'Girar la ruleta';
+        }
+      };
+      fetch(spinForm.getAttribute('action') + '?json=1', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' }
+      })
+        .then(function (response) {
+          return response.json().then(
+            function (data) { return { ok: response.ok, data: data }; },
+            function () { return { ok: false, data: null }; }
+          );
+        })
+        .then(function (result) {
+          var data = result.data;
+          if (!result.ok || !data || data.ok === false || !data.slot) {
+            fail((data && data.error) || 'No se pudo girar la ruleta. Recarga la página e inténtalo de nuevo.');
+            return;
+          }
+          var slot = Number(data.slot);
+          spinTo(slot, function () { reveal(teamInfo(slot, data.team), data.round); });
         })
         .catch(function () {
-          spinForm.submit();
+          fail('No hay conexión con el servidor. Inténtalo de nuevo.');
         });
     });
   }
@@ -1989,30 +2172,67 @@
   }, true);
   window.addEventListener('resize', close);
 })();
-// Add players in place: the dialog stays open and the row disappears without a reload.
+// Add players in place: the dialog stays open, the row confirms «Añadido ✓» and fades out, the
+// footer count follows, and a refusal shows the server's reason in the row instead of a reload.
 (function () {
   var addDialog = document.getElementById('addParticipants');
-  if (addDialog && window.fetch) {
-    var added = false;
-    addDialog.addEventListener('submit', function (event) {
-      var form = event.target.closest('form[action$="/participantes"]');
-      if (!form) return;
-      event.preventDefault();
-      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', body: new FormData(form), headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
-          if (!data || !data.ok) throw new Error('no');
-          added = true;
-          var row = form.closest('.draft-row');
-          if (row) row.remove();
-        })
-        .catch(function () { form.submit(); });
-    });
-    addDialog.addEventListener('close', function () {
-      if (added) window.location.reload();
-    });
-  }
-
+  if (!addDialog || !window.fetch) return;
+  var added = false;
+  var counter = addDialog.querySelector('[data-draft-count]');
+  addDialog.addEventListener('submit', function (event) {
+    var form = event.target.closest('form[action$="/participantes"]');
+    if (!form) return;
+    event.preventDefault();
+    var row = form.closest('.draft-row');
+    var button = form.querySelector('button');
+    var error = row ? row.querySelector('[data-draft-row-error]') : null;
+    if (button) {
+      if (button.disabled) return;
+      button.disabled = true;
+    }
+    if (error) error.hidden = true;
+    var fail = function (message) {
+      if (button) button.disabled = false;
+      if (error) {
+        error.textContent = message;
+        error.hidden = false;
+      }
+    };
+    fetch(form.getAttribute('action') + '?json=1', {
+      method: 'POST',
+      body: new FormData(form),
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' }
+    })
+      .then(function (response) {
+        return response.json().then(
+          function (data) { return { ok: response.ok, data: data }; },
+          function () { return { ok: false, data: null }; }
+        );
+      })
+      .then(function (result) {
+        var data = result.data;
+        if (!result.ok || !data || !data.ok) {
+          fail((data && data.error) || 'No se pudo añadir. Recarga la página e inténtalo de nuevo.');
+          return;
+        }
+        added = true;
+        if (counter) counter.textContent = String((Number(counter.textContent) || 0) + 1);
+        if (button) button.textContent = 'Añadido ✓';
+        if (row) {
+          row.classList.add('added');
+          window.setTimeout(function () {
+            row.classList.add('leaving');
+            window.setTimeout(function () { row.remove(); }, 260);
+          }, 900);
+        }
+      })
+      .catch(function () { fail('No hay conexión con el servidor. Inténtalo de nuevo.'); });
+  });
+  // The participant list behind the dialog is server-rendered: refresh it once the dialog closes.
+  addDialog.addEventListener('close', function () {
+    if (added) window.location.reload();
+  });
 })();
 
 // Remove dialog in place: the row's ✕ opens the confirmation without changing the URL.
