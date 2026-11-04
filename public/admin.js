@@ -1762,29 +1762,6 @@
     });
   }
 
-  // Add players without closing the dialog: each row disappears in place, no reload or jump.
-  var addDialog = document.getElementById('addParticipants');
-  if (addDialog && window.fetch) {
-    var added = false;
-    addDialog.addEventListener('submit', function (event) {
-      var form = event.target.closest('form[action$="/participantes"]');
-      if (!form) return;
-      event.preventDefault();
-      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
-        .then(function (response) { return response.json(); })
-        .then(function (data) {
-          if (!data || !data.ok) throw new Error('no');
-          added = true;
-          var row = form.closest('.draft-row');
-          if (row) row.remove();
-        })
-        .catch(function () { form.submit(); });
-    });
-    addDialog.addEventListener('close', function () {
-      if (added) window.location.reload();
-    });
-  }
-
   var invalidateDialog = document.getElementById('draftInvalidate');
   if (invalidateDialog) {
     document.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {
@@ -1991,4 +1968,51 @@
   });
   window.addEventListener('scroll', close, true);
   window.addEventListener('resize', close);
+})();
+// Add players in place: the dialog stays open and the row disappears without a reload.
+(function () {
+  var addDialog = document.getElementById('addParticipants');
+  if (addDialog && window.fetch) {
+    var added = false;
+    addDialog.addEventListener('submit', function (event) {
+      var form = event.target.closest('form[action$="/participantes"]');
+      if (!form) return;
+      event.preventDefault();
+      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) throw new Error('no');
+          added = true;
+          var row = form.closest('.draft-row');
+          if (row) row.remove();
+        })
+        .catch(function () { form.submit(); });
+    });
+    addDialog.addEventListener('close', function () {
+      if (added) window.location.reload();
+    });
+  }
+
+})();
+
+// Remove dialog in place: the row's ✕ opens the confirmation without changing the URL.
+(function () {
+  var dialog = document.getElementById('removeTemplate');
+  var links = Array.prototype.slice.call(document.querySelectorAll('a[data-remove-player]'));
+  if (!dialog || links.length === 0) return;
+  var form = dialog.querySelector('[data-remove-form]');
+  links.forEach(function (link) {
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      var name = link.getAttribute('data-remove-name') || '';
+      var where = link.getAttribute('data-remove-where') || '';
+      dialog.querySelectorAll('[data-remove-name]').forEach(function (node) { node.textContent = name; });
+      dialog.querySelectorAll('[data-remove-where]').forEach(function (node) { node.textContent = where; });
+      form.setAttribute('action', '/admin/t/' + link.getAttribute('data-tid') + '/previa/participantes/' + link.getAttribute('data-remove-player') + '/eliminar');
+      dialog.showModal();
+    });
+  });
+  dialog.querySelectorAll('[data-remove-close]').forEach(function (button) {
+    button.addEventListener('click', function () { dialog.close(); });
+  });
 })();

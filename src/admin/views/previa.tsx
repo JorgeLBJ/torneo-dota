@@ -173,7 +173,15 @@ export const PreviaView: FC<{
                   <span class="mmr">{player.mmr.toLocaleString('es-PE')}</span>
                   {open ? (
                     captainOf || picked ? (
-                      <a class="x" href={`?quitar=${player.id}`} aria-label={`Quitar a ${player.name}`}>
+                      <a
+                        class="x"
+                        href={`?quitar=${player.id}`}
+                        data-remove-player={String(player.id)}
+                        data-remove-name={player.name}
+                        data-remove-where={captainOf ? `capitán de ${teamName(captainOf.slot)}` : `jugador de ${teamName(picked!.slot)}`}
+                        data-tid={String(tournament.id)}
+                        aria-label={`Quitar a ${player.name}`}
+                      >
                         ×
                       </a>
                     ) : (
@@ -303,6 +311,44 @@ export const PreviaView: FC<{
             Cerrar
           </button>
         </footer>
+      </dialog>
+
+      <dialog class="draft-modal draft-remove" id="removeTemplate" aria-labelledby="removeTplTitle">
+        <header>
+          <div>
+            <h2 id="removeTplTitle">Quitar jugador</h2>
+          </div>
+          <button class="close" type="button" data-remove-close aria-label="Cerrar">
+            ×
+          </button>
+        </header>
+        <div class="draft-remove-body">
+          <div class="draft-remove-who">
+            <b data-remove-name />
+            <span class="cap" data-remove-where />
+          </div>
+          <p>
+            <b data-remove-name /> participa y además es <b data-remove-where />. Si lo quitas:
+          </p>
+          <ul>
+            <li>El equipo queda incompleto y su cupo vuelve a la lista.</li>
+            <li>Su MMR deja de contar para el tope del equipo.</li>
+            <li>Puedes volver a añadirlo desde «Añadir participantes».</li>
+          </ul>
+          <p class="warn">Esta acción se puede deshacer: vuelve a añadirlo y reasigna el capitán si hacía falta.</p>
+        </div>
+        <footer>
+          <button class="btn" type="button" data-remove-close>
+            Cancelar
+          </button>
+          <form method="post" data-remove-form>
+            <input type="hidden" name="confirmar" value="1" />
+            <button class="btn danger" type="submit">
+              Quitar de todas formas
+            </button>
+          </form>
+        </footer>
+        <p class="note">El aviso solo aparece si el jugador es capitán o ya está en un equipo.</p>
       </dialog>
 
       {removing ? (
