@@ -43,6 +43,14 @@ export const INITIAL_POOL: readonly { name: string; region: string; mmr: number;
   { name: 'Shanks', region: 'PE', mmr: 3230, roles: [S4, S5, OFF] },
   { name: 'Pimba', region: 'PE', mmr: 3079, roles: [MID, S4, S5] },
   { name: 'Papuchini', region: 'EU', mmr: 2760, roles: [MID, HC] },
+  // Second block of the sheet (columns J-O): only name and MMR. Regions come from the organizer; roles are
+  // not in the sheet yet, so they stay empty until someone fills them in the pool.
+  { name: 'Narumi', region: 'EU', mmr: 5619, roles: [] },
+  { name: 'Cristiano', region: 'PE', mmr: 6500, roles: [] },
+  { name: 'Omi', region: 'EU', mmr: 5707, roles: [] },
+  { name: 'Idl', region: 'EU', mmr: 6349, roles: [] },
+  { name: 'Sumico', region: 'PE', mmr: 5619, roles: [] },
+  { name: 'Watsubro', region: 'EU', mmr: 5953, roles: [] },
 ];
 
 // The sheet uses a region the pool did not have yet; it is added the same way an admin would add it.

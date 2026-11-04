@@ -42,6 +42,17 @@ const SHEET: [string, string, string, number, string[]][] = [
   ['Papuchini', 'eu', 'Archon 3', 2760, ['Mid', 'Hard Carry']],
 ];
 
+// Second block of the sheet (columns J-O): name and MMR only; regions given by the user, no roles yet.
+const EXTRA: [string, string, number][] = [
+  ['Narumi', 'EU', 5619],
+  ['Cristiano', 'PE', 6500],
+  ['Omi', 'EU', 5707],
+  ['Idl', 'EU', 6349],
+  ['Sumico', 'PE', 5619],
+  ['Watsubro', 'EU', 5953],
+];
+const TOTAL = SHEET.length + EXTRA.length;
+
 const POSITION: Record<string, number> = { 'Hard Carry': 1, Mid: 2, 'Off Lane': 3, 'Support 4': 4, 'Support 5': 5 };
 const MEDAL_ES: Record<string, string> = { Immortal: 'Inmortal', Divine: 'Divino', Ancient: 'Ancestral', Legend: 'Leyenda', Archon: 'Arconte' };
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
@@ -53,16 +64,26 @@ const sheetMedal = (text: string): string => {
 describe('seed:bolsa (initial player pool from the stakeholder sheet)', () => {
   it('creates every player of the sheet with its region, MMR and roles, and the US region', () => {
     const result = seedInitialPool(repo);
-    expect(result).toEqual({ created: SHEET.length, skipped: 0, regionsCreated: ['US'] });
+    expect(result).toEqual({ created: TOTAL, skipped: 0, regionsCreated: ['US'] });
     expect(repo.listPoolRegions().map((region) => region.code)).toEqual(['EU', 'PE', 'US']);
     const players = repo.listPoolPlayers();
-    expect(players).toHaveLength(SHEET.length);
+    expect(players).toHaveLength(TOTAL);
+    for (const [name, region, mmr] of EXTRA) {
+      expect(players.find((candidate) => candidate.name === name), name).toMatchObject({ region, mmr, roles: [], status: 'confirmado' });
+    }
     for (const [name, region, , mmr, roles] of SHEET) {
       const player = players.find((candidate) => candidate.name === name);
       expect(player, name).toBeDefined();
       expect(player).toMatchObject({ region: region.toUpperCase(), mmr, accountId: null, status: 'confirmado' });
       expect([...player!.roles].sort()).toEqual(roles.map((role) => POSITION[role]).sort());
     }
+  });
+
+  it('adds a player missing from the first run when the seed runs again (an existing pool gets the new names)', () => {
+    seedInitialPool(repo);
+    const narumi = repo.listPoolPlayers().find((player) => player.name === 'Narumi')!;
+    repo.deletePoolPlayer(narumi.id);
+    expect(seedInitialPool(repo)).toEqual({ created: 1, skipped: TOTAL - 1, regionsCreated: [] });
   });
 
   it('derives from the MMR exactly the medal the sheet typed for each player', () => {
@@ -75,9 +96,9 @@ describe('seed:bolsa (initial player pool from the stakeholder sheet)', () => {
 
   it('is safe to run twice and never duplicates a player already in the pool (case-insensitive name)', () => {
     repo.createPoolPlayer({ name: 'TRADEO', region: 'PE', mmr: 5000, accountId: null, status: 'en_duda', notes: null, roles: [1] });
-    expect(seedInitialPool(repo)).toEqual({ created: SHEET.length - 1, skipped: 1, regionsCreated: ['US'] });
-    expect(seedInitialPool(repo)).toEqual({ created: 0, skipped: SHEET.length, regionsCreated: [] });
-    expect(repo.listPoolPlayers()).toHaveLength(SHEET.length);
+    expect(seedInitialPool(repo)).toEqual({ created: TOTAL - 1, skipped: 1, regionsCreated: ['US'] });
+    expect(seedInitialPool(repo)).toEqual({ created: 0, skipped: TOTAL, regionsCreated: [] });
+    expect(repo.listPoolPlayers()).toHaveLength(TOTAL);
     // The existing row is left untouched: the seed fills an empty pool, it never edits what the admin typed.
     expect(repo.listPoolPlayers().find((player) => player.name === 'TRADEO')).toMatchObject({ mmr: 5000, status: 'en_duda' });
   });
