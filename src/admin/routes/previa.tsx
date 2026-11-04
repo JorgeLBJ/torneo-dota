@@ -235,6 +235,57 @@ export function previaRoutes(deps: Deps) {
     return c.redirect(back(tournament.id, '/ruleta'), 303);
   });
 
+  app.post('/previa/ruleta/deshacer', (c) => {
+    const tournament = c.get('tournament');
+    const state = stateOf(deps, tournament.id);
+    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (state.settings.status !== 'open') {
+      setFlash(c, 'error', 'La previa está confirmada: reábrela para corregir una elección.');
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
+    if (state.settings.pendingSlot !== null) {
+      setFlash(c, 'warn', 'Hay un giro pendiente: asígnalo o invalídalo antes de deshacer.');
+      return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
+    }
+    const removed = repo.undoLastDraftPick(tournament.id);
+    if (!removed) {
+      setFlash(c, 'error', 'No hay elecciones que deshacer.');
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
+    // In round mode, undoing the only pick of the current round steps the round back.
+    const remaining = repo.countDraftPicksInRound(tournament.id, state.settings.round);
+    const round = state.settings.wheelMode === 'round' && remaining === 0 && state.settings.round > 1
+      ? state.settings.round - 1
+      : state.settings.round;
+    repo.updateDraftSettings(tournament.id, { round });
+    setFlash(c, 'ok', 'Última elección deshecha: el jugador vuelve a la lista de libres.');
+    return c.redirect(back(tournament.id, '/ruleta'), 303);
+  });
+
+  app.post('/previa/reabrir', (c) => {
+    const tournament = c.get('tournament');
+    const state = stateOf(deps, tournament.id);
+    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (state.settings.status !== 'confirmed') {
+      setFlash(c, 'error', 'La previa todavía está abierta.');
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
+    const played = ['group', 'semifinal', 'final'].some((phase) =>
+      repo.listMatches(tournament.id, phase as 'group' | 'semifinal' | 'final').some((match) => match.winnerId !== null),
+    );
+    if (played) {
+      setFlash(c, 'error', 'Ya hay resultados cargados: no se puede reabrir sin borrarlos antes.');
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
+    repo.transaction(() => {
+      repo.replaceGroupMatches(tournament.id, [], { clearPlayoffs: true });
+      for (const team of repo.listTeams(tournament.id)) repo.deleteTeam(team.id);
+      repo.updateDraftSettings(tournament.id, { status: 'open', confirmedAt: null });
+    });
+    setFlash(c, 'warn', 'Previa reabierta: se quitaron los equipos y el fixture. Puedes corregir las elecciones.');
+    return c.redirect(back(tournament.id), 303);
+  });
+
   app.post('/previa/confirmar', (c) => {
     const tournament = c.get('tournament');
     const state = stateOf(deps, tournament.id);

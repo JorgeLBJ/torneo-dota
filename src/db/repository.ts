@@ -544,6 +544,10 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
        VALUES (@tournamentId, @slot, @playerId, @round, @pickNumber, @createdAt)`,
     ),
     deleteDraftPicksOfPlayer: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND player_id = ?'),
+    deleteLastDraftPick: db.prepare(
+      'DELETE FROM draft_picks WHERE tournament_id = ? AND pick_number = (SELECT MAX(pick_number) FROM draft_picks WHERE tournament_id = ?)',
+    ),
+    countDraftPicksInRound: db.prepare('SELECT COUNT(*) FROM draft_picks WHERE tournament_id = ? AND round = ?').pluck(),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -1064,6 +1068,13 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       if (playerId === null) q.deleteDraftCaptain.run(tournamentId, slot);
       else q.upsertDraftCaptain.run(tournamentId, slot, playerId);
     },
+    /** Removes the most recent pick so its player returns to the free list. */
+    undoLastDraftPick(tournamentId: number): boolean {
+      const info = q.deleteLastDraftPick.run(tournamentId, tournamentId);
+      return info.changes > 0;
+    },
+    countDraftPicksInRound: (tournamentId: number, round: number): number =>
+      q.countDraftPicksInRound.get(tournamentId, round) as number,
     addDraftPick(tournamentId: number, slot: number, playerId: number, round: number): void {
       inTransaction(() => {
         q.insertDraftPick.run({

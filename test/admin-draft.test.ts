@@ -158,6 +158,52 @@ describe('previa: the wheel', () => {
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
   });
 
+  it('undoes the last pick and returns the player to the free list', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    expect(t.repo.getDraftState(tournament.id)?.picks).toHaveLength(1);
+    const res = await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('vuelve a la lista de libres');
+    const state = t.repo.getDraftState(tournament.id)!;
+    expect(state.picks).toHaveLength(0);
+    expect(state.settings.pendingSlot).toBeNull();
+  });
+
+  it('keeps hidden sections out even by direct URL while the previa is open', async () => {
+    await setup();
+    const res = await t.post(`/admin/t/${tournament.id}/equipos`, { code: 'Z', name: 'Zeta' }, cookie);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${url}`);
+    expect(await flashText(t, res, cookie)).toContain('La previa está abierta');
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
+  });
+
+  it('reopens a confirmed previa when nothing has been played', async () => {
+    await setup();
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    await t.post(`${url}/confirmar`, {}, cookie);
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(2);
+    const res = await t.post(`${url}/reabrir`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Previa reabierta');
+    expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('open');
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
+    expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(0);
+  });
+
+  it('refuses to reopen once a result exists', async () => {
+    await setup();
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    await t.post(`${url}/confirmar`, {}, cookie);
+    const match = t.repo.listMatches(tournament.id, 'group')[0]!;
+    t.repo.recordResult(match.id, { winnerId: match.team1Id!, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
+    const res = await t.post(`${url}/reabrir`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Ya hay resultados');
+    expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
+  });
+
   it('confirms into teams and the round-robin fixture', async () => {
     await setup();
     for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);

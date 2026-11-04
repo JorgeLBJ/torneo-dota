@@ -147,7 +147,7 @@ Un torneo puede crearse con el formato **Previa + Liga + Playoffs**. Nace en la 
 2. **Equipos y capitanes**: eliges la cantidad de equipos (5 jugadores cada uno) y un capitán por equipo con un buscador sobre los participantes. Los equipos se llaman Team A, B, C… y el nombre no se cambia en la previa.
 3. **Tope de MMR**: 24 000 por defecto, editable. Si un pick lo pasa, la pantalla lo avisa en grande y se puede confirmar igual; no bloquea.
 4. **Ruleta**: botón **Girar a pantalla completa**; la ruleta gira lento en reposo, acelera y se detiene en el ganador, que suena y suelta confeti (se puede silenciar y respeta `prefers-reduced-motion`). El capitán que sale elige con un buscador entre los libres; cada giro y cada pick se guarda al instante, así que se puede cerrar y retomar. **Invalidar giro** solo se activa al escribir `INVALIDAR`.
-5. **Confirmar**: exige cinco jugadores por equipo y crea los equipos con su capitán; inmediatamente se genera el fixture de la liga y el torneo sigue con las pantallas de siempre.
+5. **Confirmar**: exige cinco jugadores por equipo y crea los equipos con su capitán; inmediatamente se genera el fixture de la liga y el torneo sigue con las pantallas de siempre. Mientras la previa siga abierta, Equipos, Fixture, Resultados y Playoffs redirigen a la previa incluso por URL directa. Se puede **deshacer la última elección** y, ya confirmada, **reabrir la previa** para corregir (borra equipos y fixture; se niega si ya hay resultados).
 6. **Link público** `/t/:slug/libres`: pestaña de **jugadores libres** (ordenables por MMR, filtrables por rol, con su medalla en imagen y estrellas) y pestaña de **equipos** con capitán, miembros, MMR acumulado y cupos. Deja de existir cuando empiezan los playoffs.
 
 ### Bolsa de jugadores

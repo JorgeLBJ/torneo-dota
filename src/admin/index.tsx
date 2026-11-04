@@ -11,6 +11,7 @@ import { observerRoutes } from './routes/observers.js';
 import { poolRoutes } from './routes/pool.js';
 import { previaRoutes } from './routes/previa.js';
 import { errorPage } from '../http-errors.js';
+import { setFlash } from './flash.js';
 import { playoffRoutes } from './routes/playoffs.js';
 import { resultRoutes } from './routes/results.js';
 import { rulesRoutes } from './routes/rules.js';
@@ -43,6 +44,18 @@ export function adminApp(deps: Deps) {
   app.use('*', requireAdmin(deps));
   app.route('/', logoutRoutes(deps));
   app.use('/t/:tid/*', tournamentScope(deps));
+  // A draft tournament has no teams, fixture or results until its previa is confirmed: keep direct URLs out too.
+  app.use('/t/:tid/*', async (c, next) => {
+    const tournament = c.get('tournament');
+    if (tournament.format === 'draft_league' && deps.repo.getDraftSettings(tournament.id)?.status === 'open') {
+      const section = c.req.path.split('/')[4] ?? '';
+      if (['equipos', 'fixture', 'resultados', 'playoffs'].includes(section)) {
+        setFlash(c, 'warn', 'La previa está abierta: los equipos se arman en la ruleta y todavía no hay fixture ni resultados.');
+        return c.redirect(`/admin/t/${tournament.id}/previa`, 303);
+      }
+    }
+    return next();
+  });
   app.route('/', userRoutes(deps));
   app.route('/', observerRoutes(deps));
   app.route('/', poolRoutes(deps));

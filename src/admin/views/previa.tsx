@@ -460,9 +460,29 @@ export const DraftBoardView: FC<{
       <div class="draft-foot">
         <span class="muted">Cada elección se guarda al instante. Si cierras la página, al volver sigues donde estabas.</span>
         <div class="actions">
+          {!confirmed && pending === null && state.picks.length > 0 ? (
+            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/deshacer`}>
+              <button class="btn" type="submit">
+                Deshacer última elección
+              </button>
+            </form>
+          ) : null}
           <a class="btn" href={`/admin/t/${tournament.id}/previa`}>
             Ver configuración
           </a>
+          {confirmed ? (
+            <details class="pool-confirm">
+              <summary class="btn danger">Reabrir previa</summary>
+              <form method="post" action={`/admin/t/${tournament.id}/previa/reabrir`}>
+                <p class="err-text">
+                  Quita los equipos y el fixture generados para corregir elecciones. Solo funciona si no hay resultados cargados.
+                </p>
+                <button class="btn danger" type="submit">
+                  Reabrir y corregir
+                </button>
+              </form>
+            </details>
+          ) : null}
           {pending !== null && !turnOpen ? <a class="btn pri" href="?turno=1">Continuar turno</a> : null}
         </div>
       </div>
