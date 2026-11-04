@@ -42,14 +42,14 @@ describe('bolsa de jugadores: schema and seed', () => {
       { code: 'PE', label: 'Perú' },
     ]);
     expect(t.repo.listMedalCuts()).toHaveLength(36);
-    expect(t.repo.listMedalCuts().at(-1)).toEqual({ medal: 'immortal', star: 0, minMmr: 5425 });
+    expect(t.repo.listMedalCuts().at(-1)).toEqual({ medal: 'immortal', star: 0, minMmr: 5620 });
   });
 });
 
 describe('bolsa de jugadores: the table screen', () => {
   it('lists players with the medal derived from the MMR', async () => {
     add({ name: 'Vonn', region: 'EU', mmr: 5260, roles: [2, 3, 4] });
-    add({ name: 'Bg', region: 'EU', mmr: 5450, roles: [4] });
+    add({ name: 'Bg', region: 'EU', mmr: 5700, roles: [4] });
     add({ name: 'Gremory', region: 'PE', roles: [2] });
     const html = await (await t.get(poolUrl, cookie)).text();
     expect(html).toContain('Bolsa de jugadores');
@@ -261,16 +261,16 @@ describe('bolsa de jugadores: medals and regions', () => {
   });
 
   it('rejects cuts that are not numbers or that repeat', async () => {
-    const repeated = await t.post(`${poolUrl}/medallas`, cutsForm({ 'divine:4': '4942' }), cookie);
+    const repeated = await t.post(`${poolUrl}/medallas`, cutsForm({ 'divine:4': '4941' }), cookie);
     const repeatedFlash = await flashText(t, repeated, cookie);
     expect(repeatedFlash).toContain('Divino IV');
     expect(repeatedFlash).toContain('debe empezar después de Divino III');
-    expect(repeatedFlash).toContain('4943');
+    expect(repeatedFlash).toContain('4942');
     const form = cutsForm();
     form['mmr:divine:4'] = 'mucho';
     const bad = await t.post(`${poolUrl}/medallas`, form, cookie);
     expect(await flashText(t, bad, cookie)).toContain('número entero');
-    expect(t.repo.listMedalCuts().find((cut) => cut.medal === 'divine' && cut.star === 4)?.minMmr).toBe(5103);
+    expect(t.repo.listMedalCuts().find((cut) => cut.medal === 'divine' && cut.star === 4)?.minMmr).toBe(5101);
   });
 
   it('restores the default cut table', async () => {
@@ -283,7 +283,7 @@ describe('bolsa de jugadores: medals and regions', () => {
 
   it('probes a MMR and shows the medal and its range', async () => {
     const html = await (await t.get(`${poolUrl}/medallas?probar=5263`, cookie)).text();
-    expect(html).toContain('Divino IV');
+    expect(html).toContain('Divino V');
     expect(html).toContain('Rango');
     const below = await (await t.get(`${poolUrl}/medallas?probar=abc`, cookie)).text();
     expect(below).toContain('no es un número válido');
@@ -291,7 +291,7 @@ describe('bolsa de jugadores: medals and regions', () => {
 
   it('shows each star with the range it covers and the derived end', async () => {
     const html = await (await t.get(`${poolUrl}/medallas`, cookie)).text();
-    expect(html).toContain('hasta 153');
+    expect(html).toContain('hasta 150');
     expect(html).toContain('sin techo');
     expect(html).toContain('data-medals-form');
   });
@@ -313,7 +313,7 @@ describe('bolsa de jugadores: importing the sheet', () => {
   const TEXT = [
     'Players\tRegion\tRango de Medalla\tMmr\tRoles',
     'Vonn\teu\tDivine 4\t5260\tMid, Off Lane, Support 4',
-    'Sumico\tpe\tDivine 5\t5619\tHard Carry',
+    'Phirulays\teu\tImmortal\t5450\tSupport 4, Support 5',
     'Gremory\tpe\tImmortal\t\tMid',
     '',
   ].join('\n');
@@ -323,8 +323,7 @@ describe('bolsa de jugadores: importing the sheet', () => {
     const html = await res.text();
     expect(html).toContain('Vista previa');
     expect(html).toContain('Divino IV');
-    expect(html).toContain('Inmortal');
-    expect(html).toContain('La hoja decía Divino V');
+    expect(html).toContain('La hoja decía Inmortal');
     expect(html).toContain('Falta MMR');
     expect(t.repo.listPoolPlayers()).toHaveLength(0);
   });
@@ -334,7 +333,7 @@ describe('bolsa de jugadores: importing the sheet', () => {
     expect(await flashText(t, res, cookie)).toContain('Se importaron 3 jugadores');
     expect(t.repo.listPoolPlayers()).toMatchObject([
       { name: 'Gremory', region: 'PE', mmr: null, roles: [2], status: 'por_contactar' },
-      { name: 'Sumico', region: 'PE', mmr: 5619, roles: [1] },
+      { name: 'Phirulays', region: 'EU', mmr: 5450, roles: [4, 5] },
       { name: 'Vonn', region: 'EU', mmr: 5260, roles: [2, 3, 4] },
     ]);
     const again = await t.post(`${poolUrl}/importar`, { accion: 'importar', text: TEXT }, cookie);

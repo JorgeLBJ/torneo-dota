@@ -584,8 +584,7 @@ export const MedalsView: FC<{
           <section class="card stack">
             <h2>Restaurar</h2>
             <p class="muted">
-              Vuelve a los 36 cortes con los que se creó la liga: 154 por estrella hasta Ancestral V, 161 en Divino e
-              Inmortal desde 5 425.
+              Vuelve a los 36 cortes de la tabla de la liga: 0–150, 151–300, …, Divino V hasta 5 619 e Inmortal desde 5 620.
             </p>
             <details class="pool-delete">
               <summary class="btn danger">Restaurar valores por defecto</summary>

@@ -47,7 +47,7 @@ describe('S1 migration 015 -> 017', () => {
     const before = dbHash(db, { skip: ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds'] });
     db.close();
     db = openDatabase(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(19);
+    expect(db.pragma('user_version', { simple: true })).toBe(20);
     // The player pool (migration 018) adds new seeded tables; they hold no pre-existing row, so they are out of
     // this comparison of the rows that were there before the migration.
     const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds'];

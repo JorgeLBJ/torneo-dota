@@ -23,45 +23,8 @@ import {
   type MedalCut,
 } from '../src/domain/pool.js';
 
-/** The cuts seeded by migration 018: 154 per star to Ancestral V, 161 in Divino, Inmortal from 5425. */
-const CUTS: MedalCut[] = [
-  { medal: 'herald', star: 1, minMmr: 0 },
-  { medal: 'herald', star: 2, minMmr: 154 },
-  { medal: 'herald', star: 3, minMmr: 308 },
-  { medal: 'herald', star: 4, minMmr: 462 },
-  { medal: 'herald', star: 5, minMmr: 616 },
-  { medal: 'guardian', star: 1, minMmr: 770 },
-  { medal: 'guardian', star: 2, minMmr: 924 },
-  { medal: 'guardian', star: 3, minMmr: 1078 },
-  { medal: 'guardian', star: 4, minMmr: 1232 },
-  { medal: 'guardian', star: 5, minMmr: 1386 },
-  { medal: 'crusader', star: 1, minMmr: 1540 },
-  { medal: 'crusader', star: 2, minMmr: 1694 },
-  { medal: 'crusader', star: 3, minMmr: 1848 },
-  { medal: 'crusader', star: 4, minMmr: 2002 },
-  { medal: 'crusader', star: 5, minMmr: 2156 },
-  { medal: 'archon', star: 1, minMmr: 2310 },
-  { medal: 'archon', star: 2, minMmr: 2464 },
-  { medal: 'archon', star: 3, minMmr: 2618 },
-  { medal: 'archon', star: 4, minMmr: 2772 },
-  { medal: 'archon', star: 5, minMmr: 2926 },
-  { medal: 'legend', star: 1, minMmr: 3080 },
-  { medal: 'legend', star: 2, minMmr: 3234 },
-  { medal: 'legend', star: 3, minMmr: 3388 },
-  { medal: 'legend', star: 4, minMmr: 3542 },
-  { medal: 'legend', star: 5, minMmr: 3696 },
-  { medal: 'ancient', star: 1, minMmr: 3850 },
-  { medal: 'ancient', star: 2, minMmr: 4004 },
-  { medal: 'ancient', star: 3, minMmr: 4158 },
-  { medal: 'ancient', star: 4, minMmr: 4312 },
-  { medal: 'ancient', star: 5, minMmr: 4466 },
-  { medal: 'divine', star: 1, minMmr: 4620 },
-  { medal: 'divine', star: 2, minMmr: 4781 },
-  { medal: 'divine', star: 3, minMmr: 4942 },
-  { medal: 'divine', star: 4, minMmr: 5103 },
-  { medal: 'divine', star: 5, minMmr: 5264 },
-  { medal: 'immortal', star: 0, minMmr: 5425 },
-];
+/** The league's table, kept as one constant: it is also what the seeded database must contain. */
+const CUTS: MedalCut[] = [...DEFAULT_MEDAL_CUTS];
 
 describe('medals derived from MMR', () => {
   it('labels every medal with its Roman star, and Inmortal without one', () => {
@@ -74,16 +37,18 @@ describe('medals derived from MMR', () => {
   it('maps each boundary to the medal that starts there', () => {
     const cases: [number, string][] = [
       [0, 'Heraldo I'],
-      [153, 'Heraldo I'],
-      [154, 'Heraldo II'],
+      [150, 'Heraldo I'],
+      [151, 'Heraldo II'],
+      [769, 'Heraldo V'],
+      [770, 'Guardián I'],
       [4619, 'Ancestral V'],
       [4620, 'Divino I'],
-      [5102, 'Divino III'],
-      [5103, 'Divino IV'],
-      [5263, 'Divino IV'],
-      [5264, 'Divino V'],
-      [5424, 'Divino V'],
-      [5425, 'Inmortal'],
+      [5100, 'Divino III'],
+      [5101, 'Divino IV'],
+      [5260, 'Divino IV'],
+      [5261, 'Divino V'],
+      [5619, 'Divino V'],
+      [5620, 'Inmortal'],
       [6971, 'Inmortal'],
     ];
     for (const [mmr, label] of cases) expect(medalForMmr(mmr, CUTS)?.label).toBe(label);
@@ -102,8 +67,8 @@ describe('medals derived from MMR', () => {
   });
 
   it('reports the band a medal covers, open-ended for Inmortal', () => {
-    expect(medalBand(CUTS, 'divine', 4)).toEqual({ from: 5103, to: 5263 });
-    expect(medalBand(CUTS, 'immortal', 0)).toEqual({ from: 5425, to: null });
+    expect(medalBand(CUTS, 'divine', 4)).toEqual({ from: 5101, to: 5260 });
+    expect(medalBand(CUTS, 'immortal', 0)).toEqual({ from: 5620, to: null });
   });
 
   it('reads a medal from the API rank_tier (tier * 10 + star)', () => {
@@ -123,10 +88,13 @@ describe('the cut table', () => {
     expect(DEFAULT_MEDAL_CUTS).toHaveLength(36);
     const checked = validateMedalCuts([...DEFAULT_MEDAL_CUTS]);
     expect(checked.ok).toBe(true);
-    // Nothing is missing between two stars: the band of each one ends right before the next start.
-    expect(medalBand(DEFAULT_MEDAL_CUTS, 'herald', 1)).toEqual({ from: 0, to: 153 });
-    expect(medalBand(DEFAULT_MEDAL_CUTS, 'divine', 5)).toEqual({ from: 5264, to: 5424 });
-    expect(medalBand(DEFAULT_MEDAL_CUTS, 'immortal', 0)).toEqual({ from: 5425, to: null });
+    // The league's own table: 0–150, 151–300, … and Divino V ending at 5619.
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'herald', 1)).toEqual({ from: 0, to: 150 });
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'herald', 5)).toEqual({ from: 601, to: 769 });
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'divine', 5)).toEqual({ from: 5261, to: 5619 });
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'immortal', 0)).toEqual({ from: 5620, to: null });
+    expect(medalForMmr(5619, DEFAULT_MEDAL_CUTS)?.label).toBe('Divino V');
+    expect(medalForMmr(5620, DEFAULT_MEDAL_CUTS)?.label).toBe('Inmortal');
   });
 
   it('keeps every MMR covered when a star starts later', () => {
@@ -145,7 +113,7 @@ describe('the cut table', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toContain('Divino II');
-      expect(result.error).toContain('divino I'.toUpperCase().replace('DIVINO', 'Divino'));
+      expect(result.error).toContain('Divino I');
       expect(result.error).toContain('4621');
     }
     const notNumber = DEFAULT_MEDAL_CUTS.map((cut) => (cut.medal === 'herald' && cut.star === 1 ? { ...cut, minMmr: Number.NaN } : cut));
