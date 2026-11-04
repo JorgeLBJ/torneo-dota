@@ -25,7 +25,11 @@ export function sameOriginGuard(options: { trustProxy: boolean }): MiddlewareHan
     if (options.trustProxy && forwarded) for (const h of forwarded.split(',')) allowed.add(h.trim());
     if (source === null || !allowed.has(source)) {
       // A form post from another site gets a readable page; API-ish clients keep the plain text.
-      if ((c.req.header('accept') ?? '').includes('text/html')) return c.html(errorPage({ status: 403 }), 403);
+      if ((c.req.header('accept') ?? '').includes('text/html')) {
+        // Same refusal, only the page style follows the surface the form came from.
+        const area = new URL(c.req.url).pathname.startsWith('/admin') ? 'admin' : 'public';
+        return c.html(errorPage({ status: 403, area }), 403);
+      }
       return c.text('Solicitud rechazada: origen no permitido.', 403);
     }
     return next();
