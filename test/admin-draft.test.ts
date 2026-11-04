@@ -123,7 +123,9 @@ describe('previa: the wheel', () => {
     expect(dialog).toContain('Team A');
     // Reopening a pending turn shows the winner without spinning again.
     expect(dialog).toContain('data-animate="0"');
-    expect(dialog).toContain("data-combobox");
+    // The picker is a searchable radio list of the free players (artboard 04), not a dropdown.
+    expect(dialog).toContain('data-draft-options');
+    expect(dialog).toContain('type="radio" name="playerId"');
     expect(dialog).toContain('id="draftInvalidate"');
     const animated = await (await t.get(`${url}/ruleta?turno=1&giro=1`, cookie)).text();
     expect(animated).toContain('data-animate="1"');
@@ -622,5 +624,28 @@ describe('previa: the public page', () => {
     const other = t.repo.createTournament({ name: 'Liga', slug: 'liga' });
     expect(other.format).toBe('league_playoffs');
     expect((await t.get('/t/liga/libres')).status).toBe(404);
+  });
+});
+
+describe('previa: the admin 404 (L28)', () => {
+  it('keeps the panel style under /admin and offers the open previa, while the public 404 stays as it was', async () => {
+    const inside = await t.get(`/admin/t/${tournament.id}/no-existe`, cookie);
+    expect(inside.status).toBe(404);
+    const html = await inside.text();
+    expect(html).toContain('Torneos Admin');
+    expect(html).toContain('<a class="btn pri" href="/admin">Volver al panel</a>');
+    expect(html).toContain(`<a class="btn" href="/admin/t/${tournament.id}/previa">Ir a la previa</a>`);
+    expect(html).not.toContain('Ir a la portada');
+
+    const other = t.repo.createTournament({ name: 'Liga', slug: 'liga' });
+    const elsewhere = await (await t.get(`/admin/t/${other.id}/no-existe`, cookie)).text();
+    expect(elsewhere).toContain('<a class="btn" href="/admin/torneos">Ver torneos</a>');
+    expect(elsewhere).not.toContain('Ir a la previa');
+
+    const outside = await t.get('/no-existe');
+    expect(outside.status).toBe(404);
+    const site = await outside.text();
+    expect(site).toContain('Ir a la portada');
+    expect(site).not.toContain('Volver al panel');
   });
 });

@@ -66,7 +66,13 @@ export function previaRoutes(deps: Deps) {
         available={repo
           .listPoolPlayers()
           .filter((player) => player.mmr !== null && !state.participants.some((p) => p.id === player.id))
-          .map((player) => ({ id: player.id, name: player.name, mmr: player.mmr!, region: player.region, roles: player.roles, dotaNick: player.dotaNick }))}
+          .map((player) => ({ id: player.id, name: player.name, mmr: player.mmr!, region: player.region, roles: player.roles, dotaNick: player.dotaNick, accountId: player.accountId }))}
+        // Shown disabled in the add dialog, so the organizer sees who is missing an MMR instead of wondering.
+        withoutMmr={repo
+          .listPoolPlayers()
+          .filter((player) => player.mmr === null && !state.participants.some((p) => p.id === player.id))
+          .map((player) => ({ id: player.id, name: player.name, region: player.region, dotaNick: player.dotaNick, accountId: player.accountId }))}
+        medalCuts={repo.listMedalCuts()}
         teams={draftTeams(state)}
         missing={draftMissing(state)}
         capDefault={DRAFT_CAP_DEFAULT}
@@ -201,7 +207,8 @@ export function previaRoutes(deps: Deps) {
           missing={draftMissing(state)}
           turnOpen={turnOpen}
           tournament={tournament}
-        />
+          medalCuts={repo.listMedalCuts()}
+          />
         {turnOpen ? (
           <DraftTurnDialog
             state={state}
@@ -209,6 +216,7 @@ export function previaRoutes(deps: Deps) {
             free={draftFreePlayers(state)}
             tournament={tournament}
             animate={animate}
+            medalCuts={repo.listMedalCuts()}
           />
         ) : null}
       </>,
@@ -383,7 +391,8 @@ export function previaRoutes(deps: Deps) {
         teams={draftTeams(state)}
         missing={draftMissing(state)}
         overCap={draftOverCap(state)}
-      />,
+        medalCuts={repo.listMedalCuts()}
+          />,
     );
   });
 
