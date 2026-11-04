@@ -146,7 +146,7 @@ h3{margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:
 .pop li{display:flex;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px}
 .pop li:hover,.pop li[aria-selected="true"]{background:var(--panel-2)}
 .lower{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;min-height:0}
-.rules{display:grid;gap:12px;align-content:start;padding:16px}
+.rules{display:flex;flex-direction:column;gap:14px;padding:16px}
 .field{display:grid;gap:6px}
 .field>span{font-size:12px;color:var(--muted)}
 .capin{display:flex;align-items:center;gap:10px}
@@ -155,16 +155,14 @@ h3{margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:
 .capbox button:hover{background:var(--panel)}
 .capbox input{width:104px;height:100%;border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);background:transparent;text-align:center;font:800 26px/1 var(--fd)}
 .capin small{font-size:12px;color:var(--muted);line-height:1.35}
-.modes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:0;margin:0;padding:0}
-.modes legend{font-size:12px;color:var(--muted);margin-bottom:6px;padding:0}
-.mode{position:relative;display:grid;gap:4px;padding:10px 11px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);cursor:pointer}
-.mode input{position:absolute;opacity:0}
-.mode b{font-size:13px}
-.mode span{font-size:11.5px;color:var(--muted);line-height:1.35}
-.mode .seq{display:none;font:700 12px/1 var(--fd);letter-spacing:.12em;color:var(--fg);opacity:.8}
-.mode:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
-.mode:has(input:checked) b{color:var(--gold)}
-.mode:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.capstat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.capstat div{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:2px}
+.capstat b{font:800 22px/1 var(--fd);font-variant-numeric:tabular-nums}
+.capstat span{font-size:12px;color:var(--muted)}
+.chance{margin-top:auto;display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+.chance svg{display:block}
+.chance p{margin:0;font-size:13px;line-height:1.45;color:var(--fg)}
+.chance p span{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .ready{display:flex;flex-direction:column;gap:10px;padding:16px}
 .ready ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}
 .ready li{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start;font-size:13px}
@@ -357,11 +355,7 @@ h3{margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:
         <section class="card rules" aria-labelledby="h-rules"><h2 id="h-rules">Reglas del draft</h2>
           <div class="field"><span id="cap-l">Tope de MMR por equipo</span><div class="capin"><div class="capbox"><button type="button" aria-label="Bajar 500">−</button><input class="num" id="cap" value="24 000" inputmode="numeric" aria-labelledby="cap-l"><button type="button" aria-label="Subir 500">+</button></div>
             <small>Pasos de 500 · por defecto 24 000.<br>Pasarse <b style="color:var(--fg)">avisa y pide confirmación</b>, no bloquea.</small></div></div>
-          <fieldset class="modes"><legend>Modo de la ruleta</legend>
-            <label class="mode"><input type="radio" name="mode"><b>Puede repetir</b><span>Gira entre todos los que tienen cupo, aunque repitan.</span><span class="seq">C · A · C · F…</span></label>
-            <label class="mode"><input type="radio" name="mode" checked><b>Una vez por ronda</b><span>Nadie repite hasta que todos eligieron una vez.</span><span class="seq">C · A · F | B · E…</span></label>
-            <label class="mode"><input type="radio" name="mode"><b>Serpentina fija</b><span>Sin azar: A→F y de vuelta F→A.</span><span class="seq">A…F · F…A</span></label>
-          </fieldset></section>
+          <div class="capstat"><div><b>~4 800</b><span>por jugador al tope</span></div><div><b>5 012</b><span>promedio actual</span></div></div><div class="chance"><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M20 20 20 3A17 17 0 0 1 34.7 11.5Z" fill="#e6b65f"/><path d="M20 20 34.7 11.5A17 17 0 0 1 34.7 28.5Z" fill="#6fa8ff"/><path d="M20 20 34.7 28.5A17 17 0 0 1 20 37Z" fill="#5fd3a2"/><path d="M20 20 20 37A17 17 0 0 1 5.3 28.5Z" fill="#c58cff"/><path d="M20 20 5.3 28.5A17 17 0 0 1 5.3 11.5Z" fill="#8d93b0" opacity=".35"/><path d="M20 20 5.3 11.5A17 17 0 0 1 20 3Z" fill="#62d0e0"/><circle cx="20" cy="20" r="5" fill="var(--panel)" stroke="var(--gold)" stroke-width="1.5"/></svg><p>La ruleta sortea al azar entre los equipos con cupo; los completos quedan fuera.</p></div></section>
         <section class="card ready" aria-labelledby="h-ready"><h2 id="h-ready">Listo para girar</h2>
           <ul>
             <li><span class="ic warn" aria-hidden="true">!</span><div><b>Participantes: 28 de 30</b><small>Faltan 2 para 6 × 5. Se puede girar; quedarían 2 cupos vacíos. <a href="#" data-open-add>Añadir</a></small></div></li>

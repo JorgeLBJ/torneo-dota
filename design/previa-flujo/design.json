@@ -6,7 +6,7 @@
     {
       "file": "01-configurar.html",
       "title": "Configurar la previa",
-      "tradeoff": "Una sola pantalla con progreso real por paso y un checklist «Listo para girar» que explica por qué la ruleta está bloqueada; a 1440 px la lista de participantes necesita scroll interno.",
+      "tradeoff": "Una sola pantalla con progreso real por paso y un checklist «Listo para girar» que explica por qué la ruleta está bloqueada; sin modos de ruleta, las reglas se reducen al tope y a una línea que explica el azar. A 1440 px la lista de participantes necesita scroll interno.",
       "width": 1440,
       "height": 900
     },
@@ -20,14 +20,14 @@
     {
       "file": "03-tablero.html",
       "title": "Tablero entre giros",
-      "tradeoff": "Los seis equipos con sus cinco cupos siempre a la vista y el tope en cada tarjeta (Team E en rojo); los libres y el historial quedan en una columna estrecha.",
+      "tradeoff": "Los seis equipos con sus cinco cupos siempre a la vista y el tope en cada tarjeta (Team E en rojo); los completos (Team B) se marcan «Completo» y fuera de la ruleta. Los libres y el historial, solo con número de elección, quedan en una columna estrecha.",
       "width": 1440,
       "height": 900
     },
     {
       "file": "04-ruleta-giro.html",
       "title": "Ruleta en vivo: salió Team C",
-      "tradeoff": "Pantalla completa para transmitir: rueda con un color por equipo y etiquetas siempre derechas, ganador y elección en la misma vista con la vista previa del tope; sin barra lateral, el resto del panel queda a un clic de «Cerrar».",
+      "tradeoff": "Pantalla completa para transmitir: la ruleta sortea al azar solo entre los equipos con cupo; los completos siguen dibujados en gris rayado con «Completo» para que el público entienda por qué no pueden salir, a costa de ocupar rueda sin chance de ganar. Sin barra lateral; el resto del panel queda a un clic de «Cerrar».",
       "width": 1440,
       "height": 900
     },
@@ -58,6 +58,13 @@
       "tradeoff": "Una columna con una tira de accesos a cada equipo y su total; se ve un equipo por pantalla, así que comparar equipos exige desplazarse.",
       "width": 390,
       "height": 844
+    },
+    {
+      "file": "09-asignacion-directa.html",
+      "title": "Asignación directa (último equipo)",
+      "tradeoff": "Cuando solo un equipo tiene cupo la ruleta no gira: se queda quieta con ese equipo iluminado y el organizador asigna uno tras otro con «Asignar y seguir» hasta «Revisar y confirmar»; se pierde el momento del giro, pero se evita una ruleta con un único resultado posible.",
+      "width": 1440,
+      "height": 900
     }
   ]
 }

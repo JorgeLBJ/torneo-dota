@@ -167,6 +167,13 @@ body{overflow:hidden}
 .st .v b{color:var(--fg);font:700 15px/1 var(--fd)}
 .st .bar{grid-column:1/-1;height:6px}
 body.spinning .pcol{opacity:.25;transition:opacity .3s}
+.wl.off{color:var(--muted)}
+.wl.off span{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 8px;border:1px solid var(--line);border-radius:99px;background:var(--panel);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.st.full{background:transparent;border-style:dashed}
+.st.full .n,.st.full .v b{color:var(--muted)}
+.st.full .badge{filter:grayscale(1);opacity:.6}
+.st.full .bar>i{background:var(--muted)}
+.st .done{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 body.spinning .hub b{color:var(--muted)}
 .pop-in{animation:popin .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes popin{from{transform:scale(.92);opacity:.2}}
@@ -178,52 +185,53 @@ dialog .row{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
 </head>
 <body>
 <div class="turn">
-<header class="tb"><span class="ttl">Previa <em>·</em> Ruleta</span><span class="pill live">En vivo</span><span class="meta"><b>Ronda 4 de 4</b> · 18 de 24 elecciones · una vez por ronda</span><span class="sp"></span>
+<header class="tb"><span class="ttl">Previa <em>·</em> Ruleta</span><span class="pill live">En vivo</span><span class="meta"><b>18 de 24 elecciones</b> · al azar entre los 5 equipos con cupo</span><span class="sp"></span>
   <button class="btn sm snd" type="button" aria-pressed="true" id="snd">♪ Sonido: sí</button><a class="btn sm" href="#">Cerrar (se guarda)</a></header>
 <div class="stage">
   <section class="wcol" aria-label="Ruleta">
     <div class="wheel" id="wheel" style="--tc:#5fd3a2">
-      <svg viewBox="-300 -300 600 600" role="img" aria-label="Ruleta de seis equipos; salió Team C">
+      <svg viewBox="-300 -300 600 600" role="img" aria-label="Ruleta de seis equipos; Team B está completo y no participa; salió Team C" id="wsvg">
         <circle r="296" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/>
         <g class="ticks" stroke="var(--gold)" stroke-width="2" opacity=".55"><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(0)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(5)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(10)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(15)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(20)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(25)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(30)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(35)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(40)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(45)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(50)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(55)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(60)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(65)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(70)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(75)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(80)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(85)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(90)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(95)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(100)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(105)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(110)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(115)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(120)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(125)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(130)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(135)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(140)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(145)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(150)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(155)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(160)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(165)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(170)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(175)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(180)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(185)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(190)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(195)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(200)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(205)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(210)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(215)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(220)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(225)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(230)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(235)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(240)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(245)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(250)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(255)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(260)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(265)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(270)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(275)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(280)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(285)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(290)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(295)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(300)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(305)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(310)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(315)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(320)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(325)"/><line x1="0" y1="-276" x2="0" y2="-290" transform="rotate(330)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(335)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(340)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(345)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(350)"/><line x1="0" y1="-276" x2="0" y2="-284" transform="rotate(355)"/></g>
-        <g id="disc" transform="rotate(240)"><path d="M0 0 L-131.00 -226.90 A262 262 0 0 1 131.00 -226.90 Z" fill="#e6b65f" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 -226.90 A262 262 0 0 1 262.00 -0.00 Z" fill="#6fa8ff" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="#5fd3a2" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 226.90 A262 262 0 0 1 -131.00 226.90 Z" fill="#c58cff" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-131.00 226.90 A262 262 0 0 1 -262.00 0.00 Z" fill="#ff8f6b" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-262.00 0.00 A262 262 0 0 1 -131.00 -226.90 Z" fill="#62d0e0" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round" id="winpath"/></g>
+        <defs><pattern id="hatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="12" height="12" fill="var(--panel-2)"/><line x1="0" y1="0" x2="0" y2="12" stroke="var(--line)" stroke-width="5"/></pattern></defs>
+        <g id="disc" transform="rotate(240)"><path d="M0 0 L-131.00 -226.90 A262 262 0 0 1 131.00 -226.90 Z" fill="#e6b65f" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 -226.90 A262 262 0 0 1 262.00 -0.00 Z" fill="url(#hatch)" stroke="var(--bg)" stroke-width="3" data-off="1"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="#5fd3a2" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L131.00 226.90 A262 262 0 0 1 -131.00 226.90 Z" fill="#c58cff" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-131.00 226.90 A262 262 0 0 1 -262.00 0.00 Z" fill="#ff8f6b" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L-262.00 0.00 A262 262 0 0 1 -131.00 -226.90 Z" fill="#62d0e0" stroke="var(--bg)" stroke-width="3"/><path d="M0 0 L262.00 -0.00 A262 262 0 0 1 131.00 226.90 Z" fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round" id="winpath"/></g>
         <circle r="262" fill="none" stroke="var(--gold)" stroke-width="3"/>
         <polygon points="-20,-304 20,-304 0,-252" fill="var(--gold)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"/>
       </svg>
-      <div class="wl" style="left:139.1px;top:345.6px"><b>Team A</b><span>Tradeo</span></div><div class="wl" style="left:139.1px;top:194.4px"><b>Team B</b><span>Sumico</span></div><div class="wl" style="left:270.0px;top:118.8px"><b>Team C</b><span>Neytan</span></div><div class="wl" style="left:400.9px;top:194.4px"><b>Team D</b><span>Phirulays</span></div><div class="wl" style="left:400.9px;top:345.6px"><b>Team E</b><span>Akira</span></div><div class="wl" style="left:270.0px;top:421.2px"><b>Team F</b><span>Vonn</span></div>
+      <div class="wl" style="left:139.1px;top:345.6px"><b>Team A</b><span>Tradeo</span></div><div class="wl off" style="left:139.1px;top:194.4px"><b>Team B</b><span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Completo</span></div><div class="wl" style="left:270.0px;top:118.8px"><b>Team C</b><span>Neytan</span></div><div class="wl" style="left:400.9px;top:194.4px"><b>Team D</b><span>Phirulays</span></div><div class="wl" style="left:400.9px;top:345.6px"><b>Team E</b><span>Akira</span></div><div class="wl" style="left:270.0px;top:421.2px"><b>Team F</b><span>Vonn</span></div>
       <div class="hub" aria-hidden="true"><span>Salió</span><b id="hubl">C</b></div>
     </div>
     <button class="btn pri spinbtn" type="button" id="spin">Girar</button>
-    <small>Demo del giro en este mockup: vuelve a caer en Team C.</small>
+    <small id="demo">Demo: sortea al azar entre los 5 equipos con cupo. Team B está completo y nunca sale.</small>
   </section>
   <div class="pcol" aria-live="polite">
     <section class="winner pop-in" id="winner" style="--tc:#5fd3a2" aria-label="Resultado del giro">
-      <span class="k">Salió · ronda 4 · giro #19</span>
-      <h2>Team C</h2>
-      <div class="cap"><span class="muted">Capitán</span><span><b>Neytan</b> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino IV</span></span></div>
-      <div class="nums"><div><b class="num">20 145</b><span>de 24 000 MMR</span></div><div><b class="num" style="color:var(--tc)">3 855</b><span>le quedan antes del tope</span></div><div><b class="num">1</b><span>cupo libre</span></div></div>
+      <span class="k">Salió · giro #19</span>
+      <h2 id="w-name">Team C</h2>
+      <div class="cap"><span class="muted">Capitán</span><span><b id="w-cap">Neytan</b> <span class="medal div" id="w-medal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span id="w-mt">Divino IV</span></span></span></div>
+      <div class="nums"><div><b class="num" id="w-tot">20 145</b><span>de 24 000 MMR</span></div><div><b class="num" style="color:var(--tc)" id="w-rem">3 855</b><span id="w-reml">le quedan antes del tope</span></div><div><b class="num" id="w-slots">1</b><span id="w-slotl">cupo libre</span></div></div>
     </section>
-    <section class="card picker" aria-labelledby="pk">
-      <div class="lbl2"><h3 id="pk">Elegir jugador para Team C</h3><span class="muted" style="font-size:12px">6 libres · MMR ↓</span></div>
+    <section class="card picker" id="picker" style="--tc:#5fd3a2" aria-labelledby="pk">
+      <div class="lbl2"><h3 id="pk">Elegir jugador para <span id="pk-t">Team C</span></h3><span class="muted" style="font-size:12px">6 libres · MMR ↓</span></div>
       <div class="search"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m10.5 10.5 3 3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><input class="in" type="search" id="ps" placeholder="Buscar libre por nombre o alias" aria-label="Buscar jugador libre" aria-controls="opts"></div>
       <ul class="opts" id="opts" role="listbox" aria-label="Jugadores libres"><li class="opt" role="option" aria-selected="true" tabindex="0" data-mmr="5100" data-name="Elfo"><span class="nm">Elfo <small>PE</small> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino III</span> <span class="roles"><span class="role">S4</span></span></span><span></span><span class="mmr num">5 100</span><span class="fit fout">+1 245 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4780" data-name="Pancho"><span class="nm">Pancho <small>PE</small> <span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino I</span> <span class="roles"><span class="role">MID</span><span class="role">OFF</span></span></span><span></span><span class="mmr num">4 780</span><span class="fit fout">+925 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4500" data-name="Fenix"><span class="nm">Fenix <small>EU</small> <span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral V</span> <span class="roles"><span class="role">S4</span><span class="role">S5</span></span></span><span></span><span class="mmr num">4 500</span><span class="fit fout">+645 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="4450" data-name="iKeizy"><span class="nm">iKeizy <small>PE</small> <span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral IV</span> <span class="roles"><span class="role">HC</span><span class="role">S4</span><span class="role">S5</span></span></span><span></span><span class="mmr num">4 450</span><span class="fit fout">+595 sobre tope</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="3790" data-name="Yuyo"><span class="nm">Yuyo <small>EU</small> <span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda V</span> <span class="roles"><span class="role">OFF</span><span class="role">S4</span></span></span><span></span><span class="mmr num">3 790</span><span class="fit fin">entra · sobran 65</span></li><li class="opt" role="option" aria-selected="false" tabindex="-1" data-mmr="3560" data-name="Nube"><span class="nm">Nube <small>PE</small> <span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda IV</span> <span class="roles"><span class="role">S5</span></span></span><span></span><span class="mmr num">3 560</span><span class="fit fin">entra · sobran 295</span></li></ul>
       <div class="prev" id="prev">
-        <div class="eq"><span class="num">20 145 + <b id="pv-p">Elfo 5 100</b> = <b id="pv-t">25 245</b> / 24 000</span><span class="verdict bad-t" id="pv-v">Se pasa por 1 245</span></div>
-        <div class="pbar" aria-hidden="true"><i style="left:0;width:71.95%;background:#5fd3a2"></i><i id="pv-in" style="left:71.95%;width:13.77%;background:var(--gold)"></i><i id="pv-out" style="left:85.71%;width:4.45%;background:var(--loss)"></i><span class="capl" style="left:85.71%"></span></div>
+        <div class="eq"><span class="num"><span id="pv-b">20 145</span> + <b id="pv-p">Elfo 5 100</b> = <b id="pv-t">25 245</b> / 24 000</span><span class="verdict bad-t" id="pv-v">Se pasa por 1 245</span></div>
+        <div class="pbar" aria-hidden="true"><i id="pv-base" style="left:0;width:67.15%;background:var(--tc)"></i><i id="pv-in" style="left:71.95%;width:13.77%;background:var(--gold)"></i><i id="pv-out" style="left:85.71%;width:4.45%;background:var(--loss)"></i><span class="capl" style="left:80%"></span></div>
       </div>
       <div class="acts"><button class="btn danger" type="button" id="inv">Invalidar giro…</button><button class="btn pri" type="button" id="assign">Asignar Elfo a Team C</button></div>
     </section>
   </div>
 </div>
-<footer class="strip" aria-label="Presupuesto de los equipos"><div class="st" style="--tc:#e6b65f"><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><span class="n">Team A<small>Tradeo · 4/5</small></span>
-    <span class="v"><b class="num">19 434</b><span class="" style="font-weight:600">quedan 4 566</span></span><span class="bar"><i style="width:81.0%"></i></span></div><div class="st" style="--tc:#6fa8ff"><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><span class="n">Team B<small>Sumico · 4/5</small></span>
-    <span class="v"><b class="num">18 509</b><span class="" style="font-weight:600">quedan 5 491</span></span><span class="bar"><i style="width:77.1%"></i></span></div><div class="st now" style="--tc:#5fd3a2"><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><span class="n">Team C · <span class="gold-t">eligiendo</span><small>Neytan · 4/5</small></span>
-    <span class="v"><b class="num">20 145</b><span class="" style="font-weight:600">quedan 3 855</span></span><span class="bar"><i style="width:83.9%"></i></span></div><div class="st" style="--tc:#c58cff"><span class="badge sm" style="--tc:#c58cff" aria-hidden="true">D</span><span class="n">Team D<small>Phirulays · 4/5</small></span>
-    <span class="v"><b class="num">19 820</b><span class="" style="font-weight:600">quedan 4 180</span></span><span class="bar"><i style="width:82.6%"></i></span></div><div class="st over" style="--tc:#ff8f6b"><span class="badge sm" style="--tc:#ff8f6b" aria-hidden="true">E</span><span class="n">Team E<small>Akira · 4/5</small></span>
-    <span class="v"><b class="num">24 621</b><span class="bad-t" style="font-weight:600">+621</span></span><span class="bar over"><i style="width:100.0%"></i></span></div><div class="st" style="--tc:#62d0e0"><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><span class="n">Team F<small>Vonn · 4/5</small></span>
-    <span class="v"><b class="num">18 979</b><span class="" style="font-weight:600">quedan 5 021</span></span><span class="bar"><i style="width:79.1%"></i></span></div></footer>
-</div><dialog id="invd" aria-labelledby="invt"><h2 id="invt">Invalidar el giro de Team C</h2>
-<p>El giro #19 se descarta y Team C vuelve a la ruleta de esta ronda. No se borra ninguna elección. Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar.</p>
+<footer class="strip" aria-label="Presupuesto de los equipos"><div class="st" style="--tc:#e6b65f" data-t="A"><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><span class="n">Team A<span class="who"></span><small>Tradeo · 4/5</small></span>
+    <span class="v"><b class="num">19 434</b><span style="font-weight:600">quedan 4 566</span></span><span class="bar"><i style="width:81.0%"></i></span></div><div class="st full" style="--tc:#6fa8ff" data-t="B"><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><span class="n">Team B<span class="who"></span><small>Sumico · 5/5</small></span>
+    <span class="v"><b class="num">22 839</b><span class="done"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Completo</span></span><span class="bar"><i style="width:95.2%"></i></span></div><div class="st now" style="--tc:#5fd3a2" data-t="C"><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><span class="n">Team C<span class="who"> · <span class="gold-t">eligiendo</span></span><small>Neytan · 4/5</small></span>
+    <span class="v"><b class="num">20 145</b><span style="font-weight:600">quedan 3 855</span></span><span class="bar"><i style="width:83.9%"></i></span></div><div class="st" style="--tc:#c58cff" data-t="D"><span class="badge sm" style="--tc:#c58cff" aria-hidden="true">D</span><span class="n">Team D<span class="who"></span><small>Phirulays · 3/5</small></span>
+    <span class="v"><b class="num">15 490</b><span style="font-weight:600">quedan 8 510</span></span><span class="bar"><i style="width:64.5%"></i></span></div><div class="st over" style="--tc:#ff8f6b" data-t="E"><span class="badge sm" style="--tc:#ff8f6b" aria-hidden="true">E</span><span class="n">Team E<span class="who"></span><small>Akira · 4/5</small></span>
+    <span class="v"><b class="num">24 621</b><span class="bad-t" style="font-weight:600">+621</span></span><span class="bar"><i style="width:100.0%"></i></span></div><div class="st" style="--tc:#62d0e0" data-t="F"><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><span class="n">Team F<span class="who"></span><small>Vonn · 4/5</small></span>
+    <span class="v"><b class="num">18 979</b><span style="font-weight:600">quedan 5 021</span></span><span class="bar"><i style="width:79.1%"></i></span></div></footer>
+</div><dialog id="invd" aria-labelledby="invt"><h2 id="invt">Invalidar el giro de <span id="inv-t">Team C</span></h2>
+<p>El giro #19 se descarta y se vuelve a sortear entre los equipos con cupo. No se borra ninguna elección. Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar.</p>
 <input class="in" id="invi" autocomplete="off" aria-label="Escribe INVALIDAR"><div class="row"><button class="btn" type="button" id="invc">Cancelar</button><button class="btn danger" type="button" id="invok" disabled>Invalidar giro</button></div></dialog>
 <script>
 const REST=240,SIZE=540,VB=600,LR=168;
@@ -234,27 +242,51 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const snd=document.getElementById('snd');
 snd.addEventListener('click',()=>{const on=snd.getAttribute('aria-pressed')!=='true';snd.setAttribute('aria-pressed',on);snd.textContent=on?'♪ Sonido: sí':'♪ Sonido: no'});
 function chime(){if(snd.getAttribute('aria-pressed')!=='true')return;try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.setValueAtTime(.15,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.6);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.6)}catch(e){}}
-const spin=document.getElementById('spin'),hub=document.getElementById('hubl'),win=document.getElementById('winner');
-spin&&spin.addEventListener('click',()=>{
-  const from=rot,to=rot+360*6+(((REST-rot)%360)+360)%360;
-  const done=()=>{document.body.classList.remove('spinning');hub.textContent='C';spin.disabled=false;win.classList.remove('pop-in');void win.offsetWidth;if(!reduce)win.classList.add('pop-in');chime()};
+const TEAMS=[
+ {l:'A',c:'#e6b65f',cap:'Tradeo',m:'Divino V',mc:'div',tot:19434,slots:1},
+ {l:'B',c:'#6fa8ff',cap:'Sumico',m:'Divino V',mc:'div',tot:22839,slots:0},
+ {l:'C',c:'#5fd3a2',cap:'Neytan',m:'Divino IV',mc:'div',tot:20145,slots:1},
+ {l:'D',c:'#c58cff',cap:'Phirulays',m:'Divino V',mc:'div',tot:15490,slots:2},
+ {l:'E',c:'#ff8f6b',cap:'Akira',m:'Inmortal',mc:'imm',tot:24621,slots:1},
+ {l:'F',c:'#62d0e0',cap:'Vonn',m:'Divino IV',mc:'div',tot:18979,slots:1}];
+/* Pure chance among teams with room; complete teams stay drawn but can never win. */
+const ENABLED=TEAMS.map((t,i)=>t.slots>0?i:-1).filter(i=>i>=0);
+const CAP=24000,SC=30000,fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
+let cur=2;
+const spin=document.getElementById('spin'),hub=document.getElementById('hubl'),win=document.getElementById('winner'),wheel=document.getElementById('wheel');
+const slices=[...disc.querySelectorAll('path')].slice(0,6),winpath=document.getElementById('winpath');
+const $=id=>document.getElementById(id);
+const opts=[...document.querySelectorAll('.opt')];
+function sel(o){const base=TEAMS[cur].tot;opts.forEach(x=>{x.setAttribute('aria-selected',x===o);x.tabIndex=x===o?0:-1});const m=+o.dataset.mmr,t=base+m,d=t-CAP;
+ $('pv-p').textContent=o.dataset.name+' '+fmt(m);$('pv-t').textContent=fmt(t);
+ const v=$('pv-v');v.textContent=d>0?'Se pasa por '+fmt(d):'Entra · sobran '+fmt(-d);v.className='verdict '+(d>0?'bad-t':'ok-t');
+ const hi=Math.max(base,CAP);$('pv-base').style.width=(Math.min(base,SC)/SC*100)+'%';
+ const pin=$('pv-in');pin.style.left=(base/SC*100)+'%';pin.style.width=(Math.max(0,Math.min(CAP,t)-base)/SC*100)+'%';
+ const po=$('pv-out');po.style.left=(hi/SC*100)+'%';po.style.width=(Math.max(0,t-hi)/SC*100)+'%';
+ $('assign').textContent='Asignar '+o.dataset.name+' a Team '+TEAMS[cur].l+(d>0?'…':'')}
+function show(i){const t=TEAMS[i];cur=i;
+ wheel.style.setProperty('--tc',t.c);win.style.setProperty('--tc',t.c);$('picker').style.setProperty('--tc',t.c);
+ winpath.setAttribute('d',slices[i].getAttribute('d'));hub.textContent=t.l;
+ $('w-name').textContent='Team '+t.l;$('w-cap').textContent=t.cap;$('w-mt').textContent=t.m;$('w-medal').className='medal '+t.mc;
+ $('w-tot').textContent=fmt(t.tot);const r=CAP-t.tot;$('w-rem').textContent=r>=0?fmt(r):'+'+fmt(-r);$('w-reml').textContent=r>=0?'le quedan antes del tope':'ya sobre el tope';
+ $('w-slots').textContent=t.slots;$('w-slotl').textContent=t.slots===1?'cupo libre':'cupos libres';
+ $('pk-t').textContent='Team '+t.l;$('inv-t').textContent='Team '+t.l;$('pv-b').textContent=fmt(t.tot);
+ $('wsvg').setAttribute('aria-label','Ruleta de seis equipos; Team B está completo y no participa; salió Team '+t.l);
+ document.querySelectorAll('.strip .st').forEach((s,k)=>{s.classList.toggle('now',k===i);s.querySelector('.who').innerHTML=k===i?' · <span class="gold-t">eligiendo</span>':''});
+ opts.forEach(o=>{const d=t.tot+ +o.dataset.mmr-CAP,f=o.querySelector('.fit');f.className='fit '+(d>0?'fout':'fin');f.textContent=d>0?'+'+fmt(d)+' sobre tope':'entra · sobran '+fmt(-d)});
+ sel(opts.find(o=>o.getAttribute('aria-selected')==='true'))}
+spin.addEventListener('click',()=>{
+  const i=ENABLED[Math.floor(Math.random()*ENABLED.length)];
+  const target=((360-i*60+(Math.random()*36-18))%360+360)%360;
+  const from=rot,to=rot+360*6+(((target-rot)%360)+360)%360;
+  const done=()=>{document.body.classList.remove('spinning');show(i);spin.disabled=false;win.classList.remove('pop-in');void win.offsetWidth;if(!reduce)win.classList.add('pop-in');chime()};
   spin.disabled=true;
-  if(reduce){rot=to;place();done();return}
-  document.body.classList.add('spinning');hub.textContent='?';
+  if(reduce){rot=to%360;place();done();return}
+  document.body.classList.add('spinning');hub.textContent='?';winpath.setAttribute('d','M0 0');
   const t0=performance.now(),D=4200;
   (function f(t){const k=Math.min(1,(t-t0)/D),e=1-Math.pow(1-k,4);rot=from+(to-from)*e;place();if(k<1)requestAnimationFrame(f);else{rot=to%360;place();done()}})(t0);
 });
-const base=20145,CAP=24000,SC=28000,fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
-const opts=[...document.querySelectorAll('.opt')];
-function sel(o){opts.forEach(x=>{x.setAttribute('aria-selected',x===o);x.tabIndex=x===o?0:-1});const m=+o.dataset.mmr,t=base+m,d=t-CAP;
- document.getElementById('pv-p').textContent=o.dataset.name+' '+fmt(m);document.getElementById('pv-t').textContent=fmt(t);
- const v=document.getElementById('pv-v');v.textContent=d>0?'Se pasa por '+fmt(d):'Entra · sobran '+fmt(-d);v.className='verdict '+(d>0?'bad-t':'ok-t');
- document.getElementById('pv-in').style.width=((Math.min(CAP,t)-base)/SC*100)+'%';document.getElementById('pv-out').style.width=(Math.max(0,d)/SC*100)+'%';
- document.getElementById('assign').textContent='Asignar '+o.dataset.name+' a Team C'+(d>0?'…':'')}
-opts.forEach(o=>{o.addEventListener('click',()=>sel(o));o.addEventListener('keydown',e=>{const i=opts.indexOf(o);if(e.key==='ArrowDown'&&opts[i+1]){e.preventDefault();opts[i+1].focus();sel(opts[i+1])}if(e.key==='ArrowUp'&&opts[i-1]){e.preventDefault();opts[i-1].focus();sel(opts[i-1])}})});
-const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-document.getElementById('ps').addEventListener('input',e=>{const q=norm(e.target.value);opts.forEach(o=>o.hidden=q&&!norm(o.dataset.name).includes(q))});
-sel(opts.find(o=>o.getAttribute('aria-selected')==='true'));
+show(2);
 const dl=document.getElementById('invd'),ii=document.getElementById('invi'),ok=document.getElementById('invok');
 document.getElementById('inv').addEventListener('click',()=>{ii.value='';ok.disabled=true;dl.showModal();ii.focus()});
 ii.addEventListener('input',()=>ok.disabled=ii.value.trim()!=='INVALIDAR');
