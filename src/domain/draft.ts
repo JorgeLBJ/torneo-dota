@@ -151,6 +151,11 @@ export function draftMissing(state: DraftState): MissingSlots[] {
 export function canConfirmDraft(state: DraftState): Checked<true> {
   const missing = draftMissing(state);
   if (state.settings.status !== 'open') return fail('La previa ya está confirmada.');
+  // A roster past five would become a real team with an extra player: it has to be fixed before confirming.
+  const oversized = draftTeams(state).find((team) => team.players.length > DRAFT_TEAM_SIZE);
+  if (oversized) {
+    return fail(`${oversized.name} tiene ${oversized.players.length} jugadores: deshaz elecciones hasta dejar ${DRAFT_TEAM_SIZE}.`);
+  }
   if (missing.length > 0) {
     const detail = missing.map((m) => `${teamName(m.slot)}: falta${m.missing === 1 ? '' : 'n'} ${m.missing}`).join(' · ');
     return fail(`Faltan jugadores para confirmar: ${detail}.`);
@@ -209,6 +214,10 @@ export function checkCaptain(state: DraftState, slot: number, playerId: number |
   if (pick) return fail(`${player.name} ya fue elegido por ${teamName(pick.slot)}: no puede ser capitán.`);
   const owner = state.captains.find((c) => c.playerId === playerId && c.slot !== slot);
   if (owner) return fail(`Ese jugador ya es capitán de ${teamName(owner.slot)}.`);
+  // The captain counts in the roster: a team whose picks already fill it would end with six players.
+  if (state.picks.filter((p) => p.slot === slot).length >= DRAFT_TEAM_SIZE) {
+    return fail(`${teamName(slot)} ya tiene sus cinco jugadores: no puede sumar un capitán.`);
+  }
   return ok(playerId);
 }
 
@@ -251,6 +260,14 @@ export function canSpin(state: DraftState): Checked<true> {
     return fail(`Falta capitán en ${missing.map((team) => team.name).join(', ')}: elígelos en la configuración.`);
   }
   return ok(true);
+}
+
+/**
+ * The turn a roster change leaves behind without spinning: the direct slot (S5), but only while every team
+ * has its captain. A captainless team never gets a turn, so no picks pile up before its captain arrives.
+ */
+export function directTurn(state: DraftState): number | null {
+  return canSpin(state).ok ? directSlot(state) : null;
 }
 
 export interface DraftReadiness {
@@ -298,7 +315,7 @@ export function pendingAfterChange(
   // wheel has to decide again. A spun turn stays: the wheel already chose that team fairly.
   if (pending === directSlot(state)) {
     const changed: DraftState = { ...state, settings: { ...state.settings, teams: next.teams }, captains: next.captains, picks: next.picks ?? state.picks };
-    return directSlot(changed) === pending ? pending : null;
+    return directTurn(changed) === pending ? pending : null;
   }
   return pending;
 }
@@ -309,6 +326,8 @@ export function checkPick(state: DraftState, slot: number, playerId: number): Ch
   if (state.settings.pendingSlot !== slot) return fail(`Ahora elige ${teamName(state.settings.pendingSlot)}.`);
   const team = draftTeams(state).find((candidate) => candidate.slot === slot);
   if (!team || team.full) return fail(`${teamName(slot)} ya tiene sus cinco jugadores.`);
+  // The captain is who picks; picks taken without one would overflow the roster once a captain is set.
+  if (team.captainId === null) return fail(`${teamName(slot)} no tiene capitán: elígelo antes de asignar.`);
   const player = state.participants.find((p) => p.id === playerId);
   if (!player) return fail('Ese jugador no está entre los participantes.');
   if (assignedIds(state).has(playerId)) return fail(`${player.name} ya está en un equipo.`);

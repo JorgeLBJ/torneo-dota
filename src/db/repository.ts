@@ -529,6 +529,12 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     ),
     insertDraftParticipant: db.prepare('INSERT INTO draft_participants (tournament_id, player_id) VALUES (?, ?)'),
     deleteDraftParticipant: db.prepare('DELETE FROM draft_participants WHERE tournament_id = ? AND player_id = ?'),
+    draftTournamentsOfPlayer: db
+      .prepare(
+        `SELECT t.name FROM draft_participants dp JOIN tournaments t ON t.id = dp.tournament_id
+          WHERE dp.player_id = ? ORDER BY t.name COLLATE NOCASE`,
+      )
+      .pluck(),
     listDraftCaptains: db.prepare('SELECT slot, player_id AS playerId FROM draft_captains WHERE tournament_id = ? ORDER BY slot'),
     upsertDraftCaptain: db.prepare(
       'INSERT INTO draft_captains (tournament_id, slot, player_id) VALUES (?, ?, ?) ON CONFLICT(tournament_id, slot) DO UPDATE SET player_id = excluded.player_id',
@@ -1021,6 +1027,8 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deletePoolPlayer(id: number): void {
       q.deletePoolPlayer.run(id);
     },
+    /** Names of the tournaments whose previa includes this pool player (deleting it would cascade into them). */
+    listDraftTournamentsOfPlayer: (playerId: number): string[] => q.draftTournamentsOfPlayer.all(playerId) as string[],
     /** Stores what the Dota lookup returned; the admin's name is untouched. */
     syncPoolPlayer(
       id: number,

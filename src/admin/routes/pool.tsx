@@ -370,6 +370,12 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', 'Ese jugador no existe.');
       return c.redirect('/admin/bolsa', 303);
     }
+    // The previa tables cascade from the pool: deleting would silently change a roster, even a confirmed one.
+    const previas = repo.listDraftTournamentsOfPlayer(player.id);
+    if (previas.length > 0) {
+      setFlash(c, 'error', `No se puede borrar: participa en la previa de ${previas.map((name) => `«${name}»`).join(', ')}. Quítalo de la previa primero.`);
+      return c.redirect('/admin/bolsa', 303);
+    }
     repo.deletePoolPlayer(player.id);
     setFlash(c, 'ok', `«${player.name}» se quitó de la bolsa.`);
     return c.redirect('/admin/bolsa', 303);

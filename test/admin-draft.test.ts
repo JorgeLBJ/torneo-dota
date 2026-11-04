@@ -467,6 +467,63 @@ describe('previa: pure chance and direct assignment (S5)', () => {
   });
 });
 
+describe('previa: Judgment Day round 1 fixes', () => {
+  const setup = async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '2', mmrCap: '24000', 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) });
+  };
+  const pick = (slot: number, index: number) => t.repo.addDraftPick(tournament.id, slot, players[index]!.id);
+
+  it('JD-C-001: two overlapping assigns for one turn land only once, the loser gets a flash, never a 500', async () => {
+    await setup();
+    const extra = t.repo.createPoolPlayer({ name: 'P11', region: 'PE', mmr: 3000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+    t.repo.addDraftParticipant(tournament.id, extra.id);
+    for (const index of [2, 3, 4, 5]) pick(1, index); // Team A complete
+    for (const index of [6, 7, 8]) pick(2, index); // Team B 4/5: direct turn
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
+    const [first, second] = await Promise.all([
+      t.post(`${url}/ruleta/asignar`, { playerId: String(players[9]!.id), confirmarSobreTope: '1' }, cookie),
+      t.post(`${url}/ruleta/asignar`, { playerId: String(extra.id), confirmarSobreTope: '1' }, cookie),
+    ]);
+    expect([first.status, second.status]).toEqual([303, 303]);
+    const flashes = [await flashText(t, first, cookie), await flashText(t, second, cookie)];
+    expect(flashes.filter((text) => text.includes('se asignó a Team B'))).toHaveLength(1);
+    expect(flashes.filter((text) => text.includes('Primero gira la ruleta'))).toHaveLength(1);
+    const after = t.repo.getDraftState(tournament.id)!;
+    expect(after.picks.filter((entry) => entry.slot === 2)).toHaveLength(4); // captain + 4 = 5 players
+    expect(after.settings.pendingSlot).toBeNull();
+  });
+
+  it('JD-C-003: refuses to reopen while a best-of series has a game saved but no winner yet', async () => {
+    await setup();
+    t.repo.updateTournament(tournament.id, { groupGames: 3 });
+    for (const index of [2, 3, 4, 5]) pick(1, index);
+    for (const index of [6, 7, 8, 9]) pick(2, index);
+    await t.post(`${url}/confirmar`, {}, cookie);
+    const match = t.repo.listMatches(tournament.id, 'group')[0]!;
+    t.repo.saveGame(match.id, { gameNumber: 1, winnerId: match.team1Id!, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
+    expect(t.repo.listMatches(tournament.id, 'group')[0]!.winnerId).toBeNull();
+    const res = await t.post(`${url}/reabrir`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Ya hay resultados');
+    expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
+    expect(t.repo.listTournamentGames(tournament.id)).toHaveLength(1);
+  });
+
+  it('JD-S-001: no direct turn for a team without captain after an undo', async () => {
+    await setup();
+    for (const index of [2, 3, 4, 5]) pick(1, index); // Team A complete
+    for (const index of [6, 7]) pick(2, index);
+    const removed = await t.post(`${url}/participantes/${players[1]!.id}/eliminar`, { confirmar: '1' }, cookie);
+    expect(await flashText(t, removed, cookie)).toContain('se quitó de la previa');
+    await t.post(`${url}/ruleta/deshacer`, {}, cookie); // Team B alone has room, but has no captain
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
+    const refused = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[7]!.id) }, cookie);
+    expect(refused.status).toBe(303);
+    expect(t.repo.getDraftState(tournament.id)!.picks.filter((entry) => entry.slot === 2)).toHaveLength(1);
+  });
+});
+
 describe('previa: autosave (S11)', () => {
   const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
   const save = (form: Record<string, string>) => t.post(`${url}?json=1`, form, cookie);

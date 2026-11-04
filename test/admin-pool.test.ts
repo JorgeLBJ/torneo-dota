@@ -189,6 +189,21 @@ describe('bolsa de jugadores: create and edit', () => {
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM pool_roles').get()).toEqual({ n: 0 });
   });
 
+  it('JD-S-002: refuses to delete a player who is in a previa, and still deletes the others', async () => {
+    const tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
+    const drafted = add({ name: 'Vonn', mmr: 5000 });
+    const free = add({ name: 'Elfo', mmr: 4000 });
+    t.repo.addDraftParticipant(tournament.id, drafted.id);
+    const blocked = await t.post(`${poolUrl}/${drafted.id}/eliminar`, {}, cookie);
+    expect(blocked.status).toBe(303);
+    expect(await flashText(t, blocked, cookie)).toContain('No se puede borrar: participa en la previa de «Relámpago». Quítalo de la previa primero.');
+    expect(t.repo.getPoolPlayer(drafted.id)).toBeDefined();
+    expect(t.repo.getDraftState(tournament.id)!.participants.map((p) => p.id)).toEqual([drafted.id]);
+    const removed = await t.post(`${poolUrl}/${free.id}/eliminar`, {}, cookie);
+    expect(removed.status).toBe(303);
+    expect(t.repo.getPoolPlayer(free.id)).toBeUndefined();
+  });
+
   it('answers 404-style with a flash for a player that does not exist', async () => {
     const res = await t.post(`${poolUrl}/999/eliminar`, {}, cookie);
     expect(res.status).toBe(303);

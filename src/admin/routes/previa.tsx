@@ -11,6 +11,7 @@ import {
   checkDraftOpen,
   checkPick,
   directSlot,
+  directTurn,
   draftFreePlayers,
   draftMissing,
   draftOverCap,
@@ -263,37 +264,44 @@ export function previaRoutes(deps: Deps) {
 
   app.post('/previa/ruleta/asignar', async (c) => {
     const tournament = c.get('tournament');
-    const state = stateOf(deps, tournament.id);
-    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
-    const open = checkDraftOpen(state);
-    if (!open.ok) {
-      setFlash(c, 'error', open.error);
-      return c.redirect(back(tournament.id, '/ruleta'), 303);
-    }
+    // Body first: the state is read, checked and written in one transaction after the only await, so two
+    // overlapping submits for the same turn cannot both pass the checks (better-sqlite3 runs it synchronously).
     const body = await readBody(c);
-    const slot = state.settings.pendingSlot;
     const playerId = Number(str(body, 'playerId'));
-    if (slot === null) {
-      setFlash(c, 'error', 'Primero gira la ruleta.');
-      return c.redirect(back(tournament.id, '/ruleta'), 303);
-    }
-    const checked = checkPick(state, slot, playerId);
-    if (!checked.ok) {
-      setFlash(c, 'error', checked.error);
-      return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
-    }
-    const cap = capCheck(state, slot, checked.value);
-    if (cap.over && str(body, 'confirmarSobreTope') !== '1') {
-      setFlash(c, 'warn', `${teamName(slot)} pasaría el tope por ${(cap.excess).toLocaleString('es-PE')}. Confirma la elección para continuar.`);
-      return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
-    }
-    // When this pick leaves a single team with room, that team keeps the turn without spinning (S5).
-    const after: DraftState = { ...state, picks: [...state.picks, { slot, playerId, pickNumber: Number.MAX_SAFE_INTEGER }] };
-    repo.transaction(() => {
+    type Outcome =
+      | { kind: 'missing' }
+      | { kind: 'refused'; flash: 'error' | 'warn'; message: string; to: string }
+      | { kind: 'assigned'; slot: number; name: string };
+    const outcome = repo.transaction((): Outcome => {
+      const state = stateOf(deps, tournament.id);
+      if (!state) return { kind: 'missing' };
+      const open = checkDraftOpen(state);
+      if (!open.ok) return { kind: 'refused', flash: 'error', message: open.error, to: back(tournament.id, '/ruleta') };
+      const slot = state.settings.pendingSlot;
+      if (slot === null) return { kind: 'refused', flash: 'error', message: 'Primero gira la ruleta.', to: back(tournament.id, '/ruleta') };
+      const checked = checkPick(state, slot, playerId);
+      if (!checked.ok) return { kind: 'refused', flash: 'error', message: checked.error, to: `${back(tournament.id, '/ruleta')}?turno=1` };
+      const cap = capCheck(state, slot, checked.value);
+      if (cap.over && str(body, 'confirmarSobreTope') !== '1') {
+        return {
+          kind: 'refused',
+          flash: 'warn',
+          message: `${teamName(slot)} pasaría el tope por ${(cap.excess).toLocaleString('es-PE')}. Confirma la elección para continuar.`,
+          to: `${back(tournament.id, '/ruleta')}?turno=1`,
+        };
+      }
+      // When this pick leaves a single team with room, that team keeps the turn without spinning (S5).
+      const after: DraftState = { ...state, picks: [...state.picks, { slot, playerId, pickNumber: Number.MAX_SAFE_INTEGER }] };
       repo.addDraftPick(tournament.id, slot, playerId);
-      repo.updateDraftSettings(tournament.id, { pendingSlot: directSlot(after) });
+      repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
+      return { kind: 'assigned', slot, name: checked.value.name };
     });
-    setFlash(c, 'ok', `${checked.value.name} se asignó a ${teamName(slot)}.`);
+    if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    if (outcome.kind === 'refused') {
+      setFlash(c, outcome.flash, outcome.message);
+      return c.redirect(outcome.to, 303);
+    }
+    setFlash(c, 'ok', `${outcome.name} se asignó a ${teamName(outcome.slot)}.`);
     // Stay in the full-screen wheel: the next spin is one click away.
     return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
   });
@@ -340,7 +348,7 @@ export function previaRoutes(deps: Deps) {
       const last = repo.undoLastDraftPick(tournament.id);
       if (!last) return null;
       const after: DraftState = { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) };
-      repo.updateDraftSettings(tournament.id, { pendingSlot: directSlot(after) });
+      repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
       return last;
     });
     if (!removed) {
@@ -359,9 +367,12 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', 'La previa todavía está abierta.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
-    const played = ['group', 'semifinal', 'final'].some((phase) =>
-      repo.listMatches(tournament.id, phase as 'group' | 'semifinal' | 'final').some((match) => match.winnerId !== null),
-    );
+    // Any stored game counts, not only a decided series: reopening deletes the matches and their games cascade.
+    const played =
+      repo.listTournamentGames(tournament.id).length > 0 ||
+      ['group', 'semifinal', 'final'].some((phase) =>
+        repo.listMatches(tournament.id, phase as 'group' | 'semifinal' | 'final').some((match) => match.winnerId !== null),
+      );
     if (played) {
       setFlash(c, 'error', 'Ya hay resultados cargados: no se puede reabrir sin borrarlos antes.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);

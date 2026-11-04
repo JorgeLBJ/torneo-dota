@@ -308,3 +308,32 @@ describe('a direct turn after the roster changes', () => {
   });
 });
 
+
+describe('captainless teams (JD-S-001)', () => {
+  const base = state();
+  const withPicks = (picks: DraftState['picks'], captains: DraftState['captains']): DraftState => ({ ...base, captains, picks });
+
+  it('refuses a pick for the pending team while it has no captain', () => {
+    const s: DraftState = { ...withPicks([], [{ slot: 2, playerId: 2 }]), settings: { ...base.settings, pendingSlot: 1 } };
+    expect(checkPick(s, 1, 3)).toEqual({ ok: false, error: 'Team A no tiene capitán: elígelo antes de asignar.' });
+  });
+
+  it('refuses a captain for a team whose picks already fill the roster', () => {
+    const picks = [3, 4, 5, 6, 7].map((playerId, index) => ({ slot: 1, playerId, pickNumber: index + 1 }));
+    const s = withPicks(picks, [{ slot: 2, playerId: 2 }]);
+    const single = checkCaptain(s, 1, 8);
+    expect(single.ok).toBe(false);
+    if (!single.ok) expect(single.error).toContain('Team A ya tiene sus cinco jugadores');
+    expect(checkCaptainSet(s, [{ slot: 1, playerId: 8 }, { slot: 2, playerId: 2 }]).ok).toBe(false);
+  });
+
+  it('refuses to confirm a team with more than five players', () => {
+    const picks = [
+      ...[3, 4, 5, 6, 7].map((playerId, index) => ({ slot: 1, playerId, pickNumber: index + 1 })),
+      ...[8, 9, 10, 11].map((playerId, index) => ({ slot: 2, playerId, pickNumber: index + 6 })),
+    ];
+    const checked = canConfirmDraft(withPicks(picks, [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }]));
+    expect(checked.ok).toBe(false);
+    if (!checked.ok) expect(checked.error).toContain('Team A tiene 6 jugadores');
+  });
+});
