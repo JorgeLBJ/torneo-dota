@@ -1,0 +1,28 @@
+{
+  "title": "Previa y draft de equipos",
+  "brief": "Formato Previa + Liga + Playoffs: elegir participantes de la bolsa (solo con MMR), cantidad de equipos, un capitán por equipo, tope de MMR y ruleta en vivo para el draft, con link público de jugadores libres.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-seleccion.html",
+      "title": "Participantes y equipos",
+      "tradeoff": "Todo lo previo en una sola pantalla con pasos visibles; carga mucha información y deja la ruleta para el siguiente paso.",
+      "width": 1440,
+      "height": 1270
+    },
+    {
+      "file": "02-tablero-draft.html",
+      "title": "Tablero de la ruleta",
+      "tradeoff": "Pensado para transmitir: ruleta grande, aviso de tope imposible de ignorar y equipos con presupuesto; exige pantalla ancha.",
+      "width": 1440,
+      "height": 1140
+    },
+    {
+      "file": "03-link-publico.html",
+      "title": "Link público de libres",
+      "tradeoff": "Solo muestra jugadores libres, ordenables por MMR y rol; no revela equipos ni elecciones, así que no sirve para seguir el draft.",
+      "width": 1440,
+      "height": 1240
+    }
+  ]
+}
