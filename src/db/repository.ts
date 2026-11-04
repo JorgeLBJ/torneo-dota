@@ -1064,9 +1064,16 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         q.deleteDraftParticipant.run(tournamentId, playerId);
       });
     },
+    /** A player can captain only one team: setting them elsewhere moves them (swaps stay legal). */
     setDraftCaptain(tournamentId: number, slot: number, playerId: number | null): void {
-      if (playerId === null) q.deleteDraftCaptain.run(tournamentId, slot);
-      else q.upsertDraftCaptain.run(tournamentId, slot, playerId);
+      if (playerId === null) {
+        q.deleteDraftCaptain.run(tournamentId, slot);
+        return;
+      }
+      inTransaction(() => {
+        q.deleteDraftCaptainOfPlayer.run(tournamentId, playerId);
+        q.upsertDraftCaptain.run(tournamentId, slot, playerId);
+      });
     },
     /** Removes the most recent pick so its player returns to the free list. */
     undoLastDraftPick(tournamentId: number): boolean {
