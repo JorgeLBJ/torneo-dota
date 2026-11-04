@@ -31,12 +31,13 @@ const chips = (tab: 'libres' | 'equipos'): string => `
     <a class="tab" href="?ver=equipos" aria-selected="${tab === 'equipos'}">Equipos</a>
   </nav>`;
 
-function documentHtml(tournament: Tournament, state: DraftState, cuts: MedalCut[], tab: 'libres' | 'equipos', role: string, q: string): string {
+function documentHtml(tournament: Tournament, state: DraftState, cuts: MedalCut[], tab: 'libres' | 'equipos', role: string, q: string, orden: string): string {
   const free = draftFreePlayers(state);
   const teams = draftTeams(state);
   const filtered = free
     .filter((player) => (role === '' ? true : player.roles.includes(Number(role))))
-    .filter((player) => (q === '' ? true : `${player.name} ${player.dotaNick ?? ''}`.toLowerCase().includes(q.toLowerCase())));
+    .filter((player) => (q === '' ? true : `${player.name} ${player.dotaNick ?? ''}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => (orden === 'nombre' ? a.name.localeCompare(b.name, 'es') : b.mmr - a.mmr || a.name.localeCompare(b.name, 'es')));
   const playerRow = (player: DraftPlayer): string => `
     <tr>
       <td><b>${escape(player.name)}</b><small>${player.dotaNick ? `Dota: ${escape(player.dotaNick)}` : 'Sin ID de Dota'}</small></td>
@@ -45,6 +46,8 @@ function documentHtml(tournament: Tournament, state: DraftState, cuts: MedalCut[
       <td>${medalBadge(medalForMmr(player.mmr, cuts))}</td>
       <td>${roles(player.roles)}</td>
     </tr>`;
+  const roleSuffix = role === '' ? '' : `&rol=${role}`;
+  const qSuffix = q === '' ? '' : `&q=${encodeURIComponent(q)}`;
   const freeTable = `
     <div class="tbl-wrap">
       <table>
@@ -158,6 +161,8 @@ function documentHtml(tournament: Tournament, state: DraftState, cuts: MedalCut[
       tab === 'libres'
         ? `<div class="bar">
              ${['', '1', '2', '3', '4', '5'].map((position) => `<a class="chip" href="?ver=libres${position ? `&rol=${position}` : ''}" aria-pressed="${role === position}">${position === '' ? 'Todos' : position}</a>`).join('')}
+             <a class="chip" href="?ver=libres&amp;orden=mmr${roleSuffix}${qSuffix}" aria-pressed="${orden !== 'nombre'}">MMR ↓</a>
+             <a class="chip" href="?ver=libres&amp;orden=nombre${roleSuffix}${qSuffix}" aria-pressed="${orden === 'nombre'}">Nombre</a>
              <form method="get" style="display:flex;gap:8px;margin-left:auto">
                <input type="hidden" name="ver" value="libres">
                <input class="search" name="q" value="${escape(q)}" placeholder="Buscar jugador…" aria-label="Buscar jugador">
@@ -195,7 +200,8 @@ export function freeRoutes({ repo }: { repo: Repository }) {
     const role = c.req.query('rol') ?? '';
     const q = (c.req.query('q') ?? '').slice(0, 60);
     c.header('Cache-Control', 'no-store');
-    return c.html(documentHtml(tournament, state, repo.listMedalCuts(), tab, role, q));
+    const orden = c.req.query('orden') === 'nombre' ? 'nombre' : 'mmr';
+    return c.html(documentHtml(tournament, state, repo.listMedalCuts(), tab, role, q, orden));
   });
 
   return app;

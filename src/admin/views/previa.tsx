@@ -113,6 +113,7 @@ export const PreviaView: FC<{
   const captains = state.captains;
   const open = state.settings.status === 'open';
   const filled = teams.filter((team) => team.full).length;
+  const removeWhere = removingWhere ?? 'participante de un equipo';
   return (
     <>
       <div class="head">
@@ -225,6 +226,13 @@ export const PreviaView: FC<{
             </div>
             <div class="f">
               <span>Capitanes (uno por equipo)</span>
+              <input
+                type="search"
+                placeholder="Buscar participante para los capitanes"
+                autocomplete="off"
+                data-captain-search
+                aria-label="Buscar participante para los capitanes"
+              />
               <div class="draft-captains">
                 {Array.from({ length: state.settings.teams }, (_, index) => {
                   const slot = index + 1;
@@ -232,7 +240,7 @@ export const PreviaView: FC<{
                   return (
                     <label class="row">
                       <small>{teamName(slot)}</small>
-                      <Select name={`captain:${slot}`}>
+                      <Select name={`captain:${slot}`} data-captain-select>
                         <option value="" selected={current === null}>
                           Sin capitán
                         </option>
@@ -297,19 +305,39 @@ export const PreviaView: FC<{
       </dialog>
 
       {removing ? (
-        <dialog class="draft-modal" open aria-labelledby="removeTitle">
+        <dialog class="draft-modal draft-remove" open data-auto-modal aria-labelledby="removeTitle">
           <header>
             <div>
               <h2 id="removeTitle">Quitar a {removing.name}</h2>
-              <p class="muted">
-                Es {removingWhere}. Si lo quitas, ese equipo queda incompleto: pierde su capitán o su cupo y el MMR deja de contar para
-                el tope.
-              </p>
             </div>
             <a class="close" href={`/admin/t/${tournament.id}/previa`} aria-label="Cerrar">
               ×
             </a>
           </header>
+          <div class="draft-remove-body">
+            <div class="draft-remove-who">
+              <span class="pool-who">
+                <b>{removing.name}</b>
+                <small>
+                  {removing.dotaNick ? `Dota: ${removing.dotaNick}` : 'Sin ID de Dota'} · {removing.region ?? 'sin región'} ·{' '}
+                  {removing.mmr.toLocaleString('es-PE')} MMR
+                </small>
+              </span>
+              {removeWhere ? <span class="cap">{removeWhere}</span> : null}
+            </div>
+            <p>
+              {removing.name} participa y además es <b>{removeWhere}</b>. Si lo quitas:
+            </p>
+            <ul>
+              <li>
+                El <b>{removeWhere.replace(/^(capitán|jugador) de /, '')} queda incompleto</b>
+                {removeWhere.startsWith('capitán') ? ' y no podrás girar la ruleta hasta elegir otro capitán' : ' y su cupo vuelve a la lista'}.
+              </li>
+              <li>Su MMR deja de contar para el tope del equipo.</li>
+              <li>Puedes volver a añadirlo desde «Añadir participantes».</li>
+            </ul>
+            <p class="warn">Esta acción se puede deshacer: vuelve a añadirlo y reasigna el capitán si hacía falta.</p>
+          </div>
           <footer>
             <a class="btn" href={`/admin/t/${tournament.id}/previa`}>
               Cancelar
@@ -321,6 +349,7 @@ export const PreviaView: FC<{
               </button>
             </form>
           </footer>
+          <p class="note">El aviso solo aparece si el jugador es capitán o ya está en un equipo.</p>
         </dialog>
       ) : null}
     </>

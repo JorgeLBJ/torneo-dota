@@ -646,7 +646,15 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .cap-box .big{font-family:var(--fd);font-size:22px;line-height:1;text-transform:uppercase;color:var(--fg)}
 .cap-box.over{border-color:var(--loss);background:rgba(229,117,128,.12)}
 .cap-box.over .big{color:var(--loss)}
-.draft-invalidate{width:min(560px,calc(100vw - 32px));border-color:rgba(229,117,128,.45)}
+.draft-invalidate,.draft-remove{width:min(560px,calc(100vw - 32px));border-color:rgba(229,117,128,.45)}
+.draft-remove-body{display:grid;gap:12px;padding:4px 20px 14px}
+.draft-remove-body p{margin:0;font-size:13.5px}
+.draft-remove-body ul{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px}
+.draft-remove-body li::marker{color:var(--loss)}
+.draft-remove-body .warn{margin:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(229,117,128,.45);background:rgba(229,117,128,.1);color:#ffd9dd;font-size:12.5px}
+.draft-remove-who{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.draft-remove .note{margin:0;padding:0 20px 14px;font-size:11.5px;color:var(--muted)}
+.draft-remove footer{justify-content:flex-end}
 .draft-invalidate form{display:grid;gap:0}
 .draft-invalidate-body{display:grid;gap:12px;padding:4px 20px 14px}
 .draft-invalidate-team{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font-size:13px}

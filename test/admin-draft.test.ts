@@ -65,6 +65,9 @@ describe('previa: setup', () => {
     });
     expect(await flashText(t, res, cookie)).toContain('Previa guardada');
     expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 25000, wheelMode: 'serpentine' });
+    const page = await (await t.get(url, cookie)).text();
+    expect(page).toContain('data-captain-search');
+    expect(page).toContain('data-captain-select');
     expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([
       { slot: 1, playerId: players[0]!.id },
       { slot: 2, playerId: players[1]!.id },
@@ -249,6 +252,11 @@ describe('previa: the public page', () => {
     expect(html).toContain('Leyenda'); // 3 400 MMR falls in Leyenda III with the league table
     expect(html).not.toContain(`<b>${players[0]!.name}</b>`); // the captain is not free
     expect(html).toContain('?ver=equipos');
+    expect(html).toContain('orden=nombre');
+    // The public list is ordered by MMR unless the visitor asks for names.
+    const ranked = await (await t.get('/t/relampago/libres?orden=mmr')).text();
+    expect(ranked.indexOf('<b>P10</b>')).toBeGreaterThan(-1);
+    expect(ranked.indexOf('<b>P10</b>')).toBeLessThan(ranked.indexOf('<b>P9</b>'));
     const teams = await (await t.get('/t/relampago/libres?ver=equipos')).text();
     expect(teams).toContain('Equipo');
     expect(teams).toContain(players[0]!.name);

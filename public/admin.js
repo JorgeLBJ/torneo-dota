@@ -1764,6 +1764,16 @@
     });
   }
 
+  var invalidateDialog = document.getElementById('draftInvalidate');
+  if (invalidateDialog) {
+    document.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {
+      button.addEventListener('click', function () { invalidateDialog.showModal(); });
+    });
+    document.querySelectorAll('[data-draft-invalidate-close]').forEach(function (button) {
+      button.addEventListener('click', function () { invalidateDialog.close(); });
+    });
+  }
+
   var word = document.querySelector('[data-draft-word]');
   var invalidate = document.querySelector('[data-draft-invalidate-button]');
   if (word && invalidate) {
@@ -1771,4 +1781,52 @@
       invalidate.disabled = word.value.trim().toUpperCase() !== 'INVALIDAR';
     });
   }
+})();
+// One search for every captain selector: with 40–50 participants a native list is unusable.
+(function () {
+  var captainSearch = document.querySelector('[data-captain-search]');
+  var captainSelects = Array.prototype.slice.call(document.querySelectorAll('[data-captain-select]'));
+  if (captainSearch && captainSelects.length > 0) {
+    var normalizeName = function (text) {
+      return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+    };
+    var catalogs = captainSelects.map(function (select) {
+      return Array.prototype.slice.call(select.options)
+        .filter(function (option) { return option.value !== ''; })
+        .map(function (option) { return { value: option.value, label: option.textContent }; });
+    });
+    captainSearch.addEventListener('input', function () {
+      var query = normalizeName(captainSearch.value);
+      captainSelects.forEach(function (select, index) {
+        var current = select.value;
+        select.textContent = '';
+        var empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = 'Sin capitán';
+        select.appendChild(empty);
+        catalogs[index].forEach(function (option) {
+          // The captain already chosen stays in the list even when it does not match the filter.
+          if (query !== '' && normalizeName(option.label).indexOf(query) === -1 && option.value !== current) return;
+          var item = document.createElement('option');
+          item.value = option.value;
+          item.textContent = option.label;
+          select.appendChild(item);
+        });
+        select.value = current;
+      });
+    });
+  }
+
+})();
+
+// Requested-removal notice: render it as a real modal dialog when JavaScript is available.
+(function () {
+  document.querySelectorAll('dialog[data-auto-modal][open]').forEach(function (dialog) {
+    try {
+      dialog.close();
+      dialog.showModal();
+    } catch (error) {
+      // The server-rendered open dialog stays visible without the modal backdrop.
+    }
+  });
 })();
