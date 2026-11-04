@@ -106,8 +106,9 @@ El servidor lee estas variables de entorno:
 | `/admin/cuenta` | Cambiar tu propia contraseña |
 | `/admin/torneos`, `/admin/usuarios` | Lista de torneos y usuarios administradores |
 | `/admin/bolsa` | Bolsa de jugadores: tabla del registro, con filtros |
-| `/admin/t/:id/previa` | Previa de un torneo con draft: participantes, equipos, capitanes, tope y modo de ruleta |
+| `/admin/t/:id/previa` | Previa de un torneo con draft: participantes, equipos, capitanes y tope (se guarda solo) |
 | `/admin/t/:id/previa/ruleta` | Tablero y turno a pantalla completa de la ruleta |
+| `/admin/t/:id/previa/confirmar` | Revisión de los equipos antes de confirmar la previa |
 | `/t/:slug/libres` | Link público de la previa: jugadores libres y equipos armados |
 | `/admin/bolsa/medallas` | Cortes de MMR por medalla y regiones |
 | `/admin/t/:id/{config,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
@@ -143,11 +144,11 @@ En **Reglas** el reglamento se escribe con un editor de botones (título, subtí
 
 Un torneo puede crearse con el formato **Previa + Liga + Playoffs**. Nace en la previa: no tiene equipos, fixture ni resultados hasta que se confirman los equipos.
 
-1. **Participantes**: salen de la bolsa y solo se pueden añadir con MMR. La lista muestra a los elegidos con una ✕; si quitas a un capitán o a alguien ya asignado, pide confirmación y avisa de lo que cambia.
-2. **Equipos y capitanes**: eliges la cantidad de equipos (5 jugadores cada uno) y un capitán por equipo con un buscador sobre los participantes. Los equipos se llaman Team A, B, C… y el nombre no se cambia en la previa.
+1. **Participantes**: salen de la bolsa y solo se pueden añadir con MMR; el diálogo de añadir filtra por rol, región y medalla y muestra deshabilitados a quienes no tienen MMR. La lista muestra a los elegidos con una ✕; si quitas a un capitán o a alguien ya asignado, pide confirmación y avisa de lo que cambia.
+2. **Equipos y capitanes**: eliges la cantidad de equipos (5 jugadores cada uno) y un capitán por equipo con un buscador sobre los participantes. Los equipos se llaman Team A, B, C… y el nombre no se cambia en la previa. La configuración se guarda sola y la lista «Listo para girar» dice qué falta: sin todos los capitanes no se abre la ruleta.
 3. **Tope de MMR**: 24 000 por defecto, editable. Si un pick lo pasa, la pantalla lo avisa en grande y se puede confirmar igual; no bloquea.
-4. **Ruleta**: botón **Girar a pantalla completa**; la ruleta gira lento en reposo, acelera y se detiene en el ganador, que suena y suelta confeti (se puede silenciar y respeta `prefers-reduced-motion`). El capitán que sale elige con un buscador entre los libres; cada giro y cada pick se guarda al instante, así que se puede cerrar y retomar. **Invalidar giro** solo se activa al escribir `INVALIDAR`.
-5. **Confirmar**: exige cinco jugadores por equipo y crea los equipos con su capitán; inmediatamente se genera el fixture de la liga y el torneo sigue con las pantallas de siempre. Mientras la previa siga abierta, Equipos, Fixture, Resultados y Playoffs redirigen a la previa incluso por URL directa. Se puede **deshacer la última elección** y, ya confirmada, **reabrir la previa** para corregir (borra equipos y fixture; se niega si ya hay resultados).
+4. **Ruleta**: siempre al azar entre los equipos que tienen cupo; los completos se ven en gris con candado y nunca salen. Gira lento en reposo, acelera y se detiene en el ganador, que suena y suelta confeti (se puede silenciar y respeta `prefers-reduced-motion`). El capitán que sale elige con un buscador entre los libres, que indican si entran en el tope; pasarse abre un aviso grande con las alternativas que sí entran y se puede asignar igual. Cuando solo un equipo tiene cupo no se gira: elige uno tras otro (**asignación directa**). Cada giro y cada pick se guarda al instante, así que se puede cerrar y retomar. **Invalidar giro** solo se activa al escribir `INVALIDAR`.
+5. **Confirmar**: una pantalla de revisión muestra todos los equipos y sus totales; exige cinco jugadores por equipo y, si alguno pasa el tope, marcar «Revisé los equipos sobre el tope». Crea los equipos con su capitán; inmediatamente se genera el fixture de la liga y el torneo sigue con las pantallas de siempre. Mientras la previa siga abierta, Equipos, Fixture, Resultados y Playoffs redirigen a la previa incluso por URL directa. Se puede **deshacer la última elección** y, ya confirmada, **reabrir la previa** para corregir (borra equipos y fixture; se niega si ya hay resultados).
 6. **Link público** `/t/:slug/libres`: pestaña de **jugadores libres** (ordenables por MMR, filtrables por rol, con su medalla en imagen y estrellas) y pestaña de **equipos** con capitán, miembros, MMR acumulado y cupos. Deja de existir cuando empiezan los playoffs.
 
 ### Bolsa de jugadores
