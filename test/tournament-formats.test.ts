@@ -24,7 +24,7 @@ describe('tournament formats', () => {
     expect(FORMAT_INFO.double_elimination.description).toBe(
       'Llaves superior e inferior desde el inicio, posiciones asignadas a mano, gran final BO3.',
     );
-    expect(FORMAT_INFO.draft_league.name).toBe('Previa + Liga + Playoffs');
+    expect(FORMAT_INFO.draft_league.name).toBe('Previa + Doble eliminación');
     expect(isTournamentFormat('double_elimination')).toBe(true);
     expect(isTournamentFormat('draft_league')).toBe(true);
     expect(isTournamentFormat('swiss')).toBe(false);

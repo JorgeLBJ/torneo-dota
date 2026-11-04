@@ -118,7 +118,7 @@ describe('public previa tab', () => {
     expect((await t.get('/t/relampago/libres')).status).toBe(404);
   });
 
-  it('is only on the live tournament and only for the Previa + Liga + Playoffs format', async () => {
+  it('is only on the live tournament and only for the Previa + Doble eliminación format', async () => {
     const liga = t.repo.createTournament({ name: 'Liga', slug: 'liga' });
     t.repo.setActiveTournament(liga.id);
     for (const path of ['/', '/t/liga', '/t/relampago']) {

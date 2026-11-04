@@ -5,7 +5,7 @@ import { DRAFT_TEAM_SIZE, draftFreePlayers, draftTeams, type DraftPlayer, type D
 import { POSITIONS, medalForMmr, positionShort, type Medal, type MedalCut } from '../domain/pool.js';
 import { errorPage } from '../http-errors.js';
 
-// The previa of the live «Previa + Liga + Playoffs» tournament, shown as the «Previa» tab of its public page (L42).
+// The previa of the live «Previa + Doble eliminación» tournament, shown as the «Previa» tab of its public page (L42).
 // The markup is a string built here (every value escaped) and dropped into the page by views.tsx.
 
 const RANKS = { herald: 1, guardian: 2, crusader: 3, archon: 4, legend: 5, ancient: 6, divine: 7, immortal: 8 } as const;
@@ -133,7 +133,7 @@ const playoffsStarted = (repo: Repository, tournament: Tournament): boolean =>
 
 /**
  * The previa is published only for the tournament marked live (the one the root shows), only for the
- * «Previa + Liga + Playoffs» format and only until the playoffs start (L42).
+ * «Previa + Doble eliminación» format and only until the playoffs start (L42).
  */
 export function previaView(repo: Repository, tournament: Tournament): PreviaView | null {
   if (tournament.format !== 'draft_league') return null;

@@ -22,8 +22,8 @@ export const FORMAT_INFO: Record<TournamentFormat, FormatInfo> = {
   },
   draft_league: {
     key: 'draft_league',
-    name: 'Previa + Liga + Playoffs',
-    description: 'Antes de la liga se arman los equipos: participantes de la bolsa, capitanes, tope de MMR y ruleta. Después sigue como Liga + Playoffs.',
+    name: 'Previa + Doble eliminación',
+    description: 'Antes del playoff se arman los equipos: participantes de la bolsa, capitanes, tope de MMR y ruleta por rondas. Después la ruleta siembra la llave y se juega en doble eliminación.',
   },
 };
 

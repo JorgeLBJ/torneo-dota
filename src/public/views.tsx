@@ -33,7 +33,7 @@ export const TABS = [
 ] as const;
 
 /**
- * The previa of a «Previa + Liga + Playoffs» tournament: a tab of its own only while it is published (see
+ * The previa of a «Previa + Doble eliminación» tournament: a tab of its own only while it is published (see
  * public/free.tsx). It is kept out of TABS because banners cannot point at a tab that later disappears.
  */
 const PREVIA_TAB = { key: 'previa', label: 'Previa' } as const;

@@ -437,7 +437,7 @@ export const PreviaView: FC<{
       <div class="head draft-head">
         <div>
           <Crumb>
-            {tournament.name} <span aria-hidden="true">·</span> Previa + Liga + Playoffs
+            {tournament.name} <span aria-hidden="true">·</span> Previa + Doble eliminación
           </Crumb>
           <h1>
             Previa <em>·</em> Configurar
