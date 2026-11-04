@@ -1,33 +1,33 @@
 {
   "title": "Siembra del playoff · propuesta",
-  "brief": "Paso siguiente a confirmar la previa (L42): los equipos completos, todavía «Team ?» con color y capitán, reciben su letra de uno en uno (L44): se hace clic en un lugar de la llave y se gira una ruleta solo con los equipos sin lugar o se asigna a mano; un atajo llena A, B, C… en orden y cada letra tiene un lugar fijo en la llave, con los byes como ventaja visible. Debe ser dinámico para 2–16 equipos, no solo para la hoja de 6 en doble eliminación del organizador (A–B y C–D abren, E espera al ganador de A–B y F al de C–D). Regla propuesta: la llave es la siguiente potencia de 2, byes = llave − equipos y van a las ÚLTIMAS letras, las primeras juegan la ronda 1 en pares y cada bye espera al ganador de un partido de ronda 1 en orden; con 6 equipos reproduce exactamente la hoja y las series S1–S5, I1–I4 y GF que la app ya tiene en src/domain/double-elimination.ts.",
+  "brief": "Siembra del playoff tras la previa: la ruleta reparte las letras de la llave, lugar por lugar.",
   "feature": "odd/tasks/previa-draft.md",
   "artboards": [
     {
       "file": "01-letras-por-ruleta.html",
       "title": "Lugares por clic",
-      "tradeoff": "La llave manda: cada letra libre es un botón («Elegir equipo para C») y abre el lugar elegido (04) para girar solo ese lugar o asignarlo a mano. A la izquierda quedan los equipos sin lugar (capitán grande, «Team ?», color, promedio y total) y un atajo «Girar la siguiente letra (C)» que llena A → B → C… de uno en uno; el último equipo entra solo, sin girar, con una nota. Cada lugar lleno muestra capitán, color y promedio con «Quitar», que lo devuelve a la lista sin tocar los demás. No hay ruleta que llene todo a la vez: más lento, pero se ve en la transmisión. La rueda ya no está siempre a la vista; aparece al centro solo al girar.",
+      "tradeoff": "Clic en cualquier lugar o «siguiente letra»; cuesta más leer la llave con 12–16 equipos.",
       "width": 1440,
       "height": 900
     },
     {
       "file": "02-plantilla-dinamica.html",
       "title": "Plantilla dinámica",
-      "tradeoff": "Explica la regla en tres pasos y la muestra con miniaturas de 4, 5, 6, 7 y 8 equipos (doble eliminación o eliminación simple con un selector), una línea por tamaño («Con 6 equipos hay 2 byes: E y F pasan directo a la ronda 2») y una tabla de 2 a 16. Es la pieza para que el organizador valide la regla antes de programarla; las miniaturas son densas (G·S1 / P·S1) y no se usan durante la transmisión.",
+      "tradeoff": "Muestra la regla para 2–16 equipos; las miniaturas son densas para la transmisión.",
       "width": 1440,
       "height": 900
     },
     {
       "file": "03-resultado.html",
       "title": "Llave sembrada",
-      "tradeoff": "La llave completa lista para jugar: cada lugar con letra, capitán y color, S1 y S2 destacados como «Primer partido» y «Segundo partido», E y F marcados como bye; a la derecha las letras con su promedio y qué juegan, más «Confirmar siembra y generar llaves» (diálogo con Team ? → Team A…). Al pasar el cursor cada lugar muestra «Quitar»: ese lugar queda libre, la confirmación se bloquea y «Volver a la siembra (C)» abre 01 con solo esa letra libre; «Sortear todo» queda como opción aparte con confirmación. Corrige un error sin rehacer la siembra, pero es una pantalla más entre la siembra y la llave real.",
+      "tradeoff": "Revisión antes de generar las llaves; una pantalla más en el flujo.",
       "width": 1440,
       "height": 900
     },
     {
       "file": "04-lugar-elegido.html",
       "title": "Lugar elegido · ruleta o a mano",
-      "tradeoff": "Lo que pasa al hacer clic en «S2 · C»: un panel centrado sobre la llave atenuada con el lugar en la cabecera («Lugar C · S2 · ronda 1 contra D») y dos caminos a la vez. Protagonista: una rueda grande con SOLO los equipos sin lugar (capitán derecho, «Team ?», puntero y eje fijos), que al parar suena, lanza confeti y llena C. Al lado, «Asignar a mano»: la lista compacta de esos equipos con promedio y total, un clic y listo. Esc o Cancelar cierra sin cambiar nada (o detiene el giro sin asignar); con movimiento reducido el giro se resuelve al instante. Muy claro para la transmisión, pero el panel tapa la llave: el lugar elegido se ve en la cabecera y no en su sitio.",
+      "tradeoff": "Ruleta grande para un solo lugar; el panel tapa el lugar en la llave.",
       "width": 1440,
       "height": 900
     }
