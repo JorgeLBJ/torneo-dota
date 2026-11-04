@@ -173,6 +173,7 @@ export function previaRoutes(deps: Deps) {
     const pendingSlot = pendingAfterChange(state, {
       teams: state.settings.teams,
       captains: state.captains.filter((captain) => captain.playerId !== player.id),
+      picks: state.picks.filter((pick) => pick.playerId !== player.id),
     });
     repo.transaction(() => {
       repo.removeDraftParticipant(tournament.id, player.id);

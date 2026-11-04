@@ -18,6 +18,7 @@ import {
   draftReadiness,
   nextDraftSlot,
   parseDraftSettings,
+  pendingAfterChange,
   teamName,
   type DraftPlayer,
   type DraftState,
@@ -283,3 +284,27 @@ describe('readiness and review', () => {
     expect(checkConfirmReview(state(), true)).toEqual(canConfirmDraft(state()));
   });
 });
+
+describe('a direct turn after the roster changes', () => {
+  // state(): Team B is full and Team A alone has room, so Team A's pending turn is a direct one.
+  const direct = () => state({ pendingSlot: 1 });
+  const bPick = () => direct().picks.find((pick) => pick.slot === 2)!;
+
+  it('drops the direct turn when removing a player reopens another team, so the wheel has to spin', () => {
+    const removed = bPick().playerId;
+    const next = { teams: 2, captains: direct().captains, picks: direct().picks.filter((pick) => pick.playerId !== removed) };
+    expect(pendingAfterChange(direct(), next)).toBeNull();
+  });
+
+  it('keeps the direct turn when the change leaves that team alone with room', () => {
+    expect(pendingAfterChange(direct(), { teams: 2, captains: direct().captains, picks: direct().picks })).toBe(1);
+  });
+
+  it('keeps a spun turn when another team reopens (the wheel already chose it)', () => {
+    const spun = state({ teams: 3, pendingSlot: 1 }, { captains: [{ slot: 1, playerId: 1 }, { slot: 2, playerId: 2 }, { slot: 3, playerId: 3 }] });
+    const removed = spun.picks.find((pick) => pick.slot === 2)!.playerId;
+    const next = { teams: 3, captains: spun.captains, picks: spun.picks.filter((pick) => pick.playerId !== removed) };
+    expect(pendingAfterChange(spun, next)).toBe(1);
+  });
+});
+

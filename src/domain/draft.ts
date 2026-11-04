@@ -285,12 +285,22 @@ export function draftReadiness(state: DraftState): DraftReadiness {
  * A pending turn only makes sense for a team that still exists and keeps the captain it had when the wheel
  * stopped; otherwise the turn is dropped and the wheel spins again.
  */
-export function pendingAfterChange(state: DraftState, next: { teams: number; captains: { slot: number; playerId: number }[] }): number | null {
+export function pendingAfterChange(
+  state: DraftState,
+  next: { teams: number; captains: { slot: number; playerId: number }[]; picks?: DraftPick[] },
+): number | null {
   const pending = state.settings.pendingSlot;
   if (pending === null || pending > next.teams) return null;
   const before = state.captains.find((c) => c.slot === pending)?.playerId ?? null;
   const after = next.captains.find((c) => c.slot === pending)?.playerId ?? null;
-  return before !== null && before === after ? pending : null;
+  if (before === null || before !== after) return null;
+  // A direct turn exists only because one team alone had room; if the change reopens another team the
+  // wheel has to decide again. A spun turn stays: the wheel already chose that team fairly.
+  if (pending === directSlot(state)) {
+    const changed: DraftState = { ...state, settings: { ...state.settings, teams: next.teams }, captains: next.captains, picks: next.picks ?? state.picks };
+    return directSlot(changed) === pending ? pending : null;
+  }
+  return pending;
 }
 
 /** A pick has to be a free participant of the pool and go to the team that won the wheel. */
