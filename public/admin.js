@@ -1600,7 +1600,8 @@
     });
   };
 
-  // ---- Filters: every [data-filter-scope] filters its [data-filter-row]s by text, role, region and medal.
+  // ---- Filters: every [data-filter-scope] filters its [data-filter-row]s by text, role, region, medal and,
+  // where the scope has status chips (S12), the pool status: a row shows only when its status chip is pressed.
   function applyFilter(scope) {
     var input = scope.querySelector('[data-filter-q]');
     var needle = fold(input ? input.value : '');
@@ -1608,13 +1609,16 @@
     scope.querySelectorAll('[data-filter-role][aria-pressed="true"]').forEach(function (chip) { role = chip.getAttribute('data-filter-role'); });
     var regions = Array.prototype.map.call(scope.querySelectorAll('[data-filter-region][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-region'); });
     var tiers = Array.prototype.map.call(scope.querySelectorAll('[data-filter-tier][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-tier'); });
+    var byStatus = !!scope.querySelector('[data-filter-status]');
+    var statuses = Array.prototype.map.call(scope.querySelectorAll('[data-filter-status][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-status'); });
     var rows = scope.querySelectorAll('[data-filter-row]');
     var shown = 0;
     rows.forEach(function (row) {
       var hit = (needle === '' || fold(row.getAttribute('data-q')).indexOf(needle) !== -1) &&
         (role === '' || (' ' + row.getAttribute('data-roles') + ' ').indexOf(' ' + role + ' ') !== -1) &&
         (regions.length === 0 || regions.indexOf(row.getAttribute('data-region')) !== -1) &&
-        (tiers.length === 0 || tiers.indexOf(row.getAttribute('data-tier')) !== -1);
+        (tiers.length === 0 || tiers.indexOf(row.getAttribute('data-tier')) !== -1) &&
+        (!byStatus || statuses.indexOf(row.getAttribute('data-status')) !== -1);
       row.hidden = !hit;
       if (hit) shown += 1;
     });
@@ -1622,6 +1626,25 @@
     if (empty) empty.hidden = shown > 0 || rows.length === 0;
     var count = scope.querySelector('[data-filter-count]');
     if (count) count.textContent = String(shown);
+    if (scope.id === 'addParticipants') syncBulk();
+  }
+
+  // «Añadir los N filtrados» counts exactly the rows the filters and search show, minus the ones already added.
+  function bulkRows() {
+    var dialog = document.getElementById('addParticipants');
+    if (!dialog) return [];
+    return Array.prototype.filter.call(dialog.querySelectorAll('[data-filter-row][data-id]'), function (row) {
+      return !row.hidden && !row.classList.contains('added');
+    });
+  }
+  function syncBulk() {
+    var dialog = document.getElementById('addParticipants');
+    var button = dialog && dialog.querySelector('[data-draft-bulk-open]');
+    if (!button) return;
+    var n = bulkRows().length;
+    var label = button.querySelector('[data-draft-bulk-count]');
+    if (label) label.textContent = String(n);
+    button.disabled = n === 0;
   }
   document.addEventListener('input', function (event) {
     if (!event.target.matches || !event.target.matches('[data-filter-q]')) return;
@@ -1629,12 +1652,12 @@
     if (scope) applyFilter(scope);
   });
   document.addEventListener('click', function (event) {
-    var chip = event.target.closest && event.target.closest('[data-filter-role],[data-filter-region],[data-filter-tier]');
+    var chip = event.target.closest && event.target.closest('[data-filter-role],[data-filter-region],[data-filter-tier],[data-filter-status]');
     if (chip) {
       var scope = chip.closest('[data-filter-scope]');
       if (!scope) return;
       if (chip.hasAttribute('data-filter-role')) {
-        // Roles are one-of (Todos or a single position); regions and medals add up.
+        // Roles are one-of (Todos or a single position); regions, medals and statuses add up.
         scope.querySelectorAll('[data-filter-role]').forEach(function (other) { other.setAttribute('aria-pressed', String(other === chip)); });
       } else {
         chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
@@ -1723,6 +1746,35 @@
     var counter = modal.querySelector('[data-draft-count]');
     var addedLabel = modal.querySelector('[data-draft-added]');
     var missingLabel = modal.querySelector('[data-draft-missing]');
+    // The footer follows every add, single or bulk: participants, «N añadidos ahora» and the teams × 5 gap.
+    var countAdded = function (n) {
+      added += n;
+      var total = (Number(counter && counter.textContent) || 0) + n;
+      if (counter) counter.textContent = String(total);
+      if (addedLabel) {
+        addedLabel.textContent = added + (added === 1 ? ' añadido ahora' : ' añadidos ahora');
+        addedLabel.hidden = false;
+      }
+      if (missingLabel) {
+        var needed = Number(missingLabel.getAttribute('data-needed')) || 0;
+        var teams = missingLabel.getAttribute('data-teams');
+        var diff = needed - total;
+        missingLabel.textContent = (diff === 0 ? 'Justo para ' : diff > 0 ? (diff === 1 ? 'Falta 1 para ' : 'Faltan ' + diff + ' para ') : (diff === -1 ? 'Sobra 1 para ' : 'Sobran ' + -diff + ' para ')) + teams + ' × 5';
+        missingLabel.className = diff === 0 ? 'ok-text' : 'gold-text';
+      }
+    };
+    var markAdded = function (row) {
+      row.classList.add('added');
+      var button = row.querySelector('form button');
+      if (button) {
+        button.textContent = 'Añadido ✓';
+        button.disabled = true;
+      }
+      var note = row.querySelector('[data-draft-added-note]');
+      if (note) note.hidden = false;
+      var error = row.querySelector('[data-draft-row-error]');
+      if (error) error.hidden = true;
+    };
     modal.addEventListener('submit', function (event) {
       var form = event.target.closest('form[action$="/participantes"]');
       if (!form) return;
@@ -1749,32 +1801,111 @@
             fail((data && data.error) || 'No se pudo añadir. Recarga la página e inténtalo de nuevo.');
             return;
           }
-          added += 1;
-          var total = (Number(counter && counter.textContent) || 0) + 1;
-          if (counter) counter.textContent = String(total);
-          if (addedLabel) {
-            addedLabel.textContent = added + (added === 1 ? ' añadido ahora' : ' añadidos ahora');
-            addedLabel.hidden = false;
-          }
-          if (missingLabel) {
-            var needed = Number(missingLabel.getAttribute('data-needed')) || 0;
-            var teams = missingLabel.getAttribute('data-teams');
-            var diff = needed - total;
-            missingLabel.textContent = (diff === 0 ? 'Justo para ' : diff > 0 ? (diff === 1 ? 'Falta 1 para ' : 'Faltan ' + diff + ' para ') : (diff === -1 ? 'Sobra 1 para ' : 'Sobran ' + -diff + ' para ')) + teams + ' × 5';
-            missingLabel.className = diff === 0 ? 'ok-text' : 'gold-text';
-          }
-          if (button) button.textContent = 'Añadido ✓';
-          if (row) {
-            row.classList.add('added');
-            var note = row.querySelector('[data-draft-added-note]');
-            if (note) note.hidden = false;
-          }
+          countAdded(1);
+          if (row) markAdded(row);
+          else if (button) button.textContent = 'Añadido ✓';
+          syncBulk();
         })
         .catch(function () { fail('No hay conexión con el servidor. Inténtalo de nuevo.'); });
     });
     modal.addEventListener('close', function () {
       if (added > 0) window.location.reload();
     });
+
+    // «Añadir los N filtrados» (S12): a confirmation on top of the add dialog lists exactly who will be added;
+    // confirming sends them in ONE request. Added rows say «Añadido ✓» and then leave the list; the ones the
+    // server refused stay with their reason.
+    var bulk = document.getElementById('addBulkConfirm');
+    var bulkOpen = modal.querySelector('[data-draft-bulk-open]');
+    if (bulk && bulkOpen) {
+      var bulkList = bulk.querySelector('[data-bulk-list]');
+      var bulkConfirm = bulk.querySelector('[data-bulk-confirm]');
+      var bulkError = bulk.querySelector('[data-bulk-error]');
+      var pending = [];
+      bulkOpen.addEventListener('click', function () {
+        pending = bulkRows();
+        if (pending.length === 0) return;
+        var n = pending.length;
+        bulk.querySelectorAll('[data-bulk-count]').forEach(function (node) { node.textContent = String(n); });
+        var noun = bulk.querySelector('[data-bulk-noun]');
+        if (noun) noun.textContent = n === 1 ? 'jugador' : 'jugadores';
+        var mmr = 0;
+        bulkList.textContent = '';
+        pending.forEach(function (row) {
+          mmr += Number(row.getAttribute('data-mmr')) || 0;
+          var item = document.createElement('li');
+          var name = document.createElement('span');
+          name.textContent = row.getAttribute('data-name');
+          var value = document.createElement('b');
+          value.textContent = fmt(row.getAttribute('data-mmr'));
+          item.appendChild(name);
+          item.appendChild(value);
+          bulkList.appendChild(item);
+        });
+        var total = bulk.querySelector('[data-bulk-mmr]');
+        if (total) total.textContent = fmt(mmr);
+        bulkError.hidden = true;
+        bulkConfirm.disabled = false;
+        bulk.showModal();
+        bulkConfirm.focus();
+      });
+      bulk.querySelectorAll('[data-bulk-close]').forEach(function (button) {
+        button.addEventListener('click', function () { bulk.close(); });
+      });
+      // Like the add dialog, the backdrop only shakes: Esc, ✕ or Cancelar close it.
+      bulk.addEventListener('click', function (event) {
+        if (event.target !== bulk || reduce) return;
+        bulk.classList.remove('shake');
+        void bulk.offsetWidth;
+        bulk.classList.add('shake');
+      });
+      bulkConfirm.addEventListener('click', function () {
+        if (bulkConfirm.disabled || pending.length === 0) return;
+        bulkConfirm.disabled = true;
+        bulkError.hidden = true;
+        var body = new FormData();
+        pending.forEach(function (row) { body.append('playerId', row.getAttribute('data-id')); });
+        var rowOf = {};
+        pending.forEach(function (row) { rowOf[row.getAttribute('data-id')] = row; });
+        postJson(bulk.getAttribute('data-action') + '?json=1', body)
+          .then(function (result) {
+            var data = result.data;
+            if (!result.ok || !data || !data.ok) {
+              bulkError.textContent = (data && data.error) || 'No se pudo añadir. Recarga la página e inténtalo de nuevo.';
+              bulkError.hidden = false;
+              bulkConfirm.disabled = false;
+              return;
+            }
+            bulk.close();
+            var done = [];
+            (data.added || []).forEach(function (item) {
+              var row = rowOf[String(item.id)];
+              if (!row) return;
+              markAdded(row);
+              done.push(row);
+            });
+            (data.failed || []).forEach(function (item) {
+              var row = rowOf[String(item.id)];
+              var error = row && row.querySelector('[data-draft-row-error]');
+              if (!error) return;
+              error.textContent = item.error;
+              error.hidden = false;
+            });
+            if (done.length > 0) countAdded(done.length);
+            syncBulk();
+            // Leave the confirmation visible for a moment, then drop the added rows from the list.
+            window.setTimeout(function () {
+              done.forEach(function (row) { row.remove(); });
+              applyFilter(modal);
+            }, reduce ? 0 : 1400);
+          })
+          .catch(function () {
+            bulkError.textContent = 'No hay conexión con el servidor. Inténtalo de nuevo.';
+            bulkError.hidden = false;
+            bulkConfirm.disabled = false;
+          });
+      });
+    }
   }
 
   // ---- Remove dialog in place: the row's ✕ opens the confirmation without changing the URL.

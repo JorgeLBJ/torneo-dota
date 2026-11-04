@@ -17,12 +17,15 @@ import {
   DEFAULT_MEDAL_CUTS,
   MEDAL_NAMES,
   MEDAL_ORDER,
+  POOL_STATUSES,
   POSITIONS,
   medalForMmr,
   positionShort,
+  statusLabel,
   type Medal,
   type MedalCut,
   type MedalKey,
+  type PoolStatus,
 } from '../../domain/pool.js';
 import { Select } from './parts.js';
 
@@ -182,14 +185,53 @@ const RegionChips: FC<{ regions: string[]; label?: string }> = ({ regions, label
 const regionsOf = (players: { region: string | null }[]) =>
   [...new Set(players.map((player) => player.region).filter((region): region is string => !!region))].sort();
 
-/** Data attributes every filterable row carries; the browser does the filtering (role, region, medal, text). */
-const filterAttrs = (player: { id: number; name: string; region: string | null; roles: number[]; dotaNick: string | null; accountId?: number | null }, medal: Medal | null) => ({
+/** The bolsa's status pill (same labels and colours as the pool list), compacted for list rows. */
+const StatusPill: FC<{ status: string }> = ({ status }) => {
+  const tone = status === 'confirmado' ? 'ok' : status === 'en_duda' ? 'next' : status === 'descartado' ? 'off' : '';
+  return <span class={['pill', tone, 'draft-status'].filter(Boolean).join(' ')}>{statusLabel(status)}</span>;
+};
+
+/**
+ * Pool status chips (S12): they add up like regions, and a row shows only when its status is pressed.
+ * `pressed` decides the opening state, which the server also applies to the rows so the page starts filtered.
+ */
+const StatusChips: FC<{ pressed: (status: PoolStatus) => boolean; counts: Map<string, number>; label?: string; onlyPresent?: boolean }> = ({
+  pressed,
+  counts,
+  label,
+  onlyPresent = false,
+}) => (
+  <>
+    {label ? <span class="draft-filters-l">{label}</span> : <span class="draft-filters-sep" aria-hidden="true" />}
+    {/* The narrow participants card keeps only the statuses somebody has; the add dialog lists all four so
+        «Descartado» is always there to enable. */}
+    {POOL_STATUSES.filter((status) => !onlyPresent || counts.has(status)).map((status) => (
+      <button class="draft-filter" type="button" aria-pressed={String(pressed(status))} data-filter-status={status}>
+        {statusLabel(status)} <span class="n">{counts.get(status) ?? 0}</span>
+      </button>
+    ))}
+  </>
+);
+
+const countBy = (values: string[]) => {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return counts;
+};
+
+/** Data attributes every filterable row carries; the browser does the filtering (role, region, medal, status, text). */
+const filterAttrs = (
+  player: { id: number; name: string; region: string | null; roles: number[]; dotaNick: string | null; accountId?: number | null },
+  medal: Medal | null,
+  status?: string,
+) => ({
   'data-filter-row': '',
   'data-q': searchText(player),
   'data-roles': player.roles.join(' '),
   'data-region': player.region ?? '',
   'data-tier': medal?.medal ?? '',
   'data-name': player.name,
+  ...(status === undefined ? {} : { 'data-status': status }),
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -312,6 +354,8 @@ export interface AvailablePlayer {
   roles: number[];
   dotaNick: string | null;
   accountId?: number | null;
+  /** Pool status (S12): shown as a pill and filtered in the add dialog. */
+  status?: string;
 }
 
 export interface NoMmrPlayer {
@@ -320,6 +364,7 @@ export interface NoMmrPlayer {
   region: string | null;
   dotaNick: string | null;
   accountId: number | null;
+  status?: string;
 }
 
 export const PreviaView: FC<{
@@ -335,7 +380,9 @@ export const PreviaView: FC<{
   medalCuts?: readonly MedalCut[];
   /** Pool players without MMR (not in the previa): listed disabled in the add modal with the reason. */
   withoutMmr?: NoMmrPlayer[];
-}> = ({ tournament, state, available, teams, removing, removingWhere, medalCuts, withoutMmr = [] }) => {
+  /** Pool status of each participant by id (S12): the draft state does not carry it. */
+  participantStatus?: Record<number, string>;
+}> = ({ tournament, state, available, teams, removing, removingWhere, medalCuts, withoutMmr = [], participantStatus = {} }) => {
   const medalOf = medalReader(medalCuts);
   const participants = [...state.participants].sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
   const captains = state.captains;
@@ -399,6 +446,16 @@ export const PreviaView: FC<{
               <RoleChips />
               <RegionChips regions={regionsOf(participants)} />
             </div>
+            {participants.length > 0 ? (
+              <div class="draft-filters" role="group" aria-label="Filtrar por estado en la bolsa">
+                <StatusChips
+                  label="Estado"
+                  pressed={() => true}
+                  counts={countBy(participants.map((player) => participantStatus[player.id] ?? ''))}
+                  onlyPresent
+                />
+              </div>
+            ) : null}
           </div>
           <ul class="draft-plist" aria-label="Participantes ordenados por MMR" data-draft-live="plist">
             {participants.length === 0 ? <li class="draft-empty">Todavía no hay participantes. Añádelos desde la bolsa.</li> : null}
@@ -407,8 +464,9 @@ export const PreviaView: FC<{
               const picked = state.picks.find((pick) => pick.playerId === player.id);
               const medal = medalOf(player.mmr);
               const where = captainOf ? `capitán de ${teamName(captainOf.slot)}` : picked ? `jugador de ${teamName(picked.slot)}` : null;
+              const status = participantStatus[player.id];
               return (
-                <li class="draft-prow" {...filterAttrs(player, medal)}>
+                <li class="draft-prow" {...filterAttrs(player, medal, status ?? '')}>
                   <div class="who">
                     <span class="nm">
                       <b>{player.name}</b>
@@ -421,6 +479,7 @@ export const PreviaView: FC<{
                           {teamName(picked.slot)}
                         </span>
                       ) : null}
+                      {status ? <StatusPill status={status} /> : null}
                     </span>
                     <span class="meta">
                       <MedalPill medal={medal} />
@@ -852,7 +911,8 @@ export const PreviaView: FC<{
 };
 
 // ---------------------------------------------------------------------------------------------------------
-// 02 · Add participants (modal): search plus role, region and medal filters, all in the browser.
+// 02 · Add participants (modal): search plus role, region, medal and pool status filters, all in the browser,
+// and «Añadir los N filtrados», which confirms the exact list before adding it in one request (S12).
 
 const AddParticipantsDialog: FC<{
   tournament: Tournament;
@@ -869,7 +929,11 @@ const AddParticipantsDialog: FC<{
   const inPrevia = [...state.participants].sort((a, b) => b.mmr - a.mmr);
   const count = state.participants.length;
   const diff = needed - count;
+  // Descartado starts off (user choice, L32): those rows are rendered hidden and appear when the chip is pressed.
+  const statusOn = (status: string) => status !== 'descartado';
+  const visible = rows.filter((player) => statusOn(player.status ?? '')).length;
   return (
+    <>
     <dialog class="draft-modal draft-add" id="addParticipants" aria-labelledby="addTitle" aria-describedby="addDesc" data-filter-scope>
       <header>
         <div>
@@ -900,11 +964,19 @@ const AddParticipantsDialog: FC<{
             ))}
           </div>
         ) : null}
+        <div class="draft-add-frow draft-add-bulkrow">
+          <div class="draft-filters" role="group" aria-label="Estado en la bolsa">
+            <StatusChips label="Estado" pressed={statusOn} counts={countBy(rows.map((player) => player.status ?? ''))} />
+          </div>
+          <button class="btn sm pri" type="button" data-draft-bulk-open disabled={visible === 0}>
+            ＋ Añadir los <span data-draft-bulk-count>{visible}</span> filtrados
+          </button>
+        </div>
       </div>
       <div class="draft-modal-list" data-draft-candidates>
         <div class="draft-grp">
           <span>
-            Disponibles · <span data-filter-count>{rows.length}</span>
+            Disponibles · <span data-filter-count>{visible}</span>
           </span>
           <span>Orden: MMR ↓</span>
         </div>
@@ -912,7 +984,13 @@ const AddParticipantsDialog: FC<{
         {rows.map((player) => {
           const medal = medals.get(player.id) ?? null;
           return (
-            <div class="draft-mrow" {...filterAttrs(player, medal)}>
+            <div
+              class="draft-mrow"
+              {...filterAttrs(player, medal, player.status ?? '')}
+              data-id={String(player.id)}
+              data-mmr={String(player.mmr)}
+              hidden={!statusOn(player.status ?? '')}
+            >
               <span class="nm">
                 {player.name}
                 <small>
@@ -923,6 +1001,7 @@ const AddParticipantsDialog: FC<{
                   </span>
                 </small>
               </span>
+              {player.status ? <StatusPill status={player.status} /> : <span />}
               <MedalPill medal={medal} />
               <Roles roles={player.roles} />
               <span class="mmr">{fmt(player.mmr)}</span>
@@ -969,7 +1048,8 @@ const AddParticipantsDialog: FC<{
             {withoutMmr.map((player) => (
               <div class="draft-mrow dis" aria-disabled="true">
                 <span class="nm">
-                  {player.name} <small>· {player.region ?? 'sin región'}</small>
+                  {player.name} <small>· {player.region ?? 'sin región'}</small>{' '}
+                  {player.status ? <StatusPill status={player.status} /> : null}
                 </span>
                 <span class="nommr">
                   Sin MMR: no puede participar. <a href={`/admin/bolsa/${player.id}/editar`}>Cargar MMR en la Bolsa</a>
@@ -1000,6 +1080,39 @@ const AddParticipantsDialog: FC<{
         </div>
       </footer>
     </dialog>
+
+    {/* Filled by the browser with the rows visible when «Añadir los N filtrados» is clicked; it opens on top of the
+        add dialog and, like it, never closes on a backdrop click. */}
+    <dialog class="draft-modal draft-bulk" id="addBulkConfirm" aria-labelledby="bulkTitle" aria-describedby="bulkDesc" data-action={`/admin/t/${tournament.id}/previa/participantes/lote`}>
+      <header>
+        <div>
+          <h2 id="bulkTitle">Añadir los filtrados</h2>
+          <p id="bulkDesc">
+            Se añadirán <b data-bulk-count>0</b> <span data-bulk-noun>jugadores</span> a la previa.
+          </p>
+        </div>
+        <button class="close" type="button" data-bulk-close aria-label="Cerrar">
+          ×
+        </button>
+      </header>
+      <ol class="draft-bulk-list" data-bulk-list />
+      <p class="draft-bulk-total">
+        MMR sumado: <b data-bulk-mmr>0</b>
+      </p>
+      <p class="draft-row-error draft-bulk-error" data-bulk-error role="alert" hidden />
+      <footer>
+        <span class="draft-note">Los que no se puedan añadir quedan en la lista con el motivo.</span>
+        <div class="draft-bulk-actions">
+          <button class="btn" type="button" data-bulk-close>
+            Cancelar
+          </button>
+          <button class="btn pri" type="button" data-bulk-confirm>
+            Añadir <span data-bulk-count>0</span>
+          </button>
+        </div>
+      </footer>
+    </dialog>
+    </>
   );
 };
 

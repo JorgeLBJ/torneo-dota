@@ -737,11 +737,34 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-add-frow{display:flex;gap:14px;flex-wrap:wrap}
 .draft-modal-list{overflow:auto;overscroll-behavior:contain;padding:4px 12px 8px;flex:1 1 auto;min-height:0}
 .draft-grp{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:12px 8px 6px;display:flex;justify-content:space-between}
-.draft-mrow{display:grid;grid-template-columns:minmax(0,1fr) 120px 96px 64px 112px;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;border-bottom:1px solid var(--line);transition:background .25s ease}
+.draft-mrow{display:grid;grid-template-columns:minmax(0,1fr) 108px 120px 96px 64px 112px;gap:10px;align-items:center;padding:6px 8px;border-radius:10px;border-bottom:1px solid var(--line);transition:background .25s ease}
 .draft-mrow:hover{background:var(--panel-2)}
 .draft-mrow .nm{font-weight:600;min-width:0}
 .draft-mrow .nm small{display:block;font-weight:400;color:var(--muted);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.draft-mrow>.draft-medal{justify-self:start}
+.draft-mrow>.draft-medal,.draft-mrow>.draft-status{justify-self:start}
+/* Pool status pill (S12): the bolsa's colours, compact enough for a list row. */
+.pill.draft-status{display:inline-flex;align-items:center;height:20px;padding:0 8px;font-size:10px;white-space:nowrap;margin-left:0}
+.draft-prow .nm .pill.draft-status{flex:none;height:18px;padding:0 6px;font-size:9.5px}
+.draft-mrow.dis .nm .pill.draft-status{vertical-align:1px;margin-left:6px}
+.draft-filter .n{margin-left:3px;font-variant-numeric:tabular-nums;opacity:.7}
+.draft-add{width:min(860px,calc(100vw - 32px))}
+.draft-add-bulkrow{justify-content:space-between;align-items:center}
+.draft-add-bulkrow .btn{flex:none}
+.draft-add-bulkrow .btn:disabled{opacity:.45;cursor:not-allowed}
+/* Confirmation of «Añadir los N filtrados»: opens on top of the add dialog, names in a scrollable list. */
+.draft-bulk{width:min(480px,calc(100vw - 32px))}
+.draft-bulk #bulkDesc b{color:var(--gold);font-size:15px}
+.draft-bulk-list{margin:0 20px;padding:6px 10px;list-style:none;counter-reset:bulk;max-height:min(46vh,420px);overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--panel-2)}
+.draft-bulk-list li{counter-increment:bulk;display:flex;justify-content:space-between;gap:12px;padding:5px 2px;border-bottom:1px solid var(--line);font-size:13px}
+.draft-bulk-list li:last-child{border-bottom:0}
+.draft-bulk-list li span::before{content:counter(bulk) ". ";color:var(--muted);font-variant-numeric:tabular-nums}
+.draft-bulk-list li b{font-variant-numeric:tabular-nums}
+.draft-bulk-total{margin:8px 20px 0;font-size:12px;color:var(--muted);text-align:right}
+.draft-bulk-total b{color:var(--fg);font-variant-numeric:tabular-nums}
+.draft-bulk-error{margin:8px 20px 0}
+.draft-bulk footer{margin-top:14px}
+.draft-bulk .draft-note{font-size:11.5px;color:var(--muted)}
+.draft-bulk-actions{display:flex;gap:8px;flex:none}
 .draft-mrow .mmr{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .draft-mrow .act{display:flex;justify-content:flex-end;margin:0}
 .draft-mrow .act .btn{min-width:96px}
@@ -1042,8 +1065,9 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 @media (max-width:760px){
   .draft-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .draft-tgrid,.draft-lower{grid-template-columns:1fr}
-  .draft-mrow{grid-template-columns:minmax(0,1fr) 64px 96px}
+  .draft-mrow{grid-template-columns:minmax(0,1fr) auto 64px 96px}
   .draft-mrow>.draft-medal,.draft-mrow>.draft-roles{display:none}
+  .draft-add-bulkrow .btn{width:100%}
   .draft-strip{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px 16px}
   .draft-stage{padding:16px}
   .draft-winner h2,.draft-dteam h2{font-size:48px}

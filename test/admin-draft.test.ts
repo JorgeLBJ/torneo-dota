@@ -716,3 +716,104 @@ describe('previa: the admin 404 (L28)', () => {
     expect(site).not.toContain('Volver al panel');
   });
 });
+
+describe('previa: bulk add and the pool status (S12)', () => {
+  const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
+  const pool = (name: string, mmr: number | null, status: 'por_contactar' | 'confirmado' | 'en_duda' | 'descartado') =>
+    t.repo.createPoolPlayer({ name, region: 'PE', mmr, accountId: null, status, notes: null, roles: [1] });
+  const ids = () => (t.repo.getDraftState(tournament.id)?.participants ?? []).map((p) => p.id).sort((a, b) => a - b);
+  /** The opening tag of the add-dialog row of a player (the rows carry data-name). */
+  const rowTag = (html: string, name: string) => html.match(new RegExp(`<div class="draft-mrow"[^>]*data-name="${name}"[^>]*>`))?.[0] ?? '';
+
+  it('adds the valid players in one request and reports the invalid ones without aborting', async () => {
+    addParticipants([players[0]!.id]);
+    const noMmr = pool('Sin MMR', null, 'confirmado');
+    const res = await t.post(
+      `${url}/participantes/lote?json=1`,
+      { playerId: [String(players[1]!.id), String(noMmr.id), String(players[0]!.id), '99999', String(players[2]!.id)] },
+      cookie,
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      ok: true,
+      added: [
+        { id: players[1]!.id, name: 'P2' },
+        { id: players[2]!.id, name: 'P3' },
+      ],
+      failed: [
+        { id: noMmr.id, name: 'Sin MMR', error: 'Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.' },
+        { id: players[0]!.id, name: 'P1', error: 'P1 ya es participante.' },
+        { id: 99999, error: 'Ese jugador no existe en la bolsa.' },
+      ],
+    });
+    expect(ids()).toEqual([players[0]!.id, players[1]!.id, players[2]!.id].sort((a, b) => a - b));
+  });
+
+  it('answers the form version with a flash summary and a redirect', async () => {
+    const noMmr = pool('Sin MMR', null, 'confirmado');
+    const res = await t.post(`${url}/participantes/lote`, { playerId: [String(players[3]!.id), String(noMmr.id)] }, cookie);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(url);
+    const flash = await flashText(t, res, cookie);
+    expect(flash).toContain('Se añadió 1 jugador a la previa.');
+    expect(flash).toContain('No se pudo añadir 1: Sin MMR (Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.)');
+    expect(ids()).toEqual([players[3]!.id]);
+  });
+
+  it('refuses an empty list with a Spanish error and changes nothing', async () => {
+    const json = await t.post(`${url}/participantes/lote?json=1`, {}, cookie);
+    expect(json.status).toBe(400);
+    expect(await json.json()).toEqual({ ok: false, error: 'Elige al menos un jugador para añadir.' });
+    const form = await t.post(`${url}/participantes/lote`, {}, cookie);
+    expect(form.status).toBe(303);
+    expect(await flashText(t, form, cookie)).toContain('Elige al menos un jugador para añadir.');
+    expect(ids()).toEqual([]);
+  });
+
+  it('refuses the bulk add once the previa is confirmed', async () => {
+    t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
+    const json = await t.post(`${url}/participantes/lote?json=1`, { playerId: [String(players[0]!.id), String(players[1]!.id)] }, cookie);
+    expect(json.status).toBe(400);
+    expect(await json.json()).toEqual({ ok: false, error: LOCKED });
+    const form = await t.post(`${url}/participantes/lote`, { playerId: String(players[0]!.id) }, cookie);
+    expect(form.status).toBe(303);
+    expect(await flashText(t, form, cookie)).toContain(LOCKED);
+    expect(ids()).toEqual([]);
+  });
+
+  it('shows the pool status in the add dialog and hides Descartado until its chip is enabled', async () => {
+    pool('Dudoso', 3500, 'en_duda');
+    pool('Fuera', 3600, 'descartado');
+    const html = await (await t.get(url, cookie)).text();
+    const dudoso = rowTag(html, 'Dudoso');
+    const fuera = rowTag(html, 'Fuera');
+    expect(dudoso).toContain('data-status="en_duda"');
+    expect(dudoso).not.toMatch(/\shidden[\s=>]/);
+    expect(fuera).toContain('data-status="descartado"');
+    expect(fuera).toMatch(/\shidden[\s=>]/);
+    expect(html).toContain('<span class="pill next draft-status">En duda</span>');
+    expect(html).toContain('<span class="pill off draft-status">Descartado</span>');
+    // Every status chip starts pressed except Descartado.
+    expect(html).toMatch(/aria-pressed="true" data-filter-status="confirmado"/);
+    expect(html).toMatch(/aria-pressed="true" data-filter-status="en_duda"/);
+    expect(html).toMatch(/aria-pressed="false" data-filter-status="descartado"/);
+    // The bulk button counts only what is visible: 10 + Dudoso, not Fuera.
+    expect(html).toContain('data-draft-bulk-open');
+    expect(html).toMatch(/Añadir los <span data-draft-bulk-count="true">11<\/span> filtrados/);
+  });
+
+  it('shows each participant pool status in the config list with every status chip pressed', async () => {
+    const dudoso = pool('Dudoso', 3500, 'en_duda');
+    addParticipants([players[0]!.id, dudoso.id]);
+    const html = await (await t.get(url, cookie)).text();
+    const list = html.slice(html.indexOf('data-draft-live="plist"'), html.indexOf('data-draft-live="ptotals"'));
+    expect(list).toMatch(/<li class="draft-prow"[^>]*data-name="Dudoso"[^>]*data-status="en_duda"|<li class="draft-prow"[^>]*data-status="en_duda"[^>]*data-name="Dudoso"/);
+    expect(list).toContain('<span class="pill next draft-status">En duda</span>');
+    expect(list).toContain('<span class="pill ok draft-status">Confirmado</span>');
+    // Every chip starts pressed, and the narrow card only lists the statuses somebody has.
+    const parts = html.slice(html.indexOf('id="participantes"'), html.indexOf('data-draft-live="plist"'));
+    expect(parts).toMatch(/aria-pressed="true" data-filter-status="en_duda"/);
+    expect(parts).toMatch(/aria-pressed="true" data-filter-status="confirmado"/);
+    expect(parts).not.toContain('data-filter-status="descartado"');
+  });
+});
