@@ -48,7 +48,10 @@ describe('previa: setup', () => {
   it('adds only players with MMR', async () => {
     const noMmr = t.repo.createPoolPlayer({ name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, status: 'por_contactar', notes: null, roles: [] });
     const okRes = await t.post(`${url}/participantes`, { playerId: String(players[0]!.id) }, cookie);
-    expect(await flashText(t, okRes, cookie)).toContain('se añadió a la previa');
+    expect(okRes.headers.get('location')).toBe(`${url}?anadir=1`);
+    const page = await flashText(t, okRes, cookie);
+    expect(page).toContain('se añadió a la previa');
+    expect(page).toContain('data-auto-open');
     const bad = await t.post(`${url}/participantes`, { playerId: String(noMmr.id) }, cookie);
     expect(await flashText(t, bad, cookie)).toContain('no tiene MMR');
     expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(1);

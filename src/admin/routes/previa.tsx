@@ -44,6 +44,7 @@ export function previaRoutes(deps: Deps) {
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     const quitar = Number(c.req.query('quitar') ?? 0);
+    const openAdd = c.req.query('anadir') === '1';
     const removing = quitar ? state.participants.find((player) => player.id === quitar) : undefined;
     const removingCaptain = removing ? state.captains.find((captain) => captain.playerId === removing.id) : undefined;
     const removingPick = removing ? state.picks.find((pick) => pick.playerId === removing.id) : undefined;
@@ -68,6 +69,7 @@ export function previaRoutes(deps: Deps) {
         capDefault={DRAFT_CAP_DEFAULT}
         removing={removing}
         removingWhere={removingWhere}
+        openAdd={openAdd}
       />,
     );
   });
@@ -127,7 +129,8 @@ export function previaRoutes(deps: Deps) {
         setFlash(c, 'ok', `${player.name} se añadió a la previa.`);
       }
     }
-    return c.redirect(back(tournament.id), 303);
+    // Keep the add dialog open so several players can be added in a row.
+    return c.redirect(`${back(tournament.id)}?anadir=1`, 303);
   });
 
   app.post('/previa/participantes/:playerId/eliminar', async (c) => {

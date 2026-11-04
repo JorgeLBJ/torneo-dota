@@ -108,7 +108,8 @@ export const PreviaView: FC<{
   capDefault: number;
   removing?: DraftPlayer;
   removingWhere?: string;
-}> = ({ tournament, state, available, teams, missing, removing, removingWhere }) => {
+  openAdd?: boolean;
+}> = ({ tournament, state, available, teams, missing, removing, removingWhere, openAdd = false }) => {
   const participants = state.participants;
   const captains = state.captains;
   const open = state.settings.status === 'open';
@@ -267,7 +268,7 @@ export const PreviaView: FC<{
         </section>
       </div>
 
-      <dialog class="draft-modal" id="addParticipants" aria-labelledby="addTitle">
+      <dialog class="draft-modal" id="addParticipants" data-auto-open={openAdd ? 'true' : undefined} aria-labelledby="addTitle">
         <header>
           <div>
             <h2 id="addTitle">Añadir participantes</h2>
