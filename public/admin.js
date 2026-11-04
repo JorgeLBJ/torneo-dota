@@ -1762,6 +1762,29 @@
     });
   }
 
+  // Add players without closing the dialog: each row disappears in place, no reload or jump.
+  var addDialog = document.getElementById('addParticipants');
+  if (addDialog && window.fetch) {
+    var added = false;
+    addDialog.addEventListener('submit', function (event) {
+      var form = event.target.closest('form[action$="/participantes"]');
+      if (!form) return;
+      event.preventDefault();
+      fetch(form.getAttribute('action') + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data || !data.ok) throw new Error('no');
+          added = true;
+          var row = form.closest('.draft-row');
+          if (row) row.remove();
+        })
+        .catch(function () { form.submit(); });
+    });
+    addDialog.addEventListener('close', function () {
+      if (added) window.location.reload();
+    });
+  }
+
   var invalidateDialog = document.getElementById('draftInvalidate');
   if (invalidateDialog) {
     document.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {

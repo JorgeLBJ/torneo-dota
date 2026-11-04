@@ -44,7 +44,6 @@ export function previaRoutes(deps: Deps) {
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     const quitar = Number(c.req.query('quitar') ?? 0);
-    const openAdd = c.req.query('anadir') === '1';
     const removing = quitar ? state.participants.find((player) => player.id === quitar) : undefined;
     const removingCaptain = removing ? state.captains.find((captain) => captain.playerId === removing.id) : undefined;
     const removingPick = removing ? state.picks.find((pick) => pick.playerId === removing.id) : undefined;
@@ -69,7 +68,6 @@ export function previaRoutes(deps: Deps) {
         capDefault={DRAFT_CAP_DEFAULT}
         removing={removing}
         removingWhere={removingWhere}
-        openAdd={openAdd}
       />,
     );
   });
@@ -117,6 +115,7 @@ export function previaRoutes(deps: Deps) {
     const playerId = Number(str(body, 'playerId'));
     const player = repo.getPoolPlayer(playerId);
     const state = stateOf(deps, tournament.id);
+    let addedName: string | null = null;
     if (!player || !state) {
       setFlash(c, 'error', 'Ese jugador no existe en la bolsa.');
     } else if (state.participants.some((p) => p.id === player.id)) {
@@ -126,11 +125,14 @@ export function previaRoutes(deps: Deps) {
       if (!checked.ok) setFlash(c, 'error', checked.error);
       else {
         repo.addDraftParticipant(tournament.id, player.id);
+        addedName = player.name;
         setFlash(c, 'ok', `${player.name} se añadió a la previa.`);
       }
     }
-    // Keep the add dialog open so several players can be added in a row.
-    return c.redirect(`${back(tournament.id)}?anadir=1`, 303);
+    if (c.req.query('json') === '1') {
+      return addedName === null ? c.json({ ok: false, error: 'No se pudo añadir.' }, 400) : c.json({ ok: true, name: addedName });
+    }
+    return c.redirect(back(tournament.id), 303);
   });
 
   app.post('/previa/participantes/:playerId/eliminar', async (c) => {
