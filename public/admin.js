@@ -1692,9 +1692,15 @@
     var landing = ((360 - slice * (pending - 0.5)) % 360 + 360) % 360;
     var angle = 360 * 5 + landing;
     disc.classList.remove('idle');
-    disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
-    disc.style.transform = 'rotate(' + angle + 'deg)';
-    window.setTimeout(function () { confetti(); chime(); }, reduce ? 700 : 4300);
+    if (turn.getAttribute('data-animate') === '1') {
+      disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
+      disc.style.transform = 'rotate(' + angle + 'deg)';
+      window.setTimeout(function () { confetti(); chime(); }, reduce ? 700 : 4300);
+    } else {
+      // Reopening a pending turn: show the winner under the pointer without spinning again.
+      disc.style.transition = 'none';
+      disc.style.transform = 'rotate(' + landing + 'deg)';
+    }
   }
 
   var sound = document.querySelector('[data-draft-sound]');

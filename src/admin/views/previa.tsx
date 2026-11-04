@@ -412,12 +412,10 @@ export const DraftBoardView: FC<{
             <a class="btn pri" href={`?turno=1`}>
               Turno pendiente: {teamName(pending)} · continuar
             </a>
-          ) : (
-            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`}>
-              <button class="btn pri" type="submit" disabled={confirmed}>
-                Girar a pantalla completa
-              </button>
-            </form>
+          ) : confirmed ? null : (
+            <a class="btn pri" href={`?pantalla=1`}>
+              Abrir la ruleta
+            </a>
           )}
           <p class="muted">
             {state.settings.wheelMode === 'repeat'
@@ -495,13 +493,23 @@ export const DraftTurnDialog: FC<{
   teams: DraftTeam[];
   free: DraftPlayer[];
   tournament: Tournament;
-}> = ({ state, teams, free, tournament }) => {
+  animate: boolean;
+}> = ({ state, teams, free, tournament, animate }) => {
   const pending = state.settings.pendingSlot;
   const team = teams.find((candidate) => candidate.slot === pending) ?? null;
+  const byId = new Map(state.participants.map((player) => [player.id, player]));
+  const history = [...state.picks].sort((a, b) => b.pickNumber - a.pickNumber).slice(0, 5);
   const candidate = free[0] ?? null;
   const cap = team && candidate ? capCheck(state, team.slot, candidate) : null;
   return (
-    <dialog class="draft-turn" open data-teams={String(state.settings.teams)} data-pending={String(team?.slot ?? 0)} aria-labelledby="turnTitle">
+    <dialog
+      class="draft-turn"
+      open
+      data-teams={String(state.settings.teams)}
+      data-pending={String(team?.slot ?? 0)}
+      data-animate={animate ? '1' : '0'}
+      aria-labelledby="turnTitle"
+    >
       <canvas id="confetti" aria-hidden="true" />
       <header class="draft-turn-top">
         <h2 id="turnTitle">Previa · ruleta</h2>
@@ -521,70 +529,105 @@ export const DraftTurnDialog: FC<{
         </div>
       </header>
 
-      {team === null ? (
-        <div class="draft-turn-body">
-          <p class="muted">La ruleta tiene que girar para saber qué equipo elige.</p>
-          <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`}>
-            <button class="btn pri" type="submit">
-              Girar la ruleta
-            </button>
-          </form>
-        </div>
-      ) : (
-        <div class="draft-turn-body">
-          <section class="draft-turn-wheel">
-            <WheelSvg count={state.settings.teams} id="draftDisc" className="disc" />
-            <span class="pointer" aria-hidden="true" />
-            <p class="muted">Turno de {team.name}.</p>
-          </section>
-          <section class="draft-turn-side">
-            <div class="draft-winner" id="draftWinner">
-              <small>Turno pendiente · salió</small>
-              <b>{team.name}</b>
-              <span>
-                Capitán: <b>{team.players[0]?.name ?? 'sin capitán'}</b> · {team.mmr.toLocaleString('es-PE')} /{' '}
-                {state.settings.mmrCap.toLocaleString('es-PE')}
-              </span>
-            </div>
-            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="stack" data-draft-assign>
-              <label class="f">
-                Elegir jugador para {team.name}
-                <Select name="playerId" data-draft-pick>
-                  {free.map((player) => (
-                    <option value={String(player.id)} data-mmr={String(player.mmr)}>
-                      {player.name} · {player.mmr.toLocaleString('es-PE')} MMR
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <div class="cap-box" data-draft-cap data-team-mmr={String(team.mmr)} data-cap={String(state.settings.mmrCap)}>
-                <span class="big" data-draft-cap-big>
-                  {cap?.over ? `Se pasa del tope por ${cap.excess.toLocaleString('es-PE')}` : 'Dentro del tope'}
-                </span>
-                <p class="muted" data-draft-cap-note>
-                  El tope se comprueba con el jugador elegido; si se pasa, se avisa en grande y se puede confirmar igual.
-                </p>
-                <input type="hidden" name="confirmarSobreTope" value="0" data-draft-over />
-              </div>
-              <div class="actions">
-                <button class="btn pri" type="submit">
-                  Asignar al equipo
-                </button>
-              </div>
+      <div class="draft-turn-body">
+        <section class="draft-turn-wheel">
+          <WheelSvg count={state.settings.teams} id="draftDisc" className={team === null ? 'disc idle' : 'disc'} />
+          <span class="pointer" aria-hidden="true" />
+          {team === null ? (
+            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`} style="width:min(430px,100%)">
+              <button class="btn pri" type="submit" style="width:100%">
+                Girar la ruleta
+              </button>
             </form>
-            <details class="draft-invalidate">
-              <summary class="btn sm ghost danger">Invalidar giro…</summary>
-              <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/invalidar`}>
-                <p class="err-text">Se anula el turno de {team.name} y no se asigna a nadie. Escribe INVALIDAR para confirmar.</p>
-                <input name="confirmar" placeholder="INVALIDAR" data-draft-word />
-                <button class="btn sm danger" type="submit" disabled data-draft-invalidate-button>
-                  Invalidar giro
-                </button>
+          ) : (
+            <button class="btn" type="button" disabled title="Asigna al jugador para volver a girar">
+              Girar de nuevo
+            </button>
+          )}
+          <ul class="draft-history">
+            {history.length === 0 ? (
+              <li>
+                <span>Sin elecciones todavía</span>
+                <span />
+              </li>
+            ) : (
+              history.map((pick) => (
+                <li>
+                  <span>Ronda {pick.round}</span>
+                  <span>
+                    <b>{teamName(pick.slot)}</b> eligió a {byId.get(pick.playerId)?.name ?? '—'}
+                  </span>
+                </li>
+              ))
+            )}
+            {team ? (
+              <li>
+                <span>Ronda {state.settings.round}</span>
+                <span>
+                  <b>{team.name}</b> · esperando elección
+                </span>
+              </li>
+            ) : null}
+          </ul>
+        </section>
+
+        <section class="draft-turn-side">
+          {team === null ? (
+            <div class="draft-winner">
+              <small>La ruleta está lista</small>
+              <b>Gira para empezar</b>
+              <span>El capitán que salga elige entre {free.length} jugadores libres.</span>
+            </div>
+          ) : (
+            <>
+              <div class="draft-winner">
+                <small>Turno pendiente · salió</small>
+                <b>{team.name}</b>
+                <span>
+                  Capitán: <b>{team.players[0]?.name ?? 'sin capitán'}</b> · {team.mmr.toLocaleString('es-PE')} /{' '}
+                  {state.settings.mmrCap.toLocaleString('es-PE')}
+                </span>
+              </div>
+              <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="stack" data-draft-assign>
+                <label class="f">
+                  Elegir jugador para {team.name}
+                  <Select name="playerId" data-draft-pick>
+                    {free.map((player) => (
+                      <option value={String(player.id)} data-mmr={String(player.mmr)}>
+                        {player.name} · {player.mmr.toLocaleString('es-PE')} MMR
+                      </option>
+                    ))}
+                  </Select>
+                </label>
+                <div class="cap-box" data-draft-cap data-team-mmr={String(team.mmr)} data-cap={String(state.settings.mmrCap)}>
+                  <span class="big" data-draft-cap-big>
+                    {cap?.over ? `Se pasa del tope por ${cap.excess.toLocaleString('es-PE')}` : 'Dentro del tope'}
+                  </span>
+                  <p class="muted" data-draft-cap-note>
+                    El tope se comprueba con el jugador elegido; si se pasa, se avisa en grande y se puede confirmar igual.
+                  </p>
+                  <input type="hidden" name="confirmarSobreTope" value="0" data-draft-over />
+                </div>
+                <div class="actions">
+                  <button class="btn pri" type="submit">
+                    Asignar al equipo
+                  </button>
+                </div>
               </form>
-            </details>
-          </section>
-        </div>
-      )}
+              <details class="draft-invalidate">
+                <summary class="btn sm ghost danger">Invalidar giro…</summary>
+                <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/invalidar`}>
+                  <p class="err-text">Se anula el turno de {team.name} y no se asigna a nadie. Escribe INVALIDAR para confirmar.</p>
+                  <input name="confirmar" placeholder="INVALIDAR" data-draft-word />
+                  <button class="btn sm danger" type="submit" disabled data-draft-invalidate-button>
+                    Invalidar giro
+                  </button>
+                </form>
+              </details>
+            </>
+          )}
+        </section>
+      </div>
     </dialog>
   );
 };

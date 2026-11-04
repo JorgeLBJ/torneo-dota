@@ -109,11 +109,24 @@ describe('previa: the wheel', () => {
     await setup();
     const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toContain('?turno=1');
+    expect(res.headers.get('location')).toContain('?turno=1&giro=1');
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1);
     const dialog = await (await t.get(`${url}/ruleta?turno=1`, cookie)).text();
     expect(dialog).toContain('Turno pendiente');
     expect(dialog).toContain('Team A');
+    // Reopening a pending turn shows the winner without spinning again.
+    expect(dialog).toContain('data-animate="0"');
+    const animated = await (await t.get(`${url}/ruleta?turno=1&giro=1`, cookie)).text();
+    expect(animated).toContain('data-animate="1"');
+  });
+
+  it('opens the full screen with the spin button and the history before spinning', async () => {
+    await setup();
+    const screenshot = await (await t.get(`${url}/ruleta?pantalla=1`, cookie)).text();
+    expect(screenshot).toContain('Girar la ruleta');
+    expect(screenshot).toContain('Gira para empezar');
+    expect(screenshot).toContain('Sin elecciones todavía');
+    expect(screenshot).not.toContain('Turno pendiente · salió');
   });
 
   it('assigns a free player and clears the turn', async () => {

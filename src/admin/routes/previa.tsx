@@ -155,7 +155,8 @@ export function previaRoutes(deps: Deps) {
     const tournament = c.get('tournament');
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
-    const turnOpen = c.req.query('turno') === '1';
+    const turnOpen = c.req.query('turno') === '1' || c.req.query('pantalla') === '1';
+    const animate = c.req.query('giro') === '1';
     return renderPage(
       c,
       deps,
@@ -170,7 +171,13 @@ export function previaRoutes(deps: Deps) {
           tournament={tournament}
         />
         {turnOpen ? (
-          <DraftTurnDialog state={state} teams={draftTeams(state)} free={draftFreePlayers(state)} tournament={tournament} />
+          <DraftTurnDialog
+            state={state}
+            teams={draftTeams(state)}
+            free={draftFreePlayers(state)}
+            tournament={tournament}
+            animate={animate}
+          />
         ) : null}
       </>,
     );
@@ -190,7 +197,7 @@ export function previaRoutes(deps: Deps) {
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
     repo.updateDraftSettings(tournament.id, { pendingSlot: slot });
-    return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
+    return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1&giro=1`, 303);
   });
 
   app.post('/previa/ruleta/asignar', async (c) => {
