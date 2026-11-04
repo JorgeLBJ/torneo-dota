@@ -575,7 +575,7 @@ export const DraftTurnDialog: FC<{
           <WheelSvg count={state.settings.teams} id="draftDisc" className={team === null ? 'disc idle' : 'disc'} />
           <span class="pointer" aria-hidden="true" />
           {team === null ? (
-            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`} style="width:min(430px,100%)">
+            <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/girar`} data-draft-spin style="width:min(430px,100%)">
               <button class="btn pri" type="submit" style="width:100%">
                 Girar la ruleta
               </button>

@@ -685,7 +685,7 @@ dialog.draft-modal[open]::backdrop{animation:draft-backdrop-in .2s ease-out}
   @starting-style{dialog.draft-modal[open]::backdrop{background:rgba(5,6,10,0)}}
 }
 @keyframes draft-turn-in{from{opacity:0}to{opacity:1}}
-dialog.draft-turn[open]{animation:draft-turn-in .22s ease-out}
+
 @media (prefers-reduced-motion: reduce){
   dialog.draft-modal[open],dialog.draft-modal[open]::backdrop,dialog.draft-turn[open]{animation:none}
   dialog.draft-modal{transition:none}

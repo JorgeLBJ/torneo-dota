@@ -1732,6 +1732,36 @@
     update();
   }
 
+  // Spin without reloading the page: ask the server for the winner, animate it, then show the picker.
+  var spinForm = turn.querySelector('form[data-draft-spin]');
+  if (spinForm && window.fetch) {
+    spinForm.addEventListener('submit', function (event) {
+      event.preventDefault();
+      var action = spinForm.getAttribute('action');
+      fetch(action + '?json=1', { method: 'POST', headers: { Accept: 'application/json' } })
+        .then(function (response) { return response.json(); })
+        .then(function (data) {
+          if (!data || !data.slot) throw new Error('no slot');
+          var slice = 360 / teams;
+          var landing = ((360 - slice * (data.slot - 0.5)) % 360 + 360) % 360;
+          disc.classList.remove('idle');
+          disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
+          disc.style.transform = 'rotate(' + (360 * 5 + landing) + 'deg)';
+          window.setTimeout(function () {
+            confetti();
+            chime();
+            window.setTimeout(function () {
+              // The picker comes from the server; the winner is already revealed, so nothing re-animates.
+              window.location.href = action.replace(/\/girar$/, '') + '?turno=1';
+            }, 700);
+          }, reduce ? 700 : 4300);
+        })
+        .catch(function () {
+          spinForm.submit();
+        });
+    });
+  }
+
   var invalidateDialog = document.getElementById('draftInvalidate');
   if (invalidateDialog) {
     document.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {

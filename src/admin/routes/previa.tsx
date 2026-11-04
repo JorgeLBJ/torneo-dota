@@ -208,6 +208,7 @@ export function previaRoutes(deps: Deps) {
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
     repo.updateDraftSettings(tournament.id, { pendingSlot: slot });
+    if (c.req.query('json') === '1') return c.json({ slot, round: state.settings.round });
     return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1&giro=1`, 303);
   });
 
@@ -238,7 +239,8 @@ export function previaRoutes(deps: Deps) {
       repo.updateDraftSettings(tournament.id, { pendingSlot: null, round: nextRound });
     });
     setFlash(c, 'ok', `${checked.value.name} se asignó a ${teamName(slot)}.`);
-    return c.redirect(back(tournament.id, '/ruleta'), 303);
+    // Stay in the full-screen wheel: the next spin is one click away.
+    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
   });
 
   app.post('/previa/ruleta/invalidar', async (c) => {
@@ -250,7 +252,7 @@ export function previaRoutes(deps: Deps) {
     }
     repo.updateDraftSettings(tournament.id, { pendingSlot: null });
     setFlash(c, 'warn', 'Giro invalidado: la ruleta vuelve a girar.');
-    return c.redirect(back(tournament.id, '/ruleta'), 303);
+    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
   });
 
   app.post('/previa/ruleta/deshacer', (c) => {
