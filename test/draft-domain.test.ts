@@ -12,9 +12,12 @@ import {
   draftFreePlayers,
   draftMissing,
   draftTeams,
+  checkConfirmReview,
+  directSlot,
+  draftOverCap,
+  draftReadiness,
   nextDraftSlot,
   parseDraftSettings,
-  roundAfterPick,
   teamName,
   type DraftPlayer,
   type DraftState,
@@ -62,9 +65,7 @@ const state = (patch: Partial<DraftState['settings']> = {}, overrides: Partial<D
   settings: {
     teams: 2,
     mmrCap: DRAFT_CAP_DEFAULT,
-    wheelMode: 'repeat',
     status: 'open',
-    round: 1,
     pendingSlot: null,
     confirmedAt: null,
     ...patch,
@@ -75,13 +76,13 @@ const state = (patch: Partial<DraftState['settings']> = {}, overrides: Partial<D
     { slot: 2, playerId: 2 },
   ],
   picks: overrides.picks ?? [
-    { slot: 1, playerId: 7, round: 1, pickNumber: 1 },
-    { slot: 2, playerId: 8, round: 1, pickNumber: 2 },
-    { slot: 1, playerId: 9, round: 1, pickNumber: 3 },
-    { slot: 2, playerId: 10, round: 1, pickNumber: 4 },
-    { slot: 1, playerId: 11, round: 1, pickNumber: 5 },
-    { slot: 2, playerId: 12, round: 1, pickNumber: 6 },
-    { slot: 2, playerId: 13, round: 1, pickNumber: 7 },
+    { slot: 1, playerId: 7, pickNumber: 1 },
+    { slot: 2, playerId: 8, pickNumber: 2 },
+    { slot: 1, playerId: 9, pickNumber: 3 },
+    { slot: 2, playerId: 10, pickNumber: 4 },
+    { slot: 1, playerId: 11, pickNumber: 5 },
+    { slot: 2, playerId: 12, pickNumber: 6 },
+    { slot: 2, playerId: 13, pickNumber: 7 },
   ],
 });
 
@@ -115,52 +116,35 @@ describe('draft teams', () => {
 });
 
 describe('the wheel', () => {
-  it('in repeat mode can pick the same team while it has room', () => {
-    expect(nextDraftSlot(state(), () => 0)).toBe(1);
-    expect(nextDraftSlot(state({ teams: 3 }), () => 0.99)).toBe(3);
+  it('draws at random among every team with room, the same team can win again', () => {
+    const empty = state({ teams: 3 }, { picks: [] });
+    expect(nextDraftSlot(empty, () => 0)).toBe(1);
+    expect(nextDraftSlot(empty, () => 0.5)).toBe(2);
+    expect(nextDraftSlot(empty, () => 0.99)).toBe(3);
+    const afterA = { ...empty, picks: [{ slot: 1, playerId: 7, pickNumber: 1 }] };
+    expect(nextDraftSlot(afterA, () => 0)).toBe(1);
   });
 
-  it('in round mode skips the teams that already picked in this round', () => {
-    const onlyA = state({ wheelMode: 'round' }, { picks: [{ slot: 1, playerId: 7, round: 1, pickNumber: 1 }] });
-    expect(nextDraftSlot(onlyA, () => 0)).toBe(2);
-    const done = state({ wheelMode: 'round' }, { picks: [
-      { slot: 1, playerId: 7, round: 1, pickNumber: 1 },
-      { slot: 2, playerId: 8, round: 1, pickNumber: 2 },
-    ] });
-    expect(nextDraftSlot(done, () => 0)).toBeNull();
-  });
-
-  it('advances the round once every team with room picked in it', () => {
-    const both = state({ wheelMode: 'round' }, { picks: [
-      { slot: 1, playerId: 7, round: 1, pickNumber: 1 },
-      { slot: 2, playerId: 8, round: 1, pickNumber: 2 },
-    ] });
-    expect(roundAfterPick(both)).toBe(2);
-    expect(roundAfterPick(state({ wheelMode: 'repeat' }))).toBe(1);
-  });
-
-  it('in serpentine mode goes A, B, B, A, A, B…', () => {
-    const snake = state({ wheelMode: 'serpentine' }, { picks: [] });
-    const order: (number | null)[] = [];
-    let current = snake;
-    for (let pick = 1; pick <= 8; pick += 1) {
-      const slot = nextDraftSlot(current);
-      order.push(slot);
-      if (slot === null) break;
-      current = {
-        ...current,
-        picks: [...current.picks, { slot, playerId: 20 + pick, round: 1, pickNumber: pick }],
-        participants: [...current.participants, player(20 + pick, `Pick ${pick}`, 3000)],
-      };
-    }
-    expect(order).toEqual([1, 2, 2, 1, 1, 2, 2, 1]);
+  it('never lands on a complete team', () => {
+    // Team B is full: with three teams only A and C stay in the draw, whatever the random says.
+    const bFull = state({ teams: 3 });
+    expect(nextDraftSlot(bFull, () => 0)).toBe(1);
+    expect(nextDraftSlot(bFull, () => 0.5)).toBe(3);
+    expect(nextDraftSlot(bFull, () => 0.999)).toBe(3);
   });
 
   it('returns no slot when every team is complete', () => {
     const full = state({}, {
-      picks: [...state().picks, { slot: 1, playerId: 14, round: 1, pickNumber: 8 }],
+      picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }],
     });
     expect(nextDraftSlot(full, () => 0)).toBeNull();
+  });
+
+  it('skips the wheel when exactly one team still has room', () => {
+    expect(directSlot(state())).toBe(1); // Team B is full, only Team A has room
+    expect(directSlot(state({ teams: 3 }))).toBeNull(); // A and C have room: the wheel spins
+    const full = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
+    expect(directSlot(full)).toBeNull();
   });
 });
 
@@ -180,11 +164,10 @@ describe('the MMR cap', () => {
 });
 
 describe('configuration rules', () => {
-  it('requires a valid team count, cap and wheel mode', () => {
-    expect(parseDraftSettings({ teams: '6', mmrCap: '24000', wheelMode: 'repeat' }).ok).toBe(true);
-    expect(parseDraftSettings({ teams: '1', mmrCap: '24000', wheelMode: 'repeat' }).ok).toBe(false);
-    expect(parseDraftSettings({ teams: '6', mmrCap: '0', wheelMode: 'repeat' }).ok).toBe(false);
-    expect(parseDraftSettings({ teams: '6', mmrCap: '24000', wheelMode: 'azar' }).ok).toBe(false);
+  it('requires a valid team count and cap, and nothing else', () => {
+    expect(parseDraftSettings({ teams: '6', mmrCap: '24000' })).toEqual({ ok: true, value: { teams: 6, mmrCap: 24000 } });
+    expect(parseDraftSettings({ teams: '1', mmrCap: '24000' })).toEqual({ ok: false, error: 'Elige entre 2 y 16 equipos.' });
+    expect(parseDraftSettings({ teams: '6', mmrCap: '0' }).ok).toBe(false);
   });
 
   it('refuses participants without MMR', () => {
@@ -210,7 +193,7 @@ describe('configuration rules', () => {
 
   it('confirms only when every team has five players', () => {
     expect(canConfirmDraft(state()).ok).toBe(false);
-    const complete = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, round: 1, pickNumber: 8 }] });
+    const complete = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
     expect(canConfirmDraft(complete).ok).toBe(true);
   });
 });
@@ -257,14 +240,46 @@ describe('hardening rules', () => {
     ])).toEqual({ ok: true, value: [{ slot: 1, playerId: 1 }] });
     expect(checkCaptainSet(state(), [{ slot: 1, playerId: 7 }]).ok).toBe(false); // Elfo is a pick
   });
+});
 
-  it('opens the next round before a spin with the same rule used after a pick', () => {
-    const both = state({ wheelMode: 'round' }, { picks: [
-      { slot: 1, playerId: 7, round: 1, pickNumber: 1 },
-      { slot: 2, playerId: 8, round: 1, pickNumber: 2 },
-    ] });
-    expect(roundAfterPick(both)).toBe(2);
-    const half = state({ wheelMode: 'round' }, { picks: [{ slot: 1, playerId: 7, round: 1, pickNumber: 1 }] });
-    expect(roundAfterPick(half)).toBe(1);
+describe('readiness and review', () => {
+  it('reports participants against teams × 5 and the teams without captain', () => {
+    const threeTeams = { ...state({ teams: 3 }, { picks: [] }), captains: [{ slot: 2, playerId: 2 }] };
+    expect(draftReadiness(threeTeams)).toEqual({
+      participantsOk: false,
+      participants: 24,
+      needed: 15,
+      captainsMissing: [1, 3],
+      capOk: true,
+      canSpin: false,
+    });
+  });
+
+  it('lets the wheel spin with a short participant list: only captains block', () => {
+    const short = { ...state(), participants: P.slice(0, 9) };
+    const ready = draftReadiness(short);
+    expect(ready).toMatchObject({ participantsOk: false, participants: 9, needed: 10, captainsMissing: [], canSpin: true });
+    expect(ready.canSpin).toBe(canSpin(short).ok);
+    expect(draftReadiness({ ...state(), participants: P.slice(0, 10) }).participantsOk).toBe(true);
+    expect(draftReadiness(state({ status: 'confirmed' })).canSpin).toBe(false);
+  });
+
+  it('lists the teams over the cap with their excess', () => {
+    // Team B (Idl, Tester, Kris, SilentHex, Mythiseh) = 24 208.
+    expect(draftOverCap(state())).toEqual([{ slot: 2, excess: 6349 + 4940 + 4619 + 4150 + 4150 - 24000 }]);
+    expect(draftOverCap(state({ mmrCap: 30000 }))).toEqual([]);
+  });
+
+  it('confirms an over-cap draft only after the review is ticked', () => {
+    const complete = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, pickNumber: 8 }] });
+    expect(checkConfirmReview(complete, false)).toEqual({
+      ok: false,
+      error: 'Marca «Revisé los equipos sobre el tope» para confirmar.',
+    });
+    expect(checkConfirmReview(complete, true)).toEqual({ ok: true, value: true });
+    expect(checkConfirmReview(state({ mmrCap: 30000 }, { picks: complete.picks }), false)).toEqual({ ok: true, value: true });
+    // The incomplete-roster refusal comes first.
+    expect(checkConfirmReview(state(), true).ok).toBe(false);
+    expect(checkConfirmReview(state(), true)).toEqual(canConfirmDraft(state()));
   });
 });

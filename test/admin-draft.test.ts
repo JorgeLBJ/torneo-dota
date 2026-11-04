@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolPlayer, Tournament } from '../src/db/repository.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
 
@@ -9,6 +9,8 @@ let url: string;
 let players: PoolPlayer[] = [];
 
 beforeEach(async () => {
+  // The wheel is pure chance (S5): pin Math.random so a spin with every team open lands on Team A.
+  vi.spyOn(Math, 'random').mockReturnValue(0);
   t = await makeApp();
   cookie = await t.login();
   tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
@@ -25,7 +27,10 @@ beforeEach(async () => {
     }),
   );
 });
-afterEach(() => t.db.close());
+afterEach(() => {
+  vi.restoreAllMocks();
+  t.db.close();
+});
 
 const addParticipants = (ids: number[]) => {
   for (const id of ids) t.repo.addDraftParticipant(tournament.id, id);
@@ -35,12 +40,12 @@ const configure = (form: Record<string, string>) => t.post(url, form, cookie);
 
 describe('previa: setup', () => {
   it('starts with settings and no teams', () => {
-    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({
+    expect(t.repo.getDraftSettings(tournament.id)).toEqual({
       teams: 6,
       mmrCap: 24000,
-      wheelMode: 'repeat',
       status: 'open',
       pendingSlot: null,
+      confirmedAt: null,
     });
     expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
   });
@@ -55,17 +60,17 @@ describe('previa: setup', () => {
     expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(1);
   });
 
-  it('saves teams, cap, wheel mode and captains', async () => {
+  it('saves teams, cap and captains and ignores a legacy wheel mode field', async () => {
     addParticipants(players.map((p) => p.id));
     const res = await configure({
       teams: '2',
       mmrCap: '25000',
-      wheelMode: 'serpentine',
+      wheelMode: 'nada',
       'captain:1': String(players[0]!.id),
       'captain:2': String(players[1]!.id),
     });
     expect(await flashText(t, res, cookie)).toContain('Previa guardada');
-    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 25000, wheelMode: 'serpentine' });
+    expect(t.repo.getDraftSettings(tournament.id)).toEqual({ teams: 2, mmrCap: 25000, status: 'open', pendingSlot: null, confirmedAt: null });
     const page = await (await t.get(url, cookie)).text();
     expect(page).toContain('data-combobox');
     expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([
@@ -76,9 +81,9 @@ describe('previa: setup', () => {
 
   it('validates settings and captains with Spanish messages', async () => {
     addParticipants(players.map((p) => p.id));
-    const badTeams = await configure({ teams: '1', mmrCap: '24000', wheelMode: 'repeat' });
+    const badTeams = await configure({ teams: '1', mmrCap: '24000' });
     expect(await flashText(t, badTeams, cookie)).toContain('entre 2 y 16 equipos');
-    const badCaptain = await configure({ teams: '2', mmrCap: '24000', wheelMode: 'repeat', 'captain:1': '999' });
+    const badCaptain = await configure({ teams: '2', mmrCap: '24000', 'captain:1': '999' });
     expect(await flashText(t, badCaptain, cookie)).toContain('capitán');
   });
 
@@ -102,13 +107,12 @@ describe('previa: the wheel', () => {
     await configure({
       teams: '2',
       mmrCap: '24000',
-      wheelMode: 'serpentine',
       'captain:1': String(players[0]!.id),
       'captain:2': String(players[1]!.id),
     });
   };
 
-  it('spins deterministically in serpentine and saves the pending team', async () => {
+  it('spins at random among the teams with room and saves the pending team', async () => {
     await setup();
     const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(res.status).toBe(303);
@@ -140,7 +144,7 @@ describe('previa: the wheel', () => {
     const res = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
     expect(await flashText(t, res, cookie)).toContain('se asignó a Team A');
     const state = t.repo.getDraftState(tournament.id)!;
-    expect(state.picks).toEqual([{ slot: 1, playerId: players[2]!.id, round: 1, pickNumber: 1 }]);
+    expect(state.picks).toEqual([{ slot: 1, playerId: players[2]!.id, pickNumber: 1 }]);
     expect(state.settings.pendingSlot).toBeNull();
   });
 
@@ -199,8 +203,8 @@ describe('previa: the wheel', () => {
 
   it('reopens a confirmed previa when nothing has been played', async () => {
     await setup();
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
     await t.post(`${url}/confirmar`, {}, cookie);
     expect(t.repo.listTeams(tournament.id)).toHaveLength(2);
     const res = await t.post(`${url}/reabrir`, {}, cookie);
@@ -212,8 +216,8 @@ describe('previa: the wheel', () => {
 
   it('refuses to reopen once a result exists', async () => {
     await setup();
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
     await t.post(`${url}/confirmar`, {}, cookie);
     const match = t.repo.listMatches(tournament.id, 'group')[0]!;
     t.repo.recordResult(match.id, { winnerId: match.team1Id!, team1Kills: 10, team1Deaths: 5, team2Kills: 5, team2Deaths: 10 });
@@ -222,28 +226,10 @@ describe('previa: the wheel', () => {
     expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('confirmed');
   });
 
-  it('starts a new round instead of claiming the teams are complete', async () => {
-    addParticipants(players.map((p) => p.id));
-    await configure({
-      teams: '2',
-      mmrCap: '24000',
-      wheelMode: 'round',
-      'captain:1': String(players[0]!.id),
-      'captain:2': String(players[1]!.id),
-    });
-    // Picks seeded outside the route (a repaired database): both teams already picked in round 1.
-    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
-    t.repo.addDraftPick(tournament.id, 2, players[3]!.id, 1);
-    const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
-    expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toContain('?turno=1');
-    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ round: 2, pendingSlot: expect.any(Number) });
-  });
-
   it('confirms into teams and the round-robin fixture', async () => {
     await setup();
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id, 1);
-    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id, 1);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
     const res = await t.post(`${url}/confirmar`, {}, cookie);
     expect(res.status).toBe(303);
     expect(await flashText(t, res, cookie)).toContain('Previa confirmada');
@@ -257,12 +243,11 @@ describe('previa: the wheel', () => {
 
 describe('previa: hardening', () => {
   const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
-  const setup = async (wheelMode = 'serpentine') => {
+  const setup = async () => {
     addParticipants(players.map((p) => p.id));
     await configure({
       teams: '2',
       mmrCap: '24000',
-      wheelMode,
       'captain:1': String(players[0]!.id),
       'captain:2': String(players[1]!.id),
     });
@@ -275,13 +260,13 @@ describe('previa: hardening', () => {
 
   it('refuses every mutation once the previa is confirmed', async () => {
     await setup();
-    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
+    t.repo.addDraftPick(tournament.id, 1, players[2]!.id);
     t.repo.updateDraftSettings(tournament.id, { pendingSlot: 2 });
     const extra = t.repo.createPoolPlayer({ name: 'Extra', region: 'PE', mmr: 4000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
     t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
     const before = snapshot();
     const attempts: [string, Record<string, string>][] = [
-      [url, { teams: '3', mmrCap: '20000', wheelMode: 'repeat', 'captain:1': String(players[3]!.id) }],
+      [url, { teams: '3', mmrCap: '20000', 'captain:1': String(players[3]!.id) }],
       [`${url}/participantes`, { playerId: String(extra.id) }],
       [`${url}/participantes/${players[2]!.id}/eliminar`, { confirmar: '1' }],
       [`${url}/ruleta/girar`, {}],
@@ -305,7 +290,7 @@ describe('previa: hardening', () => {
 
   it('refuses to spin while a team has no captain', async () => {
     addParticipants(players.map((p) => p.id));
-    await configure({ teams: '3', mmrCap: '24000', wheelMode: 'repeat', 'captain:2': String(players[1]!.id) });
+    await configure({ teams: '3', mmrCap: '24000', 'captain:2': String(players[1]!.id) });
     const missing = 'Falta capitán en Team A, Team C: elígelos en la configuración.';
     const res = await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(await flashText(t, res, cookie)).toContain(missing);
@@ -322,16 +307,16 @@ describe('previa: hardening', () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       slot: 1,
-      round: 1,
       team: { slot: 1, name: 'Team A', captain: players[0]!.name, mmr: players[0]!.mmr },
+      direct: false,
     });
   });
 
   it('keeps pick numbers unique after removing a picked participant, so undo removes one pick', async () => {
     await setup();
-    await spinAndPick(players[2]!.id); // A
-    await spinAndPick(players[3]!.id); // B
-    await spinAndPick(players[4]!.id); // B
+    await spinAndPick(players[2]!.id);
+    await spinAndPick(players[3]!.id);
+    await spinAndPick(players[4]!.id);
     await t.post(`${url}/participantes/${players[3]!.id}/eliminar`, { confirmar: '1' }, cookie);
     await spinAndPick(players[5]!.id);
     const numbers = t.repo.getDraftState(tournament.id)!.picks.map((pick) => pick.pickNumber);
@@ -341,26 +326,16 @@ describe('previa: hardening', () => {
     expect(t.repo.getDraftState(tournament.id)!.picks.map((pick) => pick.playerId)).toEqual([players[2]!.id, players[4]!.id]);
   });
 
-  it('undo in round mode goes back to the round of the removed pick', async () => {
-    await setup('round');
-    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
-    t.repo.addDraftPick(tournament.id, 2, players[3]!.id, 1);
-    t.repo.updateDraftSettings(tournament.id, { round: 3 });
-    const res = await t.post(`${url}/ruleta/deshacer`, {}, cookie);
-    expect(await flashText(t, res, cookie)).toContain('vuelve a la lista de libres');
-    expect(t.repo.getDraftSettings(tournament.id)?.round).toBe(1);
-  });
-
   it('refuses a picked player as captain and the same captain for two teams', async () => {
     await setup();
-    t.repo.addDraftPick(tournament.id, 2, players[2]!.id, 1);
+    t.repo.addDraftPick(tournament.id, 2, players[2]!.id);
     const picked = await configure({
-      teams: '2', mmrCap: '24000', wheelMode: 'serpentine',
+      teams: '2', mmrCap: '24000',
       'captain:1': String(players[2]!.id), 'captain:2': String(players[1]!.id),
     });
     expect(await flashText(t, picked, cookie)).toContain(`${players[2]!.name} ya fue elegido por Team B: no puede ser capitán.`);
     const twice = await configure({
-      teams: '2', mmrCap: '24000', wheelMode: 'serpentine',
+      teams: '2', mmrCap: '24000',
       'captain:1': String(players[5]!.id), 'captain:2': String(players[5]!.id),
     });
     expect(await flashText(t, twice, cookie)).toContain(`Elegiste a ${players[5]!.name} como capitán de dos equipos.`);
@@ -373,7 +348,7 @@ describe('previa: hardening', () => {
   it('swaps two captains in one save', async () => {
     await setup();
     const res = await configure({
-      teams: '2', mmrCap: '24000', wheelMode: 'serpentine',
+      teams: '2', mmrCap: '24000',
       'captain:1': String(players[1]!.id), 'captain:2': String(players[0]!.id),
     });
     expect(await flashText(t, res, cookie)).toContain('Previa guardada');
@@ -388,12 +363,12 @@ describe('previa: hardening', () => {
     await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1);
     await configure({
-      teams: '2', mmrCap: '24000', wheelMode: 'serpentine',
+      teams: '2', mmrCap: '24000',
       'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id),
     });
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1); // nothing changed for Team A
     await configure({
-      teams: '2', mmrCap: '24000', wheelMode: 'serpentine',
+      teams: '2', mmrCap: '24000',
       'captain:1': String(players[5]!.id), 'captain:2': String(players[1]!.id),
     });
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
@@ -405,9 +380,9 @@ describe('previa: hardening', () => {
 
   it('clears the pending turn when the teams shrink below it', async () => {
     addParticipants(players.map((p) => p.id));
-    await configure({ teams: '3', mmrCap: '24000', wheelMode: 'repeat' });
+    await configure({ teams: '3', mmrCap: '24000' });
     t.repo.updateDraftSettings(tournament.id, { pendingSlot: 3 });
-    await configure({ teams: '2', mmrCap: '24000', wheelMode: 'repeat' });
+    await configure({ teams: '2', mmrCap: '24000' });
     expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, pendingSlot: null });
   });
 
@@ -418,11 +393,196 @@ describe('previa: hardening', () => {
   });
 });
 
+describe('previa: pure chance and direct assignment (S5)', () => {
+  const setup = async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '2', mmrCap: '24000', 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) });
+  };
+  const pick = (slot: number, index: number) => t.repo.addDraftPick(tournament.id, slot, players[index]!.id);
+
+  it('skips the wheel when only one team has room: no randomness, direct JSON and the full screen', async () => {
+    await setup();
+    for (const index of [2, 3, 4, 5]) pick(1, index); // Team A complete, only Team B has room
+    const random = vi.mocked(Math.random);
+    random.mockClear();
+    const json = await t.post(`${url}/ruleta/girar?json=1`, {}, cookie);
+    expect(json.status).toBe(200);
+    expect(await json.json()).toEqual({
+      slot: 2,
+      team: { slot: 2, name: 'Team B', captain: players[1]!.name, mmr: players[1]!.mmr },
+      direct: true,
+    });
+    expect(random).not.toHaveBeenCalled();
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: null });
+    const html = await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(html.status).toBe(303);
+    expect(html.headers.get('location')).toBe(`${url}/ruleta?pantalla=1`);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
+  });
+
+  it('keeps the last team with room as the pending turn after each pick until it is full', async () => {
+    await setup();
+    for (const index of [2, 3, 4]) pick(1, index);
+    for (const index of [5, 6, 7]) pick(2, index); // both teams 4/5
+    vi.mocked(Math.random).mockReturnValue(0.99); // Team B wins the spin
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
+    const filled = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[8]!.id) }, cookie);
+    expect(filled.headers.get('location')).toBe(`${url}/ruleta?pantalla=1`);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1); // Team B full: Team A goes on directly
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[9]!.id) }, cookie);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull(); // everyone complete
+  });
+
+  it('undoes picks in direct mode and recomputes the direct turn', async () => {
+    await setup();
+    for (const index of [2, 3, 4, 5]) pick(1, index);
+    for (const index of [6, 7, 8]) pick(2, index);
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // direct: Team B
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[9]!.id) }, cookie);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
+    const first = await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    expect(await flashText(t, first, cookie)).toContain('vuelve a la lista de libres');
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2); // only Team B has room again
+    // The direct turn is not a spin to invalidate: undo works while it is pending.
+    await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    expect(t.repo.getDraftState(tournament.id)!.picks.map((entry) => entry.pickNumber)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
+    // Two more undos empty Team B's picks, the third takes Team A's last pick: two teams with room again.
+    for (let step = 0; step < 3; step += 1) await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    expect(t.repo.getDraftState(tournament.id)!.picks).toHaveLength(3);
+    expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull();
+  });
+
+  it('still refuses undo while a real spin is pending', async () => {
+    await setup();
+    pick(1, 2);
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const res = await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Hay un giro pendiente');
+    expect(t.repo.getDraftState(tournament.id)!.picks).toHaveLength(1);
+  });
+});
+
+describe('previa: autosave (S11)', () => {
+  const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
+  const save = (form: Record<string, string>) => t.post(`${url}?json=1`, form, cookie);
+
+  it('answers JSON with the save time and stores the settings', async () => {
+    addParticipants(players.map((p) => p.id));
+    const before = Date.now();
+    const res = await save({ teams: '2', mmrCap: '23000', 'captain:1': String(players[0]!.id) });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { ok: boolean; savedAt: string };
+    expect(Object.keys(body).sort()).toEqual(['ok', 'savedAt']);
+    expect(body.ok).toBe(true);
+    expect(new Date(body.savedAt).toISOString()).toBe(body.savedAt);
+    expect(new Date(body.savedAt).getTime()).toBeGreaterThanOrEqual(before - 1000);
+    expect(res.headers.get('set-cookie') ?? '').not.toContain('flash');
+    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 23000 });
+    expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([{ slot: 1, playerId: players[0]!.id }]);
+  });
+
+  it('refuses with 400 and the same messages as the form, leaving the data untouched', async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '3', mmrCap: '24000', 'captain:1': String(players[0]!.id) });
+    t.repo.addDraftPick(tournament.id, 3, players[4]!.id);
+    const snapshot = () => JSON.stringify(t.repo.getDraftState(tournament.id));
+    const before = snapshot();
+    const cases: [Record<string, string>, string][] = [
+      [{ teams: '1', mmrCap: '24000' }, 'Elige entre 2 y 16 equipos.'],
+      [{ teams: '3', mmrCap: '24000', 'captain:1': '999' }, 'Elige un capitán de la lista de participantes.'],
+      [
+        { teams: '3', mmrCap: '24000', 'captain:1': String(players[5]!.id), 'captain:2': String(players[5]!.id) },
+        `Elegiste a ${players[5]!.name} como capitán de dos equipos.`,
+      ],
+      [{ teams: '2', mmrCap: '24000' }, 'No puedes reducir los equipos por debajo de uno que ya tiene jugadores.'],
+    ];
+    for (const [form, error] of cases) {
+      const res = await save(form);
+      expect(res.status, error).toBe(400);
+      expect(await res.json()).toEqual({ ok: false, error });
+      expect(snapshot()).toBe(before);
+    }
+    t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
+    const locked = await save({ teams: '4', mmrCap: '24000' });
+    expect(locked.status).toBe(400);
+    expect(await locked.json()).toEqual({ ok: false, error: LOCKED });
+  });
+
+  it('clears a stale pending turn on autosave', async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '3', mmrCap: '24000' });
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: 3 });
+    const res = await save({ teams: '2', mmrCap: '24000' });
+    expect(res.status).toBe(200);
+    expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, pendingSlot: null });
+  });
+});
+
+describe('previa: review before confirming (S7, S11)', () => {
+  const REVIEW = 'Marca «Revisé los equipos sobre el tope» para confirmar.';
+  const setupComplete = async (mmrCap: string) => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '2', mmrCap, 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) });
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 1, players[index + 2]!.id);
+    for (let index = 0; index < 4; index += 1) t.repo.addDraftPick(tournament.id, 2, players[index + 6]!.id);
+  };
+
+  it('links the board to the review screen', async () => {
+    await setupComplete('24000');
+    const board = await (await t.get(`${url}/ruleta`, cookie)).text();
+    expect(board).toContain(`href="${url}/confirmar"`);
+  });
+
+  it('shows every team with players and total against the cap, without the checkbox when nobody is over', async () => {
+    await setupComplete('24000');
+    const res = await t.get(`${url}/confirmar`, cookie);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain('Team A');
+    expect(html).toContain('Team B');
+    for (const p of players) expect(html).toContain(`${p.name}<`);
+    // Team A: P1, P3..P6 = 3100 + 3300 + 3400 + 3500 + 3600 = 16 900.
+    expect(html).toContain((16900).toLocaleString('es-PE'));
+    expect(html).toContain((24000).toLocaleString('es-PE'));
+    expect(html).toContain(`action="${url}/confirmar"`);
+    expect(html).not.toContain('name="revisado"');
+    expect(html).not.toContain('Sobre tope');
+  });
+
+  it('requires ticking the review when a team is over the cap', async () => {
+    await setupComplete('17000'); // Team B (P2, P7..P10 = 18 600) passes it, Team A (16 900) does not
+    const html = await (await t.get(`${url}/confirmar`, cookie)).text();
+    expect(html).toContain('name="revisado"');
+    expect(html).toContain('Sobre tope');
+    const refused = await t.post(`${url}/confirmar`, {}, cookie);
+    expect(refused.status).toBe(303);
+    expect(refused.headers.get('location')).toBe(`${url}/confirmar`);
+    expect(await flashText(t, refused, cookie)).toContain(REVIEW);
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
+    expect(t.repo.getDraftSettings(tournament.id)?.status).toBe('open');
+    const accepted = await t.post(`${url}/confirmar`, { revisado: '1' }, cookie);
+    expect(await flashText(t, accepted, cookie)).toContain('Previa confirmada');
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(2);
+    expect(t.repo.listMatches(tournament.id, 'group')).toHaveLength(1);
+  });
+
+  it('keeps refusing an incomplete roster with the missing slots', async () => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '2', mmrCap: '24000', 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) });
+    const res = await t.post(`${url}/confirmar`, { revisado: '1' }, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Faltan jugadores para confirmar: Team A: faltan 4 · Team B: faltan 4.');
+    expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
+  });
+});
+
 describe('previa: the public page', () => {
   const setup = async () => {
     addParticipants(players.map((p) => p.id));
     t.repo.setDraftCaptain(tournament.id, 1, players[0]!.id);
-    t.repo.addDraftPick(tournament.id, 1, players[2]!.id, 1);
+    t.repo.addDraftPick(tournament.id, 1, players[2]!.id);
   };
 
   it('lists the free players with their medals and the teams tab', async () => {

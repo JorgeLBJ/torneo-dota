@@ -3,8 +3,8 @@ import type { Tournament } from '../../db/repository.js';
 import {
   DRAFT_CAP_DEFAULT,
   DRAFT_TEAM_SIZE,
-  WHEEL_MODES,
   capCheck,
+  directSlot,
   draftTeams,
   teamName,
   type DraftPlayer,
@@ -328,20 +328,6 @@ export const PreviaView: FC<{
               </label>
             </div>
             <div class="f">
-              <span>Modo de la ruleta</span>
-              <div class="draft-modes">
-                {WHEEL_MODES.map((mode) => (
-                  <label class="radio">
-                    <input type="radio" name="wheelMode" value={mode.key} checked={state.settings.wheelMode === mode.key} />
-                    <span>
-                      <b>{mode.label}</b>
-                      <small>{mode.description}</small>
-                    </span>
-                  </label>
-                ))}
-              </div>
-            </div>
-            <div class="f">
               <span>Capitanes (uno por equipo)</span>
               <div class="draft-captains">
                 {Array.from({ length: state.settings.teams }, (_, index) => {
@@ -597,11 +583,15 @@ export const DraftBoardView: FC<{
             Link público
           </a>
           {!confirmed ? (
-            <form method="post" action={`/admin/t/${tournament.id}/previa/confirmar`}>
-              <button class="btn pri" type="submit" disabled={missing.length > 0}>
+            missing.length > 0 ? (
+              <span class="btn pri" aria-disabled="true">
                 Confirmar equipos
-              </button>
-            </form>
+              </span>
+            ) : (
+              <a class="btn pri" href={`/admin/t/${tournament.id}/previa/confirmar`}>
+                Revisar y confirmar
+              </a>
+            )
           ) : (
             <a class="btn pri" href={`/admin/t/${tournament.id}/resultados`}>
               Ir a Resultados
@@ -629,13 +619,7 @@ export const DraftBoardView: FC<{
               Abrir la ruleta
             </a>
           )}
-          <p class="muted">
-            {state.settings.wheelMode === 'repeat'
-              ? 'Puede repetirse el mismo capitán.'
-              : state.settings.wheelMode === 'round'
-                ? 'Nadie repite hasta que todos elijan una vez.'
-                : 'Serpentina fija: A, B, C… y de vuelta.'}
-          </p>
+          <p class="muted">Al azar entre los equipos con cupo; puede repetirse el mismo capitán.</p>
         </section>
 
         <section class="card">
@@ -670,7 +654,7 @@ export const DraftBoardView: FC<{
       <div class="draft-foot">
         <span class="muted">Cada elección se guarda al instante. Si cierras la página, al volver sigues donde estabas.</span>
         <div class="actions">
-          {!confirmed && pending === null && state.picks.length > 0 ? (
+          {!confirmed && (pending === null || pending === directSlot(state)) && state.picks.length > 0 ? (
             <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/deshacer`}>
               <button class="btn" type="submit">
                 Deshacer última elección
@@ -736,8 +720,6 @@ export const DraftTurnDialog: FC<{
         </h2>
         <div class="meta">
           <span class="live-badge">EN VIVO</span>
-          <span data-turn-round>Ronda {state.settings.round}</span>
-          <span>·</span>
           <span>
             {state.participants.length - free.length} de {state.participants.length} asignados
           </span>
@@ -792,7 +774,6 @@ export const DraftTurnDialog: FC<{
             {team ? (
               <li class="pending">
                 <span class="n">#{state.picks.length + 1}</span>
-                <span class="r">R{state.settings.round}</span>
                 <span class="draft-chip" style={`--tc:${wheelColor(team.slot).fill}`} title={team.name}>
                   {slotLetter(team.slot)}
                 </span>
@@ -805,7 +786,6 @@ export const DraftTurnDialog: FC<{
               return (
                 <li>
                   <span class="n">#{pick.pickNumber}</span>
-                  <span class="r">R{pick.round}</span>
                   <span class="draft-chip" style={`--tc:${wheelColor(pick.slot).fill}`} title={teamName(pick.slot)}>
                     {slotLetter(pick.slot)}
                   </span>
@@ -922,5 +902,77 @@ export const DraftTurnDialog: FC<{
         </section>
       </div>
     </dialog>
+  );
+};
+
+/**
+ * Review before confirming (S7, S11): every team with its players and total against the cap. The
+ * «Revisé los equipos sobre el tope» checkbox exists only when some team passed the cap; the server refuses
+ * the confirmation without it. Minimal markup: the styled screen follows artboard 06.
+ */
+export const DraftConfirmView: FC<{
+  tournament: Tournament;
+  state: DraftState;
+  teams: DraftTeam[];
+  missing: { slot: number; missing: number }[];
+  overCap: { slot: number; excess: number }[];
+}> = ({ tournament, state, teams, missing, overCap }) => {
+  const cap = state.settings.mmrCap;
+  const fmt = (value: number) => value.toLocaleString('es-PE');
+  const over = new Map(overCap.map((entry) => [entry.slot, entry.excess]));
+  return (
+    <>
+      <div class="head">
+        <div>
+          <h1>
+            Previa <em>·</em> confirmar equipos
+          </h1>
+        </div>
+        <div class="actions">
+          <a class="btn" href={`/admin/t/${tournament.id}/previa/ruleta`}>
+            Volver al tablero
+          </a>
+        </div>
+      </div>
+      <div class="draft-confirm">
+        {teams.map((team) => (
+          <section class="card" data-team-slot={String(team.slot)}>
+            <h2>
+              {team.name} {over.has(team.slot) ? <span class="err-text">Sobre tope</span> : team.full ? <span>Completo</span> : null}
+            </h2>
+            <ol>
+              {team.players.map((player) => (
+                <li>
+                  <b>{player.name}</b> <span class="mmr">{fmt(player.mmr)}</span>
+                </li>
+              ))}
+            </ol>
+            <p>
+              {fmt(team.mmr)} / {fmt(cap)}
+              {over.has(team.slot) ? ` · +${fmt(over.get(team.slot)!)} sobre el tope` : ''}
+            </p>
+          </section>
+        ))}
+      </div>
+      <form method="post" action={`/admin/t/${tournament.id}/previa/confirmar`} class="stack">
+        {missing.length > 0 ? (
+          <p class="err-text">
+            Faltan jugadores: {missing.map((entry) => `${teamName(entry.slot)} (${entry.missing})`).join(', ')}.
+          </p>
+        ) : null}
+        {overCap.length > 0 ? (
+          <label class="check">
+            <input type="checkbox" name="revisado" value="1" required />
+            <span>
+              Revisé {overCap.length === 1 ? 'el equipo' : `los ${overCap.length} equipos`} sobre el tope y {overCap.length === 1 ? 'lo' : 'los'}{' '}
+              confirmo así.
+            </span>
+          </label>
+        ) : null}
+        <button class="btn pri" type="submit" disabled={missing.length > 0}>
+          Confirmar equipos y generar fixture
+        </button>
+      </form>
+    </>
   );
 };

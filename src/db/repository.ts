@@ -506,16 +506,16 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
 
     // Previa (draft)
     insertDraftSettings: db.prepare(
-      `INSERT INTO draft_settings (tournament_id, teams, mmr_cap, wheel_mode, status, round, pending_slot, confirmed_at)
-       VALUES (@tournamentId, @teams, @mmrCap, @wheelMode, 'open', 1, NULL, NULL)`,
+      `INSERT INTO draft_settings (tournament_id, teams, mmr_cap, status, pending_slot, confirmed_at)
+       VALUES (@tournamentId, @teams, @mmrCap, 'open', NULL, NULL)`,
     ),
     draftSettingsByTournament: db.prepare(
-      `SELECT teams, mmr_cap AS mmrCap, wheel_mode AS wheelMode, status, round, pending_slot AS pendingSlot,
-         confirmed_at AS confirmedAt FROM draft_settings WHERE tournament_id = ?`,
+      `SELECT teams, mmr_cap AS mmrCap, status, pending_slot AS pendingSlot, confirmed_at AS confirmedAt
+         FROM draft_settings WHERE tournament_id = ?`,
     ),
     updateDraftSettings: db.prepare(
-      `UPDATE draft_settings SET teams = @teams, mmr_cap = @mmrCap, wheel_mode = @wheelMode, status = @status,
-         round = @round, pending_slot = @pendingSlot, confirmed_at = @confirmedAt WHERE tournament_id = @tournamentId`,
+      `UPDATE draft_settings SET teams = @teams, mmr_cap = @mmrCap, status = @status, pending_slot = @pendingSlot,
+         confirmed_at = @confirmedAt WHERE tournament_id = @tournamentId`,
     ),
     listDraftParticipants: db.prepare(
       `SELECT p.id, p.name, p.region, p.mmr, p.dota_nick AS dotaNick
@@ -536,16 +536,16 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deleteDraftCaptain: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND slot = ?'),
     deleteDraftCaptainOfPlayer: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND player_id = ?'),
     listDraftPicks: db.prepare(
-      'SELECT slot, player_id AS playerId, round, pick_number AS pickNumber FROM draft_picks WHERE tournament_id = ? ORDER BY pick_number',
+      'SELECT slot, player_id AS playerId, pick_number AS pickNumber FROM draft_picks WHERE tournament_id = ? ORDER BY pick_number',
     ),
     maxDraftPickNumber: db.prepare('SELECT COALESCE(MAX(pick_number), 0) FROM draft_picks WHERE tournament_id = ?').pluck(),
     lastDraftPick: db.prepare(
-      `SELECT slot, player_id AS playerId, round, pick_number AS pickNumber FROM draft_picks
+      `SELECT slot, player_id AS playerId, pick_number AS pickNumber FROM draft_picks
        WHERE tournament_id = ? ORDER BY pick_number DESC LIMIT 1`,
     ),
     insertDraftPick: db.prepare(
-      `INSERT INTO draft_picks (tournament_id, slot, player_id, round, pick_number, created_at)
-       VALUES (@tournamentId, @slot, @playerId, @round, @pickNumber, @createdAt)`,
+      `INSERT INTO draft_picks (tournament_id, slot, player_id, pick_number, created_at)
+       VALUES (@tournamentId, @slot, @playerId, @pickNumber, @createdAt)`,
     ),
     deleteDraftPicksOfPlayer: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND player_id = ?'),
     deleteLastDraftPick: db.prepare(
@@ -904,7 +904,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
         const id = Number(info.lastInsertRowid);
         // A draft tournament starts in the previa: settings exist from day one, teams do not.
-        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: 24_000, wheelMode: 'repeat' });
+        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: 24_000 });
         return requireRow(tournamentById(id), 'Tournament');
       });
     },
@@ -1050,7 +1050,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     getDraftState: draftStateOf,
     updateDraftSettings(
       tournamentId: number,
-      patch: Partial<Pick<DraftSettings, 'teams' | 'mmrCap' | 'wheelMode' | 'status' | 'round' | 'pendingSlot' | 'confirmedAt'>>,
+      patch: Partial<Pick<DraftSettings, 'teams' | 'mmrCap' | 'status' | 'pendingSlot' | 'confirmedAt'>>,
     ): DraftSettings {
       const current = requireRow(draftSettingsOf(tournamentId), 'DraftSettings');
       q.updateDraftSettings.run({ ...current, ...patch, tournamentId });
@@ -1078,7 +1078,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         q.upsertDraftCaptain.run(tournamentId, slot, playerId);
       });
     },
-    /** Removes the most recent pick so its player returns to the free list; returns it (its round matters). */
+    /** Removes the most recent pick so its player returns to the free list; returns it, or null if none. */
     undoLastDraftPick(tournamentId: number): DraftPick | null {
       return inTransaction(() => {
         const last = q.lastDraftPick.get(tournamentId) as DraftPick | undefined;
@@ -1087,13 +1087,12 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         return last;
       });
     },
-    addDraftPick(tournamentId: number, slot: number, playerId: number, round: number): void {
+    addDraftPick(tournamentId: number, slot: number, playerId: number): void {
       inTransaction(() => {
         q.insertDraftPick.run({
           tournamentId,
           slot,
           playerId,
-          round,
           // MAX+1, not COUNT+1: removing a picked participant leaves gaps, and a repeated number would make
           // «Deshacer» (delete the highest number) remove two picks at once.
           pickNumber: (q.maxDraftPickNumber.get(tournamentId) as number) + 1,

@@ -8,28 +8,6 @@ export const DRAFT_CAP_DEFAULT = 24_000;
 export const DRAFT_CAP_MIN = 1_000;
 export const DRAFT_CAP_MAX = 100_000;
 
-export type WheelMode = 'repeat' | 'round' | 'serpentine';
-
-export const WHEEL_MODES: readonly { key: WheelMode; label: string; description: string }[] = [
-  {
-    key: 'repeat',
-    label: 'Puede repetirse',
-    description: 'El que sale elige; se vuelve a girar entre todos los que tengan cupo, aunque repita.',
-  },
-  {
-    key: 'round',
-    label: 'Una vez por ronda',
-    description: 'Nadie repite hasta que todos los que tienen cupo hayan elegido una vez.',
-  },
-  {
-    key: 'serpentine',
-    label: 'Serpentina fija',
-    description: 'Sin azar: A, B, C… y de vuelta en el otro sentido.',
-  },
-];
-
-export const isWheelMode = (value: string): value is WheelMode => WHEEL_MODES.some((mode) => mode.key === value);
-
 export type DraftStatus = 'open' | 'confirmed';
 
 /** `Team A`, `Team B`… for slots 1, 2… (the names stay fixed during the previa). */
@@ -38,9 +16,7 @@ export const teamName = (slot: number): string => `Team ${String.fromCharCode(64
 export interface DraftSettings {
   teams: number;
   mmrCap: number;
-  wheelMode: WheelMode;
   status: DraftStatus;
-  round: number;
   /** The team that must pick now, or null when the wheel has to spin. */
   pendingSlot: number | null;
   confirmedAt: string | null;
@@ -58,7 +34,6 @@ export interface DraftPlayer {
 export interface DraftPick {
   slot: number;
   playerId: number;
-  round: number;
   pickNumber: number;
 }
 
@@ -125,50 +100,24 @@ export function draftOpenSlots(state: DraftState): number[] {
     .map((team) => team.slot);
 }
 
-/** In round mode, teams that already picked in the current round are skipped. */
-function pickedThisRound(state: DraftState): Set<number> {
-  return new Set(state.picks.filter((pick) => pick.round === state.settings.round).map((pick) => pick.slot));
-}
-
-/** The order a serpentine draft follows, ignoring teams that are already full. */
-function serpentineSlot(state: DraftState, pickIndex: number): number | null {
-  const teams = state.settings.teams;
-  for (let step = 0; step < teams * (DRAFT_TEAM_SIZE * 2 + 1); step += 1) {
-    const position = (pickIndex + step) % (teams * 2);
-    const slot = position < teams ? position + 1 : teams * 2 - position;
-    if (draftOpenSlots(state).includes(slot)) return slot;
-  }
-  return null;
-}
-
 /**
- * Who picks next. `repeat` and `round` use the injected random (tests pass a fixed one); `serpentine` is
- * deterministic. Returns null when every team is complete.
+ * Who picks next: pure chance among the teams that still have room (S5). The same team can win again and a
+ * complete team never wins. `random` is injected so tests can pin the outcome. Null when every team is full.
  */
 export function nextDraftSlot(state: DraftState, random: () => number = Math.random): number | null {
   const open = draftOpenSlots(state);
   if (open.length === 0) return null;
-  if (state.settings.wheelMode === 'serpentine') return serpentineSlot(state, state.picks.length);
-  if (state.settings.wheelMode === 'round') {
-    const done = pickedThisRound(state);
-    const waiting = open.filter((slot) => !done.has(slot));
-    if (waiting.length === 0) return null;
-    return waiting[Math.min(waiting.length - 1, Math.floor(random() * waiting.length))] ?? null;
-  }
   return open[Math.min(open.length - 1, Math.floor(random() * open.length))] ?? null;
 }
 
 /**
- * The round the next turn belongs to: `round` mode moves on once every team with capacity picked in the
- * current one. The same rule runs after a pick and before a spin (a database repaired by hand may have
- * finished a round without the pick that should have advanced it).
+ * When exactly one team still has room the wheel would have a single outcome, so it is skipped: that team
+ * picks one player after another until it is full. Returns that team, or null when the wheel is needed (or
+ * every team is complete).
  */
-export function roundAfterPick(state: DraftState): number {
-  if (state.settings.wheelMode !== 'round') return state.settings.round;
+export function directSlot(state: DraftState): number | null {
   const open = draftOpenSlots(state);
-  const done = pickedThisRound(state);
-  const everyonePicked = open.length > 0 && open.every((slot) => done.has(slot));
-  return everyonePicked ? state.settings.round + 1 : state.settings.round;
+  return open.length === 1 ? open[0]! : null;
 }
 
 export interface CapCheck {
@@ -209,8 +158,29 @@ export function canConfirmDraft(state: DraftState): Checked<true> {
   return ok(true);
 }
 
+/** Teams whose roster already passes the cap, with by how much (the review screen lists them). */
+export function draftOverCap(state: DraftState): { slot: number; excess: number }[] {
+  const cap = state.settings.mmrCap;
+  return draftTeams(state)
+    .filter((team) => team.mmr > cap)
+    .map((team) => ({ slot: team.slot, excess: team.mmr - cap }));
+}
+
+export const OVER_CAP_REVIEW_REQUIRED = 'Marca «Revisé los equipos sobre el tope» para confirmar.';
+
+/**
+ * The confirmation from the review screen: rosters must be complete, and an over-cap pick (accepted on the
+ * spot, S4) has to be acknowledged once more before the teams become real.
+ */
+export function checkConfirmReview(state: DraftState, reviewed: boolean): Checked<true> {
+  const complete = canConfirmDraft(state);
+  if (!complete.ok) return complete;
+  if (draftOverCap(state).length > 0 && !reviewed) return fail(OVER_CAP_REVIEW_REQUIRED);
+  return ok(true);
+}
+
 /** Settings validation shared by creation and the configuration form. */
-export function parseDraftSettings(input: { teams: string; mmrCap: string; wheelMode: string }): Checked<Pick<DraftSettings, 'teams' | 'mmrCap' | 'wheelMode'>> {
+export function parseDraftSettings(input: { teams: string; mmrCap: string }): Checked<Pick<DraftSettings, 'teams' | 'mmrCap'>> {
   const teams = Number(input.teams);
   if (!Number.isInteger(teams) || teams < DRAFT_TEAMS_MIN || teams > DRAFT_TEAMS_MAX) {
     return fail(`Elige entre ${DRAFT_TEAMS_MIN} y ${DRAFT_TEAMS_MAX} equipos.`);
@@ -219,8 +189,7 @@ export function parseDraftSettings(input: { teams: string; mmrCap: string; wheel
   if (!Number.isInteger(mmrCap) || mmrCap < DRAFT_CAP_MIN || mmrCap > DRAFT_CAP_MAX) {
     return fail(`El tope de MMR debe ser un número entero entre ${DRAFT_CAP_MIN} y ${DRAFT_CAP_MAX}.`);
   }
-  if (!isWheelMode(input.wheelMode)) return fail('Elige un modo de ruleta válido.');
-  return ok({ teams, mmrCap, wheelMode: input.wheelMode });
+  return ok({ teams, mmrCap });
 }
 
 /** A participant can join only with an MMR: without it there is no cap to respect. */
@@ -282,6 +251,34 @@ export function canSpin(state: DraftState): Checked<true> {
     return fail(`Falta capitán en ${missing.map((team) => team.name).join(', ')}: elígelos en la configuración.`);
   }
   return ok(true);
+}
+
+export interface DraftReadiness {
+  /** True when there are exactly teams × 5 participants; anything else is a warning, never a block. */
+  participantsOk: boolean;
+  participants: number;
+  needed: number;
+  /** Slots (1-based) that still have no captain. */
+  captainsMissing: number[];
+  /** The cap never blocks (S4): it is listed so the checklist reads the same on every screen. */
+  capOk: true;
+  /** Same answer as `canSpin(state).ok`. */
+  canSpin: boolean;
+}
+
+/** The configuration checklist (S11): what is ready and whether «Abrir la ruleta» is enabled. */
+export function draftReadiness(state: DraftState): DraftReadiness {
+  const needed = state.settings.teams * DRAFT_TEAM_SIZE;
+  return {
+    participantsOk: state.participants.length === needed,
+    participants: state.participants.length,
+    needed,
+    captainsMissing: draftTeams(state)
+      .filter((team) => team.captainId === null)
+      .map((team) => team.slot),
+    capOk: true,
+    canSpin: canSpin(state).ok,
+  };
 }
 
 /**

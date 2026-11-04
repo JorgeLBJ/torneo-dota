@@ -7,15 +7,17 @@ import {
   canSpin,
   capCheck,
   checkCaptainSet,
+  checkConfirmReview,
   checkDraftOpen,
   checkPick,
+  directSlot,
   draftFreePlayers,
   draftMissing,
+  draftOverCap,
   draftTeams,
   nextDraftSlot,
   parseDraftSettings,
   pendingAfterChange,
-  roundAfterPick,
   teamName,
 } from '../../domain/draft.js';
 import type { AdminEnv, Deps } from '../context.js';
@@ -23,7 +25,7 @@ import { readBody, str } from '../form.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { fail, ok, type Checked } from '../validate.js';
-import { PreviaView, DraftBoardView, DraftTurnDialog } from '../views/previa.js';
+import { PreviaView, DraftBoardView, DraftConfirmView, DraftTurnDialog } from '../views/previa.js';
 import { regenerateFixture } from '../../services/fixture.js';
 
 const back = (tid: number, rest = '') => `/admin/t/${tid}/previa${rest}`;
@@ -79,19 +81,19 @@ export function previaRoutes(deps: Deps) {
     const body = await readBody(c);
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    // `?json=1` is the autosave of the config screen (S11): same rules, but the answer is JSON and no flash.
+    const json = c.req.query('json') === '1';
+    const refuse = (error: string) => {
+      if (json) return c.json({ ok: false, error }, 400);
+      setFlash(c, 'error', error);
+      return c.redirect(back(tournament.id), 303);
+    };
     const open = checkDraftOpen(state);
-    if (!open.ok) {
-      setFlash(c, 'error', open.error);
-      return c.redirect(back(tournament.id), 303);
-    }
-    const settings = parseDraftSettings({ teams: str(body, 'teams'), mmrCap: str(body, 'mmrCap'), wheelMode: str(body, 'wheelMode') });
-    if (!settings.ok) {
-      setFlash(c, 'error', settings.error);
-      return c.redirect(back(tournament.id), 303);
-    }
+    if (!open.ok) return refuse(open.error);
+    const settings = parseDraftSettings({ teams: str(body, 'teams'), mmrCap: str(body, 'mmrCap') });
+    if (!settings.ok) return refuse(settings.error);
     if (settings.value.teams < Math.max(...draftTeams(state).filter((t) => t.players.length > 0).map((t) => t.slot), 0)) {
-      setFlash(c, 'error', 'No puedes reducir los equipos por debajo de uno que ya tiene jugadores.');
-      return c.redirect(back(tournament.id), 303);
+      return refuse('No puedes reducir los equipos por debajo de uno que ya tiene jugadores.');
     }
     // Captains come as `captain:<slot>`; the form is validated as a whole so a swap A<->B is legal.
     const entries = Array.from({ length: settings.value.teams }, (_, index) => {
@@ -99,10 +101,7 @@ export function previaRoutes(deps: Deps) {
       return { slot: index + 1, playerId: raw === '' ? null : Number(raw) };
     });
     const captains = checkCaptainSet(state, entries);
-    if (!captains.ok) {
-      setFlash(c, 'error', captains.error);
-      return c.redirect(back(tournament.id), 303);
-    }
+    if (!captains.ok) return refuse(captains.error);
     const pendingSlot = pendingAfterChange(state, { teams: settings.value.teams, captains: captains.value });
     repo.transaction(() => {
       repo.updateDraftSettings(tournament.id, { ...settings.value, pendingSlot });
@@ -111,6 +110,7 @@ export function previaRoutes(deps: Deps) {
       for (const captain of state.captains) repo.setDraftCaptain(tournament.id, captain.slot, null);
       for (const captain of captains.value) repo.setDraftCaptain(tournament.id, captain.slot, captain.playerId);
     });
+    if (json) return c.json({ ok: true, savedAt: deps.now().toISOString() });
     setFlash(c, 'ok', 'Previa guardada.');
     return c.redirect(back(tournament.id), 303);
   });
@@ -236,21 +236,20 @@ export function previaRoutes(deps: Deps) {
         `${back(tournament.id, '/ruleta')}?turno=1`,
       );
     }
-    // Round mode: if every team with room already picked in this round, the wheel starts the next one.
-    const round = roundAfterPick(state);
-    const current: DraftState = { ...state, settings: { ...state.settings, round } };
-    const slot = nextDraftSlot(current);
+    // With a single team left with room the wheel would have one outcome: that team picks directly (S5).
+    const direct = directSlot(state);
+    const slot = direct ?? nextDraftSlot(state);
     if (slot === null) {
-      if (round !== state.settings.round) repo.updateDraftSettings(tournament.id, { round });
       return refuse('error', 'Todos los equipos están completos: confirma la previa.', back(tournament.id, '/ruleta'));
     }
-    repo.updateDraftSettings(tournament.id, { pendingSlot: slot, round });
+    repo.updateDraftSettings(tournament.id, { pendingSlot: slot });
     if (c.req.query('json') === '1') {
-      const team = draftTeams(current).find((candidate) => candidate.slot === slot)!;
-      const captain = current.participants.find((player) => player.id === team.captainId)?.name ?? null;
-      return c.json({ slot, round, team: { slot, name: team.name, captain, mmr: team.mmr } });
+      const team = draftTeams(state).find((candidate) => candidate.slot === slot)!;
+      const captain = state.participants.find((player) => player.id === team.captainId)?.name ?? null;
+      return c.json({ slot, team: { slot, name: team.name, captain, mmr: team.mmr }, direct: direct !== null });
     }
-    return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1&giro=1`, 303);
+    // A direct turn has no spin to animate: the full screen opens straight on the assignment.
+    return c.redirect(direct !== null ? `${back(tournament.id, '/ruleta')}?pantalla=1` : `${back(tournament.id, '/ruleta')}?turno=1&giro=1`, 303);
   });
 
   app.post('/previa/ruleta/asignar', async (c) => {
@@ -279,10 +278,11 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'warn', `${teamName(slot)} pasaría el tope por ${(cap.excess).toLocaleString('es-PE')}. Confirma la elección para continuar.`);
       return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
     }
+    // When this pick leaves a single team with room, that team keeps the turn without spinning (S5).
+    const after: DraftState = { ...state, picks: [...state.picks, { slot, playerId, pickNumber: Number.MAX_SAFE_INTEGER }] };
     repo.transaction(() => {
-      repo.addDraftPick(tournament.id, slot, playerId, state.settings.round);
-      const nextRound = roundAfterPick({ ...state, picks: [...state.picks, { slot, playerId, round: state.settings.round, pickNumber: state.picks.length + 1 }] });
-      repo.updateDraftSettings(tournament.id, { pendingSlot: null, round: nextRound });
+      repo.addDraftPick(tournament.id, slot, playerId);
+      repo.updateDraftSettings(tournament.id, { pendingSlot: directSlot(after) });
     });
     setFlash(c, 'ok', `${checked.value.name} se asignó a ${teamName(slot)}.`);
     // Stay in the full-screen wheel: the next spin is one click away.
@@ -321,19 +321,25 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', open.error);
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
-    if (state.settings.pendingSlot !== null) {
+    // A spin result must be assigned or invalidated first; a direct turn (S5) is no spin, so undo is free.
+    const pending = state.settings.pendingSlot;
+    if (pending !== null && pending !== directSlot(state)) {
       setFlash(c, 'warn', 'Hay un giro pendiente: asígnalo o invalídalo antes de deshacer.');
       return c.redirect(`${back(tournament.id, '/ruleta')}?turno=1`, 303);
     }
-    const removed = repo.undoLastDraftPick(tournament.id);
+    const removed = repo.transaction(() => {
+      const last = repo.undoLastDraftPick(tournament.id);
+      if (!last) return null;
+      const after: DraftState = { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) };
+      repo.updateDraftSettings(tournament.id, { pendingSlot: directSlot(after) });
+      return last;
+    });
     if (!removed) {
       setFlash(c, 'error', 'No hay elecciones que deshacer.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
-    // In round mode the undone pick's team must pick again in that pick's round, wherever the counter is.
-    if (state.settings.wheelMode === 'round') repo.updateDraftSettings(tournament.id, { round: removed.round });
     setFlash(c, 'ok', 'Última elección deshecha: el jugador vuelve a la lista de libres.');
-    return c.redirect(back(tournament.id, '/ruleta'), 303);
+    return c.redirect(back(tournament.id, pending !== null ? '/ruleta?pantalla=1' : '/ruleta'), 303);
   });
 
   app.post('/previa/reabrir', (c) => {
@@ -360,14 +366,40 @@ export function previaRoutes(deps: Deps) {
     return c.redirect(back(tournament.id), 303);
   });
 
-  app.post('/previa/confirmar', (c) => {
+  // Review before confirming (S7, S11): every team, its total against the cap and the over-cap acknowledgement.
+  app.get('/previa/confirmar', (c) => {
     const tournament = c.get('tournament');
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
-    const checked = canConfirmDraft(state);
+    if (state.settings.status !== 'open') return c.redirect(back(tournament.id, '/ruleta'), 303);
+    return renderPage(
+      c,
+      deps,
+      { title: 'Confirmar equipos', active: 'previa', tournament },
+      <DraftConfirmView
+        tournament={tournament}
+        state={state}
+        teams={draftTeams(state)}
+        missing={draftMissing(state)}
+        overCap={draftOverCap(state)}
+      />,
+    );
+  });
+
+  app.post('/previa/confirmar', async (c) => {
+    const tournament = c.get('tournament');
+    const state = stateOf(deps, tournament.id);
+    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    const body = await readBody(c);
+    const complete = canConfirmDraft(state);
+    if (!complete.ok) {
+      setFlash(c, 'error', complete.error);
+      return c.redirect(back(tournament.id, '/ruleta'), 303);
+    }
+    const checked = checkConfirmReview(state, str(body, 'revisado') === '1');
     if (!checked.ok) {
       setFlash(c, 'error', checked.error);
-      return c.redirect(back(tournament.id, '/ruleta'), 303);
+      return c.redirect(back(tournament.id, '/confirmar'), 303);
     }
     repo.transaction(() => {
       for (const team of draftTeams(state)) {
