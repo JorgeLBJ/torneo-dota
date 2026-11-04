@@ -133,7 +133,7 @@ export const PreviaView: FC<{
         </div>
       </div>
 
-      <Steps active={open ? (captains.length === state.settings.teams ? 3 : 2) : 4} />
+      <Steps active={open ? 2 : 4} />
 
       <div class="cols draft-cols">
         <section class="card">
@@ -621,16 +621,51 @@ export const DraftTurnDialog: FC<{
                   </button>
                 </div>
               </form>
-              <details class="draft-invalidate">
-                <summary class="btn sm ghost danger">Invalidar giro…</summary>
+              <button class="btn sm ghost danger" type="button" data-draft-invalidate-open>
+                Invalidar giro…
+              </button>
+              <dialog class="draft-modal draft-invalidate" id="draftInvalidate" aria-labelledby="invalidateTitle">
                 <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/invalidar`}>
-                  <p class="err-text">Se anula el turno de {team.name} y no se asigna a nadie. Escribe INVALIDAR para confirmar.</p>
-                  <input name="confirmar" placeholder="INVALIDAR" data-draft-word />
-                  <button class="btn sm danger" type="submit" disabled data-draft-invalidate-button>
-                    Invalidar giro
-                  </button>
+                  <header>
+                    <div>
+                      <h2 id="invalidateTitle">Invalidar el giro</h2>
+                    </div>
+                    <button class="close" type="button" data-draft-invalidate-close aria-label="Cerrar">
+                      ×
+                    </button>
+                  </header>
+                  <div class="draft-invalidate-body">
+                    <div class="draft-invalidate-team">
+                      <b>{team.name}</b>
+                      <span>{team.players[0]?.name ?? 'sin capitán'} · capitán</span>
+                      <span class="tag">Giro vigente</span>
+                    </div>
+                    <p>
+                      Se anula el turno de <b>{team.name}</b> y la ruleta vuelve a girar. <b>No se asigna ningún jugador</b> y no se
+                      descuenta nada del tope.
+                    </p>
+                    <p class="muted">
+                      Solo para emergencias: el capitán no está, la ruleta salió mal por un error técnico o se transmitió el turno
+                      equivocado.
+                    </p>
+                    <label class="f">
+                      <span>
+                        Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar
+                      </span>
+                      <input name="confirmar" placeholder="INVALIDAR" data-draft-word autocomplete="off" />
+                    </label>
+                    <p class="muted">Se escribe para que nadie invalide un giro por accidente. El botón se activa solo cuando coincide.</p>
+                  </div>
+                  <footer>
+                    <button class="btn" type="button" data-draft-invalidate-close>
+                      Cancelar
+                    </button>
+                    <button class="btn danger" type="submit" disabled data-draft-invalidate-button>
+                      Invalidar giro
+                    </button>
+                  </footer>
                 </form>
-              </details>
+              </dialog>
             </>
           )}
         </section>
