@@ -1,12 +1,12 @@
 {
   "title": "Ruleta por rondas · ideas",
-  "brief": "Ideas de cómo se vería la ruleta por rondas que pide el organizador (L34): en cada ronda cada capitán elige una sola vez; quien ya salió queda desactivado hasta que termina la ronda, el último elige sin girar y al cerrar la ronda vuelven los seis. Equipos de 5 = 4 rondas. Pantalla de turno para transmitir, misma escena en las tres: ronda 3 de 4, ya eligieron B, D, A y F, quedan C y E y la ruleta acaba de sacar a Team C.",
+  "brief": "Ideas de cómo se vería la ruleta por rondas que pide el organizador (L34): en cada ronda cada capitán elige una sola vez; quien ya salió queda desactivado hasta que termina la ronda, el último elige sin girar y al cerrar la ronda vuelven los seis. Equipos de 5 = 4 rondas. Pantalla de turno para transmitir, misma escena en las tres: ronda 3 de 4, ya eligieron B, D, A y F, quedan C y E y la ruleta acaba de sacar a Team C. Iteración L36-L37: se eligió 01 y las rondas alternan (impares con ruleta, pares en el orden inverso de la ruleta anterior); el selector escala a muchos libres.",
   "feature": "odd/tasks/previa-draft.md",
   "artboards": [
     {
       "file": "01-rueda-y-grilla.html",
       "title": "Rueda + grilla de rondas",
-      "tradeoff": "La rueda conserva sus seis gajos (los que ya eligieron, rayados con «Ya eligió · R3») y al lado una grilla como la hoja de cálculo del organizador: filas Ronda 1-4, columnas Team A-F, la fila actual resaltada que se va llenando. Es el modelo mental que ya conocen y deja ver todo el draft de un vistazo, pero la grilla le quita espacio a la rueda (430 px) y al selector de jugadores, y en transmisión hay más texto chico que leer.",
+      "tradeoff": "Dirección elegida (L36), con rondas alternadas (L37): ronda 3 de 4 · ruleta, la rueda conserva sus seis gajos (los que ya eligieron, rayados con su turno «✓ 2.º · R3») y la grilla etiqueta cada fila «R1 · Ruleta», «R2 · Inversa»… con el turno 1.º, 2.º… de cada elección; abajo de la rueda se va llenando la ronda 4 inversa (?, ?, F, A, D, B). Los libres pasan de tarjetas a una lista con búsqueda, roles, «Solo los que entran en el tope» y orden, con scroll interno, así que escala a muchos jugadores; a cambio la rueda baja a 390 px y la lista muestra unas 5 filas a la vez.",
       "width": 1440,
       "height": 900
     },
@@ -21,6 +21,20 @@
       "file": "03-pista-de-rondas.html",
       "title": "Pista de rondas",
       "tradeoff": "Una pista arriba con las 4 rondas (R1 ✓, R2 ✓, R3 en curso 4/6, R4 «vuelven los 6») donde las fichas de cada equipo pasan de «Por elegir» a «Ya eligió»; la rueda mantiene su forma con los gajos desactivados y, cuando queda un solo capitán, una tarjeta «Elige sin girar» la tapa. Muestra el progreso y el cierre de ronda sin mover la rueda, a costa de una franja fija de ~130 px que achica la rueda (404 px) y de que el detalle de rondas pasadas se reduce a fichas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-rueda-y-grilla-ronda-1.html",
+      "title": "Rueda + grilla · ronda 1 con 23 libres",
+      "tradeoff": "Mismo diseño de 01 al empezar el draft: Team D ya eligió primero y la ruleta acaba de sacar a Team B, con 23 libres en la lista. Demuestra que la búsqueda (nombre o alias, sin tildes), los roles y el orden por nombre resuelven una lista larga sin ocupar más pantalla; el precio es que solo se ven ~5 filas y hay que desplazarse o filtrar para ver el resto.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-ronda-inversa.html",
+      "title": "Ronda inversa · sin ruleta",
+      "tradeoff": "En las rondas pares la rueda desaparece y su lugar lo ocupa una cola numerada E → C → F → A → B → D («Orden inverso de la ronda 1»), con el turno actual grande («Ahora elige: Team F · 3.º de 6»), los que ya eligieron con su jugador y los siguientes en espera; «Asignar X a Team F y seguir» avanza la cola. Un enlace discreto «Contingencia…» pasa al equipo actual al final de la cola tras escribir SALTAR y lo marca «movido». Es simple y sin azar, pero pierde el espectáculo de la ruleta en la mitad de las rondas.",
       "width": 1440,
       "height": 900
     }
