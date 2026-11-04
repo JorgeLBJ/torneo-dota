@@ -1966,7 +1966,12 @@
     close();
     // The click that follows this pointerdown lands on the other trigger and opens it.
   });
-  window.addEventListener('scroll', close, true);
+  // Scrolling inside the list must not close it; only a page scroll does.
+  window.addEventListener('scroll', function (event) {
+    if (!current) return;
+    if (portal.contains(event.target) || current.trigger.contains(event.target)) return;
+    close();
+  }, true);
   window.addEventListener('resize', close);
 })();
 // Add players in place: the dialog stays open and the row disappears without a reload.
