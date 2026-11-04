@@ -1,3 +1,4 @@
+import { getCookie } from 'hono/cookie';
 import { emblemSourcesFor } from '../emblem-sources.js';
 import { EmblemSourcesContext } from '../emblem-view.js';
 import type { Context } from 'hono';
@@ -46,14 +47,26 @@ export interface PageOptions {
   status?: 200 | 400 | 404 | 409;
 }
 
-/** Renders a backoffice page inside the shared shell. */
+export const WORKING_TOURNAMENT_COOKIE = 'admin_tid';
+
+/**
+ * The tournament the organizer is working on: the last one opened under /admin/t/:id (remembered in a cookie),
+ * else the public active one. The public active tournament is a separate choice made in Torneos.
+ */
+export function workingTournament(c: Context<AdminEnv>, deps: Deps): Tournament | undefined {
+  const id = Number(getCookie(c, WORKING_TOURNAMENT_COOKIE));
+  const remembered = Number.isInteger(id) && id > 0 ? deps.repo.getTournamentById(id) : undefined;
+  return remembered ?? deps.repo.getActiveTournament();
+}
+
+/** Renders a backoffice page inside the shared shell. Global pages get the working tournament in the selector. */
 export function renderPage(c: Context<AdminEnv>, deps: Deps, opts: PageOptions, body: Child) {
   const html = (
     <Layout
       title={opts.title}
       active={opts.active}
       admin={c.get('admin')}
-      nav={navFor(deps, opts.tournament)}
+      nav={navFor(deps, opts.tournament ?? workingTournament(c, deps))}
       flash={takeFlash(c)}
     >
       <EmblemSourcesContext.Provider value={emblemSourcesFor(deps.images)}>{body}</EmblemSourcesContext.Provider>

@@ -36,7 +36,7 @@ export function tournamentListRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Torneos', active: 'torneos', tournament: repo.getActiveTournament() },
+      { title: 'Torneos', active: 'torneos' },
       <TournamentsView rows={rows} timeZone={adminTimeZone(deps)} />,
     );
   });
