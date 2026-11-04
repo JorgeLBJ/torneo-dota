@@ -35,7 +35,7 @@ Branch: feat/previa-draft · Delivery: ask-on-risk · Runner: `npx vitest run` +
 - [x] T15 Admin screens per artboards 01-06 and 09: config, add modal, board, turn, over-cap dialog, confirm review, direct assignment (S2-S6, S9, S11) — route: worker after T13; also the admin 404/403 in the panel style (L28) — commits b5dcef3, 4c87ed2, f830cfc
 - [x] T16 Verify: suite, typecheck, screenshots vs artboards, README (S10) — route: inline — 1492 passed, only the known clock-dependent public-routes failure; typecheck clean; all previa pages 200 with no console errors; screenshots F:/tmp/t15, F:/tmp/t14
 - [x] T17 Bulk add by filter with confirmation, status pill and status filters (S12) — route: worker — commit 234dbee
-- [ ] T18 Logic: rounds (migration 023), wheel rounds among teams not yet picked in the round with the last one direct, reverse rounds as an ordered queue, SALTAR contingency, undo across rounds (S5) — route: worker
+- [x] T18 Logic: rounds (migration 023), wheel rounds among teams not yet picked in the round with the last one direct, reverse rounds as an ordered queue, SALTAR contingency, undo across rounds (S5) — route: worker — commit e7293eb
 - [ ] T19 Screens per design/ruleta-rondas 01/04/05: round grid, round strip, scalable picker, reverse queue, contingency dialog (S5, S9) — route: worker after T18
 - [ ] T20 Verify: suite, typecheck, screenshots vs artboards, README (S10) — route: inline
 ## Log
