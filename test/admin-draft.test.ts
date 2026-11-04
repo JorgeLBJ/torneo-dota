@@ -663,29 +663,25 @@ describe('previa: the public page', () => {
     t.repo.addDraftPick(tournament.id, 1, players[2]!.id);
   };
 
-  it('lists the free players with their medals and the teams tab', async () => {
+  // L42: the previa is a tab of the live tournament's public site; /t/:slug/libres only redirects to it.
+  it('shows the free players with their medals and the teams in the Previa tab of the live tournament', async () => {
     await setup();
-    const html = await (await t.get('/t/relampago/libres')).text();
+    t.repo.setActiveTournament(tournament.id);
+    const old = await t.get('/t/relampago/libres');
+    expect(old.status).toBe(302);
+    expect(old.headers.get('location')).toMatch(/^\/t\/relampago#previa-/);
+    const html = await (await t.get('/t/relampago')).text();
     expect(html).toContain('Jugadores libres');
-    expect(html).toContain('Medalla');
     expect(html).toContain('Leyenda'); // 3 400 MMR falls in Leyenda III with the league table
-    expect(html).not.toContain(`<b>${players[0]!.name}</b>`); // the captain is not free
-    expect(html).toContain('?ver=equipos');
-    expect(html).toContain('orden=nombre');
-    // The public list is ordered by MMR unless the visitor asks for names.
-    const ranked = await (await t.get('/t/relampago/libres?orden=mmr')).text();
-    expect(ranked.indexOf('<b>P10</b>')).toBeGreaterThan(-1);
-    expect(ranked.indexOf('<b>P10</b>')).toBeLessThan(ranked.indexOf('<b>P9</b>'));
-    const teams = await (await t.get('/t/relampago/libres?ver=equipos')).text();
-    expect(teams).toContain('Equipo');
-    expect(teams).toContain(players[0]!.name);
-    expect(teams).toContain(players[2]!.name);
+    expect(html).toContain(players[2]!.name); // picked by Team ?, shown in its card
+    expect(html).toContain('Team ?');
   });
 
   it('disappears once the playoffs start', async () => {
     await setup();
+    t.repo.setActiveTournament(tournament.id);
     t.repo.updateTournament(tournament.id, { semifinalGames: 1 });
-    expect((await t.get('/t/relampago/libres')).status).toBe(200);
+    expect((await t.get('/t/relampago/libres')).status).toBe(302);
     const a = t.repo.createTeam(tournament.id, { code: 'A', name: 'Team A' });
     const b = t.repo.createTeam(tournament.id, { code: 'B', name: 'Team B' });
     t.repo.insertMatches([

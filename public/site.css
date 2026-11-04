@@ -492,3 +492,124 @@ dialog.promo[open]::backdrop { animation: promo-fade .28s ease-out; }
 @media (max-width: 760px) {
   .de-final { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------- Previa (tab of the live «Previa + Liga + Playoffs» tournament) ---------- */
+/* Scoped under .pv: the free-players table and the team cards reuse names (.tp, .medal, .role) only inside this tab. */
+.pv .num, .pv .mmr, .pv .tot { font-variant-numeric: tabular-nums; }
+.pv-rules { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: center; font: 600 14px/1.3 var(--fl); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.pv-rules b { color: var(--gold-hi); font-weight: 700; }
+.pv-rules .alert { color: var(--fg); display: inline-flex; gap: 8px; align-items: center; }
+.pv-rules .alert::before { content: ""; width: 10px; height: 10px; background: var(--dire); transform: rotate(45deg); }
+/* Its two views as a second row of the site's own tabs. */
+.pv-subtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }
+.pv-subtab { position: relative; display: inline-flex; gap: 10px; align-items: center; padding: 12px 18px; border: 0; background: none; cursor: pointer;
+  font: 700 14px/1 var(--fd); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.pv-subtab:hover { color: var(--fg); }
+.pv-subtab[aria-pressed="true"] { color: var(--gold-hi); }
+.pv-subtab[aria-pressed="true"]::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); }
+.pv-subtab .n { font: 700 12px/1 var(--fl); letter-spacing: .06em; border: 1px solid var(--line-2); padding: 3px 6px; color: var(--gold); }
+.pv-view { display: none; gap: 18px; min-width: 0; }
+.pv-view.on { display: grid; }
+.pv-note { margin: 0; padding: 14px 16px; border: 1px solid var(--line-2); background: linear-gradient(90deg, rgba(200,170,110,.08), transparent); font-size: 14px; }
+/* The «?» that stands in for the team letter, in the team's colour. */
+.pv-badge { --tc: var(--gold); flex: none; display: grid; place-items: center; width: 34px; height: 34px; font: 800 18px/1 var(--fd); color: var(--tc);
+  background: color-mix(in srgb, var(--tc) 16%, var(--panel)); border: 1px solid color-mix(in srgb, var(--tc) 55%, transparent); }
+.pv-jump { display: none; }
+/* Equipos: team cards, three per row on desktop, titled by the captain. */
+.pv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 26px 22px; align-items: start; }
+.pv .tc { --tc: var(--gold); background: linear-gradient(180deg, var(--panel-2), var(--panel) 120px); border: 1px solid var(--line); border-top: 2px solid var(--tc); display: flex; flex-direction: column; min-width: 0; scroll-margin-top: 70px; }
+.pv .tc.over { border-color: rgba(210,69,47,.6); border-top-color: var(--tc); }
+.pv .tc header { padding: 14px 16px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: end; border-bottom: 1px solid var(--line-2); }
+.pv .tc .ttl { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.pv .tc .ttl > div { min-width: 0; }
+.pv .tc h3 { margin: 0; font: 700 21px/1.1 var(--fd); color: var(--gold-hi); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .tc .tsub { display: block; margin-top: 4px; font: 700 12px/1 var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--tc); }
+.pv .tc .tot { text-align: right; font: 700 13px/1 var(--fl); letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
+.pv .tc .tot b { font: 700 24px/1 var(--fd); color: var(--fg); letter-spacing: 0; margin-right: 3px; }
+.pv .tc .tot small { display: block; margin-top: 6px; font: 700 12px/1 var(--fl); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.pv .tc.over .tot b { color: var(--dire); }
+.pv .tc .bar { grid-column: 1 / -1; height: 4px; background: var(--line); position: relative; }
+.pv .tc .bar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--gold), var(--gold-hi)); }
+.pv .tc.over .bar i { background: var(--dire); }
+.pv .tc .sub { grid-column: 1 / -1; display: flex; justify-content: space-between; gap: 8px; font: 700 12px/1 var(--fl); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.pv .tc .sub .ov { color: var(--fg); display: inline-flex; gap: 6px; align-items: center; }
+.pv .tc .sub .ov::before { content: ""; width: 8px; height: 8px; background: var(--dire); transform: rotate(45deg); }
+.pv .tc ol { list-style: none; margin: 0; padding: 6px 8px 10px; display: grid; gap: 2px; }
+.pv .tp { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+.pv .tp:last-child { border-bottom: 0; }
+.pv .tp.cap { background: linear-gradient(90deg, rgba(200,170,110,.1), transparent); box-shadow: inset 2px 0 0 var(--gold); }
+.pv .tp .md { display: grid; justify-items: center; gap: 3px; color: var(--gold); }
+.pv .tp .md img { display: block; width: 34px; height: 34px; }
+.pv .tp .md.none { width: 34px; height: 34px; border: 1px dashed var(--line-2); border-radius: 50%; }
+.pv .pips { display: inline-flex; gap: 2px; }
+.pv .pips b { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .25; }
+.pv .pips b.f { opacity: 1; }
+.pv .tp .who { min-width: 0; overflow: hidden; }
+.pv .tp .nm { display: flex; gap: 8px; align-items: center; font: 700 17px/1.1 var(--fl); letter-spacing: .04em; text-transform: uppercase; }
+.pv .tp .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .tp .reg { flex: none; font: 600 11px/1 var(--fl); letter-spacing: .12em; color: var(--muted); }
+.pv .captain { flex: none; font: 700 10px/1 var(--fl); letter-spacing: .18em; color: var(--bg); background: var(--gold); padding: 3px 6px; text-transform: uppercase; }
+.pv .tp .meta { display: flex; gap: 6px; align-items: center; margin-top: 4px; font: 600 12px/1 var(--fl); letter-spacing: .08em; color: var(--muted); text-transform: uppercase; white-space: nowrap; }
+.pv .tp .ml { color: var(--fg); }
+.pv .tp .tg { border: 1px solid var(--line); padding: 2px 4px; font-size: 10.5px; letter-spacing: .1em; color: var(--muted); }
+.pv .tp .mmr { font: 700 20px/1 var(--fd); color: var(--gold-hi); }
+.pv .tp.free { display: block; border: 1px dashed var(--line-2); text-align: center; font: 700 12px/1 var(--fl); letter-spacing: .26em; text-transform: uppercase; color: var(--muted); padding: 13px 8px; margin-top: 4px; }
+.pv .tp.free b { color: var(--gold); }
+.pv .tp.free.cap-missing { margin: 0 0 4px; color: var(--gold); }
+/* Jugadores libres: role / order / search controls and the whole list, never paginated. */
+.pv-tools { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+.pv-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pv-lbl { margin-right: 2px; font: 700 12px/1 var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+.pv-chip { padding: 8px 12px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); cursor: pointer; font: 700 13px/1 var(--fl); letter-spacing: .1em; text-transform: uppercase; }
+.pv-chip:hover { color: var(--fg); }
+.pv-chip[aria-pressed="true"] { border-color: var(--gold); color: var(--gold-hi); background: linear-gradient(180deg, rgba(200,170,110,.14), rgba(200,170,110,.03)); }
+.pv-search { margin-left: auto; min-width: 240px; padding: 9px 12px; background: var(--panel-2); border: 1px solid var(--line); color: var(--fg); font: 500 15px/1 var(--fb); }
+.pv-search:focus { border-color: var(--gold); outline: none; }
+.pv-count { margin: -6px 0 0; font: 600 13px/1 var(--fl); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.pv table.pv-free { min-width: 0; table-layout: fixed; }
+.pv col.c-reg { width: 90px; } .pv col.c-mmr { width: 110px; } .pv col.c-med { width: 190px; } .pv col.c-rol { width: 170px; }
+.pv-free th.r, .pv-free td.r { text-align: right; }
+.pv-free td { text-align: left; padding: 10px 14px; font: 500 15px/1.2 var(--fl); letter-spacing: .03em; vertical-align: middle; }
+.pv-free th { padding-inline: 14px; }
+.pv-free tbody tr:hover td { background: rgba(255,255,255,.02); }
+.pv-free td b { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.pv-free td small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.pv-free td.mmr { font: 700 17px/1 var(--fd); color: var(--gold-hi); }
+.pv-free td.empty { padding: 22px; text-align: center; color: var(--muted); }
+.pv .flag { display: inline-grid; place-items: center; min-width: 32px; padding: 4px 6px; border: 1px solid var(--line); font: 700 11px/1 var(--fl); letter-spacing: .12em; }
+.pv .roles { display: inline-flex; flex-wrap: wrap; gap: 3px; }
+.pv .role { display: inline-block; padding: 3px 6px; border: 1px solid var(--line); font: 700 11px/1 var(--fl); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.pv .medal { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; border: 1px solid rgba(255,255,255,.12); font: 700 12px/1 var(--fl); letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
+.pv .medal img { display: block; width: 18px; height: 18px; }
+.pv .medal i { display: inline-flex; gap: 2px; }
+.pv .medal i b { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: .3; }
+.pv .medal i b.f { opacity: 1; }
+.pv .medal.hi { border-color: rgba(200,170,110,.55); color: var(--gold-hi); background: rgba(200,170,110,.08); }
+.pv .medal.top { background: var(--gold); border-color: var(--gold); color: #1b1408; }
+.pv .medal.empty { border-style: dashed; }
+@media (max-width: 760px) {
+  .pv-rules { font-size: 12px; gap: 4px 14px; }
+  .pv-subtab { padding: 12px 12px; font-size: 13px; letter-spacing: .1em; }
+  .pv-jump { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+  .pv-jump::-webkit-scrollbar { display: none; }
+  .pv-jump a { flex: none; display: grid; grid-template-columns: auto auto; gap: 3px 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); background: var(--panel); text-decoration: none; color: var(--fg); font: 700 12px/1 var(--fl); letter-spacing: .08em; text-transform: uppercase; }
+  .pv-jump .pv-badge { grid-row: span 2; width: 26px; height: 26px; font-size: 14px; }
+  .pv-jump a span { max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-jump a b { font: 700 15px/1 var(--fd); color: var(--gold-hi); letter-spacing: 0; }
+  .pv-jump a.over { border-color: rgba(210,69,47,.6); }
+  .pv-jump a.over b { color: var(--dire); }
+  .pv-grid { grid-template-columns: 1fr; gap: 16px; }
+  .pv-tools { gap: 10px; }
+  .pv-search { margin-left: 0; width: 100%; min-width: 0; }
+  /* Free players: each row becomes a two-line card so nothing is clipped. */
+  .pv table.pv-free thead, .pv table.pv-free colgroup { display: none; }
+  .pv table.pv-free, .pv table.pv-free tbody { display: block; }
+  .pv table.pv-free tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-areas: "who reg mmr" "med rol rol"; align-items: center; gap: 8px 10px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .pv table.pv-free tr[hidden] { display: none; }
+  .pv table.pv-free tr:last-child { border-bottom: 0; }
+  .pv table.pv-free td { display: block; padding: 0; border: 0; }
+  .pv table.pv-free td.who { grid-area: who; } .pv table.pv-free td.mmr { grid-area: mmr; }
+  .pv table.pv-free td.med { grid-area: med; } .pv table.pv-free td.rol { grid-area: rol; text-align: right; }
+  .pv table.pv-free td.reg { grid-area: reg; }
+  .pv table.pv-free td.empty { grid-column: 1 / -1; }
+}

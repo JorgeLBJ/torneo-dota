@@ -32,13 +32,27 @@ export const TABS = [
   { key: 'reglas', label: 'Reglas' },
 ] as const;
 
-type TabKey = (typeof TABS)[number]['key'];
+/**
+ * The previa of a «Previa + Liga + Playoffs» tournament: a tab of its own only while it is published (see
+ * public/free.tsx). It is kept out of TABS because banners cannot point at a tab that later disappears.
+ */
+const PREVIA_TAB = { key: 'previa', label: 'Previa' } as const;
+
+type TabKey = (typeof TABS)[number]['key'] | typeof PREVIA_TAB.key;
+
+/** The rendered «Previa» panel and whether it opens first (while the wheel is still running). */
+export interface PreviaContent {
+  html: string;
+  open: boolean;
+}
 
 /**
  * The tabs a page shows, the first one open by default. A double elimination tournament has no fixture and no table:
  * it opens on its bracket ("Llaves", same key as Playoffs so banners and shared links keep working).
+ * The previa, when published, goes first: before Partidos (L42).
  */
-export function tabsFor(model: Pick<PublicModel, 'doubleElimination'>): { key: TabKey; label: string }[] {
+export function tabsFor(model: Pick<PublicModel, 'doubleElimination'>, withPrevia = false): { key: TabKey; label: string }[] {
+  if (withPrevia) return [PREVIA_TAB, ...tabsFor(model)];
   if (!model.doubleElimination) return [...TABS];
   return [
     { key: 'playoffs', label: 'Llaves' },
@@ -135,7 +149,9 @@ export const PublicDocument: FC<PropsWithChildren<{ meta: PageMeta; links?: Page
         <link rel="stylesheet" href={FONTS} />
         <link rel="stylesheet" href={assetUrl('site.css')} />
         <link rel="stylesheet" href={assetUrl('rulebook.css')} />
-        <noscript>{raw('<style>.panel{display:grid!important}.tabs-bar{display:none}</style>')}</noscript>
+        <noscript>
+          {raw('<style>.panel{display:grid!important}.tabs-bar{display:none}.pv-view{display:grid!important}.pv-subtabs,.pv-tools{display:none}</style>')}
+        </noscript>
       </head>
       <body>
         <div id="app" data-events={links?.events} data-partial={links?.partial}>
@@ -817,10 +833,14 @@ const Panel: FC<PropsWithChildren<{ tab: TabKey; open: TabKey; shown: boolean }>
     <section class="panel" id={`p-${tab}`} role="tabpanel" data-panel={tab} hidden></section>
   );
 
-/** Everything inside #app; also served on its own as the live-update fragment. */
-export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources }> = ({ model, sources }) => {
-  const tabs = tabsFor(model);
-  const open = tabs[0]!.key;
+/**
+ * Everything inside #app; also served on its own as the live-update fragment. The previa panel exists only while it
+ * is published: unlike the format's tabs it has no empty placeholder (site-core treats it as an optional panel).
+ */
+export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources; previa?: PreviaContent | null }> = ({ model, sources, previa = null }) => {
+  const tabs = tabsFor(model, previa !== null);
+  // While the wheel runs there is nothing else to see yet, so the previa opens first; afterwards the format's own first tab does.
+  const open = previa?.open ? 'previa' : tabs.find((tab) => tab.key !== 'previa')!.key;
   const shown = (key: TabKey) => tabs.some((tab) => tab.key === key);
   return (
   <EmblemSourcesContext.Provider value={sources ?? defaultSources}>
@@ -828,8 +848,8 @@ export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources }> 
     <Hero model={model} />
     <div class="tabs-bar">
       <nav class="tabs" role="tablist" aria-label="Secciones">
-        {tabs.map((tab, i) => (
-          <button type="button" class="tab" role="tab" aria-selected={i === 0 ? 'true' : 'false'} data-tab={tab.key}>
+        {tabs.map((tab) => (
+          <button type="button" class="tab" role="tab" aria-selected={tab.key === open ? 'true' : 'false'} data-tab={tab.key}>
             {tab.label}
             {tab.key === 'envivo' && model.stream ? <span class="tab-dot" role="img" aria-label="Transmisión activa"></span> : null}
           </button>
@@ -837,6 +857,11 @@ export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources }> 
       </nav>
     </div>
     <main class="wrap">
+      {previa ? (
+        <section class={open === 'previa' ? 'panel pv on' : 'panel pv'} id="p-previa" role="tabpanel" data-panel="previa">
+          {raw(previa.html)}
+        </section>
+      ) : null}
       <Panel tab="partidos" open={open} shown={shown('partidos')}>
         <MatchesPanel model={model} />
       </Panel>

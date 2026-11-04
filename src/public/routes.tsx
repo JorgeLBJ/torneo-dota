@@ -14,6 +14,7 @@ import type { Events } from '../events.js';
 import { loadState } from '../services/state.js';
 import { buildMatchDetail } from './detail.js';
 import { buildPublicBanner, buildPublicModel } from './model.js';
+import { previaPanelHtml, previaView } from './free.js';
 import {
   ComingSoonContent,
   NotFoundContent,
@@ -60,7 +61,10 @@ export function publicApp({ repo, events, config, now, images = null }: PublicDe
       now: now(),
       parentHosts,
     });
-    return { model, node: <PublicContent model={model} sources={sources} /> };
+    // The page and its live fragment decide the previa the same way, so a refresh never adds or drops it by mistake.
+    const view = previaView(repo, tournament);
+    const previa = view ? { html: previaPanelHtml(view), open: view.open } : null;
+    return { model, node: <PublicContent model={model} sources={sources} previa={previa} /> };
   };
 
   /** Twitch embeds must name every page that frames the player: this host and, by default, Google Sites. */

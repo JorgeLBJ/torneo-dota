@@ -118,6 +118,8 @@
   }
 
   var PANEL_KEYS = ['partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
+  // Panels that only some pages have (the previa while it is published): both sides must agree on each of them.
+  var OPTIONAL_PANEL_KEYS = ['previa'];
 
   /**
    * Whether a refreshed fragment can be patched region by region into the current page. Both must have the
@@ -131,9 +133,51 @@
     for (var i = 0; i < regions.length; i++) {
       if (!oldPage[regions[i]] || !nextPage[regions[i]]) return false;
     }
+    var optional = 0;
+    for (var j = 0; j < OPTIONAL_PANEL_KEYS.length; j++) {
+      var inOld = oldPage.panels.indexOf(OPTIONAL_PANEL_KEYS[j]) >= 0;
+      if (inOld !== nextPage.panels.indexOf(OPTIONAL_PANEL_KEYS[j]) >= 0) return false;
+      if (inOld) optional++;
+    }
+    var expected = PANEL_KEYS.length + optional;
     return PANEL_KEYS.every(function (key) {
       return oldPage.panels.indexOf(key) >= 0 && nextPage.panels.indexOf(key) >= 0;
-    }) && oldPage.panels.length === PANEL_KEYS.length && nextPage.panels.length === PANEL_KEYS.length;
+    }) && oldPage.panels.length === expected && nextPage.panels.length === expected;
+  }
+
+  // ---- Previa: free players -----------------------------------------------------------------------
+
+  /** Lower case without accents, so "alvaro" finds "Álvaro" and "nandu" finds "Ñandú". */
+  function fold(text) {
+    var s = String(text == null ? '' : text);
+    if (s.normalize) s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    return s.toLowerCase();
+  }
+
+  /**
+   * Which free-player rows to show and in what order: indexes into `rows` ({ name, mmr, roles }). Filters by
+   * role ("" = all) and by a name search, sorts by MMR (highest first) or by name. Nothing is ever cut into
+   * pages: every row that matches is returned.
+   */
+  function previaOrder(rows, view) {
+    var q = fold(view.q).trim();
+    var role = view.role ? Number(view.role) : 0;
+    var picked = [];
+    for (var i = 0; i < rows.length; i++) {
+      var row = rows[i];
+      if (role && row.roles.indexOf(role) < 0) continue;
+      if (q && fold(row.name).indexOf(q) < 0) continue;
+      picked.push(i);
+    }
+    var byName = function (a, b) {
+      var x = fold(rows[a].name);
+      var y = fold(rows[b].name);
+      return x < y ? -1 : x > y ? 1 : a - b;
+    };
+    picked.sort(view.sort === 'nombre' ? byName : function (a, b) {
+      return rows[b].mmr - rows[a].mmr || byName(a, b);
+    });
+    return picked;
   }
 
   // ---- Live updates -----------------------------------------------------------------------------
@@ -278,6 +322,7 @@
     clockOffset: clockOffset,
     elapsedText: elapsedText,
     canPatchRegions: canPatchRegions,
+    previaOrder: previaOrder,
     streamPatchMode: streamPatchMode,
     backoffDelay: backoffDelay,
     createLive: createLive,
