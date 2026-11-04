@@ -160,7 +160,15 @@ export const PreviaView: FC<{
               return (
                 <div class="draft-row">
                   <PlayerLine player={player} />
-                  {captainOf ? <span class="cap">{teamName(captainOf.slot)}</span> : picked ? <span class="tag">{teamName(picked.slot)}</span> : null}
+                  {captainOf ? (
+                    <span class="cap" title={`Capitán de ${teamName(captainOf.slot)}`}>
+                      Capitán · {teamName(captainOf.slot)}
+                    </span>
+                  ) : picked ? (
+                    <span class="tag" title={`Jugador de ${teamName(picked.slot)}`}>
+                      {teamName(picked.slot)}
+                    </span>
+                  ) : null}
                   <Roles roles={player.roles} />
                   <span class="mmr">{player.mmr.toLocaleString('es-PE')}</span>
                   {open ? (
