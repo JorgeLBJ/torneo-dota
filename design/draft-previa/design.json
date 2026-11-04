@@ -8,7 +8,21 @@
       "title": "Participantes y equipos",
       "tradeoff": "Todo lo previo en una sola pantalla con pasos visibles; carga mucha información y deja la ruleta para el siguiente paso.",
       "width": 1440,
-      "height": 1270
+      "height": 1360
+    },
+    {
+      "file": "04-modal-participantes.html",
+      "title": "Añadir participantes (modal)",
+      "tradeoff": "Buscar y añadir de uno en uno sin cerrar por accidente; obliga a un paso extra frente a una lista con casillas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-confirmar-quitar.html",
+      "title": "Confirmar quitar un capitán",
+      "tradeoff": "Protege el armado y explica las consecuencias; añade un paso al limpiar la lista.",
+      "width": 1440,
+      "height": 900
     },
     {
       "file": "02-tablero-draft.html",

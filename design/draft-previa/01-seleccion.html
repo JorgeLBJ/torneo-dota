@@ -83,7 +83,7 @@
   .stepper button{height:var(--control-h);border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);cursor:pointer;font-size:18px;line-height:1}
   .stepper input{text-align:center;font-family:var(--fd);font-size:18px;font-weight:800}
   .captains{display:grid;gap:8px}
-  .captains .row{display:grid;grid-template-columns:82px 1fr;gap:8px;align-items:center}
+  .captains .row{display:grid;grid-template-columns:124px 1fr;gap:8px;align-items:center}
   .captains .row small{font-size:11px;color:var(--muted)}
   .radio{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);font-size:12px;cursor:pointer}
   .radio input{margin-top:3px;width:auto;height:auto;accent-color:var(--gold)}
@@ -93,6 +93,18 @@
   .radio small{color:var(--muted);font-size:11px;line-height:1.35}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+  .card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .card-head h2 span{font-family:var(--fb);font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gold);background:var(--gold-soft);border:1px solid rgba(230,182,95,.4);padding:1px 7px;border-radius:99px;margin-left:6px}
+  .list{max-height:392px;overflow:auto}
+  .p{grid-template-columns:1fr auto auto auto}
+  .x{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--muted);font-size:15px;line-height:1;cursor:pointer}
+  .x:hover{border-color:var(--loss);color:var(--loss)}
+  .capt{display:flex;gap:6px;align-items:center}
+  .capt input{flex:1;min-width:0}
+  .capt .ok{color:var(--win);font-size:13px}
+  .capt .missing{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--loss);white-space:nowrap}
+  .hint{font-size:11px;color:var(--muted)}
+  .cap{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#1a1405;background:var(--gold)}
 </style>
 </head>
 <body>
@@ -139,35 +151,27 @@
 
     <div class="cols">
       <section class="card">
-        <h2>Participantes</h2>
-        <p class="muted">Solo se pueden elegir jugadores con MMR registrado. Puedes volver a esta lista y añadir más mientras la previa esté abierta.</p>
-        <div class="filters">
-          <label class="f">Buscar
-            <input placeholder="Nombre, apodo o ID">
-          </label>
-          <label class="f">Región
-            <select><option>Todas</option><option>PE</option><option>EU</option></select>
-          </label>
-          <label class="f">Rol
-            <select><option>Todos</option><option>1 · Hard Carry</option><option>2 · Mid</option><option>3 · Off Lane</option><option>4 · Support 4</option><option>5 · Support 5</option></select>
-          </label>
+        <div class="card-head">
+          <h2>Participantes <span>24</span></h2>
+          <button class="btn pri sm" type="button" data-open-modal>Añadir participantes</button>
         </div>
+        <p class="muted">Solo jugadores con MMR. La ✕ quita al jugador; si es capitán o ya está en un equipo, primero pide confirmación y avisa de lo que cambia.</p>
         <div class="list">
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Bg"><span><b>Bg</b><small>Dota: Bg · EU</small></span><span><span class="role">S4</span></span><span class="mmr">6 971</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Idl"><span><b>Idl</b><small>Dota: idl · EU</small></span><span><span class="role">HC</span><span class="role">MID</span><span class="role">OFF</span></span><span class="mmr">6 349</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Watsubro"><span><b>Watsubro</b><small>Dota: watsubro · EU</small></span><span><span class="role">MID</span><span class="role">HC</span></span><span class="mmr">5 953</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Narumi"><span><b>Narumi</b><small>Dota: narumi · EU</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 619</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Tradeo"><span><b>Tradeo</b><small>Dota: tradeo- · PE</small></span><span><span class="role">HC</span><span class="role">MID</span></span><span class="mmr">5 614</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Vonn"><span><b>Vonn</b><small>Dota: VaNN · EU</small></span><span><span class="role">MID</span><span class="role">OFF</span><span class="role">S4</span></span><span class="mmr">5 260</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Neytan"><span><b>Neytan</b><small>Sin ID de Dota · EU</small></span><span><span class="role">MID</span></span><span class="mmr">5 260</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Elfo"><span><b>Elfo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span></span><span class="mmr">5 100</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a taiga"><span><b>taiga</b><small>Sin ID de Dota · EU</small></span><span><span class="role">OFF</span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 100</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Tester"><span><b>Tester</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">4 940</span></div>
-          <div class="p"><input type="checkbox" checked aria-label="Incluir a Zendo"><span><b>Zendo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">HC</span></span><span class="mmr">4 940</span></div>
-          <div class="p off"><input type="checkbox" disabled aria-label="Gremory no tiene MMR"><span><b>Gremory</b><small>Sin MMR: no se puede elegir</small></span><span><span class="tag bad">Sin MMR</span></span><span class="mmr">—</span></div>
+          <div class="p"><span><b>Bg</b> <span class="cap">Team A</span><small>Dota: Bg · EU</small></span><span><span class="role">S4</span></span><span class="mmr">6 971</span><button class="x" type="button" aria-label="Quitar a Bg">×</button></div>
+          <div class="p"><span><b>Idl</b> <span class="cap">Team B</span><small>Dota: idl · EU</small></span><span><span class="role">HC</span><span class="role">MID</span><span class="role">OFF</span></span><span class="mmr">6 349</span><button class="x" type="button" aria-label="Quitar a Idl">×</button></div>
+          <div class="p"><span><b>Watsubro</b> <span class="cap">Team C</span><small>Dota: watsubro · EU</small></span><span><span class="role">MID</span><span class="role">HC</span></span><span class="mmr">5 953</span><button class="x" type="button" aria-label="Quitar a Watsubro">×</button></div>
+          <div class="p"><span><b>Narumi</b> <span class="cap">Team D</span><small>Dota: narumi · EU</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 619</span><button class="x" type="button" aria-label="Quitar a Narumi">×</button></div>
+          <div class="p"><span><b>Tradeo</b> <span class="cap">Team E</span><small>Dota: tradeo- · PE</small></span><span><span class="role">HC</span><span class="role">MID</span></span><span class="mmr">5 614</span><button class="x" type="button" aria-label="Quitar a Tradeo">×</button></div>
+          <div class="p"><span><b>Vonn</b><small>Dota: VaNN · EU</small></span><span><span class="role">MID</span><span class="role">OFF</span><span class="role">S4</span></span><span class="mmr">5 260</span><button class="x" type="button" aria-label="Quitar a Vonn">×</button></div>
+          <div class="p"><span><b>Neytan</b><small>Sin ID de Dota · EU</small></span><span><span class="role">MID</span></span><span class="mmr">5 260</span><button class="x" type="button" aria-label="Quitar a Neytan">×</button></div>
+          <div class="p"><span><b>Elfo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span></span><span class="mmr">5 100</span><button class="x" type="button" aria-label="Quitar a Elfo">×</button></div>
+          <div class="p"><span><b>taiga</b><small>Sin ID de Dota · EU</small></span><span><span class="role">OFF</span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 100</span><button class="x" type="button" aria-label="Quitar a taiga">×</button></div>
+          <div class="p"><span><b>Tester</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">4 940</span><button class="x" type="button" aria-label="Quitar a Tester">×</button></div>
+          <div class="p"><span><b>Zendo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">HC</span></span><span class="mmr">4 940</span><button class="x" type="button" aria-label="Quitar a Zendo">×</button></div>
         </div>
         <div class="count">
           <span><b>24</b> participantes elegidos</span>
+          <span><b>5</b> capitanes asignados</span>
           <span><b>6</b> equipos × 5 = <b>30</b></span>
           <span class="bad">Faltan 6 para completar los equipos</span>
         </div>
@@ -191,15 +195,29 @@
 
         <section class="card">
           <h2>Capitanes</h2>
-          <p class="muted">Uno por equipo, elegido entre los participantes. Son obligatorios antes de girar la ruleta.</p>
+          <p class="muted">Escribe para buscar entre los participantes y elige uno por equipo. Si quitas a un capitán de los participantes, aquí queda en rojo hasta que pongas otro.</p>
           <div class="captains">
-            <div class="row"><small>Team A</small><select><option>Bg · 6 971</option><option>Idl · 6 349</option></select></div>
-            <div class="row"><small>Team B</small><select><option>Idl · 6 349</option><option>Bg · 6 971</option></select></div>
-            <div class="row"><small>Team C</small><select><option>Watsubro · 5 953</option></select></div>
-            <div class="row"><small>Team D</small><select><option>Narumi · 5 619</option></select></div>
-            <div class="row"><small>Team E</small><select><option>Tradeo · 5 614</option></select></div>
-            <div class="row"><small>Team F</small><select><option>Vonn · 5 260</option></select></div>
+            <div class="row"><small>Team A</small><span class="capt"><input list="participants" value="Bg · 6 971" aria-label="Capitán de Team A"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team B</small><span class="capt"><input list="participants" value="Idl · 6 349" aria-label="Capitán de Team B"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team C</small><span class="capt"><input list="participants" value="Watsubro · 5 953" aria-label="Capitán de Team C"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team D</small><span class="capt"><input list="participants" value="Narumi · 5 619" aria-label="Capitán de Team D"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team E</small><span class="capt"><input list="participants" value="Tradeo · 5 614" aria-label="Capitán de Team E"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team F</small><span class="capt"><input list="participants" placeholder="Buscar participante…" aria-label="Capitán de Team F"><span class="missing">Falta capitán</span></span></div>
           </div>
+          <datalist id="participants">
+            <option value="Bg · 6 971"></option>
+            <option value="Idl · 6 349"></option>
+            <option value="Watsubro · 5 953"></option>
+            <option value="Narumi · 5 619"></option>
+            <option value="Tradeo · 5 614"></option>
+            <option value="Vonn · 5 260"></option>
+            <option value="Neytan · 5 260"></option>
+            <option value="Elfo · 5 100"></option>
+            <option value="taiga · 5 100"></option>
+            <option value="Tester · 4 940"></option>
+            <option value="Zendo · 4 940"></option>
+          </datalist>
+          <p class="hint">El buscador sugiere mientras escribes y un participante solo puede ser capitán de un equipo. Los equipos de la previa se llaman Team A, B, C… y el nombre no se cambia aquí.</p>
         </section>
 
         <section class="card">
