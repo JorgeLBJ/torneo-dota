@@ -1692,6 +1692,7 @@
     var landing = ((360 - slice * (pending - 0.5)) % 360 + 360) % 360;
     var angle = 360 * 5 + landing;
     disc.classList.remove('idle');
+    disc.classList.add('spinning');
     if (turn.getAttribute('data-animate') === '1') {
       disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
       disc.style.transform = 'rotate(' + angle + 'deg)';
@@ -1745,6 +1746,7 @@
           var slice = 360 / teams;
           var landing = ((360 - slice * (data.slot - 0.5)) % 360 + 360) % 360;
           disc.classList.remove('idle');
+    disc.classList.add('spinning');
           disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
           disc.style.transform = 'rotate(' + (360 * 5 + landing) + 'deg)';
           window.setTimeout(function () {

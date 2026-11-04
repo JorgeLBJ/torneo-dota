@@ -634,7 +634,9 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-turn-wheel{position:relative;display:grid;justify-items:center;gap:10px}
 .draft-turn-wheel .disc{width:min(430px,100%);height:auto;will-change:transform}
 .draft-turn-wheel .pointer{position:absolute;top:-4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:26px solid var(--gold);filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
-.disc.idle{animation:draft-idle 40s linear infinite}
+.disc{transform-origin:50% 50%;transform-box:view-box}
+.disc.idle{animation:draft-idle 14s linear infinite}
+.disc.spinning{animation:none}
 @keyframes draft-idle{from{transform:rotate(0)}to{transform:rotate(360deg)}}
 .draft-turn-side{display:grid;gap:12px;min-width:0}
 .draft-turn-side > .btn{justify-self:start}
