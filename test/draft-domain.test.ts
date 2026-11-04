@@ -3,9 +3,12 @@ import {
   DRAFT_CAP_DEFAULT,
   canConfirmDraft,
   canJoinDraft,
+  canSpin,
   capCheck,
   checkCaptain,
+  checkCaptainSet,
   checkPick,
+  checkDraftOpen,
   draftFreePlayers,
   draftMissing,
   draftTeams,
@@ -209,5 +212,59 @@ describe('configuration rules', () => {
     expect(canConfirmDraft(state()).ok).toBe(false);
     const complete = state({}, { picks: [...state().picks, { slot: 1, playerId: 14, round: 1, pickNumber: 8 }] });
     expect(canConfirmDraft(complete).ok).toBe(true);
+  });
+});
+
+describe('hardening rules', () => {
+  it('refuses any change once the previa is confirmed', () => {
+    expect(checkDraftOpen(state())).toEqual({ ok: true, value: true });
+    expect(checkDraftOpen(state({ status: 'confirmed' }))).toEqual({
+      ok: false,
+      error: 'La previa está confirmada: reábrela para hacer cambios.',
+    });
+  });
+
+  it('spins only when every team has a captain and lists the missing ones', () => {
+    expect(canSpin(state()).ok).toBe(true);
+    const threeTeams = state({ teams: 3 }, { picks: [] });
+    expect(canSpin({ ...threeTeams, captains: [{ slot: 2, playerId: 2 }] })).toEqual({
+      ok: false,
+      error: 'Falta capitán en Team A, Team C: elígelos en la configuración.',
+    });
+    expect(canSpin(state({ status: 'confirmed' })).ok).toBe(false);
+  });
+
+  it('refuses a captain who is already a pick of any team', () => {
+    // Kris (10) was picked by Team B.
+    expect(checkCaptain(state({ teams: 3 }), 3, 10)).toEqual({
+      ok: false,
+      error: 'Kris ya fue elegido por Team B: no puede ser capitán.',
+    });
+  });
+
+  it('validates a captain submission against itself: duplicates fail, swaps pass', () => {
+    expect(checkCaptainSet(state(), [
+      { slot: 1, playerId: 6 },
+      { slot: 2, playerId: 6 },
+    ])).toEqual({ ok: false, error: 'Elegiste a Vonn como capitán de dos equipos.' });
+    expect(checkCaptainSet(state(), [
+      { slot: 1, playerId: 2 },
+      { slot: 2, playerId: 1 },
+    ])).toEqual({ ok: true, value: [{ slot: 1, playerId: 2 }, { slot: 2, playerId: 1 }] });
+    expect(checkCaptainSet(state(), [
+      { slot: 1, playerId: 1 },
+      { slot: 2, playerId: null },
+    ])).toEqual({ ok: true, value: [{ slot: 1, playerId: 1 }] });
+    expect(checkCaptainSet(state(), [{ slot: 1, playerId: 7 }]).ok).toBe(false); // Elfo is a pick
+  });
+
+  it('opens the next round before a spin with the same rule used after a pick', () => {
+    const both = state({ wheelMode: 'round' }, { picks: [
+      { slot: 1, playerId: 7, round: 1, pickNumber: 1 },
+      { slot: 2, playerId: 8, round: 1, pickNumber: 2 },
+    ] });
+    expect(roundAfterPick(both)).toBe(2);
+    const half = state({ wheelMode: 'round' }, { picks: [{ slot: 1, playerId: 7, round: 1, pickNumber: 1 }] });
+    expect(roundAfterPick(half)).toBe(1);
   });
 });

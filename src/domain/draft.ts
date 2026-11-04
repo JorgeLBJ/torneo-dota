@@ -158,7 +158,11 @@ export function nextDraftSlot(state: DraftState, random: () => number = Math.ran
   return open[Math.min(open.length - 1, Math.floor(random() * open.length))] ?? null;
 }
 
-/** After a pick, `round` mode moves to the next round once every team with capacity picked in this one. */
+/**
+ * The round the next turn belongs to: `round` mode moves on once every team with capacity picked in the
+ * current one. The same rule runs after a pick and before a spin (a database repaired by hand may have
+ * finished a round without the pick that should have advanced it).
+ */
 export function roundAfterPick(state: DraftState): number {
   if (state.settings.wheelMode !== 'round') return state.settings.round;
   const open = draftOpenSlots(state);
@@ -224,13 +228,72 @@ export function canJoinDraft(player: { mmr: number | null }): Checked<true> {
   return player.mmr === null ? fail('Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.') : ok(true);
 }
 
-/** A captain must be one of the participants and cannot lead two teams. */
+/**
+ * A captain must be one of the participants, cannot lead two teams and cannot be someone a team already
+ * picked: the captain is part of its team, so a picked captain would count in two rosters.
+ */
 export function checkCaptain(state: DraftState, slot: number, playerId: number | null): Checked<number | null> {
   if (playerId === null) return ok(null);
-  if (!state.participants.some((p) => p.id === playerId)) return fail('Elige un capitán de la lista de participantes.');
+  const player = state.participants.find((p) => p.id === playerId);
+  if (!player) return fail('Elige un capitán de la lista de participantes.');
+  const pick = state.picks.find((p) => p.playerId === playerId);
+  if (pick) return fail(`${player.name} ya fue elegido por ${teamName(pick.slot)}: no puede ser capitán.`);
   const owner = state.captains.find((c) => c.playerId === playerId && c.slot !== slot);
   if (owner) return fail(`Ese jugador ya es capitán de ${teamName(owner.slot)}.`);
   return ok(playerId);
+}
+
+/**
+ * Validates a whole captains form. The submission replaces the stored captains, so it is checked against
+ * itself: swapping two captains in one save is legal, choosing the same player twice is not.
+ */
+export function checkCaptainSet(
+  state: DraftState,
+  entries: { slot: number; playerId: number | null }[],
+): Checked<{ slot: number; playerId: number }[]> {
+  const chosen = entries.filter((entry): entry is { slot: number; playerId: number } => entry.playerId !== null);
+  const seen = new Set<number>();
+  for (const entry of chosen) {
+    if (seen.has(entry.playerId)) {
+      const name = state.participants.find((p) => p.id === entry.playerId)?.name ?? 'ese jugador';
+      return fail(`Elegiste a ${name} como capitán de dos equipos.`);
+    }
+    seen.add(entry.playerId);
+  }
+  const submitted: DraftState = { ...state, captains: chosen };
+  for (const entry of chosen) {
+    const checked = checkCaptain(submitted, entry.slot, entry.playerId);
+    if (!checked.ok) return checked;
+  }
+  return ok(chosen);
+}
+
+/** Once confirmed, the teams exist in the tournament: every previa change goes through «Reabrir previa». */
+export function checkDraftOpen(state: DraftState): Checked<true> {
+  return state.settings.status === 'open' ? ok(true) : fail('La previa está confirmada: reábrela para hacer cambios.');
+}
+
+/** The wheel only spins when the draft is open and every team has its captain (the captain is who picks). */
+export function canSpin(state: DraftState): Checked<true> {
+  const open = checkDraftOpen(state);
+  if (!open.ok) return open;
+  const missing = draftTeams(state).filter((team) => team.captainId === null);
+  if (missing.length > 0) {
+    return fail(`Falta capitán en ${missing.map((team) => team.name).join(', ')}: elígelos en la configuración.`);
+  }
+  return ok(true);
+}
+
+/**
+ * A pending turn only makes sense for a team that still exists and keeps the captain it had when the wheel
+ * stopped; otherwise the turn is dropped and the wheel spins again.
+ */
+export function pendingAfterChange(state: DraftState, next: { teams: number; captains: { slot: number; playerId: number }[] }): number | null {
+  const pending = state.settings.pendingSlot;
+  if (pending === null || pending > next.teams) return null;
+  const before = state.captains.find((c) => c.slot === pending)?.playerId ?? null;
+  const after = next.captains.find((c) => c.slot === pending)?.playerId ?? null;
+  return before !== null && before === after ? pending : null;
 }
 
 /** A pick has to be a free participant of the pool and go to the team that won the wheel. */
