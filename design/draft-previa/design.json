@@ -29,7 +29,7 @@
       "title": "Tablero de la ruleta",
       "tradeoff": "Pensado para transmitir: ruleta grande, aviso de tope imposible de ignorar y equipos con presupuesto; exige pantalla ancha.",
       "width": 1440,
-      "height": 1140
+      "height": 1040
     },
     {
       "file": "03-link-publico.html",
@@ -37,6 +37,20 @@
       "tradeoff": "Solo muestra jugadores libres, ordenables por MMR y rol; no revela equipos ni elecciones, así que no sirve para seguir el draft.",
       "width": 1440,
       "height": 1240
+    },
+    {
+      "file": "06-ruleta-fullscreen.html",
+      "title": "Ruleta a pantalla completa",
+      "tradeoff": "Concentra el turno y el tope en una sola vista de transmisión; tapa el tablero mientras se juega el turno.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-invalidar-giro.html",
+      "title": "Invalidar el giro",
+      "tradeoff": "Da salida a una emergencia sin rehacer el draft; el texto escrito a mano evita invalidar por accidente, y no deja acta del motivo.",
+      "width": 1440,
+      "height": 900
     }
   ]
 }

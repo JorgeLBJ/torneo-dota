@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previa · Ruleta a pantalla completa</title>
+<style>
+  :root{
+    --bg:#07080c; --panel:#12141f; --panel-2:#1a1e2e; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-hi:#f0dcaa; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:44px; --control-h-sm:34px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(120% 90% at 50% 0%,#141828 0%,var(--bg) 60%);color:var(--fg);font:15px/1.5 var(--fb);min-height:100vh;overflow-x:hidden}
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  input{background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:0 14px;width:100%;height:var(--control-h);line-height:1.2}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-h);padding:0 18px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:700}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.sm{height:var(--control-h-sm);padding:0 12px;font-size:12px}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.danger{border-color:rgba(229,117,128,.5);color:var(--loss)}
+  .btn.danger:hover{border-color:var(--loss);color:var(--loss);background:rgba(229,117,128,.1)}
+  .btn.ghost{border-color:transparent;color:var(--muted)}
+  .top{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:12px 24px;border-bottom:1px solid var(--line)}
+  .top h1{margin:0;font-family:var(--fd);font-size:22px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .top h1 em{font-style:normal;color:var(--gold)}
+  .top .meta{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+  .tag{padding:3px 9px;border-radius:99px;border:1px solid var(--line);font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .tag.live{border-color:#e5402b;background:#e5402b;color:#fff}
+  .stage{display:grid;grid-template-columns:minmax(0,1fr) 600px;gap:22px;padding:18px 24px;align-items:start}
+
+  .wheel-side{display:grid;justify-items:center;gap:12px}
+  .wheel-wrap{position:relative;width:min(430px,100%);aspect-ratio:1}
+  .disc{width:100%;height:100%;display:block;will-change:transform;transform-origin:50% 50%}
+  .disc.idle{animation:idle-spin 40s linear infinite}
+  @keyframes idle-spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+  .disc.spinning{animation:none}
+  .wheel-wrap::after{content:"";position:absolute;inset:-16px;border-radius:50%;box-shadow:0 0 60px rgba(230,182,95,.12);pointer-events:none;animation:breathe 4.5s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.35}50%{opacity:.9}}
+  .pointer{position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:3;filter:drop-shadow(0 3px 6px rgba(0,0,0,.65))}
+  .wheel text{font-family:var(--fb);font-size:13px;font-weight:800;letter-spacing:.04em;fill:var(--fg)}
+  .spin{width:min(430px,100%);height:52px;border-radius:14px;border:1px solid var(--gold);background:var(--gold);color:#1a1405;font-weight:900;font-size:17px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  .spin:disabled{opacity:.6;cursor:progress}
+  .hint{font-size:12px;color:var(--muted);text-align:center;max-width:430px;margin:0}
+  .history{width:min(430px,100%);margin:0;padding:0;list-style:none;display:grid;gap:4px;font-size:11.5px;color:var(--muted)}
+  .history li{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:4px}
+  .history b{color:var(--fg);font-weight:600}
+
+  .side{display:grid;gap:12px;min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px}
+  .winner{display:grid;gap:2px;text-align:center;padding:12px;border-radius:14px;border:1px solid rgba(230,182,95,.5);background:radial-gradient(100% 120% at 50% 0%,rgba(230,182,95,.2),transparent 70%),var(--panel);transition:transform .35s ease, box-shadow .35s ease}
+  .winner.pop{transform:scale(1.04);box-shadow:0 0 0 1px var(--gold),0 18px 50px rgba(230,182,95,.25)}
+  .winner small{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}
+  .winner b{font-family:var(--fd);font-size:42px;line-height:1;text-transform:uppercase;color:var(--gold-hi);transition:opacity .2s}
+  .winner b.girando{font-size:26px;color:var(--muted);letter-spacing:.1em}
+  .winner span{font-size:13px;color:var(--fg)}
+
+  .picker{position:relative;display:grid;gap:6px}
+  .picker-label{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .combo{display:flex;gap:8px;align-items:center}
+  .combo input{flex:1}
+  .menu{background:var(--panel-2);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .opt{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid var(--line);cursor:pointer}
+  .opt:last-child{border-bottom:0}
+  .opt.sel{background:var(--gold-soft);box-shadow:inset 2px 0 0 var(--gold)}
+  .opt b{font-size:13px}
+  .opt small{display:block;font-size:10.5px;color:var(--muted)}
+  .opt .mmr{font-variant-numeric:tabular-nums;font-weight:700;font-size:12.5px}
+  .role{display:inline-block;padding:1px 6px;border-radius:5px;font-size:9.5px;font-weight:700;letter-spacing:.05em;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
+  .role + .role{margin-left:3px}
+
+  .cap{display:grid;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--loss);background:rgba(229,117,128,.12)}
+  .cap .math{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-variant-numeric:tabular-nums;font-size:13px}
+  .cap .math b{font-family:var(--fd);font-size:24px;line-height:1}
+  .cap .big{font-family:var(--fd);font-size:27px;line-height:1;text-transform:uppercase;color:var(--loss)}
+  .cap p{margin:0;font-size:12.5px;color:#ffd9dd}
+  .cap .actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+
+  .foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:12px 24px;border-top:1px solid var(--line)}
+  .foot .left{display:flex;gap:10px;align-items:center;font-size:12px;color:var(--muted)}
+  .foot .right{display:flex;gap:8px;align-items:center}
+  #confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:50}
+  @media (prefers-reduced-motion: reduce){
+    .disc.idle,.wheel-wrap::after{animation:none}
+    .winner{transition:none}
+  }
+</style>
+</head>
+<body>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <header class="top">
+    <h1>Previa <em>·</em> ruleta</h1>
+    <div class="meta">
+      <span class="tag live">En vivo</span>
+      <span>Relámpago Nov 2026</span>
+      <span>·</span>
+      <span>Ronda 3</span>
+      <span>·</span>
+      <span>4 de 24 elegidos</span>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn sm" type="button" id="sound" aria-pressed="true" title="Sonido del sorteo">🔊 Sonido</button>
+      <button class="btn sm ghost" type="button">Cerrar (se guarda)</button>
+    </div>
+  </header>
+
+  <div class="stage">
+    <section class="wheel-side" aria-label="Ruleta">
+      <div class="wheel-wrap">
+        <svg class="pointer" width="34" height="30" viewBox="0 0 34 30" aria-hidden="true"><path d="M17 30 L2 2 H32 Z" fill="#e6b65f"></path></svg>
+        <svg class="disc idle" id="disc" viewBox="0 0 320 320" role="img" aria-label="Ruleta de seis capitanes">
+          <circle cx="160" cy="160" r="152" fill="#12141f" stroke="#272c45"></circle>
+          <path d="M160 160 L160 10 A150 150 0 0 1 290 85 Z" fill="#e6b65f" opacity=".24"></path>
+          <path d="M160 160 L290 85 A150 150 0 0 1 290 235 Z" fill="#1a1e2e"></path>
+          <path d="M160 160 L290 235 A150 150 0 0 1 160 310 Z" fill="#e6b65f" opacity=".24"></path>
+          <path d="M160 160 L160 310 A150 150 0 0 1 30 235 Z" fill="#1a1e2e"></path>
+          <path d="M160 160 L30 235 A150 150 0 0 1 30 85 Z" fill="#e6b65f" opacity=".24"></path>
+          <path d="M160 160 L30 85 A150 150 0 0 1 160 10 Z" fill="#1a1e2e"></path>
+          <circle cx="160" cy="160" r="150" fill="none" stroke="#e6b65f" stroke-opacity=".4"></circle>
+          <text x="212" y="69" text-anchor="middle">Team A</text>
+          <text x="258" y="164" text-anchor="middle">Team B</text>
+          <text x="212" y="256" text-anchor="middle">Team C</text>
+          <text x="108" y="256" text-anchor="middle">Team D</text>
+          <text x="62" y="164" text-anchor="middle">Team E</text>
+          <text x="108" y="69" text-anchor="middle">Team F</text>
+          <circle cx="160" cy="160" r="52" fill="#12141f" stroke="#e6b65f"></circle>
+          <text x="160" y="157" text-anchor="middle" style="font-family:var(--fd);font-size:18px;font-weight:800;fill:var(--gold)">GIRAR</text>
+          <text x="160" y="177" text-anchor="middle" style="font-size:10px;fill:var(--muted)">Space</text>
+        </svg>
+      </div>
+      <button class="spin" type="button" id="spin">Girar de nuevo</button>
+      <p class="hint">La ruleta se mueve lento en reposo, acelera al girar y se detiene en el ganador para que el puntero coincida. Si cierras, el turno sigue pendiente.</p>
+      <ul class="history" id="history">
+        <li><span>Ronda 3</span><span><b>Team C</b> · esperando elección</span></li>
+        <li><span>Ronda 2</span><span><b>Team A</b> eligió a SilentHex</span></li>
+        <li><span>Ronda 2</span><span><b>Team B</b> eligió a Mythiseh</span></li>
+        <li><span>Ronda 1</span><span><b>Team C</b> eligió a Tester</span></li>
+      </ul>
+    </section>
+
+    <section class="side" aria-label="Turno y elección">
+      <div class="winner" id="winnerCard">
+        <small id="winnerState">Turno pendiente · salió</small>
+        <b id="winnerTeam">Team C</b>
+        <span id="winnerCaptain">Capitán: <b style="color:inherit">Watsubro</b> · 20 153 / 24 000</span>
+      </div>
+
+      <div class="card">
+        <div class="picker">
+          <span class="picker-label" id="pickLabel">Elegir jugador para Team C</span>
+          <div class="combo">
+            <input aria-labelledby="pickLabel" value="crist" placeholder="Busca por nombre, apodo o ID">
+            <span class="btn sm" aria-hidden="true">Buscar</span>
+          </div>
+          <div class="menu" role="listbox" aria-label="Jugadores libres">
+            <div class="opt sel" role="option" aria-selected="true">
+              <span><b>Cristiano</b><small>PE · Dota: cristiano</small></span>
+              <span><span class="role">MID</span></span>
+              <span class="mmr">6 500</span>
+            </div>
+            <div class="opt" role="option" aria-selected="false">
+              <span><b>Cristal</b><small>EU · sin ID de Dota</small></span>
+              <span><span class="role">S5</span></span>
+              <span class="mmr">2 100</span>
+            </div>
+            <div class="opt" role="option" aria-selected="false">
+              <span><b>iKeizy</b><small>Sin región · Dota: iKeizy</small></span>
+              <span><span class="role">S4</span><span class="role">S5</span><span class="role">HC</span></span>
+              <span class="mmr">4 450</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cap" role="alert" id="capCard">
+        <span class="big" id="capBig">Se pasa del tope por 2 653</span>
+        <div class="math">
+          <span id="capTeam">Team C <b>20 153</b></span>
+          <span style="color:var(--muted)">+</span>
+          <span>Cristiano <b>6 500</b></span>
+          <span style="color:var(--muted)">=</span>
+          <span id="capTotal" style="color:var(--loss)"><b>26 653</b> / 24 000</span>
+        </div>
+        <p id="capNote">Puedes asignarlo igual: la transmisión muestra el exceso y queda marcado en el equipo. O elige a otro jugador.</p>
+        <div class="actions">
+          <button class="btn sm" type="button">Elegir otro</button>
+          <button class="btn sm danger" type="button">Asignar igual y avisar</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <footer class="foot">
+    <div class="left">
+      <button class="btn sm ghost danger" type="button">Invalidar giro…</button>
+      <span>El giro y la elección se guardan al instante. Puedes cerrar y seguir después.</span>
+    </div>
+    <div class="right">
+      <button class="btn ghost" type="button">Cerrar y continuar luego</button>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var teams = [
+        { name: 'Team A', captain: 'Bg', total: 21321 },
+        { name: 'Team B', captain: 'Idl', total: 20058 },
+        { name: 'Team C', captain: 'Watsubro', total: 20153 },
+        { name: 'Team D', captain: 'Narumi', total: 9468 },
+        { name: 'Team E', captain: 'Tradeo', total: 8994 },
+        { name: 'Team F', captain: 'Vonn', total: 5260 }
+      ];
+      var CANDIDATE = { name: 'Cristiano', mmr: 6500 };
+      var CAP = 24000;
+      var fmt = function (n) { return n.toLocaleString('es-PE'); };
+      var disc = document.getElementById('disc');
+      var spinButton = document.getElementById('spin');
+      var teamLabel = document.getElementById('winnerTeam');
+      var captainLabel = document.getElementById('winnerCaptain');
+      var card = document.getElementById('winnerCard');
+      var soundButton = document.getElementById('sound');
+      var spinning = false;
+      var angle = 0;
+      var muted = false;
+      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+      function chime() {
+        if (muted) return;
+        try {
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          var ctx = new Ctx();
+          var now = ctx.currentTime;
+          [660, 990, 1320].forEach(function (freq, i) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            var at = now + i * 0.085;
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(0.16, at + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.55);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(at);
+            osc.stop(at + 0.6);
+          });
+          setTimeout(function () { ctx.close(); }, 1400);
+        } catch (error) { /* audio is optional */ }
+      }
+
+      function confetti() {
+        if (reduce) return;
+        var canvas = document.getElementById('confetti');
+        var ctx = canvas.getContext('2d');
+        var dpr = window.devicePixelRatio || 1;
+        canvas.width = window.innerWidth * dpr;
+        canvas.height = window.innerHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var colors = ['#e6b65f', '#f0dcaa', '#5fd3a2', '#eceef7', '#c58cff'];
+        var parts = [];
+        for (var i = 0; i < 170; i += 1) {
+          parts.push({
+            x: window.innerWidth / 2 + (Math.random() - 0.5) * 260,
+            y: window.innerHeight * 0.34,
+            vx: (Math.random() - 0.5) * 13,
+            vy: -Math.random() * 12 - 2,
+            size: 3 + Math.random() * 6,
+            rot: Math.random() * Math.PI,
+            vr: (Math.random() - 0.5) * 0.32,
+            color: colors[Math.floor(Math.random() * colors.length)]
+          });
+        }
+        var start = performance.now();
+        function frame(time) {
+          var age = time - start;
+          ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+          parts.forEach(function (p) {
+            p.vy += 0.3;
+            p.vx *= 0.992;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vr;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - age / 2400);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+            ctx.restore();
+          });
+          if (age < 2400) requestAnimationFrame(frame);
+          else ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        }
+        requestAnimationFrame(frame);
+      }
+
+      function updateCap(team) {
+        var total = team.total + CANDIDATE.mmr;
+        var diff = total - CAP;
+        var over = diff > 0;
+        document.getElementById('capTeam').innerHTML = team.name + ' <b>' + fmt(team.total) + '</b>';
+        document.getElementById('capTotal').innerHTML = '<b>' + fmt(total) + '</b> / ' + fmt(CAP);
+        document.getElementById('capTotal').style.color = over ? 'var(--loss)' : 'var(--win)';
+        document.getElementById('capBig').textContent = over ? 'Se pasa del tope por ' + fmt(diff) : 'Queda margen de ' + fmt(-diff);
+        document.getElementById('capCard').style.borderColor = over ? 'var(--loss)' : 'rgba(95,211,162,.45)';
+        document.getElementById('capCard').style.background = over ? 'rgba(229,117,128,.12)' : 'rgba(95,211,162,.1)';
+        document.getElementById('capNote').textContent = over
+          ? 'Puedes asignarlo igual: la transmisión muestra el exceso y queda marcado en el equipo. O elige a otro jugador.'
+          : 'Entra sin problema: el equipo queda dentro del tope.';
+      }
+
+      function reveal(index) {
+        var team = teams[index];
+        document.getElementById('winnerState').textContent = 'Turno pendiente · salió';
+        teamLabel.textContent = team.name;
+        teamLabel.classList.remove('girando');
+        captainLabel.innerHTML = 'Capitán: <b style="color:inherit">' + team.captain + '</b> · ' + fmt(team.total) + ' / 24 000';
+        document.getElementById('pickLabel').textContent = 'Elegir jugador para ' + team.name;
+        updateCap(team);
+        card.classList.add('pop');
+        setTimeout(function () { card.classList.remove('pop'); }, 650);
+        confetti();
+        chime();
+      }
+
+      function spin() {
+        if (spinning) return;
+        spinning = true;
+        spinButton.disabled = true;
+        document.getElementById('winnerState').textContent = 'Girando…';
+        teamLabel.classList.add('girando');
+        teamLabel.textContent = 'Girando…';
+        captainLabel.textContent = 'La ruleta está eligiendo al capitán';
+        var index = Math.floor(Math.random() * teams.length);
+        var slice = 360 / teams.length;
+        // Land the middle of the winning slice under the pointer at the top.
+        var target = 360 * 6 + (((360 - 30 - slice * index) % 360) + 360) % 360;
+        angle += target;
+        disc.classList.remove('idle');
+        disc.style.transition = reduce ? 'transform .6s ease-out' : 'transform 4.2s cubic-bezier(.12,.72,.15,1)';
+        disc.style.transform = 'rotate(' + angle + 'deg)';
+        window.setTimeout(function () {
+          reveal(index);
+          spinning = false;
+          spinButton.disabled = false;
+        }, reduce ? 700 : 4300);
+      }
+
+      spinButton.addEventListener('click', spin);
+      soundButton.addEventListener('click', function () {
+        muted = !muted;
+        soundButton.setAttribute('aria-pressed', String(!muted));
+        soundButton.textContent = muted ? '🔇 Sonido' : '🔊 Sonido';
+      });
+      window.addEventListener('keydown', function (event) {
+        if (event.code === 'Space' && event.target === document.body) {
+          event.preventDefault();
+          spin();
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
