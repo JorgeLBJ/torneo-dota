@@ -1732,38 +1732,6 @@
     update();
   }
 
-  // Search inside the picker: filters the free players without leaving the turn.
-  var pickSearch = document.querySelector('[data-draft-pick-search]');
-  if (pickSearch && pick) {
-    var normalize = function (text) {
-      return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-    };
-    var everyone = Array.prototype.slice.call(pick.options).map(function (option) {
-      return { value: option.value, label: option.textContent, mmr: option.getAttribute('data-mmr') };
-    });
-    pickSearch.addEventListener('input', function () {
-      var query = normalize(pickSearch.value);
-      var previous = pick.value;
-      var filtered = everyone.filter(function (option) {
-        return query === '' || normalize(option.label).indexOf(query) !== -1;
-      });
-      pick.textContent = '';
-      filtered.forEach(function (option) {
-        var item = document.createElement('option');
-        item.value = option.value;
-        item.textContent = option.label;
-        item.setAttribute('data-mmr', option.mmr);
-        pick.appendChild(item);
-      });
-      pick.value = filtered.some(function (option) { return option.value === previous; })
-        ? previous
-        : filtered.length > 0
-          ? filtered[0].value
-          : '';
-      pick.dispatchEvent(new Event('change'));
-    });
-  }
-
   var invalidateDialog = document.getElementById('draftInvalidate');
   if (invalidateDialog) {
     document.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {
@@ -1782,50 +1750,132 @@
     });
   }
 })();
-// One search for every captain selector: with 40–50 participants a native list is unusable.
+// Searchable dropdown: a native <select> is upgraded to a button with a panel that has its own search.
+// Without JavaScript the native select stays visible, so every form keeps working.
 (function () {
-  var captainSearch = document.querySelector('[data-captain-search]');
-  var captainSelects = Array.prototype.slice.call(document.querySelectorAll('[data-captain-select]'));
-  if (captainSearch && captainSelects.length > 0) {
-    var normalizeName = function (text) {
-      return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-    };
-    var catalogs = captainSelects.map(function (select) {
-      return Array.prototype.slice.call(select.options)
-        .filter(function (option) { return option.value !== ''; })
-        .map(function (option) { return { value: option.value, label: option.textContent }; });
-    });
-    captainSearch.addEventListener('input', function () {
-      var query = normalizeName(captainSearch.value);
-      captainSelects.forEach(function (select, index) {
-        var current = select.value;
-        select.textContent = '';
-        var empty = document.createElement('option');
-        empty.value = '';
-        empty.textContent = 'Sin capitán';
-        select.appendChild(empty);
-        catalogs[index].forEach(function (option) {
-          // The captain already chosen stays in the list even when it does not match the filter.
-          if (query !== '' && normalizeName(option.label).indexOf(query) === -1 && option.value !== current) return;
-          var item = document.createElement('option');
-          item.value = option.value;
-          item.textContent = option.label;
-          select.appendChild(item);
-        });
-        select.value = current;
+  var normalize = function (text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  };
+  document.querySelectorAll('select[data-combobox]').forEach(function (select) {
+    var wrapper = document.createElement('div');
+    wrapper.className = 'combo';
+    select.parentNode.insertBefore(wrapper, select);
+    wrapper.appendChild(select);
+    select.classList.add('combo-native');
+
+    var trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.className = 'combo-trigger';
+    trigger.setAttribute('aria-haspopup', 'listbox');
+    trigger.setAttribute('aria-expanded', 'false');
+    var label = document.createElement('span');
+    label.className = 'combo-label';
+    var caret = document.createElement('span');
+    caret.className = 'combo-caret';
+    caret.textContent = '▾';
+    trigger.append(label, caret);
+
+    var pop = document.createElement('div');
+    pop.className = 'combo-pop';
+    pop.hidden = true;
+    var search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'combo-search';
+    search.placeholder = 'Buscar…';
+    search.setAttribute('aria-label', 'Buscar en la lista');
+    var list = document.createElement('div');
+    list.className = 'combo-list';
+    list.setAttribute('role', 'listbox');
+    pop.append(search, list);
+    wrapper.append(trigger, pop);
+
+    var options = function () {
+      return Array.prototype.slice.call(select.options).map(function (option) {
+        return { value: option.value, label: option.textContent };
       });
+    };
+    var syncLabel = function () {
+      var current = select.options[select.selectedIndex];
+      label.textContent = current ? current.textContent : '';
+      trigger.classList.toggle('empty', !select.value);
+    };
+    var close = function () {
+      pop.hidden = true;
+      trigger.setAttribute('aria-expanded', 'false');
+    };
+    var choose = function (value) {
+      select.value = value;
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+      syncLabel();
+      close();
+      trigger.focus();
+    };
+    var render = function (query) {
+      var needle = normalize(query);
+      list.textContent = '';
+      var items = options().filter(function (option) {
+        return needle === '' || normalize(option.label).indexOf(needle) !== -1;
+      });
+      if (items.length === 0) {
+        var empty = document.createElement('div');
+        empty.className = 'combo-empty';
+        empty.textContent = 'Sin resultados';
+        list.appendChild(empty);
+        return;
+      }
+      items.forEach(function (option, index) {
+        var item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'combo-option' + (index === 0 ? ' active' : '');
+        item.dataset.value = option.value;
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(option.value === select.value));
+        item.textContent = option.label;
+        item.addEventListener('click', function () {
+          choose(option.value);
+        });
+        list.appendChild(item);
+      });
+    };
+    var open = function () {
+      pop.hidden = false;
+      trigger.setAttribute('aria-expanded', 'true');
+      search.value = '';
+      render('');
+      search.focus();
+    };
+    trigger.addEventListener('click', function (event) {
+      event.stopPropagation();
+      if (pop.hidden) open();
+      else close();
     });
-  }
-
-})();
-
-// Requested-removal notice: open it as a real modal (the noscript block keeps the no-JS path).
-(function () {
-  document.querySelectorAll('dialog[data-auto-open]').forEach(function (dialog) {
-    try {
-      dialog.showModal();
-    } catch (error) {
-      /* already open or unsupported */
-    }
+    search.addEventListener('input', function () {
+      render(search.value);
+    });
+    search.addEventListener('keydown', function (event) {
+      var all = Array.prototype.slice.call(list.querySelectorAll('.combo-option'));
+      var active = list.querySelector('.combo-option.active');
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (all.length === 0) return;
+        var index = active ? all.indexOf(active) : -1;
+        index = event.key === 'ArrowDown' ? Math.min(all.length - 1, index + 1) : Math.max(0, index - 1);
+        all.forEach(function (item) { item.classList.remove('active'); });
+        all[index].classList.add('active');
+        all[index].scrollIntoView({ block: 'nearest' });
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        if (active) choose(active.dataset.value);
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        trigger.focus();
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!wrapper.contains(event.target)) close();
+    });
+    select.addEventListener('change', syncLabel);
+    syncLabel();
   });
 })();

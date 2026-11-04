@@ -226,13 +226,6 @@ export const PreviaView: FC<{
             </div>
             <div class="f">
               <span>Capitanes (uno por equipo)</span>
-              <input
-                type="search"
-                placeholder="Buscar participante para los capitanes"
-                autocomplete="off"
-                data-captain-search
-                aria-label="Buscar participante para los capitanes"
-              />
               <div class="draft-captains">
                 {Array.from({ length: state.settings.teams }, (_, index) => {
                   const slot = index + 1;
@@ -240,7 +233,7 @@ export const PreviaView: FC<{
                   return (
                     <label class="row">
                       <small>{teamName(slot)}</small>
-                      <Select name={`captain:${slot}`} data-captain-select>
+                      <Select name={`captain:${slot}`} data-combobox>
                         <option value="" selected={current === null}>
                           Sin capitán
                         </option>
@@ -639,14 +632,7 @@ export const DraftTurnDialog: FC<{
               <form method="post" action={`/admin/t/${tournament.id}/previa/ruleta/asignar`} class="stack" data-draft-assign>
                 <label class="f">
                   Elegir jugador para {team.name}
-                  <input
-                    type="search"
-                    placeholder="Buscar por nombre o apodo"
-                    autocomplete="off"
-                    data-draft-pick-search
-                    aria-label="Buscar jugador libre"
-                  />
-                  <Select name="playerId" data-draft-pick>
+                  <Select name="playerId" data-draft-pick data-combobox>
                     {free.map((player) => (
                       <option value={String(player.id)} data-mmr={String(player.mmr)}>
                         {player.name} · {player.mmr.toLocaleString('es-PE')} MMR

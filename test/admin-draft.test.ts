@@ -66,8 +66,7 @@ describe('previa: setup', () => {
     expect(await flashText(t, res, cookie)).toContain('Previa guardada');
     expect(t.repo.getDraftSettings(tournament.id)).toMatchObject({ teams: 2, mmrCap: 25000, wheelMode: 'serpentine' });
     const page = await (await t.get(url, cookie)).text();
-    expect(page).toContain('data-captain-search');
-    expect(page).toContain('data-captain-select');
+    expect(page).toContain('data-combobox');
     expect(t.repo.getDraftState(tournament.id)?.captains).toEqual([
       { slot: 1, playerId: players[0]!.id },
       { slot: 2, playerId: players[1]!.id },
@@ -119,7 +118,7 @@ describe('previa: the wheel', () => {
     expect(dialog).toContain('Team A');
     // Reopening a pending turn shows the winner without spinning again.
     expect(dialog).toContain('data-animate="0"');
-    expect(dialog).toContain('data-draft-pick-search');
+    expect(dialog).toContain("data-combobox");
     expect(dialog).toContain('id="draftInvalidate"');
     const animated = await (await t.get(`${url}/ruleta?turno=1&giro=1`, cookie)).text();
     expect(animated).toContain('data-animate="1"');
