@@ -1783,6 +1783,7 @@
   var render = function (query) {
     var needle = normalize(query);
     list.textContent = '';
+    list.removeAttribute('data-up');
     var items = optionsOf(current.select).filter(function (option) {
       return needle === '' || normalize(option.label).indexOf(needle) !== -1;
     });
@@ -1804,6 +1805,15 @@
       item.addEventListener('click', function () {
         choose(option.value);
       });
+      list.appendChild(item);
+    });
+  };
+  // When the panel flips above, the list starts next to the field (first option closest to it).
+  var orient = function () {
+    var up = portal.classList.contains('up') ? '1' : '0';
+    if (list.getAttribute('data-up') === up) return;
+    list.setAttribute('data-up', up);
+    Array.prototype.slice.call(list.children).reverse().forEach(function (item) {
       list.appendChild(item);
     });
   };
@@ -1844,6 +1854,7 @@
     }
     top = Math.max(margin, Math.min(top, window.innerHeight - height - margin));
     left = Math.max(margin, Math.min(left, window.innerWidth - portal.offsetWidth - margin));
+    portal.classList.toggle('up', side ? false : top < rect.top);
     portal.style.left = left + 'px';
     portal.style.top = top + 'px';
   };
@@ -1854,6 +1865,7 @@
     search.value = '';
     render('');
     place(trigger, select.hasAttribute('data-combobox-side'));
+    orient();
     search.focus();
   };
 
@@ -1889,7 +1901,14 @@
     sync();
   });
 
-  search.addEventListener('input', function () { render(search.value); });
+  search.addEventListener('input', function () {
+    render(search.value);
+    // Filtering changes the height: re-anchor so a flipped panel stays glued to its field.
+    if (current) {
+      place(current.trigger, false);
+      orient();
+    }
+  });
   search.addEventListener('keydown', function (event) {
     var all = Array.prototype.slice.call(list.querySelectorAll('.combo-option'));
     var active = list.querySelector('.combo-option.active');
