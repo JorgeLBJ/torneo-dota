@@ -1562,3 +1562,22 @@
   check();
   probe();
 })();
+
+// Forms marked data-busy-on-submit show the button spinner and block a second submit while the server answers.
+(function () {
+  document.querySelectorAll('form[data-busy-on-submit]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var button = form.querySelector('button[type="submit"]');
+      if (!button) return;
+      button.classList.add('is-busy');
+      button.setAttribute('aria-busy', 'true');
+      button.disabled = true;
+      // A failed request must not leave the button stuck: enable it again after a while.
+      window.setTimeout(function () {
+        button.classList.remove('is-busy');
+        button.removeAttribute('aria-busy');
+        button.disabled = false;
+      }, 30000);
+    });
+  });
+})();

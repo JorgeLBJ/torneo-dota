@@ -70,7 +70,6 @@ describe('bolsa de jugadores: the table screen', () => {
     const html = await res.text();
     expect(html).toContain('href="/admin/bolsa"');
     expect(html).toContain('Nuevo jugador');
-    expect(html).toContain('Importar hoja');
   });
 
   it('keeps one action per row: Traer only with a Dota id, Editar always', async () => {
@@ -79,6 +78,12 @@ describe('bolsa de jugadores: the table screen', () => {
     const html = await (await t.get(poolUrl, cookie)).text();
     expect(html.match(/>\s*Traer\s*</g)).toHaveLength(1);
     expect(html).not.toContain('Vincular');
+    // The bulk update asks first and marks the submit so the page can show a loader.
+    expect(html).toContain('Confirmar y actualizar');
+    expect(html).toContain('data-busy-on-submit');
+    // The sheet import was removed on request.
+    expect(html).not.toContain('Importar hoja');
+    expect((await t.get(`${poolUrl}/importar`, cookie)).status).toBe(404);
   });
 
   it('marks the MMR and the Dota id inputs as digits only', async () => {
@@ -306,38 +311,5 @@ describe('bolsa de jugadores: medals and regions', () => {
     const removed = await t.post(`${poolUrl}/regiones/BR/eliminar`, {}, cookie);
     expect(await flashText(t, removed, cookie)).toContain('Región BR quitada');
     expect(t.repo.listPoolRegions().map((region) => region.code)).toEqual(['EU', 'PE']);
-  });
-});
-
-describe('bolsa de jugadores: importing the sheet', () => {
-  const TEXT = [
-    'Players\tRegion\tRango de Medalla\tMmr\tRoles',
-    'Vonn\teu\tDivine 4\t5260\tMid, Off Lane, Support 4',
-    'Phirulays\teu\tImmortal\t5450\tSupport 4, Support 5',
-    'Gremory\tpe\tImmortal\t\tMid',
-    '',
-  ].join('\n');
-
-  it('previews the rows with the derived medal and saves nothing', async () => {
-    const res = await t.post(`${poolUrl}/importar`, { accion: 'ver', text: TEXT }, cookie);
-    const html = await res.text();
-    expect(html).toContain('Vista previa');
-    expect(html).toContain('Divino IV');
-    expect(html).toContain('La hoja decía Inmortal');
-    expect(html).toContain('Falta MMR');
-    expect(t.repo.listPoolPlayers()).toHaveLength(0);
-  });
-
-  it('imports on confirm and skips the names that already exist', async () => {
-    const res = await t.post(`${poolUrl}/importar`, { accion: 'importar', text: TEXT }, cookie);
-    expect(await flashText(t, res, cookie)).toContain('Se importaron 3 jugadores');
-    expect(t.repo.listPoolPlayers()).toMatchObject([
-      { name: 'Gremory', region: 'PE', mmr: null, roles: [2], status: 'por_contactar' },
-      { name: 'Phirulays', region: 'EU', mmr: 5450, roles: [4, 5] },
-      { name: 'Vonn', region: 'EU', mmr: 5260, roles: [2, 3, 4] },
-    ]);
-    const again = await t.post(`${poolUrl}/importar`, { accion: 'importar', text: TEXT }, cookie);
-    expect(await flashText(t, again, cookie)).toContain('No se importó ningún jugador');
-    expect(t.repo.listPoolPlayers()).toHaveLength(3);
   });
 });

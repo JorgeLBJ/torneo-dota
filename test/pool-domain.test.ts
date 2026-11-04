@@ -8,13 +8,11 @@ import {
   medalFromRankTier,
   DEFAULT_MEDAL_CUTS,
   matchesSearch,
-  medalFromSheetText,
   medalLabel,
   normalizeRoles,
   normalizeSearch,
   validateMedalCuts,
   parseAccountId,
-  parseImport,
   parseMmrInput,
   parsePlayerName,
   positionLabel,
@@ -205,56 +203,5 @@ describe('player input', () => {
     expect(parsePlayerName(' Vonn ')).toEqual({ ok: true, value: 'Vonn' });
     expect(parsePlayerName('').ok).toBe(false);
     expect(parsePlayerName('x'.repeat(61)).ok).toBe(false);
-  });
-});
-
-describe('importing the sheet', () => {
-  const text = [
-    'Players\tRegion\tRango de Medalla\tMmr\tRoles',
-    'Vonn\teu\tDivine 4\t5260\tMid, Off Lane, Support 4',
-    'Gremory\tpe\tImmortal\t\tMid',
-    'Jomakato\tUs\tLegend 2\t3380\tOff Lane, Support 4, Support 5',
-    'Cristiano\tpe\tImmortal\t6500\tMid',
-    '',
-  ].join('\n');
-
-  it('skips the header row and keeps the four columns it needs', () => {
-    const preview = parseImport(text, ['PE', 'EU']);
-    expect(preview.rows).toHaveLength(4);
-    expect(preview.rows[0]).toEqual({ line: 2, name: 'Vonn', region: 'EU', regionText: 'eu', sheetMedal: 'Divine 4', mmr: 5260, roles: [2, 3, 4] });
-    expect(preview.rows[1]).toMatchObject({ name: 'Gremory', region: 'PE', mmr: null, roles: [2] });
-  });
-
-  it('flags a region it does not know instead of inventing it', () => {
-    const preview = parseImport(text, ['PE', 'EU']);
-    expect(preview.rows[2]).toMatchObject({ name: 'Jomakato', region: null, regionText: 'Us', mmr: 3380 });
-    expect(preview.warnings.join(' ')).toContain('Línea 4');
-    expect(preview.warnings.join(' ')).toContain('Us');
-  });
-
-  it('accepts a four-column paste without the medal column', () => {
-    const preview = parseImport('Vonn\tEU\t5260\tMid\n', ['PE', 'EU']);
-    expect(preview.rows[0]).toMatchObject({ name: 'Vonn', region: 'EU', sheetMedal: '', mmr: 5260, roles: [2] });
-  });
-
-  it('reads the sheet medal only to compare it later', () => {
-    expect(medalFromSheetText('Divine 4')?.label).toBe('Divino IV');
-    expect(medalFromSheetText('Immortal')?.label).toBe('Inmortal');
-    expect(medalFromSheetText('Ancient II')?.label).toBe('Ancestral II');
-    expect(medalFromSheetText('Leyenda V')?.label).toBe('Leyenda V');
-    expect(medalFromSheetText('basura')).toBeNull();
-    expect(medalFromSheetText('Divine')).toBeNull();
-  });
-
-  it('flags a row with an unreadable MMR or role but still imports the rest', () => {
-    const preview = parseImport('X\tpe\tImmortal\tmil\tMid, Cucaracha', ['PE', 'EU']);
-    expect(preview.rows[0]).toMatchObject({ name: 'X', mmr: null, roles: [2] });
-    expect(preview.warnings.join(' ')).toContain('MMR');
-    expect(preview.warnings.join(' ')).toContain('Cucaracha');
-  });
-
-  it('ignores blank lines and rows without a name', () => {
-    const preview = parseImport('\n\tpe\tImmortal\t5000\tMid\n', ['PE', 'EU']);
-    expect(preview.rows).toHaveLength(0);
   });
 });

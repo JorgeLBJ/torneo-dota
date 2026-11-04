@@ -378,6 +378,7 @@ tr.row-msg .flash{margin:0}
 .busy-progress{width:220px;height:6px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
 .busy-progress span{display:block;height:100%;width:0;background:var(--gold);transition:width .15s linear}
 .btn.is-busy::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid rgba(26,20,5,.3);border-top-color:#1a1405;animation:spin .8s linear infinite}
+.btn.is-busy:not(.pri)::before{border-color:rgba(230,182,95,.25);border-top-color:var(--gold)}
 @keyframes spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spinner,.btn.is-busy::before{animation-duration:2.4s}}
 .btn:disabled{opacity:.55;cursor:not-allowed}
@@ -539,9 +540,12 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .pool-actions{display:flex;gap:4px;justify-content:flex-end;align-items:center;flex-wrap:nowrap}
 .pool-actions form{margin:0}
 .pool-delete{position:relative}
-.pool-delete summary{list-style:none;white-space:nowrap}
-.pool-delete summary::-webkit-details-marker{display:none}
+.pool-confirm{position:relative}
+.pool-delete summary,.pool-confirm summary{list-style:none;white-space:nowrap}
+.pool-delete summary::-webkit-details-marker,.pool-confirm summary::-webkit-details-marker{display:none}
 .pool-delete[open] summary{border-color:var(--loss);color:var(--loss)}
+.pool-confirm[open] summary{border-color:var(--gold);color:var(--gold)}
+.pool-confirm form{position:absolute;right:0;top:calc(var(--control-h) + 6px);z-index:25;display:grid;gap:10px;width:min(320px,calc(100vw - 40px));padding:12px;border:1px solid rgba(230,182,95,.45);border-radius:12px;background:var(--panel);box-shadow:0 14px 40px rgba(0,0,0,.55)}
 .pool-delete form{margin-top:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);min-width:min(230px,100%)}
 .pool-delete .err-text{margin:0 0 8px}
 .pool-checks{display:flex;flex-wrap:wrap;gap:6px}

@@ -121,7 +121,7 @@ const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts
       <td data-label="Acciones">
         <div class="pool-actions">
           {player.accountId === null ? null : (
-            <form method="post" action={`/admin/bolsa/${player.id}/traer`}>
+            <form method="post" action={`/admin/bolsa/${player.id}/traer`} data-busy-on-submit>
               <button class="btn sm" type="submit">
                 Traer
               </button>
@@ -153,8 +153,9 @@ export const PoolView: FC<{
   regions: PoolRegion[];
   cuts: MedalCutRow[];
   counts: PoolCounts;
-  hasAccounts: boolean;
-}> = ({ players, filters, regions, cuts, counts, hasAccounts }) => (
+}> = ({ players, filters, regions, cuts, counts }) => {
+  const withAccount = players.filter((player) => player.accountId !== null);
+  return (
   <>
     <div class="head">
       <div>
@@ -164,23 +165,25 @@ export const PoolView: FC<{
         </p>
       </div>
       <div class="actions">
-        {hasAccounts ? (
-          <form method="post" action="/admin/bolsa/actualizar" class="inline">
-            {players
-              .filter((p) => p.accountId !== null)
-              .map((p) => (
+        {withAccount.length > 0 ? (
+          <details class="pool-confirm">
+            <summary class="btn">Actualizar desde Dota</summary>
+            <form method="post" action="/admin/bolsa/actualizar" data-busy-on-submit>
+              {withAccount.map((p) => (
                 <input type="hidden" name="ids" value={String(p.id)} />
               ))}
-            <button class="btn" type="submit">
-              Actualizar desde Dota
-            </button>
-          </form>
+              <p class="muted">
+                Se consultará OpenDota para {withAccount.length} {withAccount.length === 1 ? 'jugador' : 'jugadores'} con ID,
+                uno por uno. Se actualizan el apodo, la medalla de referencia y el puesto de líder; el MMR no cambia.
+              </p>
+              <button class="btn pri" type="submit">
+                Confirmar y actualizar
+              </button>
+            </form>
+          </details>
         ) : null}
         <a class="btn" href="/admin/bolsa/medallas">
           Medallas
-        </a>
-        <a class="btn" href="/admin/bolsa/importar">
-          Importar hoja
         </a>
         <a class="btn pri" href="/admin/bolsa/nuevo">
           Nuevo jugador
@@ -272,7 +275,7 @@ export const PoolView: FC<{
               <tr>
                 <td colspan="8" class="muted" style="padding:22px 18px">
                   {counts.total === 0
-                    ? 'Todavía no hay jugadores. Usa «Nuevo jugador» o «Importar hoja» para cargar la lista.'
+                    ? 'Todavía no hay jugadores. Usa «Nuevo jugador» para cargar el primero.'
                     : 'Ningún jugador coincide con esos filtros.'}
                 </td>
               </tr>
@@ -297,7 +300,8 @@ export const PoolView: FC<{
       </div>
     </div>
   </>
-);
+  );
+};
 
 export interface PlayerFormValues {
   name: string;
@@ -653,111 +657,3 @@ export const MedalsView: FC<{
   );
 };
 
-export interface ImportPreviewRow {
-  line: number;
-  name: string;
-  region: string | null;
-  regionText: string;
-  mmr: number | null;
-  roles: number[];
-  sheetMedal: string;
-  medal: Medal | null;
-  notes: string[];
-}
-
-export const ImportView: FC<{ text: string; rows?: ImportPreviewRow[]; warnings?: string[]; imported?: number; skipped?: number }> = ({
-  text,
-  rows,
-  warnings,
-  imported,
-  skipped,
-}) => (
-  <>
-    <div class="head">
-      <div>
-        <h1>Importar hoja</h1>
-        <p class="sub">Pega las filas de la hoja de cálculo: Jugador · Región · Medalla · MMR · Roles. La medalla se calcula desde el MMR; la columna de la hoja solo se usa para avisar si no coincide.</p>
-      </div>
-      <div class="actions">
-        <a class="btn" href="/admin/bolsa">
-          Volver a la bolsa
-        </a>
-      </div>
-    </div>
-
-    <form method="post" action="/admin/bolsa/importar" class="card stack">
-      <h2>Filas pegadas</h2>
-      <label class="f">
-        Pega aquí (columnas separadas por tabulación)
-        <textarea name="text" rows="8" spellcheck="false" placeholder="Vonn	eu	Divine 4	5260	Mid, Off Lane, Support 4">
-          {text}
-        </textarea>
-      </label>
-      <div class="actions">
-        <button class="btn" type="submit" name="accion" value="ver">
-          Ver vista previa
-        </button>
-        <button class="btn pri" type="submit" name="accion" value="importar">
-          Importar jugadores
-        </button>
-        {imported !== undefined ? (
-          <span class="muted">
-            {imported} importados{skipped ? `, ${skipped} omitidos` : ''}.
-          </span>
-        ) : null}
-      </div>
-    </form>
-
-    {rows && warnings ? (
-      <section class="card stack">
-        <h2>Vista previa · {rows.length} filas</h2>
-        {warnings.length > 0 ? (
-          <div class="flash warn" role="status">
-            {warnings.map((warning) => (
-              <div>{warning}</div>
-            ))}
-          </div>
-        ) : null}
-        <div class="scroll-x">
-          <table class="cards">
-            <thead>
-              <tr>
-                <th scope="col">Línea</th>
-                <th scope="col">Jugador</th>
-                <th scope="col">Región</th>
-                <th scope="col">MMR</th>
-                <th scope="col">Medalla calculada</th>
-                <th scope="col">Roles</th>
-                <th scope="col">Avisos</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr>
-                  <td data-label="Línea">{row.line}</td>
-                  <td data-label="Jugador">{row.name}</td>
-                  <td data-label="Región">{row.region ? row.region : <span class="muted">{row.regionText === '' ? '—' : row.regionText}</span>}</td>
-                  <td data-label="MMR">{row.mmr === null ? '—' : row.mmr.toLocaleString('es-PE')}</td>
-                  <td data-label="Medalla">
-                    <MedalBadge medal={row.medal} />
-                  </td>
-                  <td data-label="Roles">
-                    <RoleTags roles={row.roles} />
-                  </td>
-                  <td data-label="Avisos">
-                    {row.notes.length === 0 ? (
-                      <span class="pill ok">Listo</span>
-                    ) : (
-                      <span class="pill next">{row.notes.join(' · ')}</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    ) : null}
-    <p class="muted">Nada se guarda hasta que pulses «Importar jugadores».</p>
-  </>
-);

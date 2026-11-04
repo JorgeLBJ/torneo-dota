@@ -9,25 +9,21 @@ import {
   matchesSearch,
   medalForMmr,
   medalFromRankTier,
-  medalFromSheetText,
   normalizeRoles,
   parseAccountId,
-  parseImport,
   parseMmrInput,
   parseNotes,
   parsePlayerName,
   validateMedalCuts,
-  type ImportRow,
 } from '../../domain/pool.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { rawStr, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { fail, ok, type Checked } from '../validate.js';
-import { ImportView, MedalsView, PlayerFormView, PoolView, type ImportPreviewRow, type PlayerFormValues, type PoolFilters } from '../views/pool.js';
+import { MedalsView, PlayerFormView, PoolView, type PlayerFormValues, type PoolFilters } from '../views/pool.js';
 
 const NAME_FILTER_MAX = 60;
-const IMPORT_MAX_CHARS = 20_000;
 const BULK_MAX = 200;
 
 const filtersFrom = (read: (key: string) => string | undefined): PoolFilters => ({
@@ -147,22 +143,6 @@ const syncOne = async (
   };
 };
 
-/** Preview rows carry the notes the screen shows per line; they are not stored. */
-function previewRows(rows: ImportRow[], deps: Deps): ImportPreviewRow[] {
-  const existing = new Set(deps.repo.listPoolPlayers().map((p) => p.name.toLowerCase()));
-  const cuts = deps.repo.listMedalCuts();
-  return rows.map((row) => {
-    const medal = medalForMmr(row.mmr, cuts);
-    const notes: string[] = [];
-    if (row.mmr === null) notes.push('Falta MMR');
-    if (row.region === null) notes.push(row.regionText === '' ? 'Falta región' : `Región ${row.regionText} no configurada`);
-    const sheetMedal = medalFromSheetText(row.sheetMedal);
-    if (sheetMedal && medal && sheetMedal.label !== medal.label) notes.push(`La hoja decía ${sheetMedal.label}`);
-    if (existing.has(row.name.toLowerCase())) notes.push('Ya existe');
-    return { ...row, medal, notes };
-  });
-}
-
 export function poolRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
   const { repo } = deps;
@@ -189,7 +169,6 @@ export function poolRoutes(deps: Deps) {
           noMmr: all.filter((player) => player.mmr === null).length,
           noRegion: all.filter((player) => player.region === null).length,
         }}
-        hasAccounts={all.some((player) => player.accountId !== null)}
       />,
     );
   });
@@ -347,44 +326,6 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', 'Esa región no existe.');
     }
     return c.redirect('/admin/bolsa/medallas', 303);
-  });
-
-  app.get('/bolsa/importar', (c) =>
-    renderPage(c, deps, { title: 'Importar hoja', active: 'bolsa' }, <ImportView text="" />),
-  );
-
-  app.post('/bolsa/importar', async (c) => {
-    const body = await readBody(c);
-    const text = rawStr(body, 'text').slice(0, IMPORT_MAX_CHARS);
-    const action = str(body, 'accion');
-    const regions = repo.listPoolRegions().map((region) => region.code);
-    const preview = parseImport(text, regions);
-    const rows = previewRows(preview.rows, deps);
-    if (action !== 'importar') {
-      return renderPage(c, deps, { title: 'Importar hoja', active: 'bolsa' }, <ImportView text={text} rows={rows} warnings={preview.warnings} />);
-    }
-    let imported = 0;
-    let skipped = 0;
-    const existing = new Set(repo.listPoolPlayers().map((player) => player.name.toLowerCase()));
-    for (const row of rows) {
-      if (row.name.length > 60 || existing.has(row.name.toLowerCase())) {
-        skipped += 1;
-        continue;
-      }
-      repo.createPoolPlayer({
-        name: row.name,
-        region: row.region,
-        mmr: row.mmr,
-        accountId: null,
-        status: 'por_contactar',
-        notes: null,
-        roles: row.roles,
-      });
-      existing.add(row.name.toLowerCase());
-      imported += 1;
-    }
-    setFlash(c, imported > 0 ? 'ok' : 'error', imported > 0 ? `Se importaron ${imported} jugadores${skipped > 0 ? `; ${skipped} se omitieron por ya existir` : ''}.` : 'No se importó ningún jugador.');
-    return c.redirect('/admin/bolsa', 303);
   });
 
   app.post('/bolsa/:id/traer', async (c) => {
