@@ -1819,14 +1819,13 @@
 
 })();
 
-// Requested-removal notice: render it as a real modal dialog when JavaScript is available.
+// Requested-removal notice: open it as a real modal (the noscript block keeps the no-JS path).
 (function () {
-  document.querySelectorAll('dialog[data-auto-modal][open]').forEach(function (dialog) {
+  document.querySelectorAll('dialog[data-auto-open]').forEach(function (dialog) {
     try {
-      dialog.close();
       dialog.showModal();
     } catch (error) {
-      // The server-rendered open dialog stays visible without the modal backdrop.
+      /* already open or unsupported */
     }
   });
 })();

@@ -305,7 +305,8 @@ export const PreviaView: FC<{
       </dialog>
 
       {removing ? (
-        <dialog class="draft-modal draft-remove" open data-auto-modal aria-labelledby="removeTitle">
+        <>
+        <dialog class="draft-modal draft-remove" id="removeDialog" data-auto-open aria-labelledby="removeTitle">
           <header>
             <div>
               <h2 id="removeTitle">Quitar a {removing.name}</h2>
@@ -351,6 +352,24 @@ export const PreviaView: FC<{
           </footer>
           <p class="note">El aviso solo aparece si el jugador es capitán o ya está en un equipo.</p>
         </dialog>
+        <noscript>
+          <div class="card stack">
+            <h2>Quitar a {removing.name}</h2>
+            <p>{removing.name} es {removeWhere}. Si lo quitas, su equipo queda incompleto.</p>
+            <div class="actions">
+              <a class="btn" href={`/admin/t/${tournament.id}/previa`}>
+                Cancelar
+              </a>
+              <form method="post" action={`/admin/t/${tournament.id}/previa/participantes/${removing.id}/eliminar`}>
+                <input type="hidden" name="confirmar" value="1" />
+                <button class="btn danger" type="submit">
+                  Quitar de todas formas
+                </button>
+              </form>
+            </div>
+          </div>
+        </noscript>
+        </>
       ) : null}
     </>
   );
