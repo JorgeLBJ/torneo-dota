@@ -5,8 +5,10 @@ import {
   MEDAL_ORDER,
   POOL_STATUSES,
   POSITIONS,
+  medalBand,
   medalForMmr,
   medalFromRankTier,
+  medalLabel,
   positionLabel,
   positionShort,
   statusLabel,
@@ -174,6 +176,9 @@ export const PoolView: FC<{
             </button>
           </form>
         ) : null}
+        <a class="btn" href="/admin/bolsa/medallas">
+          Medallas
+        </a>
         <a class="btn" href="/admin/bolsa/importar">
           Importar hoja
         </a>
@@ -436,19 +441,41 @@ export const PlayerFormView: FC<{
   );
 };
 
-export const MedalsView: FC<{ cuts: MedalCutRow[]; regions: PoolRegion[]; players: PoolPlayer[] }> = ({ cuts, regions, players }) => {
-  // One row per medal: its five star cuts side by side, so the whole rule fits on one screen.
+export const MedalsView: FC<{
+  cuts: MedalCutRow[];
+  regions: PoolRegion[];
+  players: PoolPlayer[];
+  probe?: { raw: string; mmr: number | null; medal: Medal | null };
+}> = ({ cuts, regions, players, probe }) => {
+  // One row per medal: its five star starts side by side, each with the range it ends up covering.
   const byMedal = MEDAL_ORDER.map((medal) => ({
     medal,
     cuts: cuts.filter((cut) => cut.medal === medal).sort((a, b) => a.star - b.star),
     players: players.filter((player) => medalForMmr(player.mmr, cuts)?.medal === medal).length,
   }));
+  const probeBand = probe?.medal ? medalBand(cuts, probe.medal.medal, probe.medal.star) : null;
+  const rangeText = probeBand
+    ? probeBand.to === null
+      ? `${probeBand.from.toLocaleString('es-PE')} o más`
+      : `${probeBand.from.toLocaleString('es-PE')} – ${probeBand.to.toLocaleString('es-PE')}`
+    : '';
+  const probeNote =
+    probe === undefined
+      ? 'Escribe un MMR y pulsa Probar.'
+      : probe.mmr === null
+        ? 'Ese MMR no es un número válido.'
+        : probe.medal
+          ? `Rango ${rangeText}`
+          : 'Queda por debajo del primer corte.';
   return (
     <>
       <div class="head">
         <div>
           <h1>Medallas y regiones</h1>
-          <p class="sub">El MMR manda: cada corte define la medalla de todos los jugadores al instante. Regiones y cortes viven en tablas, así que se ajustan sin tocar código.</p>
+          <p class="sub">
+            Cada corte es el MMR donde empieza una estrella y termina un MMR antes de la siguiente, así que ningún MMR
+            puede quedarse sin medalla. Se aplica al instante a todos los jugadores.
+          </p>
         </div>
         <div class="actions">
           <a class="btn" href="/admin/bolsa">
@@ -458,9 +485,12 @@ export const MedalsView: FC<{ cuts: MedalCutRow[]; regions: PoolRegion[]; player
       </div>
 
       <div class="pool-settings">
-        <form method="post" action="/admin/bolsa/medallas" class="card stack">
+        <form method="post" action="/admin/bolsa/medallas" class="card stack" data-medals-form>
           <h2>Tabla de medallas</h2>
-          <p class="muted">Cada celda es el MMR donde empieza esa estrella. Deben ser números crecientes.</p>
+          <p class="muted">
+            Escribe solo el inicio de cada estrella. El final se calcula: si Heraldo II empieza en 120, Heraldo I llega
+            hasta 119 y no queda ningún hueco.
+          </p>
           <div class="scroll-x">
             <table class="medals-table">
               <thead>
@@ -478,20 +508,29 @@ export const MedalsView: FC<{ cuts: MedalCutRow[]; regions: PoolRegion[]; player
                     <td>
                       <b>{MEDAL_NAMES[row.medal]}</b>
                     </td>
-                    {row.cuts.map((cut) => (
-                      <td>
-                        <input
-                          name={`mmr:${cut.medal}:${cut.star}`}
-                          value={String(cut.minMmr)}
-                          inputmode="numeric"
-                          data-digits
-                          pattern="[0-9]{1,5}"
-                          maxlength="5"
-                          class="code-input"
-                          aria-label={`Desde qué MMR empieza ${medalForMmr(cut.minMmr, cuts)?.label}`}
-                        />
-                      </td>
-                    ))}
+                    {row.cuts.map((cut) => {
+                      const band = medalBand(cuts, cut.medal, cut.star);
+                      const label = medalLabel(cut.medal, cut.star);
+                      return (
+                        <td>
+                          <input
+                            name={`mmr:${cut.medal}:${cut.star}`}
+                            value={String(cut.minMmr)}
+                            inputmode="numeric"
+                            data-digits
+                            data-medal-start
+                            data-medal-label={label}
+                            pattern="[0-9]{1,5}"
+                            maxlength="5"
+                            class="code-input"
+                            aria-label={`Desde qué MMR empieza ${label}`}
+                          />
+                          <small class="medals-range" data-medal-end>
+                            {band === null ? '—' : band.to === null ? 'sin techo' : `hasta ${band.to.toLocaleString('es-PE')}`}
+                          </small>
+                        </td>
+                      );
+                    })}
                     {row.medal === 'immortal' ? (
                       <td colspan="4" class="muted">
                         sin estrellas
@@ -503,64 +542,113 @@ export const MedalsView: FC<{ cuts: MedalCutRow[]; regions: PoolRegion[]; player
               </tbody>
             </table>
           </div>
+          <p class="err-text" data-medals-error hidden></p>
           <div class="actions">
             <button class="btn pri" type="submit">
               Guardar tabla
             </button>
-            <span class="muted">Inmortal no tiene techo fijo: compite por la tabla de líderes.</span>
+            <span class="muted">Los cortes deben ser crecientes; el formulario te avisa antes de enviar.</span>
           </div>
         </form>
 
-        <section class="card stack">
-          <h2>Regiones</h2>
-          <p class="muted">Hoy se usan PE y EU. Agrega otra cuando haga falta; una región con jugadores no se puede borrar.</p>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Código</th>
-                <th scope="col">Nombre</th>
-                <th scope="col">Jugadores</th>
-                <th scope="col"></th>
-              </tr>
-            </thead>
-            <tbody>
-              {regions.map((region) => {
-                const inUse = players.filter((p) => p.region === region.code).length;
-                return (
-                  <tr>
-                    <td>
-                      <span class="pool-flag">{region.code}</span>
-                    </td>
-                    <td>{region.label}</td>
-                    <td>{inUse}</td>
-                    <td>
-                      {inUse === 0 ? (
-                        <form method="post" action={`/admin/bolsa/regiones/${region.code}/eliminar`}>
-                          <button class="btn sm ghost danger" type="submit">
-                            Quitar
-                          </button>
-                        </form>
-                      ) : null}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <form method="post" action="/admin/bolsa/regiones" class="row-form">
+        <div class="stack" style="min-width:0">
+          <form method="get" action="/admin/bolsa/medallas" class="card stack">
+            <h2>Probar un MMR</h2>
+            <p class="muted">Escribe un MMR y mira qué medalla le toca. Sin JavaScript pulsa Probar; con JavaScript responde mientras escribes.</p>
             <label class="f">
-              Código
-              <input name="code" maxlength="6" placeholder="BR" />
+              MMR
+              <input
+                name="probar"
+                value={probe?.raw ?? ''}
+                inputmode="numeric"
+                data-digits
+                data-probe-input
+                pattern="[0-9 ]{1,7}"
+                maxlength="7"
+                placeholder="5260"
+              />
             </label>
-            <label class="f">
-              Nombre
-              <input name="label" maxlength="40" placeholder="Brasil" />
-            </label>
-            <button class="btn" type="submit">
-              Agregar región
-            </button>
+            <div class="probe-box">
+              <output class="probe-out" data-probe-out aria-live="polite">
+                {probe?.medal?.label ?? '—'}
+              </output>
+              <small data-probe-note>{probeNote}</small>
+            </div>
+            <div class="actions">
+              <button class="btn" type="submit">
+                Probar
+              </button>
+            </div>
           </form>
-        </section>
+
+          <section class="card stack">
+            <h2>Restaurar</h2>
+            <p class="muted">
+              Vuelve a los 36 cortes con los que se creó la liga: 154 por estrella hasta Ancestral V, 161 en Divino e
+              Inmortal desde 5 425.
+            </p>
+            <details class="pool-delete">
+              <summary class="btn danger">Restaurar valores por defecto</summary>
+              <form method="post" action="/admin/bolsa/medallas/restaurar">
+                <p class="err-text">Se sobrescribe la tabla actual y todos los jugadores se recalculan.</p>
+                <button class="btn danger" type="submit">
+                  Sí, restaurar
+                </button>
+              </form>
+            </details>
+          </section>
+
+          <section class="card stack">
+            <h2>Regiones</h2>
+            <p class="muted">Hoy se usan PE y EU. Agrega otra cuando haga falta; una región con jugadores no se puede borrar.</p>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Código</th>
+                  <th scope="col">Nombre</th>
+                  <th scope="col">Jugadores</th>
+                  <th scope="col"></th>
+                </tr>
+              </thead>
+              <tbody>
+                {regions.map((region) => {
+                  const inUse = players.filter((p) => p.region === region.code).length;
+                  return (
+                    <tr>
+                      <td>
+                        <span class="pool-flag">{region.code}</span>
+                      </td>
+                      <td>{region.label}</td>
+                      <td>{inUse}</td>
+                      <td>
+                        {inUse === 0 ? (
+                          <form method="post" action={`/admin/bolsa/regiones/${region.code}/eliminar`}>
+                            <button class="btn sm ghost danger" type="submit">
+                              Quitar
+                            </button>
+                          </form>
+                        ) : null}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <form method="post" action="/admin/bolsa/regiones" class="row-form">
+              <label class="f">
+                Código
+                <input name="code" maxlength="6" placeholder="BR" />
+              </label>
+              <label class="f">
+                Nombre
+                <input name="label" maxlength="40" placeholder="Brasil" />
+              </label>
+              <button class="btn" type="submit">
+                Agregar región
+              </button>
+            </form>
+          </section>
+        </div>
       </div>
     </>
   );

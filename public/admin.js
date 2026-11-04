@@ -1472,3 +1472,93 @@
     });
   }
 })();
+
+// Medal cut editor: show what each range covers, refuse gaps before sending and answer a MMR while typing.
+(function () {
+  var form = document.querySelector('[data-medals-form]');
+  if (!form) return;
+  var inputs = Array.prototype.slice.call(form.querySelectorAll('input[data-medal-start]'));
+  if (!inputs.length) return;
+  var error = form.querySelector('[data-medals-error]');
+  var probeInput = document.querySelector('[data-probe-input]');
+  var probeOut = document.querySelector('[data-probe-out]');
+  var probeNote = document.querySelector('[data-probe-note]');
+
+  function value(input) {
+    var digits = input.value.replace(/[^0-9]/g, '');
+    return digits === '' ? NaN : parseInt(digits, 10);
+  }
+  function label(input) {
+    return input.getAttribute('data-medal-label') || '';
+  }
+  function refreshRanges() {
+    inputs.forEach(function (input, index) {
+      var end = input.parentNode.querySelector('[data-medal-end]');
+      if (!end) return;
+      var next = inputs[index + 1];
+      if (!next) {
+        end.textContent = 'sin techo';
+        return;
+      }
+      var nextValue = value(next);
+      end.textContent = isFinite(nextValue) ? 'hasta ' + (nextValue - 1).toLocaleString('es-PE') : 'hasta —';
+    });
+  }
+  function firstProblem() {
+    for (var i = 1; i < inputs.length; i += 1) {
+      var previous = value(inputs[i - 1]);
+      var current = value(inputs[i]);
+      if (!isFinite(current) || current <= previous) {
+        return {
+          input: inputs[i],
+          message: '«' + label(inputs[i]) + '» debe empezar después de «' + label(inputs[i - 1]) + '» (mínimo ' + (previous + 1) + '), si no esa medalla se queda sin rango.',
+        };
+      }
+    }
+    return null;
+  }
+  function check() {
+    var problem = firstProblem();
+    inputs.forEach(function (input) {
+      if (problem && problem.input === input) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+    });
+    if (error) {
+      error.textContent = problem ? problem.message : '';
+      error.hidden = !problem;
+    }
+    return !problem;
+  }
+  function probe() {
+    if (!probeInput || !probeOut) return;
+    var mmr = value(probeInput);
+    if (!isFinite(mmr)) {
+      probeOut.textContent = '—';
+      if (probeNote) probeNote.textContent = 'Escribe un MMR y pulsa Probar.';
+      return;
+    }
+    var found = null;
+    inputs.forEach(function (input) {
+      var start = value(input);
+      if (isFinite(start) && start <= mmr) found = input;
+    });
+    probeOut.textContent = found ? label(found) : '—';
+    if (probeNote) probeNote.textContent = found ? 'Con la tabla que estás editando.' : 'Queda por debajo del primer corte.';
+  }
+  form.addEventListener('input', function (event) {
+    if (!event.target.matches('input[data-medal-start]')) return;
+    refreshRanges();
+    check();
+    probe();
+  });
+  form.addEventListener('submit', function (event) {
+    if (check()) return;
+    event.preventDefault();
+    var invalid = form.querySelector('input[aria-invalid="true"]');
+    if (invalid) invalid.focus();
+  });
+  if (probeInput) probeInput.addEventListener('input', probe);
+  refreshRanges();
+  check();
+  probe();
+})();

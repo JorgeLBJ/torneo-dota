@@ -6,9 +6,13 @@ import {
   medalBand,
   medalForMmr,
   medalFromRankTier,
+  DEFAULT_MEDAL_CUTS,
+  matchesSearch,
   medalFromSheetText,
   medalLabel,
   normalizeRoles,
+  normalizeSearch,
+  validateMedalCuts,
   parseAccountId,
   parseImport,
   parseMmrInput,
@@ -111,6 +115,56 @@ describe('medals derived from MMR', () => {
     expect(medalFromRankTier(0)).toBeNull();
     expect(medalFromRankTier(null)).toBeNull();
     expect(medalFromRankTier(99)).toBeNull();
+  });
+});
+
+describe('the cut table', () => {
+  it('ships 36 defaults that cover every MMR without gaps or overlaps', () => {
+    expect(DEFAULT_MEDAL_CUTS).toHaveLength(36);
+    const checked = validateMedalCuts([...DEFAULT_MEDAL_CUTS]);
+    expect(checked.ok).toBe(true);
+    // Nothing is missing between two stars: the band of each one ends right before the next start.
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'herald', 1)).toEqual({ from: 0, to: 153 });
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'divine', 5)).toEqual({ from: 5264, to: 5424 });
+    expect(medalBand(DEFAULT_MEDAL_CUTS, 'immortal', 0)).toEqual({ from: 5425, to: null });
+  });
+
+  it('keeps every MMR covered when a star starts later', () => {
+    const moved = DEFAULT_MEDAL_CUTS.map((cut) => (cut.medal === 'herald' && cut.star === 2 ? { ...cut, minMmr: 120 } : cut));
+    const checked = validateMedalCuts(moved);
+    expect(checked.ok).toBe(true);
+    // 0–119 still belongs to Heraldo I: no hole, even if the organizer writes 120 instead of 154.
+    expect(medalForMmr(119, moved)?.label).toBe('Heraldo I');
+    expect(medalForMmr(120, moved)?.label).toBe('Heraldo II');
+    expect(medalBand(moved, 'herald', 1)).toEqual({ from: 0, to: 119 });
+  });
+
+  it('refuses a repeated or smaller cut and says which medal needs to move', () => {
+    const repeated = DEFAULT_MEDAL_CUTS.map((cut) => (cut.medal === 'divine' && cut.star === 2 ? { ...cut, minMmr: 4620 } : cut));
+    const result = validateMedalCuts(repeated);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Divino II');
+      expect(result.error).toContain('divino I'.toUpperCase().replace('DIVINO', 'Divino'));
+      expect(result.error).toContain('4621');
+    }
+    const notNumber = DEFAULT_MEDAL_CUTS.map((cut) => (cut.medal === 'herald' && cut.star === 1 ? { ...cut, minMmr: Number.NaN } : cut));
+    const bad = validateMedalCuts(notNumber);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error).toContain('número entero');
+  });
+});
+
+describe('search normalization', () => {
+  it('ignores case, accents and punctuation', () => {
+    expect(normalizeSearch('Watsúbro')).toBe('watsubro');
+    expect(normalizeSearch('  iKeizy. ')).toBe('ikeizy');
+    expect(matchesSearch('iKeizy', 'KEIZY')).toBe(true);
+    expect(matchesSearch('Watsubro', 'watsúbro')).toBe(true);
+    expect(matchesSearch('Tradeo', 'tradeo-')).toBe(true);
+    expect(matchesSearch('Negrito Wtf', 'wtf negrito')).toBe(true);
+    expect(matchesSearch('Vonn', 'vonn eu')).toBe(false);
+    expect(matchesSearch('Vonn', '')).toBe(true);
   });
 });
 

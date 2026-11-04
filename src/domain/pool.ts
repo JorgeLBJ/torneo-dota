@@ -24,6 +24,52 @@ export interface MedalCut {
   minMmr: number;
 }
 
+/** The 36 cuts the league starts with: 154 per star to Ancestral V, 161 in Divino, Inmortal from 5425. */
+export const DEFAULT_MEDAL_CUTS: readonly MedalCut[] = [
+  { medal: 'herald', star: 1, minMmr: 0 },
+  { medal: 'herald', star: 2, minMmr: 154 },
+  { medal: 'herald', star: 3, minMmr: 308 },
+  { medal: 'herald', star: 4, minMmr: 462 },
+  { medal: 'herald', star: 5, minMmr: 616 },
+  { medal: 'guardian', star: 1, minMmr: 770 },
+  { medal: 'guardian', star: 2, minMmr: 924 },
+  { medal: 'guardian', star: 3, minMmr: 1078 },
+  { medal: 'guardian', star: 4, minMmr: 1232 },
+  { medal: 'guardian', star: 5, minMmr: 1386 },
+  { medal: 'crusader', star: 1, minMmr: 1540 },
+  { medal: 'crusader', star: 2, minMmr: 1694 },
+  { medal: 'crusader', star: 3, minMmr: 1848 },
+  { medal: 'crusader', star: 4, minMmr: 2002 },
+  { medal: 'crusader', star: 5, minMmr: 2156 },
+  { medal: 'archon', star: 1, minMmr: 2310 },
+  { medal: 'archon', star: 2, minMmr: 2464 },
+  { medal: 'archon', star: 3, minMmr: 2618 },
+  { medal: 'archon', star: 4, minMmr: 2772 },
+  { medal: 'archon', star: 5, minMmr: 2926 },
+  { medal: 'legend', star: 1, minMmr: 3080 },
+  { medal: 'legend', star: 2, minMmr: 3234 },
+  { medal: 'legend', star: 3, minMmr: 3388 },
+  { medal: 'legend', star: 4, minMmr: 3542 },
+  { medal: 'legend', star: 5, minMmr: 3696 },
+  { medal: 'ancient', star: 1, minMmr: 3850 },
+  { medal: 'ancient', star: 2, minMmr: 4004 },
+  { medal: 'ancient', star: 3, minMmr: 4158 },
+  { medal: 'ancient', star: 4, minMmr: 4312 },
+  { medal: 'ancient', star: 5, minMmr: 4466 },
+  { medal: 'divine', star: 1, minMmr: 4620 },
+  { medal: 'divine', star: 2, minMmr: 4781 },
+  { medal: 'divine', star: 3, minMmr: 4942 },
+  { medal: 'divine', star: 4, minMmr: 5103 },
+  { medal: 'divine', star: 5, minMmr: 5264 },
+  { medal: 'immortal', star: 0, minMmr: 5425 },
+];
+
+/** The canonical order of the cut table: one entry per medal star, Inmortal last. */
+export const DEFAULT_CUT_ORDER: readonly { medal: MedalKey; star: number }[] = DEFAULT_MEDAL_CUTS.map(({ medal, star }) => ({
+  medal,
+  star,
+}));
+
 export interface Medal {
   medal: MedalKey;
   star: number;
@@ -145,6 +191,60 @@ export const NOTES_MAX = 500;
 export const MMR_MAX = 20000;
 /** Dota's account_id is the 32-bit friend id, not the 64-bit SteamID64. */
 export const ACCOUNT_ID_MAX = 4294967295;
+
+/**
+ * A cut table is valid when it has exactly the 36 expected entries, in canonical order, with every MMR a whole
+ * number in range and strictly increasing. Because each star ends one MMR before the next one starts, a valid table
+ * can never leave a gap or an overlap: every MMR from 0 up has exactly one medal.
+ */
+export function validateMedalCuts(cuts: readonly { medal: MedalKey; star: number; minMmr: number }[]): Checked<MedalCut[]> {
+  if (cuts.length !== DEFAULT_CUT_ORDER.length) {
+    return fail(`La tabla debe tener ${DEFAULT_CUT_ORDER.length} cortes: uno por estrella e Inmortal.`);
+  }
+  const byKey = new Map(cuts.map((cut) => [`${cut.medal}:${cut.star}`, cut]));
+  const ordered: MedalCut[] = [];
+  for (const key of DEFAULT_CUT_ORDER) {
+    const cut = byKey.get(`${key.medal}:${key.star}`);
+    if (!cut) return fail(`Falta el corte de ${medalLabel(key.medal, key.star)}.`);
+    const value = cut.minMmr;
+    if (!Number.isInteger(value) || value < 0 || value > MMR_MAX) {
+      return fail(`El corte de ${medalLabel(key.medal, key.star)} debe ser un número entero entre 0 y ${MMR_MAX}.`);
+    }
+    ordered.push({ ...key, minMmr: value });
+  }
+  for (let index = 1; index < ordered.length; index += 1) {
+    const previous = ordered[index - 1]!;
+    const current = ordered[index]!;
+    if (current.minMmr <= previous.minMmr) {
+      return fail(
+        `${medalLabel(current.medal, current.star)} debe empezar después de ${medalLabel(previous.medal, previous.star)}: ` +
+          `escribe al menos ${previous.minMmr + 1} para que ninguna medalla quede sin rango.`,
+      );
+    }
+  }
+  return ok(ordered);
+}
+
+/**
+ * Search normalization: lower case, no accents and no punctuation, so "Watsúbro", "watsubro" and "WATSU" all match
+ * each other and a name written with a trailing dot or hyphen is still found.
+ */
+export function normalizeSearch(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+/** Every word of the query has to appear somewhere in the text (in any order). */
+export function matchesSearch(text: string, query: string): boolean {
+  const needle = normalizeSearch(query);
+  if (needle === '') return true;
+  const haystack = normalizeSearch(text);
+  return needle.split(' ').every((word) => haystack.includes(word));
+}
 
 export function parsePlayerName(raw: string): Checked<string> {
   const value = raw.trim();

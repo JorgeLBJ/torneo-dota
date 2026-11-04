@@ -3,8 +3,10 @@ import type { PoolPlayer, PoolPlayerInput } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
 import { DotaLookupError } from '../../dota/source.js';
 import {
+  DEFAULT_MEDAL_CUTS,
   MMR_MAX,
   isPoolStatus,
+  matchesSearch,
   medalForMmr,
   medalFromRankTier,
   medalFromSheetText,
@@ -14,6 +16,7 @@ import {
   parseMmrInput,
   parseNotes,
   parsePlayerName,
+  validateMedalCuts,
   type ImportRow,
 } from '../../domain/pool.js';
 import type { AdminEnv, Deps } from '../context.js';
@@ -39,10 +42,8 @@ function matchesFilters(player: PoolPlayer, filters: PoolFilters): boolean {
   if (filters.region !== '' && filters.region !== 'none' && player.region !== filters.region) return false;
   if (filters.role !== '' && !player.roles.includes(Number(filters.role))) return false;
   if (filters.status !== '' && player.status !== filters.status) return false;
-  if (filters.q !== '') {
-    const needle = filters.q.toLowerCase();
-    const haystack = `${player.name} ${player.dotaNick ?? ''} ${player.accountId ?? ''}`.toLowerCase();
-    if (!haystack.includes(needle)) return false;
+  if (filters.q !== '' && !matchesSearch(`${player.name} ${player.dotaNick ?? ''} ${player.accountId ?? ''}`, filters.q)) {
+    return false;
   }
   return true;
 }
@@ -276,34 +277,41 @@ export function poolRoutes(deps: Deps) {
     return c.redirect('/admin/bolsa', 303);
   });
 
-  app.get('/bolsa/medallas', (c) =>
-    renderPage(
+  app.get('/bolsa/medallas', (c) => {
+    const cuts = repo.listMedalCuts();
+    const probeText = (c.req.query('probar') ?? '').slice(0, 7);
+    const parsed = probeText === '' ? null : parseMmrInput(probeText);
+    const probe =
+      parsed === null
+        ? undefined
+        : { raw: probeText, mmr: parsed.ok ? parsed.value : null, medal: parsed.ok ? medalForMmr(parsed.value, cuts) : null };
+    return renderPage(
       c,
       deps,
       { title: 'Medallas y regiones', active: 'bolsa' },
-      <MedalsView cuts={repo.listMedalCuts()} regions={repo.listPoolRegions()} players={repo.listPoolPlayers()} />,
-    ),
-  );
+      <MedalsView cuts={cuts} regions={repo.listPoolRegions()} players={repo.listPoolPlayers()} probe={probe} />,
+    );
+  });
 
   app.post('/bolsa/medallas', async (c) => {
     const body = await readBody(c);
-    const current = repo.listMedalCuts();
-    const cuts: { medal: (typeof current)[number]['medal']; star: number; minMmr: number }[] = [];
-    for (const cut of current) {
+    const submitted = repo.listMedalCuts().map((cut) => {
       const raw = str(body, `mmr:${cut.medal}:${cut.star}`);
-      if (!/^\d{1,5}$/.test(raw) || Number(raw) > MMR_MAX) {
-        setFlash(c, 'error', 'Cada corte debe ser un número entero entre 0 y 20 000.');
-        return c.redirect('/admin/bolsa/medallas', 303);
-      }
-      cuts.push({ ...cut, minMmr: Number(raw) });
-    }
-    const sorted = [...cuts].sort((a, b) => a.minMmr - b.minMmr);
-    if (sorted.some((cut, index) => index > 0 && cut.minMmr === sorted[index - 1]!.minMmr)) {
-      setFlash(c, 'error', 'Los cortes no pueden repetirse: cada medalla empieza en un MMR distinto.');
+      return { ...cut, minMmr: /^\d{1,5}$/.test(raw) ? Number(raw) : Number.NaN };
+    });
+    const checked = validateMedalCuts(submitted);
+    if (!checked.ok) {
+      setFlash(c, 'error', checked.error);
       return c.redirect('/admin/bolsa/medallas', 303);
     }
-    repo.saveMedalCuts(sorted);
-    setFlash(c, 'ok', 'Tabla de medallas guardada.');
+    repo.saveMedalCuts(checked.value);
+    setFlash(c, 'ok', 'Tabla de medallas guardada: los jugadores ya usan los nuevos cortes.');
+    return c.redirect('/admin/bolsa/medallas', 303);
+  });
+
+  app.post('/bolsa/medallas/restaurar', (c) => {
+    repo.saveMedalCuts([...DEFAULT_MEDAL_CUTS]);
+    setFlash(c, 'ok', 'Tabla de medallas restaurada a los valores por defecto.');
     return c.redirect('/admin/bolsa/medallas', 303);
   });
 

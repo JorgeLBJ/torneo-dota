@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PlayerSource } from '../src/dota/players.js';
 import type { PoolPlayer } from '../src/db/repository.js';
+import { DEFAULT_MEDAL_CUTS } from '../src/domain/pool.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
 
 let t: TestApp;
@@ -84,6 +85,17 @@ describe('bolsa de jugadores: the table screen', () => {
     const html = await (await t.get(`${poolUrl}/nuevo`, cookie)).text();
     expect(html).toMatch(/name="mmr"[^>]*data-digits/);
     expect(html).toMatch(/name="accountId"[^>]*data-digits/);
+  });
+
+  it('searches without caring about case, accents or punctuation', async () => {
+    add({ name: 'Watsubro', region: 'EU' });
+    add({ name: 'iKeizy', region: 'PE' });
+    add({ name: 'Tradeo', region: 'PE' });
+    const cases = ['WATSU', 'watsúbro', 'keizy', 'tradeo-', 'iKeizy.'];
+    for (const query of cases) {
+      const html = await (await t.get(`${poolUrl}?q=${encodeURIComponent(query)}`, cookie)).text();
+      expect(html).toContain('Mostrando <b>1</b> de <b>3</b>');
+    }
   });
 
   it('filters by text, region, role and status', async () => {
@@ -250,12 +262,38 @@ describe('bolsa de jugadores: medals and regions', () => {
 
   it('rejects cuts that are not numbers or that repeat', async () => {
     const repeated = await t.post(`${poolUrl}/medallas`, cutsForm({ 'divine:4': '4942' }), cookie);
-    expect(await flashText(t, repeated, cookie)).toContain('no pueden repetirse');
+    const repeatedFlash = await flashText(t, repeated, cookie);
+    expect(repeatedFlash).toContain('Divino IV');
+    expect(repeatedFlash).toContain('debe empezar después de Divino III');
+    expect(repeatedFlash).toContain('4943');
     const form = cutsForm();
     form['mmr:divine:4'] = 'mucho';
     const bad = await t.post(`${poolUrl}/medallas`, form, cookie);
     expect(await flashText(t, bad, cookie)).toContain('número entero');
     expect(t.repo.listMedalCuts().find((cut) => cut.medal === 'divine' && cut.star === 4)?.minMmr).toBe(5103);
+  });
+
+  it('restores the default cut table', async () => {
+    await t.post(`${poolUrl}/medallas`, cutsForm({ 'divine:5': '5250' }), cookie);
+    expect(t.repo.listMedalCuts().find((cut) => cut.medal === 'divine' && cut.star === 5)?.minMmr).toBe(5250);
+    const res = await t.post(`${poolUrl}/medallas/restaurar`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('restaurada');
+    expect(t.repo.listMedalCuts()).toEqual([...DEFAULT_MEDAL_CUTS]);
+  });
+
+  it('probes a MMR and shows the medal and its range', async () => {
+    const html = await (await t.get(`${poolUrl}/medallas?probar=5263`, cookie)).text();
+    expect(html).toContain('Divino IV');
+    expect(html).toContain('Rango');
+    const below = await (await t.get(`${poolUrl}/medallas?probar=abc`, cookie)).text();
+    expect(below).toContain('no es un número válido');
+  });
+
+  it('shows each star with the range it covers and the derived end', async () => {
+    const html = await (await t.get(`${poolUrl}/medallas`, cookie)).text();
+    expect(html).toContain('hasta 153');
+    expect(html).toContain('sin techo');
+    expect(html).toContain('data-medals-form');
   });
 
   it('adds a region and refuses to remove one in use', async () => {
