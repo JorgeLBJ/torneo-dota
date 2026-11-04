@@ -268,7 +268,7 @@ export const PreviaView: FC<{
         </section>
       </div>
 
-      <dialog class="draft-modal" id="addParticipants" data-auto-open={openAdd ? 'true' : undefined} aria-labelledby="addTitle">
+      <dialog class="draft-modal" id="addParticipants" data-auto-open={openAdd ? 'true' : undefined} open={openAdd ? true : undefined} aria-labelledby="addTitle">
         <header>
           <div>
             <h2 id="addTitle">Añadir participantes</h2>
