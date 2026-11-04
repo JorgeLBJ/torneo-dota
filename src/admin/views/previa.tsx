@@ -1832,7 +1832,8 @@ const RoundGrid: FC<{
                   <span class="tl">
                     {team.captain ?? 'Sin capitán'}
                     <small>
-                      {TEAM_UNKNOWN} · {avgText(team.average)}
+                      {/* The «?» badge already says Team ?: the narrow column keeps room for the average. */}
+                      {avgText(team.average)}
                     </small>
                   </span>
                 </span>
@@ -2451,7 +2452,7 @@ export const DraftTurnDialog: FC<{
                         ) : null}
                         {captainName(entry)}
                         <small>
-                          {TEAM_UNKNOWN} · {avgText(entry.average)}
+                          {avgText(entry.average)}
                           {moved ? (
                             <>
                               {' '}
