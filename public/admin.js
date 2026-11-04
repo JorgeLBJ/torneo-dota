@@ -2058,15 +2058,17 @@
     });
   });
 
-  // ---- Full-screen turn ------------------------------------------------------------------------------
+  // ---- Full-screen turn by rounds ---------------------------------------------------------------------
+  // The wheel (odd rounds) or the reverse queue (even rounds), the round grid and the scalable picker. A spin
+  // happens in place: the server picks the team, the wheel lands on it and the page fills the winner without
+  // navigating. Assigning, invalidating and SALTAR are ordinary form posts.
   var turn = document.querySelector('.draft-turn');
   if (!turn) return;
-  var MEDALS = ['herald', 'guardian', 'crusader', 'archon', 'legend', 'ancient', 'divine', 'immortal'];
   var cap = Number(turn.getAttribute('data-cap')) || 0;
   var wheel = turn.querySelector('[data-wheel]');
   var disc = turn.querySelector('#draftDisc');
   var count = wheel ? Number(wheel.getAttribute('data-count')) || 2 : 2;
-  var labelR = wheel ? Number(wheel.getAttribute('data-label-r')) || 168 : 168;
+  var labelR = wheel ? Number(wheel.getAttribute('data-label-r')) || 172 : 172;
   var step = 360 / count;
   var rotation = disc ? Number(disc.getAttribute('data-rotation')) || 0 : 0;
   var hub = turn.querySelector('[data-wheel-hub]');
@@ -2074,6 +2076,9 @@
   var win = turn.querySelector('[data-wheel-win]');
   var labels = Array.prototype.slice.call(turn.querySelectorAll('[data-wheel-label]'));
   var stage = turn.querySelector('.draft-stage');
+  var roundNo = Number(turn.getAttribute('data-round')) || 1;
+  var turnNo = Number(turn.getAttribute('data-turn-no')) || 1;
+  var spins = Number(turn.getAttribute('data-spins')) || 1;
   var muted = false;
   try { muted = window.localStorage.getItem('draftSound') === 'off'; } catch (error) { /* private mode */ }
 
@@ -2095,7 +2100,9 @@
     var c1 = (2 * c2 * Math.pow(1 - a, 3)) / a;
     return t < a ? c1 * t * t : 1 - c2 * Math.pow(1 - t, 4);
   }
-  // Land somewhere inside the winning slice (not always its centre) while staying under the pointer.
+  // Land somewhere inside the winning slice (not always its centre) while staying under the pointer. The slot
+  // always comes from the server, which only draws teams still to pick in the round: a hatched slice is never
+  // a target.
   function spinTo(slot, done) {
     var offset = (Math.random() - 0.5) * step * 0.7;
     var target = (((360 - step * (slot - 0.5) + offset) % 360) + 360) % 360;
@@ -2206,9 +2213,6 @@
       slot: slot,
       name: row ? row.getAttribute('data-name') : 'Team ' + String.fromCharCode(64 + slot),
       captain: row ? row.getAttribute('data-captain') : '',
-      medal: row ? row.getAttribute('data-medal') : '',
-      medalKey: row ? row.getAttribute('data-medal-key') : '',
-      tier: row ? row.getAttribute('data-tier') : '',
       mmr: row ? Number(row.getAttribute('data-mmr')) || 0 : 0,
       size: row ? Number(row.getAttribute('data-size')) || 0 : 0,
       left: row ? Number(row.getAttribute('data-left')) || 0 : 0,
@@ -2222,44 +2226,32 @@
     return info;
   }
 
-  function medalPill(info) {
-    if (!info.medal) return null;
-    var pill = document.createElement('span');
-    pill.className = 'draft-medal ' + (info.tier || 'low');
-    var index = MEDALS.indexOf(info.medalKey);
-    if (index >= 0) {
-      var img = document.createElement('img');
-      img.src = '/assets/ranks/rank-' + (index + 1) + '.png';
-      img.alt = '';
-      img.width = 14;
-      img.height = 14;
-      pill.appendChild(img);
-    }
-    pill.appendChild(document.createTextNode(info.medal));
-    return pill;
-  }
-
-  // ---- Picker: radio list of free players, cap preview, over-cap dialog.
+  // ---- Picker: search (name or Dota alias, accent-insensitive), role chips, «Solo los que entran en el tope»,
+  // sort, counter, selected row, fit tags and the cap line; the over-cap dialog before an assignment past it.
   var picker = turn.querySelector('form[data-draft-assign]');
   var overInput = picker && picker.querySelector('[data-draft-over]');
   var assignButton = picker && picker.querySelector('[data-draft-assign-button]');
   var overDialog = document.getElementById('draftOverCap');
-  var scale = cap * 1.25;
-  var pct = function (value) { return ((Math.max(0, Math.min(scale, value)) / scale) * 100).toFixed(2) + '%'; };
+  var list = picker && picker.querySelector('[data-draft-options]');
+  var rows = list ? Array.prototype.slice.call(list.querySelectorAll('[data-pk-row]')) : [];
+  var query = picker && picker.querySelector('[data-pk-q]');
+  var fitSwitch = picker && picker.querySelector('[data-pk-fit]');
+  var countLabel = picker && picker.querySelector('[data-pk-count]');
+  var emptyNote = picker && picker.querySelector('[data-pk-empty]');
   function selected() {
     var radio = picker && picker.querySelector('input[name="playerId"]:checked');
-    return radio ? radio.closest('.draft-opt') : null;
+    return radio ? radio.closest('[data-pk-row]') : null;
   }
   function teamMmr() { return picker ? Number(picker.getAttribute('data-team-mmr')) || 0 : 0; }
   function teamLabel() { return picker ? picker.getAttribute('data-team-name') || '' : ''; }
+  function fits(row) { return teamMmr() + Number(row.getAttribute('data-mmr')) <= cap; }
   function refreshFits() {
-    if (!picker) return;
     var base = teamMmr();
-    picker.querySelectorAll('.draft-opt').forEach(function (option) {
-      var fit = option.querySelector('[data-fit]');
+    rows.forEach(function (row) {
+      var fit = row.querySelector('[data-fit]');
       if (!fit) return;
-      var excess = base + Number(option.getAttribute('data-mmr')) - cap;
-      fit.className = 'fit ' + (excess > 0 ? 'fout' : 'fin');
+      var excess = base + Number(row.getAttribute('data-mmr')) - cap;
+      fit.className = 'ft ' + (excess > 0 ? 'fout' : 'fin');
       fit.textContent = excess > 0 ? '+' + fmt(excess) + ' sobre tope' : 'entra · sobran ' + fmt(-excess);
     });
   }
@@ -2277,35 +2269,113 @@
     set('[data-pv-total]', fmt(total));
     var verdict = picker.querySelector('[data-pv-verdict]');
     if (verdict) {
-      verdict.textContent = option ? (excess > 0 ? 'Se pasa por ' + fmt(excess) : 'Entra · sobran ' + fmt(-excess)) : '';
-      verdict.className = 'verdict ' + (excess > 0 ? 'bad-text' : 'ok-text');
-    }
-    var barBase = picker.querySelector('[data-pv-bar-base]');
-    var barIn = picker.querySelector('[data-pv-bar-in]');
-    var barOut = picker.querySelector('[data-pv-bar-out]');
-    // Team colour up to the cap, gold for the part of the pick that still fits, red for everything past it
-    // (a team already over the cap shows its own excess in red too).
-    if (barBase) barBase.style.width = pct(Math.min(base, cap));
-    if (barIn) {
-      barIn.style.left = pct(Math.min(base, cap));
-      barIn.style.width = pct(Math.max(0, Math.min(cap, total) - base));
-    }
-    if (barOut) {
-      barOut.style.left = pct(cap);
-      barOut.style.width = pct(Math.max(0, total - cap));
+      verdict.textContent = option ? (excess > 0 ? 'Se pasa por ' + fmt(excess) + ' · pide confirmación' : 'Entra · sobran ' + fmt(-excess)) : 'Elige un jugador de la lista.';
+      verdict.className = 'verdict ' + (option ? (excess > 0 ? 'bad-text' : 'ok-text') : 'muted');
     }
     if (assignButton) {
       assignButton.disabled = !option;
-      var direct = picker.getAttribute('data-direct') === '1';
-      assignButton.textContent = option ? (direct ? 'Asignar ' + name + ' y seguir' : 'Asignar ' + name + ' a ' + teamLabel()) + (excess > 0 ? '…' : '') : 'Asignar';
+      var andGo = picker.getAttribute('data-direct') === '1';
+      assignButton.textContent = option
+        ? 'Asignar ' + name + ' a ' + teamLabel() + (andGo ? ' y seguir' : '') + (excess > 0 ? '…' : '')
+        : 'Asignar a ' + teamLabel();
     }
+  }
+  function choose(row, focus) {
+    var radio = row && row.querySelector('input[name="playerId"]');
+    if (!radio) return;
+    radio.checked = true;
+    if (focus) radio.focus();
+    // Keep the chosen row in view inside the scrolling list.
+    var top = row.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = Math.max(0, top - 6);
+  }
+  function applyPicker() {
+    if (!picker) return;
+    var needle = fold(query ? query.value : '');
+    var role = '';
+    picker.querySelectorAll('[data-pk-role][aria-pressed="true"]').forEach(function (chip) { role = chip.getAttribute('data-pk-role'); });
+    var onlyFit = !!fitSwitch && fitSwitch.getAttribute('aria-checked') === 'true';
+    var roleChip = role === '' ? null : picker.querySelector('[data-pk-role="' + role + '"]');
+    var roleText = roleChip ? roleChip.textContent.trim() : '';
+    var shown = 0;
+    var fitting = 0;
+    rows.forEach(function (row) {
+      var fit = fits(row);
+      if (fit) fitting += 1;
+      var hit = (needle === '' || fold(row.getAttribute('data-q')).indexOf(needle) !== -1) &&
+        (role === '' || (' ' + row.getAttribute('data-roles') + ' ').indexOf(' ' + role + ' ') !== -1) &&
+        (!onlyFit || fit);
+      row.hidden = !hit;
+      if (hit) shown += 1;
+      row.querySelectorAll('.draft-role').forEach(function (chip) {
+        chip.classList.toggle('hit', roleText !== '' && chip.textContent.trim() === roleText);
+      });
+    });
+    if (countLabel) {
+      countLabel.textContent = '';
+      var bold = function (text) { var b = document.createElement('b'); b.textContent = text; countLabel.appendChild(b); };
+      bold(String(rows.length));
+      countLabel.appendChild(document.createTextNode(rows.length === 1 ? ' libre · ' : ' libres · '));
+      bold(String(fitting));
+      countLabel.appendChild(document.createTextNode(fitting === 1 ? ' entra' : ' entran'));
+      if (shown !== rows.length) {
+        countLabel.appendChild(document.createTextNode(' · '));
+        bold(String(shown));
+        countLabel.appendChild(document.createTextNode(' en la lista'));
+      }
+    }
+    if (emptyNote) emptyNote.hidden = shown > 0 || rows.length === 0;
+    // A hidden row cannot stay chosen: the first visible one takes its place (or nobody when none is left).
+    var current = selected();
+    if (!current || current.hidden) {
+      var firstShown = rows.filter(function (row) { return !row.hidden; })[0];
+      if (current) current.querySelector('input[name="playerId"]').checked = false;
+      if (firstShown) choose(firstShown, false);
+    }
+    updatePreview();
+  }
+  function sortRows(by) {
+    rows.sort(function (a, b) {
+      if (by === 'name') return a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'), 'es', { sensitivity: 'base' });
+      return Number(b.getAttribute('data-mmr')) - Number(a.getAttribute('data-mmr')) || a.getAttribute('data-name').localeCompare(b.getAttribute('data-name'), 'es');
+    });
+    rows.forEach(function (row) { list.appendChild(row); });
+    var current = selected();
+    if (current && !current.hidden) choose(current, false);
   }
   if (picker) {
     picker.addEventListener('change', function (event) {
       if (event.target.name === 'playerId') updatePreview();
     });
+    if (query) query.addEventListener('input', applyPicker);
+    picker.addEventListener('click', function (event) {
+      var chip = event.target.closest('[data-pk-role]');
+      if (chip) {
+        picker.querySelectorAll('[data-pk-role]').forEach(function (other) { other.setAttribute('aria-pressed', String(other === chip)); });
+        applyPicker();
+        return;
+      }
+      var sort = event.target.closest('[data-pk-sort]');
+      if (sort) {
+        picker.querySelectorAll('[data-pk-sort]').forEach(function (other) { other.setAttribute('aria-pressed', String(other === sort)); });
+        sortRows(sort.getAttribute('data-pk-sort'));
+        return;
+      }
+      if (event.target.closest('[data-pk-fit]')) {
+        fitSwitch.setAttribute('aria-checked', String(fitSwitch.getAttribute('aria-checked') !== 'true'));
+        applyPicker();
+        return;
+      }
+      if (event.target.closest('[data-pk-clear]')) {
+        if (query) query.value = '';
+        picker.querySelectorAll('[data-pk-role]').forEach(function (other) { other.setAttribute('aria-pressed', String(other.getAttribute('data-pk-role') === '')); });
+        if (fitSwitch) fitSwitch.setAttribute('aria-checked', 'false');
+        applyPicker();
+        if (query) query.focus();
+      }
+    });
     refreshFits();
-    updatePreview();
+    applyPicker();
   }
 
   function fillOverCap(option) {
@@ -2346,16 +2416,15 @@
     var alt = overDialog.querySelector('[data-oc-alt]');
     if (alt) {
       alt.textContent = '';
-      var fits = Array.prototype.slice
-        .call(picker.querySelectorAll('.draft-opt'))
+      var fitting = rows
         .filter(function (other) { return base + Number(other.getAttribute('data-mmr')) <= cap; })
         .sort(function (a, b) { return Number(b.getAttribute('data-mmr')) - Number(a.getAttribute('data-mmr')); })
         .slice(0, 4);
       var label = document.createElement('span');
       label.className = 'muted';
-      label.textContent = fits.length > 0 ? 'Entran en el tope:' : 'Ningún libre entra en el tope: cualquier elección lo pasa.';
+      label.textContent = fitting.length > 0 ? 'Entran en el tope:' : 'Ningún libre entra en el tope: cualquier elección lo pasa.';
       alt.appendChild(label);
-      fits.forEach(function (other) {
+      fitting.forEach(function (other) {
         var button = document.createElement('button');
         button.type = 'button';
         var otherMmr = Number(other.getAttribute('data-mmr'));
@@ -2364,12 +2433,10 @@
         small.textContent = 'sobran ' + fmt(cap - base - otherMmr);
         button.appendChild(small);
         button.addEventListener('click', function () {
-          var radio = other.querySelector('input[name="playerId"]');
-          if (radio) radio.checked = true;
           other.hidden = false;
           overDialog.close();
+          choose(other, true);
           updatePreview();
-          if (radio) radio.focus();
         });
         alt.appendChild(button);
       });
@@ -2420,13 +2487,12 @@
     }
   }
 
-  // ---- Reveal: fill the always-rendered winner card and picker with the team; no reload, no navigation.
-  var panelWinner = turn.querySelector('[data-turn-winner]');
+  // ---- Reveal: fill the picker head, the grid cell and the strip with the drawn team; no reload.
   var idleCard = turn.querySelector('[data-turn-idle]');
   var errorBox = turn.querySelector('[data-turn-error]');
   var spinForm = turn.querySelector('form[data-draft-spin]');
   var spinButton = turn.querySelector('[data-draft-spin-button]');
-  var picks = Number(turn.getAttribute('data-picks')) || 0;
+  var ordinal = function (n) { return n + '.º'; };
 
   function reveal(info) {
     turn.setAttribute('data-pending', String(info.slot));
@@ -2439,59 +2505,58 @@
     var slice = turn.querySelector('[data-slice="' + info.slot + '"]');
     if (win && slice) win.setAttribute('d', slice.getAttribute('d'));
     var each = function (selector, fn) { turn.querySelectorAll(selector).forEach(fn); };
-    each('[data-turn-kicker]', function (node) { node.textContent = 'Salió · giro #' + (picks + 1); });
+    each('[data-turn-kicker]', function (node) { node.textContent = 'Salió · giro ' + turnNo + ' de ' + spins + ' · ronda ' + roundNo; });
     each('[data-turn-name]', function (node) { node.textContent = info.name; });
     each('[data-turn-captain]', function (node) { node.textContent = info.captain || 'sin capitán'; });
-    each('[data-turn-medal]', function (node) {
-      node.textContent = '';
-      var pill = medalPill(info);
-      if (pill) node.appendChild(pill);
-    });
     each('[data-turn-mmr]', function (node) { node.textContent = fmt(info.mmr); });
     var left = cap - info.mmr;
     each('[data-turn-rem]', function (node) {
       node.textContent = left >= 0 ? fmt(left) : '+' + fmt(-left);
       node.classList.toggle('over', left < 0);
     });
-    each('[data-turn-reml]', function (node) { node.textContent = left >= 0 ? 'le quedan antes del tope' : 'ya sobre el tope'; });
-    each('[data-turn-slots]', function (node) { node.textContent = String(info.left); });
-    each('[data-turn-slotl]', function (node) { node.textContent = info.left === 1 ? 'cupo libre' : 'cupos libres'; });
+    each('[data-turn-reml]', function (node) { node.textContent = left >= 0 ? 'le quedan' : 'sobre tope'; });
+    each('[data-turn-size]', function (node) { node.textContent = info.size + '/5'; });
+    // The waiting cell of the round grid becomes the «Eligiendo» cell of the drawn team.
+    var cell = turn.querySelector('[data-grid-cur="' + info.slot + '"]');
+    if (cell) {
+      cell.className = 'now' + (reduce ? '' : ' fresh');
+      if (info.color) cell.style.setProperty('--tc', info.color);
+      cell.textContent = 'Eligiendo';
+      var sub = document.createElement('span');
+      sub.textContent = ordinal(turnNo) + ' · salió';
+      cell.appendChild(sub);
+    }
     each('[data-strip-slot]', function (node) {
-      var now = Number(node.getAttribute('data-strip-slot')) === info.slot;
-      node.classList.toggle('now', now);
-      var who = node.querySelector('[data-strip-who]');
-      if (who) {
-        who.textContent = '';
-        if (now) {
-          who.appendChild(document.createTextNode(' · '));
-          var tag = document.createElement('span');
-          tag.className = 'gold-text';
-          tag.textContent = 'eligiendo';
-          who.appendChild(tag);
-        }
+      if (Number(node.getAttribute('data-strip-slot')) !== info.slot) return;
+      node.classList.add('now');
+      var tag = node.querySelector('[data-strip-tag]');
+      if (tag) {
+        tag.className = 'tag gold-text';
+        tag.textContent = 'eligiendo · ' + ordinal(turnNo);
       }
     });
     if (picker) {
       picker.setAttribute('data-team-mmr', String(info.mmr));
       picker.setAttribute('data-team-name', info.name);
       picker.setAttribute('data-team-size', String(info.size));
+      if (info.color) picker.style.setProperty('--tc', info.color);
       picker.hidden = false;
       refreshFits();
-      updatePreview();
+      applyPicker();
+      var name = picker.querySelector('.pk-name');
+      if (name && !reduce) {
+        name.classList.remove('reveal');
+        void name.offsetWidth;
+        name.classList.add('reveal');
+      }
     }
     if (spinButton) {
       spinButton.disabled = true;
-      spinButton.textContent = 'Girar';
+      spinButton.textContent = spinButton.getAttribute('data-label') || 'Girar';
       spinButton.title = 'Asigna al jugador o invalida el giro para volver a girar';
     }
     if (errorBox) errorBox.hidden = true;
     if (idleCard) idleCard.hidden = true;
-    if (panelWinner) {
-      panelWinner.hidden = false;
-      panelWinner.classList.remove('reveal');
-      void panelWinner.offsetWidth;
-      if (!reduce) panelWinner.classList.add('reveal');
-    }
     confetti(info.color);
     chime();
   }
@@ -2499,7 +2564,6 @@
   var pending = Number(turn.getAttribute('data-pending')) || 0;
   if (disc && pending > 0 && turn.getAttribute('data-animate') === '1') {
     // The no-fetch path (?giro=1): the result is already saved, hide it until the wheel lands.
-    if (panelWinner) panelWinner.hidden = true;
     if (picker) picker.hidden = true;
     if (idleCard) idleCard.hidden = false;
     window.requestAnimationFrame(function () {
@@ -2511,7 +2575,8 @@
   if (sound) {
     var paint = function () {
       sound.setAttribute('aria-pressed', String(!muted));
-      sound.textContent = muted ? '♪ Sonido: no' : '♪ Sonido: sí';
+      sound.setAttribute('aria-label', muted ? 'Sonido del sorteo: no' : 'Sonido del sorteo: sí');
+      sound.title = muted ? 'Sonido del sorteo: no' : 'Sonido del sorteo: sí';
     };
     paint();
     sound.addEventListener('click', function () {
@@ -2539,7 +2604,7 @@
         }
         if (spinButton) {
           spinButton.disabled = false;
-          spinButton.textContent = 'Girar';
+          spinButton.textContent = spinButton.getAttribute('data-label') || 'Girar';
         }
       };
       postJson(spinForm.getAttribute('action') + '?json=1', null)
@@ -2549,7 +2614,8 @@
             fail((data && data.error) || 'No se pudo girar la ruleta. Recarga la página e inténtalo de nuevo.');
             return;
           }
-          // A single team with room has nothing to draw: the direct-assignment screen takes over.
+          // A turn without a draw (the last of the round, a reverse round) has nothing to animate: the screen
+          // reloads on it, with no spin running.
           if (data.direct) {
             window.location.assign(window.location.pathname + '?pantalla=1');
             return;
@@ -2561,29 +2627,31 @@
     });
   }
 
-  var invalidateDialog = document.getElementById('draftInvalidate');
-  if (invalidateDialog) {
-    turn.querySelectorAll('[data-draft-invalidate-open]').forEach(function (button) {
+  // Typed-word dialogs: INVALIDAR (wheel rounds) and SALTAR (the contingency of a reverse round). The submit
+  // stays disabled until the word matches; the server checks it again.
+  function wordDialog(dialog, openSelector, closeSelector, wordSelector, buttonSelector, word) {
+    if (!dialog) return;
+    var field = dialog.querySelector(wordSelector);
+    var confirm = dialog.querySelector(buttonSelector);
+    turn.querySelectorAll(openSelector).forEach(function (button) {
       button.addEventListener('click', function () {
-        var field = invalidateDialog.querySelector('[data-draft-word]');
         if (field) field.value = '';
-        var confirm = invalidateDialog.querySelector('[data-draft-invalidate-button]');
         if (confirm) confirm.disabled = true;
-        invalidateDialog.showModal();
+        dialog.showModal();
         if (field) field.focus();
       });
     });
-    invalidateDialog.querySelectorAll('[data-draft-invalidate-close]').forEach(function (button) {
-      button.addEventListener('click', function () { invalidateDialog.close(); });
+    dialog.querySelectorAll(closeSelector).forEach(function (button) {
+      button.addEventListener('click', function () { dialog.close(); });
     });
-    var word = invalidateDialog.querySelector('[data-draft-word]');
-    var invalidate = invalidateDialog.querySelector('[data-draft-invalidate-button]');
-    if (word && invalidate) {
-      word.addEventListener('input', function () {
-        invalidate.disabled = word.value.trim().toUpperCase() !== 'INVALIDAR';
+    if (field && confirm) {
+      field.addEventListener('input', function () {
+        confirm.disabled = field.value.trim().toUpperCase() !== word;
       });
     }
   }
+  wordDialog(document.getElementById('draftInvalidate'), '[data-draft-invalidate-open]', '[data-draft-invalidate-close]', '[data-draft-word]', '[data-draft-invalidate-button]', 'INVALIDAR');
+  wordDialog(document.getElementById('draftSkip'), '[data-draft-skip-open]', '[data-draft-skip-close]', '[data-draft-skip-word]', '[data-draft-skip-button]', 'SALTAR');
 })();
 // Searchable dropdown, portal edition: the panel lives in <body> with fixed coordinates, so no card
 // clips it and the page never reflows. Without JavaScript the native select stays visible. Options may

@@ -5,11 +5,19 @@ import {
   DRAFT_TEAM_SIZE,
   DRAFT_TEAMS_MAX,
   DRAFT_TEAMS_MIN,
+  SKIP_WORD,
   directSlot,
+  draftOpenSlots,
   draftReadiness,
+  draftRound,
+  draftRounds,
   draftTeams,
+  roundKind,
   teamName,
   type DraftPlayer,
+  type DraftRound,
+  type DraftRoundKind,
+  type DraftRoundSummary,
   type DraftState,
   type DraftTeam,
 } from '../../domain/draft.js';
@@ -695,7 +703,7 @@ export const PreviaView: FC<{
                 </div>
                 <div class="draft-chance" data-draft-live="chance">
                   <MiniWheel teams={teams} />
-                  <p>La ruleta sortea al azar entre los equipos con cupo; los completos quedan fuera.</p>
+                  <p>Rondas alternadas: con ruleta (1 y 3) e inversas (2 y 4).</p>
                 </div>
               </section>
 
@@ -1259,13 +1267,20 @@ export const DraftBoardView: FC<{
   const freeSorted = [...free].sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
   const publicPath = `/t/${tournament.slug}/libres`;
   const pendingTeam = teams.find((team) => team.slot === pending);
+  const rf = roundFacts(state);
+  const { round } = rf;
+  // 09 wording only when a single team has room overall; otherwise the round decides who picks.
+  const solo = open.length === 1;
+  const captainName = (team: DraftTeam) => (team.captainId === null ? 'sin capitán' : (byId.get(team.captainId)?.name ?? 'sin capitán'));
+  const roundLine = `Ronda ${round.number} de ${round.total} · ${round.kind === 'wheel' ? 'ruleta' : 'inversa'}`;
+  const names = (slots: number[]) => slots.map((slot) => teamName(slot)).join(', ').replace(/, ([^,]+)$/, ' y $1');
   return (
     <>
       <div class="head draft-head">
         <div>
           <Crumb>
             {confirmed ? <span class="draft-pill ok">Confirmada</span> : <span class="draft-pill live">En vivo</span>} {tournament.name} ·{' '}
-            {confirmed ? 'equipos de la liga' : 'Ruleta al azar'}
+            {confirmed ? 'equipos de la liga' : open.length === 0 ? 'Ruleta terminada' : roundLine}
           </Crumb>
           <h1>
             Previa <em>·</em> Tablero
@@ -1300,13 +1315,13 @@ export const DraftBoardView: FC<{
             <a class="btn pri draft-spin-link" href="?turno=1">
               Continuar turno · {teamName(pending)}
             </a>
-          ) : pendingIsDirect ? (
+          ) : pendingIsDirect && solo ? (
             <a class="btn pri draft-spin-link" href="?pantalla=1">
               Asignar a {teamName(pending!)}
             </a>
           ) : readiness.canSpin ? (
             <a class="btn pri draft-spin-link" href="?pantalla=1">
-              Girar la ruleta
+              {round.kind === 'reverse' ? 'Continuar la ronda inversa' : 'Girar la ruleta'}
             </a>
           ) : (
             <a class="btn pri draft-spin-link" href={`${base}#equipos`} title="Falta elegir capitanes">
@@ -1329,25 +1344,44 @@ export const DraftBoardView: FC<{
             <section class="card draft-round" aria-labelledby="roundTitle">
               <div>
                 <h3 id="roundTitle">
-                  {open.length === 0 ? 'Ruleta terminada · todos completos' : `En la ruleta · ${open.length} ${plural(open.length, 'equipo', 'equipos')} con cupo`}
+                  {open.length === 0 ? 'Ruleta terminada · todos completos' : `${roundLine} · ${round.remaining.length} por elegir`}
                 </h3>
                 <p>
                   {open.length === 0
                     ? 'Cada equipo tiene sus cinco jugadores: revisa y confirma para pasar a Liga + Playoffs.'
-                    : open.length === 1
+                    : solo
                       ? `Solo ${open[0]!.name} tiene cupo: elige uno tras otro sin girar hasta llenarse.`
-                      : `Azar puro: cada giro sortea entre los equipos con cupo y uno puede volver a salir.${
-                          fullTeams.length > 0
-                            ? ` ${fullTeams.map((team) => team.name).join(', ')} ${plural(fullTeams.length, 'está completo y queda fuera', 'están completos y quedan fuera')}.`
-                            : ''
-                        }`}
+                      : round.kind === 'reverse'
+                        ? `Sin ruleta: eligen en el orden inverso de la ronda ${round.number - 1}, quien eligió último elige primero.`
+                        : round.remaining.length === 1
+                          ? `${teamName(round.remaining[0]!)} es el último de la ronda: elige sin girar.`
+                          : `Cada giro sortea entre ${names(round.remaining)}; quien ya eligió en esta ronda no sale y el último elige sin girar.`}
+                  {open.length > 0 && !solo && fullTeams.length > 0
+                    ? ` ${fullTeams.map((team) => team.name).join(', ')} ${plural(fullTeams.length, 'está completo y queda fuera', 'están completos y quedan fuera')}.`
+                    : ''}
                 </p>
               </div>
-              <div class="inwheel">
-                {teams.map((team) => (
-                  <Badge slot={team.slot} off={team.full} title={team.full ? `${team.name} completo: fuera de la ruleta` : `${team.name} en la ruleta`} />
-                ))}
+              <div class="inwheel" aria-label={round.kind === 'reverse' ? 'Orden de la ronda' : 'En la ruleta'}>
+                {open.length > 0 && !solo && round.kind === 'reverse'
+                  ? [...round.order, ...round.queue].map((slot) => (
+                      <Badge
+                        slot={slot}
+                        off={round.order.includes(slot)}
+                        title={round.order.includes(slot) ? `${teamName(slot)} ya eligió en esta ronda` : `${teamName(slot)}: turno ${ord(rf.turnOf(slot) ?? 0)}`}
+                      />
+                    ))
+                  : teams.map((team) => {
+                      const out = team.full || (open.length > 0 && !solo && round.order.includes(team.slot));
+                      return (
+                        <Badge
+                          slot={team.slot}
+                          off={out}
+                          title={team.full ? `${team.name} completo: fuera de la ruleta` : out ? `${team.name} ya eligió en esta ronda` : `${team.name} en la ruleta`}
+                        />
+                      );
+                    })}
               </div>
+              {open.length > 0 ? <RoundGrid state={state} teams={teams} facts={rf} captainOf={captainName} compact /> : null}
               {overOpen.map((team) => (
                 <p class="warnline">
                   <span aria-hidden="true">▲</span> {team.name} ya está <b>+{fmt(team.mmr - cap)} sobre el tope</b>: si sale, cualquier elección pedirá
@@ -1476,9 +1510,249 @@ export const DraftBoardView: FC<{
 };
 
 // ---------------------------------------------------------------------------------------------------------
-// 04 / 09 · Full-screen wheel, the turn and the direct assignment
+// 04 / 09 · Full-screen turn by rounds (design/ruleta-rondas 01, 04 and 05): the wheel or the reverse queue on
+// the left, the round grid and the scalable picker on the right, the budgets at the bottom. When a single team
+// has room overall the screen keeps the direct assignment of design/previa-flujo/09.
 
 const WHEEL_R = 262;
+
+/** Turn of a team inside a round: 1.º, 2.º… */
+const ord = (n: number) => `${n}.º`;
+
+const kindLabel = (kind: DraftRoundKind) => (kind === 'wheel' ? 'Ruleta' : 'Inversa');
+
+/** The two round kinds have their own icon so the strip, the grid and the queue read the same at a glance. */
+const RoundIcon: FC<{ kind: DraftRoundKind }> = ({ kind }) =>
+  kind === 'wheel' ? (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+      <circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="1.6" />
+      <path d="M8 1.8v12.4M1.8 8h12.4M3.6 3.6l8.8 8.8M12.4 3.6l-8.8 8.8" stroke="currentColor" stroke-width="1.1" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+      <path
+        d="M4.5 2v11M2 10.5l2.5 2.5L7 10.5M11.5 14V3M9 5.5L11.5 3 14 5.5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  );
+
+/**
+ * What every rounds view reads, computed once so the grid, the queue, the wheel and the strip never disagree:
+ * the current round, the summary of all four, and the turn each team has (or will have) in it.
+ */
+interface RoundFacts {
+  round: DraftRound;
+  rounds: DraftRoundSummary[];
+  /** Every team is full: the last round is over and nothing is «en curso». */
+  closed: boolean;
+  /** Teams taking part in the current round: the ones that picked plus the ones still to pick. */
+  size: number;
+  /** Turn of a team in the current round: its place if it already picked, its queue place in a reverse round. */
+  turnOf: (slot: number) => number | null;
+  /** Turn a team will have in the reverse round after the current wheel round (the last to pick here is 1.º). */
+  projected: (slot: number) => number | null;
+}
+
+function roundFacts(state: DraftState): RoundFacts {
+  const round = draftRound(state);
+  const rounds = draftRounds(state);
+  const closed = draftOpenSlots(state).length === 0;
+  const size = round.order.length + round.remaining.length;
+  const turnOf = (slot: number) => {
+    const done = round.order.indexOf(slot);
+    if (done >= 0) return done + 1;
+    if (round.kind !== 'reverse') return null;
+    const queued = round.queue.indexOf(slot);
+    return queued >= 0 ? round.order.length + queued + 1 : null;
+  };
+  const projected = (slot: number) => {
+    if (closed || round.kind !== 'wheel' || round.number >= round.total) return null;
+    const index = round.order.indexOf(slot);
+    return index < 0 ? null : size - index;
+  };
+  return { round, rounds, closed, size, turnOf, projected };
+}
+
+const MovedTag = () => <span class="draft-moved">movido</span>;
+
+/** «Ronda 3 de 4 · ruleta» plus the R1..R4 strip with each round's kind and a ✓ once it is over. */
+const RoundStrip: FC<{ facts: RoundFacts }> = ({ facts }) => {
+  const { round, closed } = facts;
+  return (
+    <>
+      <span class="draft-rnd">
+        <b>
+          Ronda {round.number} de {round.total} · {round.kind === 'wheel' ? 'ruleta' : 'inversa'}
+        </b>
+      </span>
+      <ol class="draft-rs" aria-label="Rondas del draft">
+        {facts.rounds.map((entry) => {
+          const done = entry.number < round.number || (closed && entry.number === round.number);
+          const current = !done && entry.number === round.number;
+          return (
+            <li class={done ? 'd' : current ? 'c' : undefined} aria-current={current ? 'step' : undefined}>
+              <RoundIcon kind={entry.kind} />
+              <b>R{entry.number}</b>
+              {kindLabel(entry.kind)}
+              {done ? ' ✓' : ''}
+            </li>
+          );
+        })}
+      </ol>
+    </>
+  );
+};
+
+/**
+ * The round grid of the stakeholder's spreadsheet: captains on top, one row per round with each pick, its MMR
+ * and its turn. The current row is highlighted; its waiting cells carry `data-grid-cur` so the in-place spin
+ * can mark the winner without a reload.
+ */
+const RoundGrid: FC<{
+  state: DraftState;
+  teams: DraftTeam[];
+  facts: RoundFacts;
+  captainOf: (team: DraftTeam) => string;
+  compact?: boolean;
+}> = ({ state, teams, facts, captainOf, compact = false }) => {
+  const { round, rounds, closed } = facts;
+  const byId = new Map(state.participants.map((player) => [player.id, player]));
+  const pending = state.settings.pendingSlot;
+  const pendingDirect = pending !== null && pending === directSlot(state);
+  const cell = (team: DraftTeam, number: number) => {
+    const summary = rounds[number - 1]!;
+    const pick = summary.picks.find((entry) => entry.slot === team.slot);
+    const moved = summary.skipped.includes(team.slot);
+    if (pick) {
+      const player = byId.get(pick.playerId);
+      return (
+        <td class="filled">
+          <div class="p">
+            <span>{player?.name ?? '—'}</span>
+            <span class="m">{player ? fmt(player.mmr) : ''}</span>
+          </div>
+          <span class="o">
+            {ord(pick.ordinal)}
+            {moved ? <MovedTag /> : null}
+          </span>
+        </td>
+      );
+    }
+    const current = !closed && number === round.number;
+    if (current && round.remaining.includes(team.slot)) {
+      const turn = facts.turnOf(team.slot);
+      if (team.slot === pending) {
+        const sub =
+          round.kind === 'reverse'
+            ? `${ord(turn ?? round.order.length + 1)} de ${facts.size}${moved ? ' · movido' : ''}`
+            : pendingDirect
+              ? `${ord(round.order.length + 1)} · sin girar`
+              : `${ord(round.order.length + 1)} · salió`;
+        return (
+          <td class="now" style={`--tc:${teamColor(team.slot)}`} data-grid-cur={String(team.slot)}>
+            {round.kind === 'wheel' && pendingDirect ? 'Último' : 'Eligiendo'}
+            <span>{sub}</span>
+          </td>
+        );
+      }
+      if (round.kind === 'reverse') {
+        return (
+          <td class="turnc" data-grid-cur={String(team.slot)}>
+            Turno {ord(turn ?? 0)}
+            <span>{moved ? <MovedTag /> : 'en la cola'}</span>
+          </td>
+        );
+      }
+      return (
+        <td class="wait" data-grid-cur={String(team.slot)}>
+          Por elegir
+          <span>sigue en la ruleta</span>
+        </td>
+      );
+    }
+    if (!closed && number === round.number + 1) {
+      const turn = facts.projected(team.slot);
+      if (turn !== null) {
+        return (
+          <td class="proj">
+            Turno {ord(turn)}
+            <span>según R{round.number}</span>
+          </td>
+        );
+      }
+    }
+    return <td class="none">—</td>;
+  };
+  const rowSub = (number: number, past: boolean, current: boolean) => {
+    if (past) return '✓ completa';
+    if (current) return `en curso · ${round.order.length}/${facts.size}`;
+    if (roundKind(number) === 'reverse') return `orden inverso de R${number - 1}`;
+    return number === round.number + 1 ? '↺ vuelve la ruleta' : 'pendiente';
+  };
+  return (
+    <div class={`draft-gridwrap${compact ? ' compact' : ''}`}>
+      <table class="draft-rgrid" data-round-grid style={`--n:${teams.length}`}>
+        <caption class="sr-only">Elecciones por ronda y equipo, con el turno de cada una en su ronda</caption>
+        <thead>
+          <tr>
+            <th class="rh" scope="col">
+              Ronda
+            </th>
+            {teams.map((team) => (
+              <th scope="col">
+                <span class="tn">
+                  <Badge slot={team.slot} />
+                  {team.name}
+                </span>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="capr">
+            <th class="rh" scope="row">
+              Capitán
+            </th>
+            {teams.map((team) => {
+              const captain = team.captainId === null ? undefined : byId.get(team.captainId);
+              return (
+                <td>
+                  <div class="p">
+                    <span>
+                      <span class="capm" style={`--tc:${teamColor(team.slot)}`} aria-hidden="true">
+                        C
+                      </span>
+                      {captainOf(team)}
+                    </span>
+                  </div>
+                  <span class="o">{captain ? `${fmt(captain.mmr)} MMR` : ''}</span>
+                </td>
+              );
+            })}
+          </tr>
+          {rounds.map((summary) => {
+            const past = summary.number < round.number || (closed && summary.number === round.number);
+            const current = !past && summary.number === round.number;
+            return (
+              <tr class={past ? 'past' : current ? 'cur' : 'next'} aria-current={current ? 'step' : undefined}>
+                <th class="rh" scope="row">
+                  R{summary.number} <span class="ty">·</span> {kindLabel(summary.kind)}
+                  <small>{rowSub(summary.number, past, current)}</small>
+                </th>
+                {teams.map((team) => cell(team, summary.number))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 /**
  * Where a slice label sits for a given disc rotation: the labels live outside the rotating group, so they
@@ -1500,7 +1774,12 @@ const DraftWheel: FC<{
   calm: boolean;
   hubKicker: string;
   hubLetter: string;
-}> = ({ teams, captainOf, landed, calm, hubKicker, hubLetter }) => {
+  /** Teams that already picked in this wheel round, with their turn: hatched, labelled and never drawn. */
+  done?: Map<number, number>;
+  roundNumber?: number;
+  /** The last team of a wheel round picks without spinning: its caption says so instead of the captain. */
+  last?: { slot: number; turn: number } | null;
+}> = ({ teams, captainOf, landed, calm, hubKicker, hubLetter, done = new Map(), roundNumber = 1, last = null }) => {
   const count = teams.length;
   const step = 360 / count;
   const rotation = landed !== null ? landedRotation(landed, count) : 0;
@@ -1512,15 +1791,17 @@ const DraftWheel: FC<{
     `M0 0 L${at((slot - 1) * step, WHEEL_R)} A${WHEEL_R} ${WHEEL_R} 0 ${step > 180 ? 1 : 0} 1 ${at(slot * step, WHEEL_R)} Z`;
   // Fewer slices leave room for bigger labels; past eight teams only the letter fits.
   const big = count <= 8;
-  const fontSize = count <= 4 ? 30 : count <= 6 ? 26 : count <= 8 ? 21 : count <= 12 ? 30 : 24;
-  const labelRadius = count <= 4 ? 150 : count <= 8 ? 168 : 200;
+  const fontSize = count <= 4 ? 34 : count <= 6 ? 31 : count <= 8 ? 24 : count <= 12 ? 30 : 24;
+  const labelRadius = count <= 4 ? 150 : count <= 8 ? 172 : 200;
   const color = landed !== null ? teamColor(landed) : 'var(--gold)';
+  const isOff = (team: DraftTeam) => team.full || done.has(team.slot) || (calm && team.slot !== landed);
+  const offNames = teams.filter((team) => team.full || done.has(team.slot)).map((team) => team.name);
   return (
     <div class={`draft-wheel${calm ? ' calm' : ''}`} style={`--tc:${color}`} data-wheel data-count={String(count)} data-label-r={String(labelRadius)}>
       <svg
         viewBox="-300 -300 600 600"
         role="img"
-        aria-label={`Ruleta de ${count} equipos${teams.some((team) => team.full) ? `; ${teams.filter((team) => team.full).map((team) => team.name).join(', ')} sin cupo` : ''}`}
+        aria-label={`Ruleta de la ronda ${roundNumber}${offNames.length > 0 ? `; no pueden salir ${offNames.join(', ')}` : ''}`}
       >
         <defs>
           <pattern id="draftHatch" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -1538,11 +1819,11 @@ const DraftWheel: FC<{
           {teams.map((team) => (
             <path
               d={slice(team.slot)}
-              fill={team.full || (calm && team.slot !== landed) ? 'url(#draftHatch)' : teamColor(team.slot)}
+              fill={isOff(team) ? 'url(#draftHatch)' : teamColor(team.slot)}
               stroke="var(--bg)"
               stroke-width="3"
               data-slice={String(team.slot)}
-              data-off={team.full ? '1' : undefined}
+              data-off={team.full || done.has(team.slot) ? '1' : undefined}
             />
           ))}
           <path class="w-win" d={landed !== null ? slice(landed) : 'M0 0'} fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round" data-wheel-win />
@@ -1551,29 +1832,37 @@ const DraftWheel: FC<{
         <g class="w-labels" aria-hidden="true">
           {teams.map((team) => {
             const position = labelPos(team.slot, count, rotation, labelRadius);
-            const off = team.full || (calm && team.slot !== landed);
+            const turn = done.get(team.slot);
+            const off = isOff(team);
             const lit = calm && team.slot === landed;
+            const name = big ? team.name.toUpperCase() : slotLetter(team.slot);
+            const nameSize = calm && !lit && turn === undefined ? Math.round(fontSize * 0.75) : fontSize;
+            // A team that already picked keeps its name, struck through, and the turn it had in the round.
+            const pill = turn !== undefined ? `✓ ${ord(turn)} · R${roundNumber}` : team.full ? 'COMPLETO' : null;
+            const pillWidth = turn !== undefined ? 96 : 104;
             return (
               <g
                 class={`w-label${off ? ' off' : ''}${lit ? ' lit' : ''}`}
                 data-wheel-label={String(team.slot)}
                 transform={`translate(${position.x.toFixed(1)} ${position.y.toFixed(1)})`}
               >
-                <text class="t" text-anchor="middle" y={big ? '-4' : '0'} dominant-baseline={big ? undefined : 'central'} font-size={String(calm && !lit ? Math.round(fontSize * 0.75) : fontSize)}>
-                  {big ? team.name.toUpperCase() : slotLetter(team.slot)}
+                <text class="t" text-anchor="middle" y={big ? '-4' : '0'} dominant-baseline={big ? undefined : 'central'} font-size={String(nameSize)}>
+                  {name}
                 </text>
+                {(turn !== undefined || team.full) && big ? (
+                  <line class="strike" x1={String(-name.length * nameSize * 0.24)} x2={String(name.length * nameSize * 0.24)} y1="-13" y2="-13" />
+                ) : null}
                 {big ? (
-                  off ? (
-                    <g class="lock" transform="translate(0 17)">
-                      <rect x="-46" y="-10" width="92" height="20" rx="10" />
-                      <path d="M-39 -1.5h8v6h-8z M-37 -1.5v-2a2 2 0 0 1 4 0v2" fill="none" stroke="currentColor" stroke-width="1.3" />
-                      <text text-anchor="middle" x="8" y="4">
-                        COMPLETO
+                  pill !== null ? (
+                    <g class={`pill${team.full && turn === undefined ? ' lock' : ''}`} transform="translate(0 22)">
+                      <rect x={String(-pillWidth / 2)} y="-13" width={String(pillWidth)} height="26" rx="13" />
+                      <text text-anchor="middle" y="6">
+                        {pill}
                       </text>
                     </g>
                   ) : (
-                    <text class="s" text-anchor="middle" y="16">
-                      {captainOf(team)}
+                    <text class="s" text-anchor="middle" y="20">
+                      {last && last.slot === team.slot ? `${ord(last.turn)} · sin girar` : captainOf(team)}
                     </text>
                   )
                 ) : null}
@@ -1582,11 +1871,11 @@ const DraftWheel: FC<{
           })}
         </g>
         <g class="w-hub">
-          <circle r="66" fill="var(--panel)" stroke="var(--tc)" stroke-width="4" />
-          <text class="k" text-anchor="middle" y="-28" data-wheel-kicker>
+          <circle r="80" fill="var(--panel)" stroke="var(--tc)" stroke-width="6" />
+          <text class="k" text-anchor="middle" y="-34" data-wheel-kicker>
             {hubKicker}
           </text>
-          <text class="l" text-anchor="middle" y="24" data-wheel-hub>
+          <text class="l" text-anchor="middle" y="34" data-wheel-hub>
             {hubLetter}
           </text>
         </g>
@@ -1596,50 +1885,45 @@ const DraftWheel: FC<{
   );
 };
 
-/** Bottom strip of the turn screen: every team with its budget, the one picking highlighted. */
-const TeamStrip: FC<{ teams: DraftTeam[]; cap: number; captainOf: (team: DraftTeam) => string; now: number | null }> = ({
-  teams,
-  cap,
-  captainOf,
-  now,
-}) => (
+/** One status per team for the bottom strip: in the wheel, picking, done in this round or its queue turn. */
+interface StripStatus {
+  text: string;
+  cls: string;
+  /** Out of the current round (already picked in it or full): drawn dashed and grey. */
+  out: boolean;
+}
+
+/** Bottom strip of the turn screen: every team with its budget and where it stands in the round. */
+const TeamStrip: FC<{
+  teams: DraftTeam[];
+  cap: number;
+  captainOf: (team: DraftTeam) => string;
+  now: number | null;
+  status: (team: DraftTeam) => StripStatus;
+}> = ({ teams, cap, captainOf, now, status }) => (
   <footer class="draft-strip" aria-label="Presupuesto de los equipos" style={`--cols:${Math.min(Math.max(teams.length, 6), 8)}`}>
     {teams.map((team) => {
       const over = team.mmr > cap;
+      const state = status(team);
       return (
         <div
-          class={`st${team.full ? ' full' : ''}${team.slot === now ? ' now' : ''}${over ? ' over' : ''}`}
+          class={`st${team.full ? ' full' : ''}${state.out ? ' out' : ''}${team.slot === now ? ' now' : ''}${over ? ' over' : ''}`}
           style={`--tc:${teamColor(team.slot)}`}
           data-strip-slot={String(team.slot)}
         >
           <Badge slot={team.slot} />
           <span class="n">
-            {team.name}
-            <span class="who" data-strip-who>
-              {team.slot === now ? (
-                <>
-                  {' '}
-                  · <span class="gold-text">eligiendo</span>
-                </>
-              ) : null}
-            </span>
+            {team.name} · {team.players.length}/{DRAFT_TEAM_SIZE}
             <small>
-              {captainOf(team)} · {team.players.length}/{DRAFT_TEAM_SIZE}
-              {team.full && over ? ' · sobre tope' : ''}
+              {captainOf(team)} ·{' '}
+              <span class={`tag ${state.cls}`} data-strip-tag>
+                {state.text}
+              </span>
             </small>
           </span>
           <span class="v">
-            <b>{fmt(team.mmr)}</b>
-            {team.full ? (
-              <span class="done">
-                <LockIcon />
-                Completo
-              </span>
-            ) : over ? (
-              <span class="bad-text">+{fmt(team.mmr - cap)}</span>
-            ) : (
-              <span>quedan {fmt(cap - team.mmr)}</span>
-            )}
+            <b class={over ? 'bad-text' : undefined}>{fmt(team.mmr)}</b>
+            {over ? <span class="bad-text">+{fmt(team.mmr - cap)}</span> : <span>quedan {fmt(cap - team.mmr)}</span>}
           </span>
           <BudgetBar mmr={team.mmr} cap={cap} slot={team.slot} />
         </div>
@@ -1648,32 +1932,43 @@ const TeamStrip: FC<{ teams: DraftTeam[]; cap: number; captainOf: (team: DraftTe
   </footer>
 );
 
-/** Cap preview of a pick: the equation, the verdict and a bar where the gold part fits and the red one passes. */
+/** Fit of a pick against the cap, as the row tag shows it. */
 const fitText = (teamMmr: number, playerMmr: number, cap: number) => {
   const excess = teamMmr + playerMmr - cap;
   return excess > 0 ? { cls: 'fout', text: `+${fmt(excess)} sobre tope` } : { cls: 'fin', text: `entra · sobran ${fmt(-excess)}` };
 };
 
-const PickerOptions: FC<{ free: DraftPlayer[]; team: DraftTeam | null; cap: number; medalOf: MedalOf }> = ({ free, team, cap, medalOf }) => (
-  <div class="draft-opts" role="radiogroup" aria-label="Jugadores libres" data-draft-options>
+/**
+ * The scalable picker list (L36): one compact row per free player, a hidden radio inside so the form still
+ * posts without JavaScript. The browser filters, sorts and recounts it in place.
+ */
+const PickerRows: FC<{ free: DraftPlayer[]; team: DraftTeam | null; cap: number; medalOf: MedalOf }> = ({ free, team, cap, medalOf }) => (
+  <div class="draft-pklist" role="radiogroup" aria-label="Jugadores libres" data-draft-options>
     {free.map((player, index) => {
       const medal = medalOf(player.mmr);
       const fit = team ? fitText(team.mmr, player.mmr, cap) : null;
+      const alias = player.dotaNick && player.dotaNick !== player.name ? player.dotaNick : '';
       return (
         <label
-          class="draft-opt"
-          {...filterAttrs(player, medal)}
+          class="draft-pkrow"
+          data-pk-row
+          data-q={searchText(player)}
+          data-roles={player.roles.join(' ')}
           data-id={String(player.id)}
+          data-name={player.name}
           data-mmr={String(player.mmr)}
           data-medal={medal?.label ?? ''}
           data-role-text={player.roles.map(positionShort).join(' ')}
         >
           <input type="radio" name="playerId" value={String(player.id)} checked={index === 0} class="sr-only" />
           <span class="nm">
-            <b>{player.name}</b> <small>{player.region ?? ''}</small> <MedalPill medal={medal} /> <Roles roles={player.roles} />
+            {player.name}
+            <small>{[alias, player.region ?? ''].filter(Boolean).join(' · ')}</small>
           </span>
-          <span class="mmr">{fmt(player.mmr)}</span>
-          <span class={`fit ${fit?.cls ?? ''}`} data-fit>
+          <MedalPill medal={medal} />
+          <Roles roles={player.roles} />
+          <span class="mm">{fmt(player.mmr)}</span>
+          <span class={`ft ${fit?.cls ?? ''}`} data-fit>
             {fit?.text ?? ''}
           </span>
         </label>
@@ -1681,34 +1976,6 @@ const PickerOptions: FC<{ free: DraftPlayer[]; team: DraftTeam | null; cap: numb
     })}
   </div>
 );
-
-const CapPreview: FC<{ team: DraftTeam | null; first: DraftPlayer | null; cap: number }> = ({ team, first, cap }) => {
-  // The bar spans 125 % of the cap, so the cap line sits at 80 % and an excess still shows.
-  const scale = cap * 1.25;
-  const base = team?.mmr ?? 0;
-  const total = base + (first?.mmr ?? 0);
-  const excess = total - cap;
-  const pct = (value: number) => `${((Math.max(0, Math.min(scale, value)) / scale) * 100).toFixed(2)}%`;
-  return (
-    <div class="draft-prev" data-draft-preview data-scale={String(scale)}>
-      <div class="eq">
-        <span>
-          <span data-pv-base>{fmt(base)}</span> + <b data-pv-player>{first ? `${first.name} ${fmt(first.mmr)}` : '—'}</b> ={' '}
-          <b data-pv-total>{fmt(total)}</b> / {fmt(cap)}
-        </span>
-        <span class={`verdict ${excess > 0 ? 'bad-text' : 'ok-text'}`} data-pv-verdict>
-          {first ? (excess > 0 ? `Se pasa por ${fmt(excess)}` : `Entra · sobran ${fmt(-excess)}`) : ''}
-        </span>
-      </div>
-      <div class="pbar" aria-hidden="true">
-        <i data-pv-bar-base style={`left:0;width:${pct(Math.min(base, cap))};background:var(--tc)`} />
-        <i data-pv-bar-in style={`left:${pct(Math.min(base, cap))};width:${pct(Math.max(0, Math.min(cap, total) - base))};background:var(--gold)`} />
-        <i data-pv-bar-out style={`left:${pct(cap)};width:${pct(Math.max(0, total - cap))};background:var(--loss)`} />
-        <span class="capl" style="left:80%" />
-      </div>
-    </div>
-  );
-};
 
 /** 05 · The over-cap warning, big enough for the stream; the browser fills it with the chosen pick. */
 const OverCapDialog: FC<{ cap: number }> = ({ cap }) => (
@@ -1778,6 +2045,40 @@ const OverCapDialog: FC<{ cap: number }> = ({ cap }) => (
   </dialog>
 );
 
+/** Preview of the next reverse round under the wheel: it fills from the END, the last to pick here is 1.º there. */
+const NextReverse: FC<{ facts: RoundFacts }> = ({ facts }) => {
+  const { round, size } = facts;
+  const next = round.number + 1;
+  const slots = Array.from({ length: size }, (_, index) => round.order[size - 1 - index] ?? null);
+  const known = slots.filter((slot): slot is number => slot !== null).map(slotLetter);
+  return (
+    <section class="draft-nx" aria-labelledby="nxTitle">
+      <div class="nx-h">
+        <h3 id="nxTitle">Ronda {next} (inversa)</h3>
+        <span>sin ruleta · se llena con esta ronda</span>
+      </div>
+      <ol class="nxq">
+        {slots.map((slot, index) => (
+          <li class={slot !== null ? 'k' : undefined}>
+            <span class="o">{ord(index + 1)}</span>
+            {slot !== null ? (
+              <Badge slot={slot} />
+            ) : (
+              <span class="badge draft-badge q" aria-label="por definir">
+                ?
+              </span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <p>
+        Ronda {next} (inversa): <b>{known.length > 0 ? known.join(', ') : '—'}</b>
+        {known.length < size ? ' … ' : ' '}según el orden de esta ronda: quien elige {ord(size)} ahora, elige 1.º en la ronda {next}.
+      </p>
+    </section>
+  );
+};
+
 export const DraftTurnDialog: FC<{
   state: DraftState;
   teams: DraftTeam[];
@@ -1787,6 +2088,8 @@ export const DraftTurnDialog: FC<{
   medalCuts?: readonly MedalCut[];
 }> = ({ state, teams, free, tournament, animate, medalCuts }) => {
   const medalOf = medalReader(medalCuts);
+  const facts = roundFacts(state);
+  const { round, rounds } = facts;
   const pending = state.settings.pendingSlot;
   const team = teams.find((candidate) => candidate.slot === pending) ?? null;
   const direct = team !== null && directSlot(state) === team.slot;
@@ -1797,51 +2100,101 @@ export const DraftTurnDialog: FC<{
   const cap = state.settings.mmrCap;
   const picksTotal = teams.length * (DRAFT_TEAM_SIZE - 1);
   const openTeams = teams.filter((entry) => !entry.full);
-  const fullTeams = teams.filter((entry) => entry.full);
   const allFull = openTeams.length === 0;
+  // 09: with a single team with room overall the rounds decide nothing, it picks one after another.
+  const solo = team !== null && direct && openTeams.length === 1;
+  const reverse = !allFull && !solo && round.kind === 'reverse';
+  const wheelRound = !allFull && !solo && round.kind === 'wheel';
+  // The last team of a wheel round picks without spinning; any other pending team of a wheel round was drawn.
+  const last = wheelRound && direct;
+  const spun = wheelRound && team !== null && !direct;
   const freeSorted = [...free].sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
   const first = freeSorted[0] ?? null;
   const base = `/admin/t/${tournament.id}/previa`;
   // A reopened pending turn is drawn already landed; an animated reveal (?giro=1, the no-fetch path) starts
   // from rest and spins to the winner in the browser.
-  const landed = team !== null && !animate ? team.slot : null;
-  const meta = (
-    <span class="meta">
-      <b>
-        {state.picks.length} de {picksTotal} elecciones
-      </b>{' '}
-      ·{' '}
-      {allFull
-        ? 'todos los equipos completos'
-        : direct
-          ? `solo ${team!.name} tiene cupo`
-          : `al azar entre ${plural(openTeams.length, 'el equipo', `los ${openTeams.length} equipos`)} con cupo`}
-    </span>
-  );
+  const landed = spun && !animate ? team!.slot : last ? team!.slot : null;
+  const turnNo = round.order.length + 1;
+  const spinsInRound = Math.max(1, facts.size - 1);
+  const doneInRound = new Map(round.order.map((slot, index) => [slot, index + 1]));
+  const remainingNames = round.remaining.map((slot) => teamName(slot));
   const remaining = team ? cap - team.mmr : 0;
-  const nextSlot = team ? team.players.length + 1 : 0;
+  const fitting = team ? free.filter((player) => team.mmr + player.mmr <= cap).length : 0;
+  const andGo = reverse || solo;
+  const kicker = !team
+    ? ''
+    : solo
+      ? `Asignación directa · elección ${state.picks.length + 1} de ${picksTotal}`
+      : reverse
+        ? `Ahora elige · ${ord(facts.turnOf(team.slot) ?? turnNo)} de ${facts.size} · orden inverso`
+        : last
+          ? `Último de la ronda ${round.number} · se asigna sin girar`
+          : `Turno pendiente · giro ${turnNo} de ${spinsInRound} · ronda ${round.number}`;
+  const stripStatus = (entry: DraftTeam): StripStatus => {
+    if (allFull) return { text: '✓ completo', cls: '', out: false };
+    if (entry.full) return { text: 'completo', cls: '', out: true };
+    const moved = rounds[round.number - 1]!.skipped.includes(entry.slot) ? ' · movido' : '';
+    if (entry.slot === pending) {
+      if (solo) return { text: 'eligiendo · sin girar', cls: 'gold-text', out: false };
+      if (last) return { text: 'último · sin girar', cls: 'gold-text', out: false };
+      return { text: `eligiendo · ${ord(facts.turnOf(entry.slot) ?? turnNo)}${moved}`, cls: 'gold-text', out: false };
+    }
+    const done = doneInRound.get(entry.slot);
+    if (done !== undefined) return { text: `✓ R${round.number} · ${ord(done)}${moved}`, cls: '', out: true };
+    if (round.kind === 'reverse') return { text: `turno ${ord(facts.turnOf(entry.slot) ?? 0)}${moved}`, cls: 'fg', out: false };
+    return { text: 'en la ruleta', cls: 'ok-text', out: false };
+  };
+  const queue = [...round.order, ...round.queue];
+  const canSkip = reverse && !confirmed && team !== null && round.queue[0] === team.slot && round.queue.length >= 2;
+  const skipOrder = canSkip ? [...round.order, ...round.queue.slice(1), team!.slot] : [];
+  const prevOrder = round.number > 1 ? rounds[round.number - 2]!.picks.map((entry) => slotLetter(entry.slot)) : [];
+
+  const grid = (
+    <section class="card draft-gridcard" aria-labelledby="gridTitle">
+      <div class="grid-h">
+        <h2 id="gridTitle">Grilla de rondas</h2>
+        <p>Rondas impares con ruleta; las pares, en el orden inverso de la anterior. 1.º, 2.º… = turno en esa ronda.</p>
+      </div>
+      <RoundGrid state={state} teams={teams} facts={facts} captainOf={captainName} />
+    </section>
+  );
+
   return (
     <dialog
-      class={`draft-turn${direct ? ' direct' : ''}`}
+      class={`draft-turn${solo ? ' direct' : ''}${reverse ? ' reverse' : ''}`}
       open
       data-teams={String(state.settings.teams)}
       data-pending={String(team?.slot ?? 0)}
       data-animate={animate ? '1' : '0'}
       data-picks={String(state.picks.length)}
       data-cap={String(cap)}
+      data-round={String(round.number)}
+      data-turn-no={String(turnNo)}
+      data-spins={String(spinsInRound)}
       aria-labelledby="turnTitle"
     >
       <canvas id="confetti" aria-hidden="true" />
       <header class="draft-turn-top">
         <h2 id="turnTitle" class="ttl">
-          Previa <em>·</em> {direct ? 'Asignación directa' : 'Ruleta'}
+          Previa{solo ? <em> · Asignación directa</em> : null}
         </h2>
         {confirmed ? <span class="draft-pill ok">Confirmada</span> : <span class="draft-pill live">En vivo</span>}
-        {meta}
+        <RoundStrip facts={facts} />
         <span class="sp" />
-        {!direct ? (
-          <button class="btn sm draft-sound" type="button" data-draft-sound aria-pressed="true" title="Sonido del sorteo">
-            ♪ Sonido: sí
+        <span class="meta">
+          <b>
+            {state.picks.length} de {picksTotal} elecciones
+          </b>{' '}
+          ·{' '}
+          {allFull
+            ? 'todos los equipos completos'
+            : solo
+              ? `solo ${team!.name} tiene cupo`
+              : `quedan ${round.remaining.length} en la ronda`}
+        </span>
+        {wheelRound ? (
+          <button class="btn sm draft-sound" type="button" data-draft-sound aria-pressed="true" title="Sonido del sorteo" aria-label="Sonido del sorteo">
+            ♪
           </button>
         ) : null}
         <a class="btn sm" href={`${base}/ruleta`}>
@@ -1871,49 +2224,7 @@ export const DraftTurnDialog: FC<{
       </ul>
 
       <div class="draft-stage" style={`--tc:${team ? teamColor(team.slot) : 'var(--gold)'}`}>
-        <section class="draft-wcol" aria-label={direct ? 'Ruleta en pausa' : 'Ruleta'}>
-          <DraftWheel
-            teams={teams}
-            captainOf={captainName}
-            landed={direct ? team!.slot : landed}
-            calm={direct || allFull}
-            hubKicker={direct ? 'Elige' : allFull ? 'Listo' : landed !== null ? 'Salió' : 'Ruleta'}
-            hubLetter={direct ? slotLetter(team!.slot) : allFull ? '✓' : landed !== null ? slotLetter(landed) : '?'}
-          />
-          {direct ? (
-            <div class="draft-solo">
-              <b>
-                Solo <em>{team!.name}</em> tiene cupo · elige sin girar
-              </b>
-              <p>
-                {fullTeams.length === teams.length - 1 ? `Los otros ${teams.length - 1} equipos están completos.` : 'Es el único equipo con cupo.'} La ruleta
-                tendría un único resultado, así que no gira: {team!.name} elige uno tras otro hasta llenar sus cupos.
-              </p>
-            </div>
-          ) : allFull ? null : (
-            <>
-              {team === null ? (
-                <form method="post" action={`${base}/ruleta/girar`} data-draft-spin class="draft-spin-form">
-                  <button class="btn pri draft-spinbtn" type="submit" data-draft-spin-button disabled={confirmed}>
-                    Girar
-                  </button>
-                </form>
-              ) : (
-                <button class="btn pri draft-spinbtn" type="button" disabled title="Asigna al jugador o invalida el giro para volver a girar" data-draft-spin-button>
-                  Girar
-                </button>
-              )}
-              <small class="draft-wnote">
-                Sortea al azar entre {plural(openTeams.length, 'el equipo', `los ${openTeams.length} equipos`)} con cupo.
-                {fullTeams.length > 0
-                  ? ` ${fullTeams.map((entry) => entry.name).join(', ')} ${plural(fullTeams.length, 'está completo y nunca sale', 'están completos y nunca salen')}.`
-                  : ''}
-              </small>
-            </>
-          )}
-        </section>
-
-        <div class="draft-pcol" aria-live="polite">
+        <section class="draft-lcol" aria-label={reverse ? 'Orden de la ronda inversa' : solo ? 'Ruleta en pausa' : 'Ruleta'}>
           {allFull ? (
             <section class="card draft-finish" aria-labelledby="finishTitle">
               <h3 id="finishTitle">
@@ -1943,89 +2254,209 @@ export const DraftTurnDialog: FC<{
                 </>
               )}
             </section>
+          ) : reverse ? (
+            <section class="card draft-queue" aria-labelledby="queueTitle">
+              <div class="q-h">
+                <span class="k">
+                  Ronda {round.number} de {round.total} · sin ruleta
+                </span>
+                <h2 id="queueTitle">Orden de elección</h2>
+                <p>
+                  Orden inverso de la ronda {round.number - 1} (<b>{prevOrder.join(', ')}</b>): quien eligió último, elige primero.
+                </p>
+              </div>
+              <ol class="draft-qlist" aria-labelledby="queueTitle">
+                {queue.map((slot, index) => {
+                  const entry = teams.find((candidate) => candidate.slot === slot)!;
+                  const pick = rounds[round.number - 1]!.picks.find((candidate) => candidate.slot === slot);
+                  const player = pick ? byId.get(pick.playerId) : undefined;
+                  const now = slot === pending && !pick;
+                  const nextUp = !pick && !now && index === round.order.length + (pending !== null ? 1 : 0);
+                  const moved = rounds[round.number - 1]!.skipped.includes(slot);
+                  return (
+                    <li
+                      class={`qi${pick ? ' done' : ''}${now ? ' now' : ''}${nextUp ? ' nx1' : ''}`}
+                      style={`--tc:${teamColor(slot)}`}
+                      aria-current={now ? 'step' : undefined}
+                    >
+                      <span class="qn">{index + 1}</span>
+                      <Badge slot={slot} />
+                      <span class="qt">
+                        {now ? (
+                          <span class="qk">
+                            Ahora elige: {entry.name} · {ord(index + 1)} de {facts.size}
+                          </span>
+                        ) : null}
+                        {entry.name}
+                        <small>
+                          Capitán {captainName(entry)}
+                          {moved ? (
+                            <>
+                              {' '}
+                              <MovedTag />
+                            </>
+                          ) : null}
+                        </small>
+                      </span>
+                      <span class="qs">
+                        {pick ? (
+                          <>
+                            <b>
+                              {player?.name ?? '—'} <span class="num">{player ? fmt(player.mmr) : ''}</span>
+                            </b>
+                            ✓ eligió
+                          </>
+                        ) : now ? (
+                          'Eligiendo ahora'
+                        ) : nextUp ? (
+                          'Siguiente'
+                        ) : (
+                          'En espera'
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ol>
+              <div class="q-f">
+                <span class="nowheel">
+                  <RoundIcon kind="reverse" />
+                  {round.remaining.length} por elegir ·{' '}
+                  {round.number < round.total ? `luego vuelve la ruleta en la ronda ${round.number + 1}` : 'es la última ronda'}
+                </span>
+                {canSkip ? (
+                  <button class="draft-ghost" type="button" data-draft-skip-open aria-haspopup="dialog">
+                    Contingencia…
+                  </button>
+                ) : null}
+              </div>
+            </section>
           ) : (
             <>
-              {direct && team ? (
-                <section class="draft-dteam" aria-label={`${team.name} eligiendo`}>
-                  <span class="k">
-                    Asignación directa ·{' '}
-                    {team.slotsLeft === 1
-                      ? `elección ${state.picks.length + 1} de ${picksTotal}`
-                      : `elecciones ${Array.from({ length: team.slotsLeft }, (_, index) => state.picks.length + 1 + index).join(', ').replace(/, (\d+)$/, ' y $1')} de ${picksTotal}`}
-                  </span>
-                  <h2>{team.name}</h2>
-                  <div class="cap">
-                    <span class="muted">Capitán</span>
-                    <span>
-                      <b>{captainName(team)}</b> <MedalPill medal={captainMedal(team)} />
-                    </span>
-                  </div>
-                  <div class="left">
-                    <b>{team.slotsLeft}</b>
-                    <span>{plural(team.slotsLeft, 'falta', 'faltan')}</span>
-                  </div>
-                  <ol class="roster" aria-label={`Plantel de ${team.name}`}>
-                    {team.players.map((player) => (
-                      <li>
-                        <b>
-                          {player.id === team.captainId ? (
-                            <span class="capm" title="Capitán" aria-label="Capitán">
-                              C
-                            </span>
-                          ) : null}
-                          {player.name}
-                        </b>
-                        <span>{fmt(player.mmr)}</span>
-                      </li>
-                    ))}
-                    {Array.from({ length: team.slotsLeft }, (_, index) => (
-                      <li class={`empty${index === 0 ? ' next' : ''}`}>
-                        <b>Cupo {team.players.length + index + 1}</b>
-                        <span>{index === 0 ? 'siguiente' : 'libre'}</span>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
+              <DraftWheel
+                teams={teams}
+                captainOf={captainName}
+                landed={solo ? team!.slot : landed}
+                calm={solo}
+                hubKicker={solo || last ? 'Elige' : landed !== null ? 'Salió' : 'Quedan'}
+                hubLetter={solo || last ? slotLetter(team!.slot) : landed !== null ? slotLetter(landed) : String(round.remaining.length)}
+                done={solo ? new Map() : doneInRound}
+                roundNumber={round.number}
+                last={last ? { slot: team!.slot, turn: turnNo } : null}
+              />
+              {solo ? (
+                <div class="draft-solo">
+                  <b>
+                    Solo <em>{team!.name}</em> tiene cupo · elige sin girar
+                  </b>
+                  <p>
+                    {openTeams.length === 1 && teams.length > 1 ? `Los otros ${teams.length - 1} equipos están completos.` : 'Es el único equipo con cupo.'} La
+                    ruleta tendría un único resultado, así que no gira: {team!.name} elige uno tras otro hasta llenar sus cupos.
+                  </p>
+                </div>
               ) : (
                 <>
-                  <section class="draft-winner idle" data-turn-idle hidden={team !== null}>
-                    <span class="k">La ruleta está lista</span>
-                    <h2>Gira para empezar</h2>
-                    <p>
-                      El capitán que salga elige entre {free.length} {plural(free.length, 'jugador libre', 'jugadores libres')}.
-                    </p>
-                  </section>
-                  <section class="draft-winner" data-turn-winner hidden={team === null} aria-label="Resultado del giro">
-                    <span class="k" data-turn-kicker>
-                      {team ? `Turno pendiente · giro #${state.picks.length + 1}` : ''}
+                  {team === null ? (
+                    <form method="post" action={`${base}/ruleta/girar`} data-draft-spin class="draft-spin-form">
+                      <button
+                        class="btn pri draft-spinbtn"
+                        type="submit"
+                        data-draft-spin-button
+                        data-label={`Girar · ${round.remaining.length} en la ruleta`}
+                        disabled={confirmed}
+                      >
+                        Girar · {round.remaining.length} en la ruleta
+                      </button>
+                    </form>
+                  ) : (
+                    <button
+                      class="btn pri draft-spinbtn"
+                      type="button"
+                      disabled
+                      title={last ? 'El último de la ronda elige sin girar' : 'Asigna al jugador o invalida el giro para volver a girar'}
+                      data-draft-spin-button
+                    >
+                      {last ? `Sin giro: ${team.name} es el último` : `Girar · ${round.remaining.length} en la ruleta`}
+                    </button>
+                  )}
+                  <div class="draft-legend" aria-hidden="true">
+                    <span>
+                      <i class="on" />
+                      Puede salir
                     </span>
-                    <h2 data-turn-name>{team?.name ?? ''}</h2>
-                    <div class="cap">
-                      <span class="muted">Capitán</span>
-                      <span>
-                        <b data-turn-captain>{team ? captainName(team) : ''}</b>{' '}
-                        <span data-turn-medal>{team ? <MedalPill medal={captainMedal(team)} /> : null}</span>
-                      </span>
-                    </div>
-                    <div class="nums">
-                      <div>
-                        <b data-turn-mmr>{team ? fmt(team.mmr) : ''}</b>
-                        <span>de {fmt(cap)} MMR</span>
-                      </div>
-                      <div>
-                        <b class="rem" data-turn-rem>
-                          {team ? (remaining >= 0 ? fmt(remaining) : `+${fmt(-remaining)}`) : ''}
-                        </b>
-                        <span data-turn-reml>{remaining >= 0 ? 'le quedan antes del tope' : 'ya sobre el tope'}</span>
-                      </div>
-                      <div>
-                        <b data-turn-slots>{team ? team.slotsLeft : ''}</b>
-                        <span data-turn-slotl>{team && team.slotsLeft === 1 ? 'cupo libre' : 'cupos libres'}</span>
-                      </div>
-                    </div>
-                  </section>
+                    <span>
+                      <i class="off" />
+                      Ya eligió en esta ronda (con su turno)
+                    </span>
+                  </div>
+                  {round.number < round.total ? <NextReverse facts={facts} /> : null}
                 </>
               )}
+            </>
+          )}
+        </section>
+
+        <div class="draft-rcol2" aria-live="polite">
+          {solo && team ? (
+            <section class="draft-dteam" aria-label={`${team.name} eligiendo`}>
+              <span class="k">
+                Asignación directa ·{' '}
+                {team.slotsLeft === 1
+                  ? `elección ${state.picks.length + 1} de ${picksTotal}`
+                  : `elecciones ${Array.from({ length: team.slotsLeft }, (_, index) => state.picks.length + 1 + index).join(', ').replace(/, (\d+)$/, ' y $1')} de ${picksTotal}`}
+              </span>
+              <h2>{team.name}</h2>
+              <div class="cap">
+                <span class="muted">Capitán</span>
+                <span>
+                  <b>{captainName(team)}</b> <MedalPill medal={captainMedal(team)} />
+                </span>
+              </div>
+              <div class="left">
+                <b>{team.slotsLeft}</b>
+                <span>{plural(team.slotsLeft, 'falta', 'faltan')}</span>
+              </div>
+              <ol class="roster" aria-label={`Plantel de ${team.name}`}>
+                {team.players.map((player) => (
+                  <li>
+                    <b>
+                      {player.id === team.captainId ? (
+                        <span class="capm" title="Capitán" aria-label="Capitán">
+                          C
+                        </span>
+                      ) : null}
+                      {player.name}
+                    </b>
+                    <span>{fmt(player.mmr)}</span>
+                  </li>
+                ))}
+                {Array.from({ length: team.slotsLeft }, (_, index) => (
+                  <li class={`empty${index === 0 ? ' next' : ''}`}>
+                    <b>Cupo {team.players.length + index + 1}</b>
+                    <span>{index === 0 ? 'siguiente' : 'libre'}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : (
+            grid
+          )}
+
+          {allFull ? null : (
+            <>
+              {wheelRound ? (
+                <section class="card draft-pkph" data-turn-idle hidden={team !== null}>
+                  <span class="k">
+                    Ronda {round.number} de {round.total} · {round.remaining.length} por elegir
+                  </span>
+                  <h2>Gira la ruleta</h2>
+                  <p>
+                    Sortea entre {remainingNames.join(', ').replace(/, ([^,]+)$/, ' y $1')}.
+                    {round.order.length > 0 ? ' Los que ya eligieron en esta ronda no pueden salir.' : ''} El capitán que salga elige entre {free.length}{' '}
+                    {plural(free.length, 'jugador libre', 'jugadores libres')}.
+                  </p>
+                </section>
+              ) : null}
               <p class="draft-turn-error" data-turn-error role="alert" hidden />
 
               {/* Always rendered: after an in-place spin the browser fills the team and shows it, no reload. */}
@@ -2035,33 +2466,100 @@ export const DraftTurnDialog: FC<{
                 class="card draft-picker"
                 data-draft-assign
                 data-turn-panel
-                data-filter-scope
                 hidden={team === null}
-                data-direct={direct ? '1' : '0'}
+                data-direct={andGo ? '1' : '0'}
                 data-team-mmr={String(team?.mmr ?? 0)}
                 data-team-name={team?.name ?? ''}
                 data-team-size={String(team?.players.length ?? 0)}
+                aria-label="Elegir jugador libre"
               >
-                <div class="lbl2">
-                  <h3>
-                    Elegir jugador para <span data-turn-name>{team?.name ?? ''}</span>
-                    {direct ? ` · cupo ${nextSlot} de ${DRAFT_TEAM_SIZE}` : ''}
-                  </h3>
-                  <span class="muted">
-                    {free.length} {plural(free.length, 'libre', 'libres')} · MMR ↓
-                  </span>
+                {solo ? null : (
+                  <div class="pk-head" data-turn-winner>
+                    <div>
+                      <span class="pk-k" data-turn-kicker>
+                        {kicker}
+                      </span>
+                      <div class="pk-name">
+                        <span data-turn-name>{team?.name ?? ''}</span>
+                        <small>
+                          Capitán <b data-turn-captain>{team ? captainName(team) : ''}</b>
+                        </small>
+                      </div>
+                    </div>
+                    <div class="pk-nums">
+                      <div>
+                        <b data-turn-mmr>{team ? fmt(team.mmr) : ''}</b>
+                        <span>de {fmt(cap)}</span>
+                      </div>
+                      <div>
+                        <b class={`rem${remaining < 0 ? ' over' : ''}`} data-turn-rem>
+                          {team ? (remaining >= 0 ? fmt(remaining) : `+${fmt(-remaining)}`) : ''}
+                        </b>
+                        <span data-turn-reml>{remaining >= 0 ? 'le quedan' : 'sobre tope'}</span>
+                      </div>
+                      <div>
+                        <b data-turn-size>
+                          {team ? team.players.length : 0}/{DRAFT_TEAM_SIZE}
+                        </b>
+                        <span>jugadores</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+                <div class="pk-tools">
+                  <div class="trow">
+                    <label class="draft-search pk-search">
+                      <SearchIcon />
+                      <input type="search" placeholder="Buscar por nombre o alias de Dota (sin tildes)" aria-label="Buscar jugador libre" autocomplete="off" data-pk-q />
+                    </label>
+                    <span class="lbl" id="pkSortL">
+                      Ordenar
+                    </span>
+                    <div class="draft-filters nowrap" role="group" aria-labelledby="pkSortL">
+                      <button class="draft-filter" type="button" aria-pressed="true" data-pk-sort="mmr">
+                        MMR ↓
+                      </button>
+                      <button class="draft-filter" type="button" aria-pressed="false" data-pk-sort="name">
+                        Nombre
+                      </button>
+                    </div>
+                  </div>
+                  <div class="trow">
+                    <span class="lbl" id="pkRoleL">
+                      Rol
+                    </span>
+                    <div class="draft-filters nowrap" role="group" aria-labelledby="pkRoleL">
+                      <button class="draft-filter" type="button" aria-pressed="true" data-pk-role="">
+                        Todos
+                      </button>
+                      {POSITIONS.map((position) => (
+                        <button class="draft-filter" type="button" aria-pressed="false" data-pk-role={String(position.position)} title={position.label}>
+                          {position.short}
+                        </button>
+                      ))}
+                    </div>
+                    <span class="draft-filters-sep" aria-hidden="true" />
+                    <button class="draft-tgl" type="button" role="switch" aria-checked="false" data-pk-fit>
+                      <i aria-hidden="true" />
+                      Solo los que entran en el tope
+                    </button>
+                    <span class="cnt" aria-live="polite" data-pk-count>
+                      <b>{free.length}</b> {plural(free.length, 'libre', 'libres')} · <b>{fitting}</b> {plural(fitting, 'entra', 'entran')}
+                    </span>
+                  </div>
                 </div>
-                <SearchBox placeholder="Buscar libre por nombre o alias" label="Buscar jugador libre" />
-                <PickerOptions free={freeSorted} team={team} cap={cap} medalOf={medalOf} />
-                <p class="draft-filter-empty" data-filter-empty hidden>
-                  Ningún libre coincide con la búsqueda.
+                <PickerRows free={freeSorted} team={team} cap={cap} medalOf={medalOf} />
+                <p class="draft-pk-empty" data-pk-empty hidden>
+                  Nadie coincide con los filtros.{' '}
+                  <button class="btn sm" type="button" data-pk-clear>
+                    Limpiar filtros
+                  </button>
                 </p>
-                {direct && team && free.length === team.slotsLeft && free.length > 1 ? (
+                {solo && team && free.length === team.slotsLeft && free.length > 1 ? (
                   <p class="hint">
                     Quedan {free.length} libres para {team.slotsLeft} cupos: entran todos y el orden solo decide quién ocupa cada cupo.
                   </p>
                 ) : null}
-                <CapPreview team={team} first={first} cap={cap} />
                 {/* Enabled by «Asignar igual» in the over-cap dialog; without JavaScript the checkbox does the same. */}
                 <input type="hidden" name="confirmarSobreTope" value="1" disabled data-draft-over />
                 <noscript>
@@ -2069,32 +2567,52 @@ export const DraftTurnDialog: FC<{
                     <input type="checkbox" name="confirmarSobreTope" value="1" /> Asignar aunque pase el tope
                   </label>
                 </noscript>
-                <div class="acts">
-                  {direct ? (
-                    <button class="btn" type="submit" form="draftUndo" disabled={state.picks.length === 0}>
-                      ↶ Deshacer última
+                <div class="pk-foot" data-draft-preview>
+                  <div>
+                    <span class="eq">
+                      <span data-pv-base>{fmt(team?.mmr ?? 0)}</span> + <b data-pv-player>{first ? `${first.name} ${fmt(first.mmr)}` : '—'}</b> ={' '}
+                      <b data-pv-total>{fmt((team?.mmr ?? 0) + (first?.mmr ?? 0))}</b> / {fmt(cap)}
+                    </span>
+                    <span
+                      class={`verdict ${(team?.mmr ?? 0) + (first?.mmr ?? 0) > cap ? 'bad-text' : 'ok-text'}`}
+                      data-pv-verdict
+                    >
+                      {first && team
+                        ? team.mmr + first.mmr > cap
+                          ? `Se pasa por ${fmt(team.mmr + first.mmr - cap)} · pide confirmación`
+                          : `Entra · sobran ${fmt(cap - team.mmr - first.mmr)}`
+                        : ''}
+                    </span>
+                  </div>
+                  <div class="acts">
+                    {solo ? (
+                      <button class="btn sm" type="submit" form="draftUndo" disabled={state.picks.length === 0}>
+                        ↶ Deshacer última
+                      </button>
+                    ) : wheelRound && !last ? (
+                      <button class="btn sm danger" type="button" data-draft-invalidate-open>
+                        Invalidar giro…
+                      </button>
+                    ) : null}
+                    <button class="btn pri" type="submit" data-draft-assign-button disabled={first === null}>
+                      {first && team
+                        ? `Asignar ${first.name} a ${team.name}${andGo ? ' y seguir' : ''}${team.mmr + first.mmr > cap ? '…' : ''}`
+                        : 'Asignar'}
                     </button>
-                  ) : (
-                    <button class="btn danger" type="button" data-draft-invalidate-open>
-                      Invalidar giro…
-                    </button>
-                  )}
-                  <button class="btn pri" type="submit" data-draft-assign-button disabled={first === null}>
-                    {first && team ? (direct ? `Asignar ${first.name} y seguir` : `Asignar ${first.name} a ${team.name}`) : 'Asignar'}
-                  </button>
+                  </div>
                 </div>
               </form>
-              {direct ? <form id="draftUndo" method="post" action={`${base}/ruleta/deshacer`} hidden /> : null}
+              {solo ? <form id="draftUndo" method="post" action={`${base}/ruleta/deshacer`} hidden /> : null}
             </>
           )}
         </div>
       </div>
 
-      <TeamStrip teams={teams} cap={cap} captainOf={captainName} now={team?.slot ?? null} />
+      <TeamStrip teams={teams} cap={cap} captainOf={captainName} now={team?.slot ?? null} status={stripStatus} />
 
       <OverCapDialog cap={cap} />
 
-      {!direct && !allFull ? (
+      {wheelRound && !last ? (
         <dialog class="draft-modal draft-invalidate" id="draftInvalidate" aria-labelledby="invalidateTitle">
           <form method="post" action={`${base}/ruleta/invalidar`}>
             <header>
@@ -2109,8 +2627,8 @@ export const DraftTurnDialog: FC<{
             </header>
             <div class="draft-invalidate-body">
               <p>
-                El giro #{state.picks.length + 1} se descarta y se vuelve a sortear entre los equipos con cupo. <b>No se asigna ningún jugador</b> y no se
-                borra ninguna elección.
+                El giro {turnNo} de la ronda {round.number} se descarta y se vuelve a sortear entre los equipos que aún no eligieron en ella.{' '}
+                <b>No se asigna ningún jugador</b> y no se borra ninguna elección.
               </p>
               <p class="muted">Solo para emergencias: el capitán no está, la ruleta falló o se transmitió el turno equivocado.</p>
               <label class="f">
@@ -2126,6 +2644,50 @@ export const DraftTurnDialog: FC<{
               </button>
               <button class="btn danger" type="submit" disabled data-draft-invalidate-button>
                 Invalidar giro
+              </button>
+            </footer>
+          </form>
+        </dialog>
+      ) : null}
+
+      {canSkip && team ? (
+        <dialog class="draft-modal draft-invalidate draft-skip" id="draftSkip" aria-labelledby="skipTitle">
+          <form method="post" action={`${base}/ruleta/saltar`}>
+            <header>
+              <div>
+                <h2 id="skipTitle">Pasar a {team.name} al final de la cola</h2>
+              </div>
+              <button class="close" type="button" data-draft-skip-close aria-label="Cerrar">
+                ×
+              </button>
+            </header>
+            <div class="draft-invalidate-body">
+              <p>
+                <b>{team.name}</b> no pierde su elección: pasa al último lugar del orden de esta ronda (por ejemplo, si el capitán no está) y los demás suben
+                un turno. El orden queda así:
+              </p>
+              <ol class="draft-neworder" aria-label={`Nuevo orden: ${skipOrder.map(slotLetter).join(', ')}`}>
+                {skipOrder.map((slot, index) => (
+                  <li class={slot === team.slot ? 'mvd' : undefined}>
+                    {index > 0 ? <span aria-hidden="true">→</span> : null}
+                    <Badge slot={slot} />
+                    {slot === team.slot ? 'movido' : ''}
+                  </li>
+                ))}
+              </ol>
+              <label class="f">
+                <span>
+                  Escribe <b>{SKIP_WORD}</b> para confirmar
+                </span>
+                <input name="confirmar" placeholder={SKIP_WORD} data-draft-skip-word autocomplete="off" />
+              </label>
+            </div>
+            <footer>
+              <button class="btn" type="button" data-draft-skip-close>
+                Cancelar
+              </button>
+              <button class="btn danger" type="submit" disabled data-draft-skip-button>
+                Pasar a {team.name} al final
               </button>
             </footer>
           </form>

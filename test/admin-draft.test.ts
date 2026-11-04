@@ -135,7 +135,9 @@ describe('previa: the wheel', () => {
     await setup();
     const screenshot = await (await t.get(`${url}/ruleta?pantalla=1`, cookie)).text();
     expect(screenshot).toContain('Girar la ruleta');
-    expect(screenshot).toContain('Gira para empezar');
+    // design/ruleta-rondas: the placeholder before a spin reads «Gira la ruleta» and names who can come out.
+    expect(screenshot).toContain('Gira la ruleta');
+    expect(screenshot).toContain('Sortea entre Team A y Team B.');
     expect(screenshot).toContain('Sin elecciones todavía');
     expect(screenshot).not.toContain('Turno pendiente · salió');
   });
@@ -956,5 +958,145 @@ describe('previa: rounds, reverse queue and SALTAR (S5)', () => {
     expect(pending()).toBe(3);
     await assign();
     expect(pending()).toBe(3); // round 2 starts again with C, no longer moved
+  });
+
+  // T19 · Screens per design/ruleta-rondas 01, 04 and 05.
+  const screen = async () => (await t.get(`${url}/ruleta?pantalla=1`, cookie)).text();
+  const turnDialog = (html: string) => html.slice(html.indexOf('<dialog class="draft-turn'));
+
+  it('shows a wheel round with the round strip, the grid and the teams that already picked hatched', async () => {
+    await setup();
+    pick(1); // Team A picked first in round 1
+    const html = turnDialog(await screen());
+    expect(html).toContain('<b>Ronda 1 de 4 · ruleta</b>');
+    expect(html).toMatch(/<li class="c" aria-current="step">.*?<b>R1<\/b>Ruleta<\/li>/);
+    expect(html).toContain('<b>1 de 12 elecciones</b> · quedan 2 en la ronda');
+    // Grid rows labelled by kind, the current one with its progress.
+    expect(html).toContain('R1 <span class="ty">·</span> Ruleta<small>en curso · 1/3</small>');
+    expect(html).toContain('R2 <span class="ty">·</span> Inversa<small>orden inverso de R1</small>');
+    expect(html).toContain('R3 <span class="ty">·</span> Ruleta<small>pendiente</small>');
+    expect(html).toContain(`<span>${players[3]!.name}</span>`);
+    expect(html).toContain('<span class="o">1.º</span>');
+    // The next reverse round is projected from the end: Team A picked 1.º of 3, so it is 3.º there.
+    expect(html).toContain('Turno 3.º<span>según R1</span>');
+    // Team A is hatched on the wheel with its turn and never drawn; B and C can still come out.
+    expect(html).toMatch(/data-slice="1" data-off="1"/);
+    expect(html).not.toMatch(/data-slice="2" data-off/);
+    expect(html).toContain('✓ 1.º · R1');
+    expect(html).toContain('Ya eligió en esta ronda (con su turno)');
+    expect(html).toContain('Sortea entre Team B y Team C. Los que ya eligieron en esta ronda no pueden salir.');
+    expect(html).toContain('Girar · 2 en la ruleta');
+    expect(html).toContain('<h3 id="nxTitle">Ronda 2 (inversa)</h3>');
+    expect(html).toContain('quien elige 3.º ahora, elige 1.º en la ronda 2.');
+    // Bottom strip: where each team stands in the round.
+    expect(html).toContain('<span class="tag " data-strip-tag="true">✓ R1 · 1.º</span>');
+    expect(html).toContain('<span class="tag ok-text" data-strip-tag="true">en la ruleta</span>');
+  });
+
+  it('marks the drawn team in the grid and keeps INVALIDAR for a spun turn', async () => {
+    await setup();
+    pick(1);
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // Math.random pinned: Team B
+    const html = turnDialog(await screen());
+    expect(html).toContain('Turno pendiente · giro 2 de 2 · ronda 1');
+    expect(html).toContain('Eligiendo<span>2.º · salió</span>');
+    expect(html).toContain('id="draftInvalidate"');
+    expect(html).toContain('<span class="tag gold-text" data-strip-tag="true">eligiendo · 2.º</span>');
+  });
+
+  it('gives the last team of a wheel round the «elige sin girar» screen: no spin, no invalidate', async () => {
+    await setup();
+    pick(1);
+    pick(2);
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // direct: Team C
+    const html = turnDialog(await screen());
+    expect(html).toContain('Último de la ronda 1 · se asigna sin girar');
+    expect(html).toContain('Sin giro: Team C es el último');
+    expect(html).toContain('Último<span>3.º · sin girar</span>');
+    expect(html).toContain('3.º · sin girar');
+    expect(html).not.toContain('data-draft-spin="true"');
+    expect(html).not.toContain('id="draftInvalidate"');
+    // The full preview of round 2: C, B, A.
+    expect(html).toContain('Ronda 2 (inversa): <b>B, A</b> … según el orden de esta ronda');
+  });
+
+  it('shows a reverse round as a queue with the contingency dialog instead of the wheel', async () => {
+    await setup();
+    for (const slot of [1, 2, 3]) pick(slot); // round 1: A, B, C → round 2 queue: C, B, A
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const html = turnDialog(await screen());
+    expect(html).toContain('<b>Ronda 2 de 4 · inversa</b>');
+    expect(html).toMatch(/<li class="d">.*?<b>R1<\/b>Ruleta ✓<\/li>/);
+    expect(html).not.toContain('data-wheel');
+    expect(html).not.toContain('id="draftInvalidate"');
+    expect(html).toContain('<h2 id="queueTitle">Orden de elección</h2>');
+    expect(html).toContain('Orden inverso de la ronda 1 (<b>A, B, C</b>): quien eligió último, elige primero.');
+    expect(html).toContain('Ahora elige: Team C · 1.º de 3');
+    expect(html).toContain('Siguiente');
+    expect(html).toContain('En espera');
+    expect(html).toContain('Ahora elige · 1.º de 3 · orden inverso');
+    expect(html).toMatch(/Asignar P\d+ a Team C y seguir/);
+    expect(html).toContain('Eligiendo<span>1.º de 3</span>');
+    expect(html).toContain('Turno 2.º<span>en la cola</span>');
+    expect(html).toContain('<span class="tag fg" data-strip-tag="true">turno 3.º</span>');
+    // Contingency: a discreet link, a dialog with the resulting order and SALTAR typed to enable the button.
+    expect(html).toContain('data-draft-skip-open');
+    expect(html).toContain('Contingencia…');
+    expect(html).toContain(`action="${url}/ruleta/saltar"`);
+    expect(html).toContain('Pasar a Team C al final de la cola');
+    expect(html).toContain('aria-label="Nuevo orden: B, A, C"');
+    expect(html).toContain('<button class="btn danger" type="submit" disabled="" data-draft-skip-button="true">Pasar a Team C al final</button>');
+    // After SALTAR the moved team is tagged and Team B picks now.
+    await saltar('SALTAR');
+    const moved = turnDialog(await screen());
+    expect(moved).toContain('Ahora elige: Team B · 1.º de 3');
+    expect(moved).toContain('<span class="draft-moved">movido</span>');
+    expect(moved).toContain('Pasar a Team B al final de la cola');
+  });
+
+  it('hides the contingency for the last team of a reverse round', async () => {
+    await setup();
+    for (const slot of [1, 2, 3]) pick(slot);
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    await assign();
+    await assign();
+    const html = turnDialog(await screen());
+    expect(html).toContain('Ahora elige: Team A · 3.º de 3');
+    expect(html).not.toContain('data-draft-skip-open');
+    expect(html).not.toContain('id="draftSkip"');
+  });
+
+  it('renders the scalable picker: search, role chips, cap toggle, sort and the free counter', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const html = turnDialog(await screen());
+    expect(html).toContain('placeholder="Buscar por nombre o alias de Dota (sin tildes)"');
+    expect(html).toContain('data-pk-role="5" title="Support 5">S5</button>');
+    expect(html).toContain('role="switch" aria-checked="false" data-pk-fit="true"><i aria-hidden="true"></i>Solo los que entran en el tope</button>');
+    expect(html).toContain('data-pk-sort="name">Nombre</button>');
+    expect(html).toContain('<b>12</b> libres · <b>12</b> entran');
+    expect(html).toContain('<span class="ft fin" data-fit="true">entra · sobran');
+    expect(html).not.toContain('al azar entre');
+  });
+
+  it('labels the board by round: «Girar la ruleta» in a wheel round, «Continuar la ronda inversa» in a reverse one', async () => {
+    await setup();
+    const wheel = await (await t.get(`${url}/ruleta`, cookie)).text();
+    expect(wheel).toContain('Ronda 1 de 4 · ruleta');
+    expect(wheel).toContain('>Girar la ruleta</a>');
+    expect(wheel).toContain('class="draft-rgrid"');
+    for (const slot of [1, 2, 3]) pick(slot);
+    t.repo.updateDraftSettings(tournament.id, { pendingSlot: 3 });
+    const reverse = await (await t.get(`${url}/ruleta`, cookie)).text();
+    expect(reverse).toContain('Ronda 2 de 4 · inversa');
+    expect(reverse).toContain('>Continuar la ronda inversa</a>');
+    expect(reverse).toContain('Sin ruleta: eligen en el orden inverso de la ronda 1, quien eligió último elige primero.');
+    for (const text of [wheel, reverse]) {
+      expect(text).not.toContain('al azar entre los equipos con cupo');
+      expect(text).not.toMatch(/[Ss]olo Team [A-C] tiene cupo/);
+    }
+    const config = await (await t.get(url, cookie)).text();
+    expect(config).toContain('Rondas alternadas: con ruleta (1 y 3) e inversas (2 y 4).');
+    expect(config).not.toContain('sortea al azar entre los equipos con cupo');
   });
 });
