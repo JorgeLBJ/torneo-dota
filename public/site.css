@@ -484,7 +484,8 @@ dialog.promo[open]::backdrop { animation: promo-fade .28s ease-out; }
 .de-side.lower h3 { color: var(--fg); }
 /* The rounds keep a readable width and scroll sideways inside their own box on narrow screens, never the page. */
 .de-scroll { min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; padding-top: 12px; }
-.de-cols { display: grid; grid-template-columns: repeat(3, minmax(230px, 1fr)); gap: 18px; }
+/* Three rounds per side with six teams; other bracket sizes set --cols (S14). */
+.de-cols { display: grid; grid-template-columns: repeat(var(--cols, 3), minmax(230px, 1fr)); gap: 18px; }
 .de-col { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
 .de-col h4 { margin: 0; font: 600 12px/1 var(--fl); letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
 .de-col-body { display: grid; gap: 18px; align-content: space-around; }

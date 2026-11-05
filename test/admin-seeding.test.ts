@@ -113,11 +113,12 @@ describe('the seeding screen (artboards 01, 03, 04)', () => {
     expect(html).not.toContain('Confirmar siembra y generar llaves');
   });
 
-  it('explains the six-team rule and offers no confirmation for another number of teams', async () => {
+  it('no longer refuses another number of teams: five teams get the five-team bracket (S14)', async () => {
     await confirmPrevia(5);
     const html = await page();
-    expect(html).toContain('La llave de doble eliminación es para 6 equipos; esta previa tiene 5.');
-    expect(html).not.toContain('Confirmar siembra y generar llaves');
+    expect(html).not.toContain('esta previa tiene');
+    expect(html).toContain('Llave de 5 equipos · haz clic en un lugar');
+    expect(html).toContain('Girar la siguiente letra (A)');
   });
 
   it('becomes the seeded bracket with the confirmation once the six letters are filled', async () => {
@@ -203,14 +204,16 @@ describe('seeding routes (rule 3)', () => {
     expect(t.repo.listTeams(tournament.id)).toHaveLength(6);
   });
 
-  it('refuses seeding a previa of five teams', async () => {
+  it('seeds a previa of five teams with the letters A–E (S14)', async () => {
     await confirmPrevia(5);
     const res = await t.post(`${seedUrl}/girar?json=1`, {}, cookie);
-    expect(await res.json()).toEqual({ ok: false, error: 'La llave de doble eliminación es para 6 equipos; esta previa tiene 5.' });
-    const confirm = await t.post(`${seedUrl}/confirmar`, {}, cookie);
-    expect(await flashText(t, confirm, cookie)).toContain('La llave de doble eliminación es para 6 equipos; esta previa tiene 5.');
+    expect(await res.json()).toMatchObject({ ok: true, letter: 'A', fate: 'S1 · ronda 1 contra B', next: 'B' });
+    const wrong = await t.post(`${seedUrl}/asignar?json=1`, { letra: 'F', slot: '2' }, cookie);
+    expect(await wrong.json()).toEqual({ ok: false, error: 'Elige un lugar de la A a la E.' });
+    const early = await t.post(`${seedUrl}/confirmar`, {}, cookie);
+    expect(await flashText(t, early, cookie)).toContain('Faltan lugares por llenar: B, C, D y E.');
     expect(t.repo.getTournamentById(tournament.id)?.format).toBe('draft_league');
-    expect(seeds()).toHaveLength(0);
+    expect(seeds()).toHaveLength(1);
   });
 });
 

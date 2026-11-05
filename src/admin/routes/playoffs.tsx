@@ -1,6 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { Checked } from '../../checked.js';
-import { deSlotForKey } from '../../domain/double-elimination.js';
+import { deSlotForKey, positionsFor, type DeSlotKey } from '../../domain/double-elimination.js';
+import { countWord } from '../../domain/seeding.js';
 import { seriesLengthFor } from '../../domain/series.js';
 import { isValidTime } from '../../domain/fixture.js';
 import {
@@ -22,8 +23,11 @@ import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { DoubleEliminationView, PlayoffsView } from '../views/playoffs.js';
 
-const POSITION_FIELDS = ['pos_a', 'pos_b', 'pos_c', 'pos_d', 'pos_e', 'pos_f'] as const;
+/** One field per letter of the tournament's bracket: pos_a … pos_f with six teams. */
+const positionFields = (teams: number) => positionsFor(teams).map((letter) => `pos_${letter.toLowerCase()}`);
 const isDoubleElimination = (c: Context<AdminEnv>): boolean => c.get('tournament').format === 'double_elimination';
+/** A series key of this tournament's bracket (its size decides which keys exist). */
+const isBracketKey = (c: Context<AdminEnv>, key: string): key is DeSlotKey => isDeSlotKey(key, c.get('tournament').bracketTeams);
 
 export function playoffRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
@@ -75,7 +79,7 @@ export function playoffRoutes(deps: Deps) {
     );
   });
 
-  // ---- Double elimination: positions A–F and the ten series. Registered before the league routes, whose
+  // ---- Double elimination: positions A…(N-th) and the series. Registered before the league routes, whose
   // `/playoffs/:phase/:number/...` patterns also match these paths.
 
   app.post('/playoffs/posiciones', async (c) => {
@@ -90,9 +94,11 @@ export function playoffRoutes(deps: Deps) {
       setFlash(c, 'ok', 'Llaves reiniciadas: se borraron las posiciones y los resultados.');
       return c.redirect(back, 303);
     }
-    const raw = POSITION_FIELDS.map((key) => str(body, key));
+    const fields = positionFields(tournament.bracketTeams);
+    const raw = fields.map((key) => str(body, key));
     if (raw.some((value) => !/^\d+$/.test(value))) {
-      setFlash(c, 'error', 'Elige los seis equipos de las posiciones A a F.');
+      const last = fields[fields.length - 1]!.slice(-1).toUpperCase();
+      setFlash(c, 'error', `Elige los ${countWord(fields.length)} equipos de las posiciones A a ${last}.`);
       return c.redirect(back, 303);
     }
     const checked = assignPositions(repo, tournament, raw.map(Number));
@@ -108,7 +114,7 @@ export function playoffRoutes(deps: Deps) {
   /** Saves or clears one game of a bracket series. `/playoffs/llave/:key` (no game) is game 1. */
   const bracketGame = async (c: Context<AdminEnv>, gameParam: string | undefined) => {
     const key = c.req.param('key') ?? '';
-    if (!isDoubleElimination(c) || !isDeSlotKey(key)) return c.text('Serie de las llaves no encontrada.', 404);
+    if (!isDoubleElimination(c) || !isBracketKey(c, key)) return c.text('Serie de las llaves no encontrada.', 404);
     const tournament = c.get('tournament');
     const back = `/admin/t/${tournament.id}/playoffs`;
     const body = await readBody(c);
@@ -118,7 +124,7 @@ export function playoffRoutes(deps: Deps) {
       return c.redirect(back, 303);
     };
     if (gameNumber === null) return refuse('Ese juego no existe.');
-    const multi = seriesLengthFor(tournament, deSlotForKey(key).phase, false) > 1;
+    const multi = seriesLengthFor(tournament, deSlotForKey(key, tournament.bracketTeams).phase, false) > 1;
 
     if (str(body, 'action') === 'clear') {
       const removed = deleteBracketGame(repo, tournament, key, gameNumber);
@@ -144,7 +150,7 @@ export function playoffRoutes(deps: Deps) {
   /** Marks (or unmarks) a game of a bracket series as the one being played right now. */
   app.post('/playoffs/llave/:key/juego/:n/en-vivo', async (c) => {
     const key = c.req.param('key');
-    if (!isDoubleElimination(c) || !isDeSlotKey(key)) return c.text('Serie de las llaves no encontrada.', 404);
+    if (!isDoubleElimination(c) || !isBracketKey(c, key)) return c.text('Serie de las llaves no encontrada.', 404);
     const tournament = c.get('tournament');
     const back = `/admin/t/${tournament.id}/playoffs`;
     const body = await readBody(c);
@@ -153,7 +159,7 @@ export function playoffRoutes(deps: Deps) {
       setFlash(c, 'error', 'Ese juego no existe.');
       return c.redirect(back, 303);
     }
-    const slot = deSlotForKey(key);
+    const slot = deSlotForKey(key, tournament.bracketTeams);
     const stored = repo.listMatches(tournament.id, slot.phase).find((m) => m.matchNumber === slot.matchNumber);
     liveAction(c, str(body, 'action'), stored?.id ?? null, gameNumber, () => markBracketLive(repo, tournament, key, gameNumber, deps.now()));
     deps.events.tournamentChanged(tournament.id);
@@ -163,7 +169,7 @@ export function playoffRoutes(deps: Deps) {
   /** Sets when a series is played: a date with its start time, or nothing (the public page shows it only once set). */
   app.post('/playoffs/llave/:key/horario', async (c) => {
     const key = c.req.param('key');
-    if (!isDoubleElimination(c) || !isDeSlotKey(key)) return c.text('Serie de las llaves no encontrada.', 404);
+    if (!isDoubleElimination(c) || !isBracketKey(c, key)) return c.text('Serie de las llaves no encontrada.', 404);
     const tournament = c.get('tournament');
     const back = `/admin/t/${tournament.id}/playoffs`;
     const body = await readBody(c);
@@ -184,7 +190,7 @@ export function playoffRoutes(deps: Deps) {
     const saved = scheduleBracketSeries(repo, tournament, key, { scheduledDate: date || null, startTime: time || null, endTime: null });
     if (!saved.ok) return c.text(saved.error, 404);
     deps.events.tournamentChanged(tournament.id);
-    const code = deSlotForKey(key).code;
+    const code = deSlotForKey(key, tournament.bracketTeams).code;
     setFlash(c, 'ok', date ? `Horario de ${code} guardado.` : `Horario de ${code} quitado.`);
     return c.redirect(back, 303);
   });

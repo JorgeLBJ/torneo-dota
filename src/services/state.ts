@@ -42,7 +42,8 @@ export function loadState(repo: Repository, tournament: Tournament): TournamentS
     pointsLoss: tournament.pointsLoss,
     tiebreakers: tournament.tiebreakers,
   });
-  const doubleElimination = tournament.format === 'double_elimination' ? buildDoubleElimination(playoffMatches) : null;
+  const doubleElimination =
+    tournament.format === 'double_elimination' ? buildDoubleElimination(playoffMatches, tournament.bracketTeams) : null;
   // Double elimination stores its series as playoff matches too: they must not be read as semifinals.
   const bracket = buildPlayoffs(
     standings,

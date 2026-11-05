@@ -1,35 +1,37 @@
 import type { Child, FC } from 'hono/jsx';
 import type { Tournament } from '../../db/repository.js';
-import { DE_SLOTS, deSlotForKey, type DeSlot, type DeSlotKey, type Position } from '../../domain/double-elimination.js';
+import { bracketOpening, buildDeSlots, findDeSlot, type DeSlot, type DeSlotKey, type Position } from '../../domain/double-elimination.js';
 import { TEAM_UNKNOWN, type DraftState, type DraftTeam } from '../../domain/draft.js';
 import {
-  LETTER_FATES,
-  SEED_LETTERS,
-  SEED_TEAMS,
   checkSeedTeamCount,
   freeLetters,
+  letterFate,
   letterFateText,
   nextFreeLetter,
   seedAt,
+  seedLetters,
   seedingComplete,
   unassignedSlots,
   type SeedingState,
 } from '../../domain/seeding.js';
 import { teamColor } from './previa.js';
 
-// Seeding of the playoff after the previa (S13): design/siembra-playoff 01 «Lugares por clic» (bracket with clickable
-// free letters, unassigned teams on the left, «Girar la siguiente letra»), 04 «Lugar elegido» (a centred wheel of
-// ONLY the unassigned teams, or «Asignar a mano») and 03 «Llave sembrada» (all six letters filled, confirm). Every
-// action is a plain form post; admin.js spins in place, refreshes the page content without navigating and opens
-// the stage without a reload.
+// Seeding of the playoff after the previa (S13, S14): design/siembra-playoff 01 «Lugares por clic» (bracket with
+// clickable free letters, unassigned teams on the left, «Girar la siguiente letra»), 04 «Lugar elegido» (a centred
+// wheel of ONLY the unassigned teams, or «Asignar a mano») and 03 «Llave sembrada» (every letter filled, confirm).
+// The bracket is the one of the previa's size (2–16 teams, letters A…P). Every action is a plain form post;
+// admin.js spins in place, refreshes the page content without navigating and opens the stage without a reload.
 
 const fmt = (value: number) => value.toLocaleString('es-PE');
 const avgText = (average: number | null) => (average === null ? '—' : fmt(average));
+const listText = (items: string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
 
 // ---------------------------------------------------------------------------------------------------------
-// The six-team bracket, laid out once at the design size of the artboards (the browser scales it to fit). The
-// geometry follows the generic template of design/siembra-playoff: four round-1 rows in the upper bracket (A–B,
-// E, C–D, F), two in the lower one, the grand final between the two finals.
+// The bracket of the previa's size, laid out once at the design size of the artboards (the browser scales it to
+// fit). The geometry follows the generic template of design/siembra-playoff/02: one upper row per round-1 place (a
+// pair or a bye, interleaved: A–B, E, C–D, F with six teams), the lower rows below, a column per round and the
+// grand final last. Six teams give exactly the artboards; larger brackets grow the design size with the same row
+// pitch and column step, so boxes and text keep their size before the browser scales the whole drawing.
 
 /** Design sizes: the bracket of 01 shares the screen with the teams panel; the seeded bracket of 03 is taller. */
 const SIZE = { seed: { w: 930, h: 560 }, result: { w: 950, h: 715 } } as const;
@@ -40,75 +42,134 @@ const LAB = 18;
 const ZG = 20;
 const GHOST_H = 34;
 const BH = HH + 2 * SH;
+/** Rows (four upper, two lower) and columns (three rounds and the grand final) of the six-team artboards. */
+const BASE_ROWS = 6;
+const BASE_COLS = 4;
 
 interface Box {
   x: number;
   y: number;
 }
 
-/** Rows of the bye ghosts in the round-1 column: E waits under A–B, F under C–D. */
-const BYE_ROW: Partial<Record<Position, number>> = { E: 1, F: 3 };
 const seatY = (box: Box, seat: number) => box.y - BH / 2 + HH + SH * (seat + 0.5);
 
 interface Geometry {
   w: number;
   h: number;
-  boxes: Record<DeSlotKey, Box>;
-  /** Centre of a round-1 row of the upper bracket (0 = A–B, 1 = E, 2 = C–D, 3 = F). */
-  rowY: (row: number) => number;
-  /** Top of the lower bracket's column labels. */
-  lowerTop: number;
-  colX: (col: number) => number;
+  slots: readonly DeSlot[];
+  boxes: Map<DeSlotKey, Box>;
+  /** Bye letters waiting in the round-1 column, in letter order, with the centre of their row. */
+  byes: { letter: Position; y: number }[];
+  labels: { text: string; x: number; y: number }[];
+  /** Where «Gran final» is written: over its box. */
+  grandLabel: Box;
   solid: string;
   dashed: string;
 }
 
-function geometry(w: number, h: number): Geometry {
-  const pitch = (h - LAB * 2 - ZG) / 6;
+function geometry(teams: number, size: { w: number; h: number }): Geometry {
+  const slots = buildDeSlots(teams);
+  const boxes = new Map<DeSlotKey, Box>();
+  const gf = slots[slots.length - 1]!;
+  if (teams === 2) {
+    // Two teams: no bracket, only the final in the middle.
+    const box = { x: (size.w - BW) / 2, y: size.h / 2 };
+    boxes.set(gf.key, box);
+    return { ...size, slots, boxes, byes: [], labels: [], grandLabel: { x: box.x, y: box.y - BH / 2 - LAB }, solid: '', dashed: '' };
+  }
+  const upper = slots.filter((s) => s.side === 'upper');
+  const lower = slots.filter((s) => s.side === 'lower');
+  const upperCols = Math.max(...upper.map((s) => s.round));
+  const lowerCols = Math.max(...lower.map((s) => s.round));
+  const cols = Math.max(upperCols, lowerCols) + 1;
+  const { rows } = bracketOpening(teams);
+  const lowerRows = Math.max(...Array.from({ length: lowerCols }, (_, i) => lower.filter((s) => s.round === i + 1).length));
+  const rowCount = rows.length + lowerRows;
+  const basePitch = (size.h - LAB * 2 - ZG) / BASE_ROWS;
+  const baseStep = (size.w - BW) / (BASE_COLS - 1);
+  const w = cols > BASE_COLS ? BW + baseStep * (cols - 1) : size.w;
+  const h = rowCount > BASE_ROWS ? LAB * 2 + ZG + basePitch * rowCount : size.h;
+
+  const pitch = (h - LAB * 2 - ZG) / rowCount;
   const rowY = (row: number) => LAB + pitch * (row + 0.5);
-  const colX = (col: number) => (col * (w - BW)) / 3;
-  const yL0 = LAB + pitch * 4 + ZG + LAB;
-  const U1 = { x: colX(0), y: rowY(0) };
-  const U2 = { x: colX(0), y: rowY(2) };
-  const U3 = { x: colX(1), y: (U1.y + rowY(1)) / 2 };
-  const U4 = { x: colX(1), y: (rowY(3) + U2.y) / 2 };
-  const U5 = { x: colX(2), y: (U3.y + U4.y) / 2 };
-  const L1 = { x: colX(0), y: yL0 + (h - yL0) * 0.25 };
-  const L2 = { x: colX(0), y: yL0 + (h - yL0) * 0.75 };
-  const L3 = { x: colX(1), y: (L1.y + L2.y) / 2 };
-  const L4 = { x: colX(2), y: L3.y };
-  const GF = { x: colX(3), y: (U5.y + L4.y) / 2 };
-  const boxes = { U1, U2, U3, U4, U5, L1, L2, L3, L4, GF };
+  const colX = (col: number) => (col * (w - BW)) / (cols - 1);
+  const yL0 = LAB + pitch * rows.length + ZG + LAB;
+  const rowOfKey = new Map<string, number>();
+  const rowOfBye = new Map<string, number>();
+  rows.forEach((row, i) => ('key' in row ? rowOfKey.set(row.key, i) : rowOfBye.set(row.bye, i)));
+  const feedY = (slot: DeSlot, seat: number): number => {
+    const src = slot.sources[seat]!;
+    if ('winnerOf' in src) return boxes.get(src.winnerOf)!.y;
+    if ('position' in src) return rowY(rowOfBye.get(src.position)!);
+    return 0;
+  };
+  for (const s of upper) {
+    const x = colX(s.round - 1);
+    if (s.round === 1) boxes.set(s.key, { x, y: rowY(rowOfKey.get(s.key)!) });
+    else boxes.set(s.key, { x, y: (feedY(s, 0) + feedY(s, 1)) / 2 });
+  }
+  // A lower series sits between the lower series that feed it. A round where some series are fed only by drops
+  // spreads all of its series evenly instead, so a series in line with its feed never overlaps a sibling.
+  const lowerFeeds = (s: DeSlot) => s.sources.flatMap((src) => ('winnerOf' in src && src.winnerOf.startsWith('L') ? [src.winnerOf] : []));
+  for (const s of lower) {
+    const inRound = lower.filter((x) => x.round === s.round);
+    const k = inRound.indexOf(s);
+    const fed = inRound.every((x) => lowerFeeds(x).length > 0);
+    const feeds = lowerFeeds(s).map((key) => boxes.get(key)!.y);
+    const y = fed ? feeds.reduce((a, b) => a + b, 0) / feeds.length : yL0 + ((h - yL0) * (k + 0.5)) / inRound.length;
+    boxes.set(s.key, { x: colX(s.round - 1), y });
+  }
+  const upperFinal = boxes.get(upper[upper.length - 1]!.key)!;
+  const lowerFinal = boxes.get(lower[lower.length - 1]!.key)!;
+  const gfBox = { x: colX(cols - 1), y: (upperFinal.y + lowerFinal.y) / 2 };
+  boxes.set(gf.key, gfBox);
+
   // The connectors: winners move right (solid); the bye letters join their round-2 seat (dashed).
   let solid = '';
   let dashed = '';
-  for (const slot of DE_SLOTS) {
-    const to = boxes[slot.key];
+  for (const slot of slots) {
+    const to = boxes.get(slot.key)!;
     slot.sources.forEach((source, seat) => {
       const y2 = seatY(to, seat);
       if ('winnerOf' in source) {
-        const from = boxes[source.winnerOf];
+        const from = boxes.get(source.winnerOf)!;
         const x1 = from.x + BW;
         const y1 = from.y + HH / 2;
         const mid = to.x - Math.min(18, (to.x - x1) / 2);
         solid += `M${x1.toFixed(1)} ${y1.toFixed(1)}H${mid.toFixed(1)}V${y2.toFixed(1)}H${to.x.toFixed(1)}`;
-      } else if ('position' in source && BYE_ROW[source.position] !== undefined) {
-        const y = rowY(BYE_ROW[source.position]!);
+      } else if ('position' in source && rowOfBye.has(source.position)) {
+        const y = rowY(rowOfBye.get(source.position)!);
         const mid = (BW + to.x) / 2;
         dashed += `M${BW} ${y.toFixed(1)}H${mid.toFixed(1)}V${y2.toFixed(1)}H${to.x.toFixed(1)}`;
       }
     });
   }
-  return { w, h, boxes, rowY, lowerTop: yL0 - LAB, colX, solid, dashed };
+  const byes = [...rowOfBye.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([letter, row]) => ({ letter: letter as Position, y: rowY(row) }));
+  const labels = [
+    ...Array.from({ length: upperCols }, (_, c) => ({ text: c === upperCols - 1 ? 'Final superior' : `Superior · R${c + 1}`, x: colX(c), y: 0 })),
+    ...Array.from({ length: lowerCols }, (_, c) => ({ text: c === lowerCols - 1 ? 'Final inferior' : `Inferior · R${c + 1}`, x: colX(c), y: yL0 - LAB })),
+  ];
+  return { w, h, slots, boxes, byes, labels, grandLabel: { x: gfBox.x, y: gfBox.y - BH / 2 - LAB }, solid, dashed };
 }
 
-const GEOMETRY = { seed: geometry(SIZE.seed.w, SIZE.seed.h), result: geometry(SIZE.result.w, SIZE.result.h) };
+const GEOMETRIES = new Map<string, Geometry>();
+const geometryFor = (teams: number, mode: 'seed' | 'result'): Geometry => {
+  const id = `${teams}:${mode}`;
+  let g = GEOMETRIES.get(id);
+  if (!g) {
+    g = geometry(teams, SIZE[mode]);
+    GEOMETRIES.set(id, g);
+  }
+  return g;
+};
 
 /** «Ganador S1 (A/B)»: the letters only when the source series is a round-1 pair. */
-function sourceText(slot: DeSlot, seat: number): Child {
+function sourceText(slot: DeSlot, seat: number, teams: number): Child {
   const source = slot.sources[seat]!;
   if ('position' in source) return source.position;
-  const from = deSlotForKey('winnerOf' in source ? source.winnerOf : source.loserOf);
+  const from = findDeSlot('winnerOf' in source ? source.winnerOf : source.loserOf, teams)!;
   const pair = from.sources.every((s) => 'position' in s) ? from.sources.map((s) => ('position' in s ? s.position : '')).join('/') : '';
   return (
     <>
@@ -118,16 +179,36 @@ function sourceText(slot: DeSlot, seat: number): Child {
   );
 }
 
-const COLUMN_LABELS: { text: string; col: number; lower: boolean }[] = [
-  { text: 'Superior · R1', col: 0, lower: false },
-  { text: 'Superior · R2', col: 1, lower: false },
-  { text: 'Final superior', col: 2, lower: false },
-  { text: 'Inferior · R1', col: 0, lower: true },
-  { text: 'Inferior · R2', col: 1, lower: true },
-  { text: 'Final inferior', col: 2, lower: true },
-];
-
 const px = (value: number) => `${value.toFixed(1)}px`;
+
+/** «E y F esperan en la ronda 2; A–B y C–D juegan primero.» for the bracket of `teams` teams. */
+function openingSummary(teams: number): string {
+  if (teams === 2) return 'A y B juegan directamente la gran final.';
+  const { pairs, waits, meets } = bracketOpening(teams);
+  const byes = [...waits.map((w) => w.bye), ...meets.flat()].sort();
+  const first = `${listText(pairs.map((p) => p.join('–')))} ${pairs.length > 1 ? 'juegan' : 'juega'} primero.`;
+  if (byes.length === 0) return first;
+  return `${listText(byes)} ${byes.length > 1 ? 'esperan' : 'espera'} en la ronda 2; ${first}`;
+}
+
+/** «A–B y C–D abren la llave; E espera al ganador de A–B y F al de C–D.» for the bracket of `teams` teams. */
+function conventionText(teams: number): string {
+  if (teams === 2) return 'A y B juegan directamente la gran final.';
+  const { pairs, waits, meets } = bracketOpening(teams);
+  const opens = `${listText(pairs.map((p) => p.join('–')))} ${pairs.length > 1 ? 'abren' : 'abre'} la llave`;
+  const waiting = waits.map(({ bye, pair }, i) => (i === 0 ? `${bye} espera al ganador de ${pair.join('–')}` : `${bye} al de ${pair.join('–')}`));
+  const meeting = meets.map(([a, b]) => `${a} y ${b} se cruzan en la ronda 2`);
+  return [opens, ...(waiting.length > 0 ? [listText(waiting)] : []), ...meeting].join('; ') + '.';
+}
+
+/** «(5 superiores, 4 inferiores y la gran final)». */
+function seriesBreakdown(slots: readonly DeSlot[]): string {
+  const upper = slots.filter((s) => s.side === 'upper').length;
+  const lower = slots.filter((s) => s.side === 'lower').length;
+  if (upper === 0) return '(solo la gran final)';
+  const word = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  return `(${word(upper, 'superior', 'superiores')}, ${word(lower, 'inferior', 'inferiores')} y la gran final)`;
+}
 
 // ---------------------------------------------------------------------------------------------------------
 
@@ -135,12 +216,14 @@ interface SeedFacts {
   base: string;
   teams: DraftTeam[];
   seeding: SeedingState;
+  /** Teams of the bracket: the previa's size. */
+  size: number;
   /** The team on each letter. */
   teamAt: (letter: Position) => DraftTeam | undefined;
   /** The letter of each team slot, if it has one. */
   letterOf: (slot: number) => Position | undefined;
   next: Position | null;
-  /** Seeding is possible (six teams); otherwise the screen only explains why not. */
+  /** Seeding is possible (2–16 teams); otherwise the screen only explains why not. */
   usable: boolean;
   complete: boolean;
 }
@@ -154,7 +237,7 @@ const LetterBadge: FC<{ letter: string; team?: DraftTeam; big?: boolean }> = ({ 
 /** A letter seat: the team with «Quitar», or a free place that opens the stage of that letter. */
 const LetterSeat: FC<{ facts: SeedFacts; letter: Position; mode: 'seed' | 'result' }> = ({ facts, letter, mode }) => {
   const team = facts.teamAt(letter);
-  const bye = LETTER_FATES[letter].bye;
+  const bye = letterFate(letter, facts.size).bye;
   if (team) {
     return (
       <div class={`seat filled${bye ? ' bye' : ''}`} style={`height:${SH}px`} data-seed-letter={letter}>
@@ -190,7 +273,7 @@ const LetterSeat: FC<{ facts: SeedFacts; letter: Position; mode: 'seed' | 'resul
           href={`${facts.base}?lugar=${letter}`}
           data-seed-open={letter}
           data-tip={`Elegir equipo para ${letter}`}
-          aria-label={`Elegir equipo para ${letter} · ${letterFateText(letter)}`}
+          aria-label={`Elegir equipo para ${letter} · ${letterFateText(letter, facts.size)}`}
         >
           <LetterBadge letter={letter} />
           <span>{label}</span>
@@ -208,11 +291,12 @@ const LetterSeat: FC<{ facts: SeedFacts; letter: Position; mode: 'seed' | 'resul
   );
 };
 
-const ORDINAL = ['Primer', 'Segundo'];
+const ORDINAL = ['Primer', 'Segundo', 'Tercer', 'Cuarto', 'Quinto', 'Sexto', 'Séptimo', 'Octavo'];
 
 const Bracket: FC<{ facts: SeedFacts; mode: 'seed' | 'result' }> = ({ facts, mode }) => {
-  const g = GEOMETRY[mode];
-  const gf = g.boxes.GF;
+  const g = geometryFor(facts.size, mode);
+  // The series that open the bracket (round 1; with two teams, the final itself).
+  const openers = g.slots.filter((s) => s.round === 1 && s.sources.every((src) => 'position' in src)).map((s) => s.key);
   return (
     <div class="seed-bbody" data-seed-fit>
       <div class="seed-bk" style={`width:${g.w}px;height:${g.h}px`} data-w={String(g.w)} data-h={String(g.h)}>
@@ -220,17 +304,16 @@ const Bracket: FC<{ facts: SeedFacts; mode: 'seed' | 'result' }> = ({ facts, mod
           <path d={g.solid} fill="none" stroke="var(--line)" stroke-width="2" />
           <path d={g.dashed} fill="none" stroke="var(--gold)" stroke-width="1.5" stroke-dasharray="4 4" opacity=".75" />
         </svg>
-        {COLUMN_LABELS.map((label) => (
-          <span class="cl" style={`left:${px(g.colX(label.col))};top:${px(label.lower ? g.lowerTop : 0)}`}>
+        {g.labels.map((label) => (
+          <span class="cl" style={`left:${px(label.x)};top:${px(label.y)}`}>
             {label.text}
           </span>
         ))}
-        <span class="cl gold" style={`left:${px(gf.x)};top:${px(gf.y - BH / 2 - LAB)}`}>
+        <span class="cl gold" style={`left:${px(g.grandLabel.x)};top:${px(g.grandLabel.y)}`}>
           Gran final
         </span>
-        {(['E', 'F'] as const).map((letter) => {
+        {g.byes.map(({ letter, y }) => {
           const team = facts.teamAt(letter);
-          const y = g.rowY(BYE_ROW[letter]!);
           return (
             <div class="ghost" style={`left:0;top:${px(y - GHOST_H / 2)};width:${BW}px;height:${GHOST_H}px`}>
               <LetterBadge letter={letter} team={team} />
@@ -238,9 +321,9 @@ const Bracket: FC<{ facts: SeedFacts; mode: 'seed' | 'result' }> = ({ facts, mod
             </div>
           );
         })}
-        {DE_SLOTS.map((slot) => {
-          const box = g.boxes[slot.key];
-          const first = mode === 'result' && (slot.key === 'U1' || slot.key === 'U2');
+        {g.slots.map((slot) => {
+          const box = g.boxes.get(slot.key)!;
+          const first = mode === 'result' && openers.includes(slot.key);
           return (
             <div
               class={`bm${first ? ' first' : ''}`}
@@ -250,14 +333,14 @@ const Bracket: FC<{ facts: SeedFacts; mode: 'seed' | 'result' }> = ({ facts, mod
             >
               <div class="hd" style={`height:${HH}px`}>
                 <span>{slot.code}</span>
-                {first ? <span class="tg">{ORDINAL[slot.matchNumber - 1]} partido</span> : null}
+                {first ? <span class="tg">{ORDINAL[openers.indexOf(slot.key)] ?? `${openers.indexOf(slot.key) + 1}.º`} partido</span> : null}
               </div>
               {slot.sources.map((source, seat) =>
                 'position' in source ? (
                   <LetterSeat facts={facts} letter={source.position} mode={mode} />
                 ) : (
                   <div class="seat" style={`height:${SH}px`}>
-                    <span class="src">{sourceText(slot, seat)}</span>
+                    <span class="src">{sourceText(slot, seat, facts.size)}</span>
                   </div>
                 ),
               )}
@@ -388,7 +471,9 @@ const Stage: FC<{ facts: SeedFacts; letter: Position; open: boolean; cap: number
   const free = unassignedSlots(facts.seeding).map((slot) => facts.teams.find((team) => team.slot === slot)!);
   const L = () => <span data-seed-l>{letter}</span>;
   const letterInput = <input type="hidden" name="letra" value={letter} data-seed-letter-input />;
-  const fates = Object.fromEntries(SEED_LETTERS.map((each) => [each, { series: LETTER_FATES[each].series, text: letterFateText(each) }]));
+  const fates = Object.fromEntries(
+    seedLetters(facts.size).map((each) => [each, { series: letterFate(each, facts.size).series, text: letterFateText(each, facts.size) }]),
+  );
   const solo = free.length === 1 ? free[0]! : null;
   return (
     <div class="seed-ov" hidden={!open} data-seed-stage data-letter={letter} data-fates={JSON.stringify(fates)}>
@@ -400,10 +485,10 @@ const Stage: FC<{ facts: SeedFacts; letter: Position; open: boolean; cap: number
           </span>
           <div>
             <h2 id="seedStageTitle">
-              Lugar <L /> · <span data-seed-series>{LETTER_FATES[letter].series}</span>
+              Lugar <L /> · <span data-seed-series>{letterFate(letter, facts.size).series}</span>
             </h2>
             <p id="seedStageText">
-              <span data-seed-fate>{letterFateText(letter)}</span>. Gira la ruleta o asígnalo a mano.
+              <span data-seed-fate>{letterFateText(letter, facts.size)}</span>. Gira la ruleta o asígnalo a mano.
             </p>
           </div>
           <span class="sp" />
@@ -516,10 +601,16 @@ export const SeedingView: FC<{
   const base = `/admin/t/${tournament.id}/previa/siembra`;
   const cap = state.settings.mmrCap;
   const count = checkSeedTeamCount(teams.length);
+  // The bracket is the previa's size (S14); an impossible size still draws the six-team one behind its refusal.
+  const size = count.ok ? seeding.slots.length : 6;
+  const letters = seedLetters(size);
+  const slots = buildDeSlots(size);
+  const hasByes = bracketOpening(size).rows.some((row) => 'bye' in row);
   const facts: SeedFacts = {
     base,
     teams,
     seeding,
+    size,
     teamAt: (letter) => {
       const seed = seedAt(seeding, letter);
       return seed ? teams.find((team) => team.slot === seed.slot) : undefined;
@@ -531,7 +622,7 @@ export const SeedingView: FC<{
   };
   const free = unassignedSlots(seeding).map((slot) => teams.find((team) => team.slot === slot)!);
   const filled = seeding.seeds.length;
-  const openLetter = SEED_LETTERS.find((letter) => letter === open && !seedAt(seeding, letter));
+  const openLetter = letters.find((letter) => letter === open && !seedAt(seeding, letter));
   const stageLetter = openLetter ?? facts.next ?? 'A';
   const lastOne = free.length === 1 && freeLetters(seeding).length === 1 ? free[0]! : null;
   return (
@@ -551,13 +642,13 @@ export const SeedingView: FC<{
           <span class="pill ok">✓ Previa confirmada</span>
         )}
         <span class="seed-fmt">
-          <b>Doble eliminación · {SEED_TEAMS} equipos</b>
+          <b>Doble eliminación · {size} equipos</b>
         </span>
         <span class="meta">
           <b>
-            {filled} de {SEED_TEAMS}
+            {filled} de {size}
           </b>{' '}
-          lugares · {DE_SLOTS.length} series
+          lugares · {slots.length} series
         </span>
         <span class="sp" />
         <a class="btn sm" href={`/admin/t/${tournament.id}/previa/ruleta`}>
@@ -572,17 +663,19 @@ export const SeedingView: FC<{
             <div class="bc-h">
               <div>
                 <h2 id="seedBkTitle">Llave sembrada · lista para jugar</h2>
-                <p>Cada lugar muestra letra, capitán y color. E y F esperan en la ronda 2; A–B y C–D juegan primero.</p>
+                <p>Cada lugar muestra letra, capitán y color. {openingSummary(size)}</p>
               </div>
               <div class="lg" aria-hidden="true">
                 <span>
                   <i class="i-first" />
                   Abren la llave
                 </span>
-                <span>
-                  <i class="i-bye" />
-                  Bye: pasa directo a la ronda 2
-                </span>
+                {hasByes ? (
+                  <span>
+                    <i class="i-bye" />
+                    Bye: pasa directo a la ronda 2
+                  </span>
+                ) : null}
               </div>
             </div>
             <Bracket facts={facts} mode="result" />
@@ -594,9 +687,11 @@ export const SeedingView: FC<{
                 <span>en el orden de la siembra</span>
               </div>
               <ol class="ls">
-                {SEED_LETTERS.map((letter) => {
+                {letters.map((letter) => {
                   const team = facts.teamAt(letter)!;
-                  const fate = LETTER_FATES[letter];
+                  const fate = letterFate(letter, size);
+                  // A bye waits for a series' winner («espera a S1») or meets another bye letter («contra E»).
+                  const meetsBye = fate.bye && (letters as readonly string[]).includes(fate.against);
                   return (
                     <li class="li" style={`--tc:${teamColor(team.slot)}`}>
                       <LetterBadge letter={letter} team={team} big />
@@ -610,7 +705,7 @@ export const SeedingView: FC<{
                         Prom. <b class="num">{avgText(team.average)}</b>
                         <span class={`num${team.mmr > cap ? ' bad-text' : ''}`}>Total {fmt(team.mmr)}</span>
                         <span class={`wh${fate.bye ? ' gold-text' : ''}`}>
-                          {fate.bye ? `★ bye · espera a ${fate.against}` : `${fate.series} · contra ${fate.against}`}
+                          {fate.bye ? `★ bye · ${meetsBye ? 'contra' : 'espera a'} ${fate.against}` : `${fate.series} · contra ${fate.against}`}
                         </span>
                       </span>
                     </li>
@@ -626,11 +721,10 @@ export const SeedingView: FC<{
                 <dialog id="seedConfirm" class="confirm-modal seed-confirm" aria-labelledby="seedConfirmTitle">
                   <h2 id="seedConfirmTitle">¿Confirmar la siembra?</h2>
                   <p>
-                    Se generan <b>{DE_SLOTS.length} series</b> (5 superiores, 4 inferiores y la gran final) y cada equipo pasa de «Team ?» a
-                    su letra:
+                    Se generan <b>{slots.length} series</b> {seriesBreakdown(slots)} y cada equipo pasa de «Team ?» a su letra:
                   </p>
                   <ol class="map">
-                    {SEED_LETTERS.map((letter) => {
+                    {letters.map((letter) => {
                       const team = facts.teamAt(letter)!;
                       return (
                         <li>
@@ -656,7 +750,7 @@ export const SeedingView: FC<{
                 Para corregir un solo lugar pasa el cursor sobre él y usa <b>Quitar</b>; las demás letras se quedan.
               </p>
               <p>
-                Al confirmar se crean las <b>{DE_SLOTS.length} series</b> y cada equipo recibe su letra: <b>Team A, Team B…</b> Hasta
+                Al confirmar se crean las <b>{slots.length} series</b> y cada equipo recibe su letra: <b>Team A, Team B…</b> Hasta
                 entonces todos siguen como «Team ?».
               </p>
             </section>
@@ -668,8 +762,7 @@ export const SeedingView: FC<{
           <section class="seed-lcol" aria-label="Equipos sin lugar">
             {!count.ok ? (
               <p class="flash warn seed-count" role="alert">
-                {count.error} Se podrá sembrar cuando la plantilla dinámica de llaves esté aprobada; mientras tanto, reabre la previa con 6
-                equipos.
+                {count.error} Reabre la previa y elige ese número de equipos.
               </p>
             ) : null}
             <section class="card seed-fcard" aria-labelledby="seedFreeTitle">
@@ -721,7 +814,7 @@ export const SeedingView: FC<{
             <section class="card seed-bcard" aria-labelledby="seedBkTitle">
               <div class="bc-h">
                 <div>
-                  <h2 id="seedBkTitle">Llave de {SEED_TEAMS} equipos · haz clic en un lugar</h2>
+                  <h2 id="seedBkTitle">Llave de {size} equipos · haz clic en un lugar</h2>
                   <p>Cada letra tiene un lugar fijo: elige uno para girarlo o asignarlo a mano.</p>
                 </div>
                 <div class="lg" aria-hidden="true">
@@ -729,10 +822,12 @@ export const SeedingView: FC<{
                     <i class="i-nx" />
                     Siguiente letra
                   </span>
-                  <span>
-                    <i class="i-bye" />
-                    Bye: pasa directo a la ronda 2
-                  </span>
+                  {hasByes ? (
+                    <span>
+                      <i class="i-bye" />
+                      Bye: pasa directo a la ronda 2
+                    </span>
+                  ) : null}
                   <span>
                     <span class="badge seed-b q xs">D</span>
                     Lugar libre
@@ -746,8 +841,8 @@ export const SeedingView: FC<{
                   <path d="M8 7v4.2M8 4.6v.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
                 </svg>
                 <span>
-                  <b>Convención del organizador:</b> A–B y C–D abren la llave; E espera al ganador de A–B y F al de C–D. Los equipos siguen
-                  como «Team ?» y reciben su letra (Team A, Team B…) al confirmar la siembra.
+                  <b>Convención del organizador:</b> {conventionText(size)} Los equipos siguen como «Team ?» y reciben su letra (Team A,
+                  Team B…) al confirmar la siembra.
                 </span>
               </p>
             </section>

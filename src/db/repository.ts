@@ -47,10 +47,12 @@ export interface Tournament {
   /** ISO 8601 UTC instant it was archived (hidden from the admin selector), or null. */
   archivedAt: string | null;
   createdAt: string;
+  /** Teams of its double-elimination bracket (2–16; 6 unless a seeded previa set it): what every series means. */
+  bracketTeams: number;
 }
 
 export type TournamentPatch = Partial<
-  Omit<Tournament, 'id' | 'createdAt' | 'isActive' | 'streamMatchId' | 'format' | 'archivedAt'>
+  Omit<Tournament, 'id' | 'createdAt' | 'isActive' | 'streamMatchId' | 'format' | 'archivedAt' | 'bracketTeams'>
 >;
 
 export interface ScheduleDay {
@@ -291,6 +293,8 @@ export interface GsiCaptureLink {
   team1Name: string | null;
   team2Name: string | null;
   gameNumber: number;
+  /** Bracket size of the tournament, which names its double-elimination series (absent: six). */
+  bracketTeams?: number;
 }
 
 /** A capture as the admin list shows it: score and duration are read from the stored JSON without loading it. */
@@ -320,7 +324,7 @@ const TOURNAMENT_COLS = `id, name, slug, format, qualifiers, game, points_win AS
   tiebreakers, group_legs AS groupLegs, group_games AS groupGames, semifinal_games AS semifinalGames, final_games AS finalGames,
   stream_match_id AS streamMatchId,
   rules_text AS rulesText, rules_html AS rulesHtml, show_tiebreak_box AS showTiebreakBox, timezone, stream_url AS streamUrl, is_active AS isActive,
-  archived_at AS archivedAt, created_at AS createdAt`;
+  archived_at AS archivedAt, created_at AS createdAt, bracket_teams AS bracketTeams`;
 const TEAM_COLS = 'id, tournament_id AS tournamentId, code, name, captain, hero, image_key AS imageKey';
 const MATCH_COLS = `m.id, m.tournament_id AS tournamentId, m.phase, m.round, m.match_number AS matchNumber, m.is_tiebreak AS isTiebreak,
   m.starts_at AS startsAt, m.ends_at AS endsAt, t.timezone AS timezone,
@@ -337,7 +341,7 @@ const GSI_ROW_SELECT = `SELECT c.dota_match_id AS dotaMatchId, o.name AS observe
   ${gsiJson('$.map.radiant_score')} AS radiantScore, ${gsiJson('$.map.dire_score')} AS direScore,
   ${gsiJson('$.map.clock_time')} AS durationSec, ${gsiJson('$.map.win_team')} AS winTeam,
   g.game_number AS linkGame, m.id AS linkMatchId, m.phase AS linkPhase, m.round AS linkRound, m.match_number AS linkNumber,
-  t.id AS linkTournamentId, t.name AS linkTournamentName, t1.name AS linkTeam1, t2.name AS linkTeam2
+  t.id AS linkTournamentId, t.name AS linkTournamentName, t.bracket_teams AS linkBracketTeams, t1.name AS linkTeam1, t2.name AS linkTeam2
   FROM gsi_captures c
   LEFT JOIN observer_tokens o ON o.id = c.observer_token_id
   LEFT JOIN match_games g ON g.dota_match_id = c.dota_match_id
@@ -389,6 +393,7 @@ interface RawGsiRow {
   linkNumber: number | null;
   linkTournamentId: number | null;
   linkTournamentName: string | null;
+  linkBracketTeams: number | null;
   linkTeam1: string | null;
   linkTeam2: string | null;
 }
@@ -421,6 +426,7 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
             team1Name: r.linkTeam1,
             team2Name: r.linkTeam2,
             gameNumber: r.linkGame ?? 1,
+            bracketTeams: r.linkBracketTeams ?? 6,
           },
   };
 }
@@ -578,6 +584,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deleteDraftSeed: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ? AND letter = ?'),
     deleteDraftSeeds: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ?'),
     setTournamentFormat: db.prepare('UPDATE tournaments SET format = ? WHERE id = ?'),
+    setBracketTeams: db.prepare('UPDATE tournaments SET bracket_teams = ? WHERE id = ?'),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -1153,7 +1160,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     deleteDraftRoundKind(tournamentId: number, round: number): void {
       q.deleteDraftRoundKind.run(tournamentId, round);
     },
-    /** The playoff letters given so far after the previa (S13), A → F. */
+    /** The playoff letters given so far after the previa (S13, S14), A → the last letter. */
     listDraftSeeds: (tournamentId: number): Seed[] => q.listDraftSeeds.all(tournamentId) as Seed[],
     addDraftSeed(tournamentId: number, letter: Position, slot: number): void {
       q.insertDraftSeed.run({ tournamentId, letter, slot, createdAt: now().toISOString() });
@@ -1171,6 +1178,14 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
      */
     setTournamentFormat(tournamentId: number, format: TournamentFormat): Tournament {
       if (q.setTournamentFormat.run(format, tournamentId).changes === 0) throw new Error('Tournament not found');
+      return requireRow(tournamentById(tournamentId), 'Tournament');
+    },
+    /**
+     * The size of the double-elimination bracket (S14): set by the seeding before its series are created, since it
+     * decides what every stored series means. The column's CHECK refuses anything outside 2–16.
+     */
+    setBracketTeams(tournamentId: number, teams: number): Tournament {
+      if (q.setBracketTeams.run(teams, tournamentId).changes === 0) throw new Error('Tournament not found');
       return requireRow(tournamentById(tournamentId), 'Tournament');
     },
 

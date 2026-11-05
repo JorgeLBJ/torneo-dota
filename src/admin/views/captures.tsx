@@ -32,7 +32,8 @@ const SIDE_LABEL = { radiant: 'Radiant', dire: 'Dire' } as const;
 
 /** Where a playoff match sits: its bracket series in double elimination, else the semifinal or the final. */
 function playoffLabel(link: GsiCaptureLink, format: TournamentFormat): string {
-  const series = format === 'double_elimination' ? deSlotFor(link.phase, link.matchNumber) : undefined;
+  // The bracket size of the linked tournament names its series (absent: the six-team bracket).
+  const series = format === 'double_elimination' ? deSlotFor(link.phase, link.matchNumber, link.bracketTeams) : undefined;
   if (series) return series.label;
   return link.phase === 'final' ? 'Gran final' : `Semifinal ${link.matchNumber}`;
 }

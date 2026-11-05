@@ -37,7 +37,7 @@ export interface MatchDetail {
 }
 
 const titleOf = (state: TournamentState, match: Match): string =>
-  (state.doubleElimination ? deSeriesTitle(match.phase, match.matchNumber) : null) ??
+  (state.doubleElimination ? deSeriesTitle(match.phase, match.matchNumber, state.doubleElimination.teams) : null) ??
   (match.phase === 'final' ? 'Gran final' : match.phase === 'semifinal' ? `Semifinal ${match.matchNumber}` : `Partido ${match.matchNumber}`);
 
 function toTeam(team: Team, sources: EmblemSources): DetailTeam {

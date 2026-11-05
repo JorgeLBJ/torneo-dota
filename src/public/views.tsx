@@ -733,25 +733,25 @@ const DeMatch: FC<{ match: DeMatchView; detailBase: string }> = ({ match, detail
   <BracketMatch match={match} detailBase={detailBase} seriesKey={match.key} bestOf={match.bestOf} />
 );
 
-const DE_ROUND_TITLES = {
-  upper: ['Ronda 1', 'Ronda 2', 'Final superior'],
-  lower: ['Ronda 1', 'Ronda 2', 'Final inferior'],
-} as const;
-
-/** One side of the double elimination bracket: its rounds as columns, scrolling sideways inside its own box. */
-const DeSide: FC<{ side: 'upper' | 'lower'; title: string; rounds: DeMatchView[][]; detailBase: string }> = ({
+/**
+ * One side of the double elimination bracket: its rounds as columns (as many as the bracket size gives), scrolling
+ * sideways inside its own box. A side without series (two teams play only the final) is not drawn.
+ */
+const DeSide: FC<{ side: 'upper' | 'lower'; title: string; rounds: DeMatchView[][]; titles: string[]; detailBase: string }> = ({
   side,
   title,
   rounds,
+  titles,
   detailBase,
-}) => (
+}) =>
+  rounds.length === 0 ? null : (
   <div class={`de-side ${side}`} role="group" aria-label={title}>
     <h3>{title}</h3>
     <div class="de-scroll">
-      <div class="de-cols">
+      <div class="de-cols" style={rounds.length === 3 ? undefined : `--cols:${rounds.length}`}>
         {rounds.map((matches, i) => (
           <div class="de-col">
-            <h4>{DE_ROUND_TITLES[side][i]}</h4>
+            <h4>{titles[i]}</h4>
             <div class="de-col-body">
               {matches.map((match) => (
                 <DeMatch match={match} detailBase={detailBase} />
@@ -771,8 +771,8 @@ const DoubleEliminationPanel: FC<{ model: PublicModel }> = ({ model }) => {
       <Section title="Llaves" sub="Superior, inferior y gran final" />
       <div class="notice">{de.note}</div>
       <div class="de">
-        <DeSide side="upper" title="Llave superior" rounds={de.upper} detailBase={model.detailBase} />
-        <DeSide side="lower" title="Llave inferior" rounds={de.lower} detailBase={model.detailBase} />
+        <DeSide side="upper" title="Llave superior" rounds={de.upper} titles={de.upperTitles} detailBase={model.detailBase} />
+        <DeSide side="lower" title="Llave inferior" rounds={de.lower} titles={de.lowerTitles} detailBase={model.detailBase} />
         <div class="de-side grand" role="group" aria-label="Gran final">
           <h3>Gran final</h3>
           <div class="de-final">

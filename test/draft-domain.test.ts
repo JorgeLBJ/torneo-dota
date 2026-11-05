@@ -37,6 +37,9 @@ import {
 import {
   SEED_WRONG_COUNT,
   checkSeedTeamCount,
+  freeLetters,
+  letterFate,
+  letterFateText,
   checkSeedingConfirm,
   checkSeedingStage,
   clearSeed,
@@ -669,13 +672,44 @@ describe('seeding the playoff after the previa (S13, T26)', () => {
     expect(checkSeedingConfirm(seeding([{ letter: 'A', slot: 1 }]))).toEqual({ ok: false, error: 'Faltan lugares por llenar: B, C, D, E y F.' });
   });
 
-  it('is a six-team bracket: any other number of teams is refused with the count', () => {
-    expect(checkSeedTeamCount(6)).toEqual({ ok: true, value: true });
-    expect(checkSeedTeamCount(5)).toEqual({ ok: false, error: 'La llave de doble eliminación es para 6 equipos; esta previa tiene 5.' });
-    expect(SEED_WRONG_COUNT(8)).toBe('La llave de doble eliminación es para 6 equipos; esta previa tiene 8.');
-    expect(placeSeed(seeding([], 5), 'A', 1)).toEqual({ ok: false, error: SEED_WRONG_COUNT(5) });
-    expect(drawSeed(seeding([], 8), '', () => 0)).toEqual({ ok: false, error: SEED_WRONG_COUNT(8) });
-    expect(checkSeedingConfirm(seeding([], 4))).toEqual({ ok: false, error: SEED_WRONG_COUNT(4) });
+  it('seeds any previa of 2 to 16 teams (S14); only a count outside that range is refused', () => {
+    for (const teams of [2, 5, 6, 7, 16]) expect(checkSeedTeamCount(teams)).toEqual({ ok: true, value: true });
+    expect(checkSeedTeamCount(1)).toEqual({ ok: false, error: 'La llave de doble eliminación es para 2 a 16 equipos; esta previa tiene 1.' });
+    expect(SEED_WRONG_COUNT(17)).toBe('La llave de doble eliminación es para 2 a 16 equipos; esta previa tiene 17.');
+    expect(placeSeed(seeding([], 17), 'A', 1)).toEqual({ ok: false, error: SEED_WRONG_COUNT(17) });
+    expect(drawSeed(seeding([], 1), '', () => 0)).toEqual({ ok: false, error: SEED_WRONG_COUNT(1) });
+    expect(checkSeedingConfirm(seeding([], 17))).toEqual({ ok: false, error: SEED_WRONG_COUNT(17) });
+  });
+
+  it('uses the letters A…(N-th) of the previa size: five teams fill A–E, seven A–G', () => {
+    const five = seeding([], 5);
+    expect(freeLetters(five)).toEqual(['A', 'B', 'C', 'D', 'E']);
+    expect(placeSeed(five, 'F', 1)).toEqual({ ok: false, error: 'Elige un lugar de la A a la E.' });
+    expect(placeSeed(five, 'E', 1)).toEqual({ ok: true, value: [{ letter: 'E', slot: 1 }] });
+    expect(placeSeed(seeding([], 7), 'G', 7)).toEqual({ ok: true, value: [{ letter: 'G', slot: 7 }] });
+    expect(placeSeed(seeding([], 16), 'p', 16)).toEqual({ ok: true, value: [{ letter: 'P', slot: 16 }] });
+    const four = seeding([{ letter: 'A', slot: 1 }, { letter: 'B', slot: 2 }, { letter: 'C', slot: 3 }, { letter: 'D', slot: 4 }], 5);
+    expect(drawSeed(four, '', () => 0)).toEqual({ ok: true, value: [{ letter: 'E', slot: 5 }] });
+    expect(seedingComplete({ ...four, seeds: [...four.seeds, { letter: 'E', slot: 5 }] })).toBe(true);
+    expect(checkSeedingConfirm(seeding([{ letter: 'A', slot: 1 }], 5))).toEqual({ ok: false, error: 'Faltan lugares por llenar: B, C, D y E.' });
+    const full = seeding([{ letter: 'A', slot: 1 }, { letter: 'B', slot: 2 }], 2);
+    expect(drawSeed(full, '', () => 0)).toEqual({ ok: false, error: 'Los dos lugares ya tienen equipo.' });
+  });
+
+  it('tells each letter its fate from the bracket of the previa size', () => {
+    // Six teams keep today's texts.
+    expect(letterFateText('A', 6)).toBe('S1 · ronda 1 contra B');
+    expect(letterFateText('E', 6)).toBe('S3 · bye: pasa directo a la ronda 2 y espera al ganador de S1 (A–B)');
+    expect(letterFateText('F', 6)).toBe('S4 · bye: pasa directo a la ronda 2 y espera al ganador de S2 (C–D)');
+    expect(letterFate('F', 6)).toEqual({ series: 'S4', bye: true, against: 'S2' });
+    // Five teams: C waits for A–B, D and E meet in round 2.
+    expect(letterFateText('C', 5)).toBe('S2 · bye: pasa directo a la ronda 2 y espera al ganador de S1 (A–B)');
+    expect(letterFateText('D', 5)).toBe('S3 · bye: pasa directo a la ronda 2 contra E');
+    expect(letterFate('E', 5)).toEqual({ series: 'S3', bye: true, against: 'D' });
+    // Seven teams: G waits for A–B; two teams: the final.
+    expect(letterFateText('G', 7)).toBe('S4 · bye: pasa directo a la ronda 2 y espera al ganador de S1 (A–B)');
+    expect(letterFateText('F', 7)).toBe('S3 · ronda 1 contra E');
+    expect(letterFateText('B', 2)).toBe('GF · gran final contra A');
   });
 
   it('only seeds a confirmed previa that is still a draft tournament', () => {

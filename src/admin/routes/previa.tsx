@@ -715,7 +715,7 @@ export function previaRoutes(deps: Deps) {
       if (!fresh || !checkDraftOpen(fresh).ok) return false;
       // S13: the letters belong to the playoff seeding, so the teams start as «Team ?». The code must be unique and
       // tie the team to its draft slot until the seeding renames it: the slot number does both, and a digit never
-      // collides with the letter codes A–F given when the seeding is confirmed.
+      // collides with the letter codes A…P given when the seeding is confirmed.
       for (const team of draftTeams(fresh)) {
         repo.createTeam(tournament.id, { code: String(team.slot), name: TEAM_UNKNOWN, captain: team.captain ?? team.players[0]?.name ?? '' });
       }
@@ -731,8 +731,9 @@ export function previaRoutes(deps: Deps) {
   });
 
   // ---------------------------------------------------------------------------------------------------------
-  // Seeding of the playoff (S13, design/siembra-playoff 01/03/04): every team of the confirmed previa gets one
-  // letter of the six-team double elimination, by wheel (drawn here, only animated in the browser) or by hand.
+  // Seeding of the playoff (S13, S14, design/siembra-playoff 01/03/04): every team of the confirmed previa gets one
+  // letter A…(N-th) of the double elimination of its size, by wheel (drawn here, only animated in the browser) or
+  // by hand.
 
   /** The seeding as stored: the draft slots of the confirmed previa and the letters given so far. */
   const seedingOf = (tournamentId: number, state: DraftState): SeedingState => ({
@@ -755,7 +756,7 @@ export function previaRoutes(deps: Deps) {
   const captainOf = (state: DraftState, slot: number) => draftTeams(state).find((team) => team.slot === slot)?.captain ?? TEAM_UNKNOWN;
   const placedText = (state: DraftState, placed: Seed[]) => {
     const [first, auto] = placed;
-    const text = `${captainOf(state, first!.slot)} → lugar ${first!.letter} · ${letterFateText(first!.letter)}.`;
+    const text = `${captainOf(state, first!.slot)} → lugar ${first!.letter} · ${letterFateText(first!.letter, state.settings.teams)}.`;
     return auto ? `${text} Solo quedaba ${captainOf(state, auto.slot)}: entró solo en ${auto.letter}, sin girar.` : text;
   };
 
@@ -820,7 +821,7 @@ export function previaRoutes(deps: Deps) {
           letter: first!.letter,
           slot: first!.slot,
           captain: captainOf(state, first!.slot),
-          fate: letterFateText(first!.letter),
+          fate: letterFateText(first!.letter, state.settings.teams),
           auto: auto ? { letter: auto.letter, slot: auto.slot, captain: captainOf(state, auto.slot) } : null,
           complete: seedingComplete(after),
           next: nextFreeLetter(after),
@@ -862,8 +863,8 @@ export function previaRoutes(deps: Deps) {
   });
 
   // Confirming the seeding (rule 4): in one transaction the teams take their letter (code and «Team X»), the
-  // tournament becomes a double elimination (so the existing Llaves screens and the public playoffs work as they
-  // are) and the teams are placed in A–F with the same service the Llaves form uses.
+  // tournament stores its bracket size and becomes a double elimination (so the existing Llaves screens and the
+  // public playoffs work as they are) and the teams are placed in A…(N-th) with the service the Llaves form uses.
   app.post('/previa/siembra/confirmar', (c) => {
     const tournament = c.get('tournament');
     type Outcome = { kind: 'missing' } | { kind: 'refused'; message: string } | { kind: 'done' };
@@ -886,6 +887,8 @@ export function previaRoutes(deps: Deps) {
         }
         // Digit codes before, letters after: renaming one by one never collides on the unique team code.
         checked.value.forEach((seed, index) => repo.updateTeam(ids[index]!, { code: seed.letter, name: `Team ${seed.letter}` }));
+        // The size first: it decides which series the bracket creates and what each one means (S14).
+        repo.setBracketTeams(tournament.id, checked.value.length);
         const switched = repo.setTournamentFormat(tournament.id, 'double_elimination');
         const placed = assignPositions(repo, switched, ids);
         // Throwing rolls the whole transaction back: no half-renamed teams after a refusal.
@@ -903,7 +906,8 @@ export function previaRoutes(deps: Deps) {
       const seeded = repo.getTournamentById(tournament.id)?.format === 'double_elimination';
       return c.redirect(seeded ? `/admin/t/${tournament.id}/playoffs` : seedBack(tournament.id), 303);
     }
-    setFlash(c, 'ok', 'Siembra confirmada: los equipos son Team A … Team F y las llaves están generadas.');
+    const last = repo.listDraftSeeds(tournament.id).map((seed) => seed.letter).sort().at(-1) ?? 'A';
+    setFlash(c, 'ok', `Siembra confirmada: los equipos son Team A … Team ${last} y las llaves están generadas.`);
     return c.redirect(`/admin/t/${tournament.id}/playoffs`, 303);
   });
 

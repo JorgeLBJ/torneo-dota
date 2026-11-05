@@ -187,11 +187,16 @@ export interface DeMatchView extends BracketMatchView {
 }
 
 export interface PublicDoubleElimination {
+  /** Teams of the bracket (2–16): what each stored series means. */
+  teams: number;
   note: string;
-  /** Rounds 1-3 of the upper bracket, each with its series in play order. */
+  /** The rounds of the upper bracket, each with its series in play order (none with two teams). */
   upper: DeMatchView[][];
-  /** Rounds 1-3 of the lower bracket. */
+  /** The rounds of the lower bracket. */
   lower: DeMatchView[][];
+  /** Column titles of each side: «Ronda 1»… and the side's final. */
+  upperTitles: string[];
+  lowerTitles: string[];
   grandFinal: DeMatchView;
   champion: Team | null;
   /** Series with a result, out of `total`. */
@@ -508,21 +513,29 @@ function buildDoubleEliminationView(state: TournamentState): PublicDoubleElimina
     };
   };
 
+  // One column per round of each side; the bracket size decides how many there are.
+  const roundsOf = (side: 'upper' | 'lower') => [...new Set(de.series.filter((s) => s.side === side).map((s) => s.round))].sort((a, b) => a - b);
   const rounds = (side: 'upper' | 'lower') =>
-    [1, 2, 3].map((round) => de.series.filter((s) => s.side === side && s.round === round).map(toView));
+    roundsOf(side).map((round) => de.series.filter((s) => s.side === side && s.round === round).map(toView));
+  const titles = (side: 'upper' | 'lower', last: string) =>
+    roundsOf(side).map((round, i, all) => (i === all.length - 1 ? last : `Ronda ${round}`));
   const decided = de.series.filter((s) => s.winnerId !== null).length;
   const total = de.series.length;
-  const placed = Object.values(de.positions).some((id) => id !== null);
+  const letters = Object.keys(de.positions);
+  const placed = Object.values(de.positions).some((id) => id !== null && id !== undefined);
   const champion = team(de.championId);
   const note = champion
     ? `Torneo finalizado · Campeón ${champion.name}`
     : !placed
-      ? 'Las posiciones A–F se asignan antes del inicio'
+      ? `Las posiciones A–${letters[letters.length - 1]} se asignan antes del inicio`
       : `${decided} de ${total} series jugadas`;
   return {
+    teams: de.teams,
     note,
     upper: rounds('upper'),
     lower: rounds('lower'),
+    upperTitles: titles('upper', 'Final superior'),
+    lowerTitles: titles('lower', 'Final inferior'),
     grandFinal: toView(de.series.find((s) => s.key === 'GF')!),
     champion,
     decided,
@@ -536,7 +549,12 @@ function buildPhases(state: TournamentState, days: ScheduleDay[]): PublicPhase[]
   if (doubleElimination) {
     // Each phase is dated by its own series' schedules; the calendar (upper and lower series are stored as
     // semifinals, the grand final as the final) only fills in while none of that phase's series has a date.
-    const won = (key: DeSlotKey) => doubleElimination.series.find((s) => s.key === key)?.winnerId != null;
+    // The final of each side: with two teams there is none, and the bracket is the grand final alone.
+    const sideFinal = (side: DeSide) => doubleElimination.series.filter((s) => s.side === side).at(-1);
+    const won = (side: DeSide) => {
+      const last = sideFinal(side);
+      return last === undefined || last.winnerId != null;
+    };
     const seriesDates = (side: DeSide) =>
       doubleElimination.series
         .filter((s) => s.side === side)
@@ -547,12 +565,13 @@ function buildPhases(state: TournamentState, days: ScheduleDay[]): PublicPhase[]
       return own.length > 0 ? formatDayList(own) : datesOf(phase);
     };
     const current: PublicPhase['key'] =
-      doubleElimination.championId !== null || (won('U5') && won('L4')) ? 'final' : won('U5') ? 'lower' : 'upper';
-    return [
+      doubleElimination.championId !== null || (won('upper') && won('lower')) ? 'final' : won('upper') ? 'lower' : 'upper';
+    const phases: PublicPhase[] = [
       { key: 'upper', label: 'Llave superior', dates: dates('upper', 'semifinal'), current: current === 'upper' },
       { key: 'lower', label: 'Llave inferior', dates: dates('lower', 'semifinal'), current: current === 'lower' },
       { key: 'final', label: 'Gran final', dates: dates('grand', 'final'), current: current === 'final' },
     ];
+    return phases.filter((phase) => phase.key === 'final' || sideFinal(phase.key as DeSide) !== undefined);
   }
   const decided = bracket.semifinals.every((s) => s.winnerId !== null);
   const current: PublicPhase['key'] =
@@ -592,16 +611,19 @@ function buildRules(state: TournamentState): PublicModel['rules'] {
   };
 }
 
-/** Name of a double elimination series: "Superior · Ronda 1 · S1", "Final superior · S5", "Gran final"; null for no series. */
-export function deSeriesTitle(phase: string, matchNumber: number): string | null {
-  const slot = deSlotFor(phase, matchNumber);
+/**
+ * Name of a double elimination series of a `teams`-team bracket (six by default): "Superior · Ronda 1 · S1",
+ * "Final superior · S5", "Gran final"; null for no series.
+ */
+export function deSeriesTitle(phase: string, matchNumber: number, teams?: number): string | null {
+  const slot = deSlotFor(phase, matchNumber, teams);
   if (!slot) return null;
   return slot.key === 'GF' ? slot.label : `${slot.label} · ${slot.code}`;
 }
 
 /** Name of the stage a match belongs to, without the game: "Semifinal 2", "Gran final", "Ronda 4 · Partido 11". */
 function matchLabel(state: TournamentState, match: Match): string {
-  const series = state.doubleElimination ? deSeriesTitle(match.phase, match.matchNumber) : null;
+  const series = state.doubleElimination ? deSeriesTitle(match.phase, match.matchNumber, state.doubleElimination.teams) : null;
   if (series) return series;
   if (match.phase === 'final') return 'Gran final';
   if (match.phase === 'semifinal') return `Semifinal ${match.matchNumber}`;
