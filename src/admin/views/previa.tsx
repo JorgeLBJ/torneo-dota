@@ -1739,7 +1739,9 @@ const RoundGrid: FC<{
   facts: RoundFacts;
   captainOf: (team: DraftTeam) => string;
   compact?: boolean;
-}> = ({ state, teams, facts, captainOf, compact = false }) => {
+  /** Player of the pick just made (T28): its cell carries `data-fresh-cell` so the browser plays its entrance. */
+  freshPlayer?: number | null;
+}> = ({ state, teams, facts, captainOf, compact = false, freshPlayer = null }) => {
   const { round, rounds, closed } = facts;
   const byId = new Map(state.participants.map((player) => [player.id, player]));
   const pending = state.settings.pendingSlot;
@@ -1750,8 +1752,9 @@ const RoundGrid: FC<{
     const moved = summary.skipped.includes(team.slot);
     if (pick) {
       const player = byId.get(pick.playerId);
+      const fresh = freshPlayer !== null && pick.playerId === freshPlayer;
       return (
-        <td class="filled">
+        <td class="filled" style={fresh ? `--tc:${teamColor(team.slot)}` : undefined} data-fresh-cell={fresh ? '1' : undefined}>
           <div class="p">
             <span>{player?.name ?? '—'}</span>
             <span class="m">{player ? fmt(player.mmr) : ''}</span>
@@ -2035,6 +2038,13 @@ interface StripStatus {
   out: boolean;
 }
 
+/** The team of the pick just made, as it was before the pick: the strip card counts up from it (T28). */
+interface StripFresh {
+  slot: number;
+  fromMmr: number;
+  fromAvg: number | null;
+}
+
 /** Bottom strip of the turn screen: every team with its budget and where it stands in the round. */
 const TeamStrip: FC<{
   teams: DraftTeam[];
@@ -2042,16 +2052,23 @@ const TeamStrip: FC<{
   captainOf: (team: DraftTeam) => string;
   now: number | null;
   status: (team: DraftTeam) => StripStatus;
-}> = ({ teams, cap, captainOf, now, status }) => (
+  fresh?: StripFresh | null;
+}> = ({ teams, cap, captainOf, now, status, fresh = null }) => (
   <footer class="draft-strip" aria-label="Presupuesto de los equipos" style={`--cols:${Math.min(Math.max(teams.length, 6), 8)}`}>
     {teams.map((team) => {
       const over = team.mmr > cap;
       const state = status(team);
+      const marked = fresh !== null && fresh.slot === team.slot;
       return (
         <div
           class={`st${team.full ? ' full' : ''}${state.out ? ' out' : ''}${team.slot === now ? ' now' : ''}${over ? ' over' : ''}`}
           style={`--tc:${teamColor(team.slot)}`}
           data-strip-slot={String(team.slot)}
+          data-fresh-strip={marked ? '1' : undefined}
+          data-from-mmr={marked ? String(fresh.fromMmr) : undefined}
+          data-from-avg={marked ? (fresh.fromAvg === null ? '' : String(fresh.fromAvg)) : undefined}
+          data-to-mmr={marked ? String(team.mmr) : undefined}
+          data-to-avg={marked ? (team.average === null ? '' : String(team.average)) : undefined}
         >
           <Badge slot={team.slot} />
           <span class="n">
@@ -2064,9 +2081,17 @@ const TeamStrip: FC<{
             </small>
           </span>
           <span class="v">
-            <b class={over ? 'bad-text' : undefined}>{fmt(team.mmr)}</b>
-            {over ? <span class="bad-text">+{fmt(team.mmr - cap)}</span> : <span>quedan {fmt(cap - team.mmr)}</span>}
-            <span class="avg" title="MMR promedio por jugador del equipo">
+            <b class={over ? 'bad-text' : undefined} data-strip-total>
+              {fmt(team.mmr)}
+            </b>
+            {over ? (
+              <span class="bad-text" data-strip-left>
+                +{fmt(team.mmr - cap)}
+              </span>
+            ) : (
+              <span data-strip-left>quedan {fmt(cap - team.mmr)}</span>
+            )}
+            <span class="avg" title="MMR promedio por jugador del equipo" data-strip-avg>
               {avgText(team.average)}
             </span>
           </span>
@@ -2231,8 +2256,10 @@ export const DraftTurnDialog: FC<{
   free: DraftPlayer[];
   tournament: Tournament;
   animate: boolean;
+  /** Number of the pick just made (the route already checked it is the latest one): plays the pick moment (T28). */
+  fresh?: number | null;
   medalCuts?: readonly MedalCut[];
-}> = ({ state, teams, free, tournament, animate, medalCuts }) => {
+}> = ({ state, teams, free, tournament, animate, fresh = null, medalCuts }) => {
   const medalOf = medalReader(medalCuts);
   const facts = roundFacts(state);
   const { round, rounds } = facts;
@@ -2304,6 +2331,24 @@ export const DraftTurnDialog: FC<{
   const canSkip = reverse && !confirmed && team !== null && round.queue[0] === team.slot && round.queue.length >= 2;
   const skipOrder = canSkip ? [...round.order, ...round.queue.slice(1), team!.slot] : [];
   const prevOrder = round.number > 1 ? rounds[round.number - 2]!.picks.map((entry) => label(entry.slot)) : [];
+  // T28 · the pick moment: who joined which team, and the team as it was before, so the strip counts up from it.
+  const freshPick = fresh === null ? null : (state.picks.find((entry) => entry.pickNumber === fresh) ?? null);
+  const freshPlayer = freshPick ? (byId.get(freshPick.playerId) ?? null) : null;
+  const freshTeam = freshPick ? (teams.find((entry) => entry.slot === freshPick.slot) ?? null) : null;
+  const moment =
+    freshPick && freshPlayer && freshTeam
+      ? {
+          slot: freshTeam.slot,
+          playerId: freshPlayer.id,
+          name: freshPlayer.name,
+          mmr: freshPlayer.mmr,
+          captain: captainName(freshTeam),
+          excess: freshTeam.mmr - cap,
+          fromMmr: freshTeam.mmr - freshPlayer.mmr,
+          fromAvg:
+            freshTeam.players.length > 1 ? Math.round((freshTeam.mmr - freshPlayer.mmr) / (freshTeam.players.length - 1)) : null,
+        }
+      : null;
   const changeKind = canChangeKind ? (
     <form method="post" action={`${base}/ruleta/modo`} class="draft-kind-change">
       <input type="hidden" name="modo" value={storedKind === 'wheel' ? 'inversa' : 'ruleta'} />
@@ -2319,7 +2364,7 @@ export const DraftTurnDialog: FC<{
         <h2 id="gridTitle">Grilla de rondas</h2>
         <p>La ronda 1 es con ruleta; desde la 2 eliges ruleta o inversa en cada ronda. 1.º, 2.º… = turno en esa ronda.</p>
       </div>
-      <RoundGrid state={state} teams={teams} facts={facts} captainOf={captainName} />
+      <RoundGrid state={state} teams={teams} facts={facts} captainOf={captainName} freshPlayer={moment?.playerId ?? null} />
     </section>
   );
 
@@ -2614,7 +2659,10 @@ export const DraftTurnDialog: FC<{
               </div>
               <ol class="roster" aria-label={`Plantel del equipo de ${team.label}`}>
                 {team.players.map((player) => (
-                  <li>
+                  <li
+                    style={moment?.playerId === player.id ? `--tc:${teamColor(team.slot)}` : undefined}
+                    data-fresh-cell={moment?.playerId === player.id ? '1' : undefined}
+                  >
                     <b>
                       {player.id === team.captainId ? (
                         <span class="capm" title="Capitán" aria-label="Capitán">
@@ -2627,7 +2675,7 @@ export const DraftTurnDialog: FC<{
                   </li>
                 ))}
                 {Array.from({ length: team.slotsLeft }, (_, index) => (
-                  <li class={`empty${index === 0 ? ' next' : ''}`}>
+                  <li class={`empty${index === 0 ? ' next' : ''}`} data-fly-target={index === 0 ? '1' : undefined}>
                     <b>Cupo {team.players.length + index + 1}</b>
                     <span>{index === 0 ? 'siguiente' : 'libre'}</span>
                   </li>
@@ -2805,7 +2853,26 @@ export const DraftTurnDialog: FC<{
         </div>
       </div>
 
-      <TeamStrip teams={teams} cap={cap} captainOf={captainName} now={team?.slot ?? null} status={stripStatus} />
+      {/* T28 · the big notice of the pick just made: shown and faded by the browser, never in the way of a click. */}
+      {moment ? (
+        <div class={`draft-pickfx${moment.excess > 0 ? ' over' : ''}`} style={`--tc:${teamColor(moment.slot)}`} data-pick-notice hidden>
+          <span class="k">{moment.excess > 0 ? 'Elección sobre el tope' : 'Nuevo integrante'}</span>
+          <b>{`${moment.name} → equipo de ${moment.captain}`}</b>
+          <span class="mm">
+            {`${fmt(moment.mmr)} MMR`}
+            {moment.excess > 0 ? <span class="ov">{`sobre el tope por ${fmt(moment.excess)}`}</span> : null}
+          </span>
+        </div>
+      ) : null}
+
+      <TeamStrip
+        teams={teams}
+        cap={cap}
+        captainOf={captainName}
+        now={team?.slot ?? null}
+        status={stripStatus}
+        fresh={moment ? { slot: moment.slot, fromMmr: moment.fromMmr, fromAvg: moment.fromAvg } : null}
+      />
 
       <OverCapDialog cap={cap} />
 

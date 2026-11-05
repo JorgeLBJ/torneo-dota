@@ -450,7 +450,7 @@ describe('previa: pure chance and direct assignment (S5)', () => {
     await t.post(`${url}/ruleta/girar`, {}, cookie);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(2);
     const filled = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[8]!.id) }, cookie);
-    expect(filled.headers.get('location')).toBe(`${url}/ruleta?pantalla=1`);
+    expect(filled.headers.get('location')).toBe(`${url}/ruleta?pantalla=1&nuevo=7`);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBe(1); // Team B full: Team A goes on directly
     await t.post(`${url}/ruleta/asignar`, { playerId: String(players[9]!.id) }, cookie);
     expect(t.repo.getDraftSettings(tournament.id)?.pendingSlot).toBeNull(); // everyone complete
@@ -1424,5 +1424,92 @@ describe('previa: the public tab follows the draft live', () => {
     const before = fired;
     await t.post(`${url}/participantes/${players[9]!.id}/eliminar`, {}, cookie);
     expect(fired).toBeGreaterThan(before);
+  });
+});
+
+describe('previa: the pick moment (T28, S9)', () => {
+  // Two teams led by P1 (3,100) and P2 (3,200); everybody else is free.
+  const setup = async (mmrCap = '24000') => {
+    addParticipants(players.map((p) => p.id));
+    await configure({ teams: '2', mmrCap, 'captain:1': String(players[0]!.id), 'captain:2': String(players[1]!.id) });
+  };
+  const count = (html: string, needle: string) => html.split(needle).length - 1;
+  const screen = async (query: string) => (await t.get(`${url}/ruleta?pantalla=1${query}`, cookie)).text();
+  const noMarks = (html: string) => {
+    expect(html).not.toContain('data-fresh-cell');
+    expect(html).not.toContain('data-fresh-strip');
+    expect(html).not.toContain('data-pick-notice');
+  };
+
+  it('redirects to the full screen with the number of the pick just made', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const res = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    expect(res.status).toBe(303);
+    expect(res.headers.get('location')).toBe(`${url}/ruleta?pantalla=1&nuevo=1`);
+    // Team B is the last of round 1 and picks without spinning: its pick is number 2.
+    const second = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[3]!.id) }, cookie);
+    expect(second.headers.get('location')).toBe(`${url}/ruleta?pantalla=1&nuevo=2`);
+  });
+
+  it('marks the grid cell, the strip card and the notice of the latest pick', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    const html = await screen('&nuevo=1');
+    expect(count(html, 'data-fresh-cell')).toBe(1);
+    expect(html).toMatch(/<td class="filled"[^>]*data-fresh-cell[^>]*>\s*<div class="p"><span>P3<\/span>/);
+    expect(count(html, 'data-fresh-strip')).toBe(1);
+    // The strip card counts up from the team before the pick (P1 alone) to the team after it (P1 + P3).
+    expect(html).toMatch(/data-strip-slot="1"[^>]*data-fresh-strip[^>]*data-from-mmr="3100"[^>]*data-from-avg="3100"/);
+    expect(count(html, 'data-pick-notice')).toBe(1);
+    expect(html).toContain('P3 → equipo de P1');
+    expect(html).toContain('3,300 MMR');
+    expect(html).not.toContain('sobre el tope por');
+  });
+
+  it('notes «sobre el tope» when the marked pick passed the cap', async () => {
+    await setup('5000');
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    const forced = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id), confirmarSobreTope: '1' }, cookie);
+    expect(forced.headers.get('location')).toBe(`${url}/ruleta?pantalla=1&nuevo=1`);
+    const html = await screen('&nuevo=1');
+    expect(count(html, 'data-fresh-cell')).toBe(1);
+    expect(html).toContain('P3 → equipo de P1');
+    expect(html).toContain('sobre el tope por 1,400');
+  });
+
+  it('marks nothing for a stale, unknown or malformed pick number', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[3]!.id) }, cookie);
+    noMarks(await screen('&nuevo=1')); // stale: pick 2 came after it
+    noMarks(await screen('&nuevo=99'));
+    noMarks(await screen('&nuevo=abc'));
+    noMarks(await screen(''));
+    // The board without the full screen never plays it either.
+    noMarks(await (await t.get(`${url}/ruleta?nuevo=2`, cookie)).text());
+    expect(count(await screen('&nuevo=2'), 'data-fresh-cell')).toBe(1);
+  });
+
+  it('marks nothing after the latest pick was undone', async () => {
+    await setup();
+    await t.post(`${url}/ruleta/girar`, {}, cookie);
+    await t.post(`${url}/ruleta/asignar`, { playerId: String(players[2]!.id) }, cookie);
+    await t.post(`${url}/ruleta/deshacer`, {}, cookie);
+    noMarks(await screen('&nuevo=1'));
+  });
+
+  it('marks the roster slot in the direct assignment of the only team with room', async () => {
+    await setup();
+    for (const index of [2, 3, 4, 5]) t.repo.addDraftPick(tournament.id, 1, players[index]!.id); // Team A complete
+    await t.post(`${url}/ruleta/girar`, {}, cookie); // direct: Team B
+    const res = await t.post(`${url}/ruleta/asignar`, { playerId: String(players[6]!.id) }, cookie);
+    expect(res.headers.get('location')).toBe(`${url}/ruleta?pantalla=1&nuevo=5`);
+    const html = await screen('&nuevo=5');
+    expect(count(html, 'data-fresh-cell')).toBe(1);
+    expect(html).toMatch(/<li[^>]*data-fresh-cell[^>]*>\s*<b>P7<\/b>/);
+    expect(html).toContain('P7 → equipo de P2');
   });
 });

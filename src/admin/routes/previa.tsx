@@ -344,6 +344,10 @@ export function previaRoutes(deps: Deps) {
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     const turnOpen = c.req.query('turno') === '1' || c.req.query('pantalla') === '1';
     const animate = c.req.query('giro') === '1';
+    // `nuevo` replays the pick moment (T28) only for the pick just made: a stale, undone or foreign number is
+    // ignored, so a shared or reloaded URL never celebrates an old pick.
+    const latest = state.picks.reduce<number | null>((max, pick) => (max === null || pick.pickNumber > max ? pick.pickNumber : max), null);
+    const fresh = turnOpen && latest !== null && c.req.query('nuevo') === String(latest) ? latest : null;
     return renderPage(
       c,
       deps,
@@ -365,6 +369,7 @@ export function previaRoutes(deps: Deps) {
             free={draftFreePlayers(state)}
             tournament={tournament}
             animate={animate}
+            fresh={fresh}
             medalCuts={repo.listMedalCuts()}
           />
         ) : null}
@@ -423,7 +428,7 @@ export function previaRoutes(deps: Deps) {
     type Outcome =
       | { kind: 'missing' }
       | { kind: 'refused'; flash: 'error' | 'warn'; message: string; to: string }
-      | { kind: 'assigned'; slot: number; name: string; team: string };
+      | { kind: 'assigned'; slot: number; name: string; team: string; pickNumber: number | null };
     const outcome = repo.transaction((): Outcome => {
       const state = stateOf(deps, tournament.id);
       if (!state) return { kind: 'missing' };
@@ -446,7 +451,9 @@ export function previaRoutes(deps: Deps) {
       const after: DraftState = { ...state, picks: [...state.picks, { slot, playerId, pickNumber: Number.MAX_SAFE_INTEGER }] };
       repo.addDraftPick(tournament.id, slot, playerId);
       repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
-      return { kind: 'assigned', slot, name: checked.value.name, team: teamLabel(state, slot) };
+      // The stored number (the repository assigns it) lets the next screen mark this exact pick (T28).
+      const stored = stateOf(deps, tournament.id)?.picks.find((pick) => pick.playerId === playerId && pick.slot === slot);
+      return { kind: 'assigned', slot, name: checked.value.name, team: teamLabel(state, slot), pickNumber: stored?.pickNumber ?? null };
     });
     if (outcome.kind === 'missing') return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     if (outcome.kind === 'refused') {
@@ -454,8 +461,9 @@ export function previaRoutes(deps: Deps) {
       return c.redirect(outcome.to, 303);
     }
     setFlash(c, 'ok', `${outcome.team} eligió a ${outcome.name}.`);
-    // Stay in the full-screen wheel: the next spin is one click away.
-    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1`, 303);
+    // Stay in the full-screen wheel: the next spin is one click away. `nuevo` plays the pick moment once (T28).
+    const marked = outcome.pickNumber !== null ? `&nuevo=${outcome.pickNumber}` : '';
+    return c.redirect(`${back(tournament.id, '/ruleta')}?pantalla=1${marked}`, 303);
   });
 
   app.post('/previa/ruleta/invalidar', async (c) => {

@@ -1650,6 +1650,45 @@
     } catch (error) { /* audio is optional */ }
   }
 
+  // T28 · the pick sound: a soft low thump (the player lands) and two quick bright notes a fifth apart (the team
+  // takes them), short and unlike the spin's ticks or the chime. It plays on the page loaded after the assign POST;
+  // the click that sent it counts as the user's gesture for same-origin autoplay, and a blocked context stays silent.
+  function pickSound() {
+    if (muted) return;
+    try {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      var ctx = new Ctx();
+      if (ctx.state === 'suspended') ctx.resume();
+      var now = ctx.currentTime;
+      var thump = ctx.createOscillator();
+      var thumpGain = ctx.createGain();
+      thump.type = 'sine';
+      thump.frequency.setValueAtTime(170, now);
+      thump.frequency.exponentialRampToValueAtTime(70, now + 0.18);
+      thumpGain.gain.setValueAtTime(0.0001, now);
+      thumpGain.gain.exponentialRampToValueAtTime(0.24, now + 0.01);
+      thumpGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      thump.connect(thumpGain).connect(ctx.destination);
+      thump.start(now);
+      thump.stop(now + 0.26);
+      [784, 1175].forEach(function (freq, index) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        var at = now + 0.07 + index * 0.08;
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.12, at + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(at);
+        osc.stop(at + 0.32);
+      });
+      window.setTimeout(function () { ctx.close(); }, 900);
+    } catch (error) { /* audio is optional */ }
+  }
+
   // Confetti from the wheel (`from`) over the full-screen canvas #confetti. The seeding ties it to the sound
   // toggle («Sonido y confeti»); the turn screen always throws it. Never with reduced motion.
   function confetti(color, from, options) {
@@ -1809,6 +1848,7 @@
     },
     unlockAudio: unlockAudio,
     chime: chime,
+    pickSound: pickSound,
     confetti: confetti,
     hubSize: hubSize,
     wheel: wheel
@@ -2588,10 +2628,82 @@
       });
     }
   }
+  // ---- T28 · the pick moment, before the POST: the chosen row lights up in the team colour and a copy of it flies
+  // to the team's cell (the grid's «Eligiendo» cell, the next roster slot of a direct assignment, or its strip card).
+  // The form submits when the copy lands, or at once with reduced motion or without a target: the POST and its
+  // redirect stay the only source of the pick, the flight is decoration and a timer submits even if it stalls.
+  var FLIGHT_MS = 450;
+  var sending = false;
+  function flightTarget() {
+    var slot = Number(turn.getAttribute('data-pending')) || 0;
+    return turn.querySelector('[data-fly-target]') ||
+      (slot ? turn.querySelector('[data-grid-cur="' + slot + '"]') : null) ||
+      (slot ? turn.querySelector('[data-strip-slot="' + slot + '"]') : null);
+  }
+  function flyThenSubmit(option) {
+    if (sending) return;
+    sending = true;
+    var send = function () { HTMLFormElement.prototype.submit.call(picker); };
+    var colour = stage ? getComputedStyle(stage).getPropertyValue('--tc').trim() : '';
+    if (option && colour) option.style.setProperty('--tc', colour);
+    if (option) option.classList.add('pk-joining');
+    var target = flightTarget();
+    if (reduce || !option || !target || typeof option.animate !== 'function') {
+      send();
+      return;
+    }
+    var from = option.getBoundingClientRect();
+    var to = target.getBoundingClientRect();
+    if (!from.width || !to.width) {
+      send();
+      return;
+    }
+    // The copy keeps the row's name and MMR and morphs its box into the target's: a row ten times wider than a
+    // grid cell would shrink to an unreadable line with a plain scale.
+    var ghost = option.cloneNode(true);
+    ghost.querySelectorAll('input').forEach(function (node) { node.remove(); });
+    ['data-pk-row', 'data-id', 'data-q'].forEach(function (name) { ghost.removeAttribute(name); });
+    ghost.className = 'draft-pkrow draft-flyer';
+    ghost.setAttribute('aria-hidden', 'true');
+    if (colour) ghost.style.setProperty('--tc', colour);
+    turn.appendChild(ghost);
+    var box = function (rect) {
+      return { left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px' };
+    };
+    var start = box(from);
+    var end = box(to);
+    var middle = box({
+      left: from.left + (to.left - from.left) * 0.5,
+      top: Math.min(from.top, to.top) + (Math.abs(to.top - from.top) * 0.5) - 36,
+      width: from.width + (to.width - from.width) * 0.6,
+      height: Math.max(from.height, to.height)
+    });
+    Object.keys(start).forEach(function (key) { ghost.style[key] = start[key]; });
+    var landed = false;
+    var land = function () {
+      if (landed) return;
+      landed = true;
+      target.classList.add('fly-hit');
+      send();
+    };
+    try {
+      start.opacity = 1;
+      middle.opacity = 1;
+      middle.offset = 0.5;
+      end.opacity = 0.9;
+      var flight = ghost.animate([start, middle, end], { duration: FLIGHT_MS, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' });
+      flight.onfinish = land;
+    } catch (error) {
+      land();
+      return;
+    }
+    window.setTimeout(land, FLIGHT_MS + 250);
+  }
+
   if (picker) {
     picker.addEventListener('submit', function (event) {
       var option = selected();
-      if (!option) {
+      if (!option || sending) {
         event.preventDefault();
         return;
       }
@@ -2604,10 +2716,12 @@
         if (other) other.focus();
         return;
       }
+      event.preventDefault();
       if (assignButton) {
         assignButton.disabled = true;
         assignButton.classList.add('is-busy');
       }
+      flyThenSubmit(option);
     });
   }
   if (overDialog) {
@@ -2621,7 +2735,7 @@
           assignButton.disabled = true;
           assignButton.classList.add('is-busy');
         }
-        HTMLFormElement.prototype.submit.call(picker);
+        flyThenSubmit(selected());
       });
     }
     if (other) {
@@ -2719,6 +2833,77 @@
     window.requestAnimationFrame(function () {
       spinTo(pending, function () { reveal(teamInfo(pending, null)); });
     });
+  }
+
+  // ---- T28 · the pick moment, after the redirect: the server marks the pick just made (`?nuevo=`, only when it is
+  // still the latest) on its grid cell, its strip card and the notice. The pick is already stored; this only plays.
+  var pickNotice = turn.querySelector('[data-pick-notice]');
+  if (pickNotice) {
+    // A reload or a shared URL must not replay it: drop `nuevo` first, before anything can interrupt the moment.
+    try {
+      var here = new URL(window.location.href);
+      if (here.searchParams.has('nuevo')) {
+        here.searchParams.delete('nuevo');
+        window.history.replaceState(window.history.state, '', here.pathname + here.search + here.hash);
+      }
+    } catch (error) { /* an old browser keeps the parameter: the moment just replays */ }
+    var freshCell = turn.querySelector('[data-fresh-cell]');
+    if (freshCell) {
+      freshCell.classList.add('pick-mark');
+      if (!reduce) freshCell.classList.add('pick-in');
+    }
+    var freshCard = turn.querySelector('[data-fresh-strip]');
+    if (freshCard) {
+      freshCard.classList.add('pick-mark');
+      if (!reduce) {
+        freshCard.classList.add('pick-hl');
+        countUp(freshCard);
+      }
+      window.setTimeout(function () { freshCard.classList.remove('pick-mark', 'pick-hl'); }, reduce ? 2200 : 2800);
+    }
+    kit.pickSound();
+    pickNotice.hidden = false;
+    pickNotice.classList.add(reduce ? 'quick' : 'play');
+    window.setTimeout(function () { pickNotice.hidden = true; }, reduce ? 1100 : 1800);
+  }
+
+  // The strip card goes from the team before the pick to the team after it: total, «quedan» (or the excess) and
+  // average count up together while the budget bar grows. The server already rendered the final values.
+  function countUp(card) {
+    var fromMmr = Number(card.getAttribute('data-from-mmr')) || 0;
+    var toMmr = Number(card.getAttribute('data-to-mmr')) || 0;
+    var fromAvgText = card.getAttribute('data-from-avg');
+    var toAvgText = card.getAttribute('data-to-avg');
+    var toAvg = toAvgText ? Number(toAvgText) : null;
+    var fromAvg = fromAvgText ? Number(fromAvgText) : toAvg;
+    var total = card.querySelector('[data-strip-total]');
+    var left = card.querySelector('[data-strip-left]');
+    var avg = card.querySelector('[data-strip-avg]');
+    var bar = card.querySelector('.draft-bar > i');
+    var COUNT_MS = 900;
+    var paint = function (k) {
+      var mmr = Math.round(fromMmr + (toMmr - fromMmr) * k);
+      if (total) total.textContent = fmt(mmr);
+      if (left) left.textContent = mmr > cap ? '+' + fmt(mmr - cap) : 'quedan ' + fmt(cap - mmr);
+      if (avg && toAvg !== null) avg.textContent = 'Prom. ' + fmt(Math.round(fromAvg + (toAvg - fromAvg) * k));
+    };
+    paint(0);
+    if (bar && cap > 0) {
+      var finalWidth = bar.style.width;
+      bar.style.transition = 'none';
+      bar.style.width = Math.min(100, (fromMmr / cap) * 100).toFixed(1) + '%';
+      void bar.offsetWidth;
+      bar.style.transition = 'width ' + COUNT_MS + 'ms cubic-bezier(.2,.7,.2,1)';
+      bar.style.width = finalWidth;
+    }
+    var began = null;
+    var frame = function (now) {
+      if (began === null) began = now;
+      var t = Math.min(1, (now - began) / COUNT_MS);
+      paint(1 - Math.pow(1 - t, 3));
+      if (t < 1) window.requestAnimationFrame(frame);
+    };
+    window.requestAnimationFrame(frame);
   }
 
   var sound = turn.querySelector('[data-draft-sound]');
