@@ -16,6 +16,20 @@ describe('tournaments screen', () => {
     expect(html).toContain('Todavía no hay torneos');
   });
 
+  it('links to create the first tournament instead of an already-selected selector', async () => {
+    const html = await (await t.get('/admin/usuarios', cookie)).text();
+    expect(html).not.toContain('data-nav-select');
+    expect(html).toContain('href="/admin/torneos"');
+    expect(html).toContain('+ Nuevo torneo…');
+  });
+
+  it('keeps the tournament selector (with its + Nuevo torneo option) once one exists', async () => {
+    t.repo.createTournament({ name: 'Torneo Oct', slug: 'torneo-oct' });
+    const html = await (await t.get('/admin/usuarios', cookie)).text();
+    expect(html).toContain('data-nav-select');
+    expect(html).toContain('<option value="/admin/torneos">+ Nuevo torneo…</option>');
+  });
+
   it('creates a tournament and makes the first one active', async () => {
     const res = await t.post('/admin/torneos', { name: 'Torneo Oct', slug: 'torneo-oct' }, cookie);
     expect(res.status).toBe(303);

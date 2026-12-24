@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previa · Participantes y equipos</title>
+<style>
+  :root{
+    --bg:#0c0e18; --panel:#141726; --panel-2:#1b1f33; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:40px; --control-h-sm:32px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+  button,input,select{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  a{color:var(--gold)}
+  .shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+  .brand{font-family:var(--fd);font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+  .brand em{font-style:normal;color:var(--gold)}
+  .tsel{display:grid;gap:4px}
+  .tsel small,.navlbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  select,input{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:0 12px;width:100%;height:var(--control-h);line-height:1.2}
+  select{appearance:none;-webkit-appearance:none;padding-right:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e6b65f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+  nav.side{display:grid;gap:2px}
+  nav.side a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;color:var(--muted);text-decoration:none}
+  nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+  nav.side a span{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:20px;padding:0 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold);font-size:11px;line-height:1;font-variant-numeric:tabular-nums}
+  main{padding:24px 32px 56px;display:grid;gap:18px;align-content:start;min-width:0}
+  .head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-family:var(--fd);font-weight:800;font-size:34px;line-height:1;text-transform:uppercase}
+  h1 em{font-style:normal;color:var(--gold)}
+  .sub{color:var(--muted);margin:4px 0 0;max-width:780px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-left:auto}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--control-h);padding:0 16px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.sm{height:var(--control-h-sm);padding:0 12px;font-size:12px}
+  .btn.ghost{border-color:transparent;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start;min-width:0}
+  h2{margin:0;font-family:var(--fd);font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:.04em}
+  h3{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+  p{margin:0}
+  .muted{color:var(--muted)}
+
+  .steps{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .step{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:12px;color:var(--muted)}
+  .step b{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--panel-2);font-size:11px;color:var(--muted)}
+  .step.on{border-color:rgba(230,182,95,.5);color:var(--gold);background:var(--gold-soft)}
+  .step.on b{background:var(--gold);color:#1a1405}
+  .step.done{color:var(--win)}
+  .step.done b{background:rgba(95,211,162,.18);color:var(--win)}
+  .steps i{color:var(--line);font-style:normal}
+
+  .cols{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
+  .list{display:grid;gap:6px;max-height:430px;overflow:auto;padding-right:2px}
+  .p{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center;padding:7px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2)}
+  .p.off{opacity:.55}
+  .p input[type=checkbox]{width:auto;height:auto;accent-color:var(--gold)}
+  .p b{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .p small{display:block;font-size:10.5px;color:var(--muted)}
+  .flag{display:inline-grid;place-items:center;min-width:30px;height:18px;padding:0 5px;border-radius:5px;background:var(--panel);border:1px solid var(--line);font-size:9.5px;font-weight:800;letter-spacing:.08em}
+  .flag.none{border-style:dashed;color:var(--muted)}
+  .role{display:inline-block;padding:1px 6px;border-radius:5px;font-size:9.5px;font-weight:700;letter-spacing:.05em;border:1px solid var(--line);color:var(--muted);background:var(--panel)}
+  .role + .role{margin-left:3px}
+  .mmr{font-variant-numeric:tabular-nums;font-weight:700;font-size:12.5px;text-align:right;white-space:nowrap}
+  .tag{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted)}
+  .tag.ok{color:var(--win);border-color:rgba(95,211,162,.4)}
+  .tag.warn{color:var(--gold);border-color:rgba(230,182,95,.5);background:var(--gold-soft)}
+  .tag.bad{color:var(--loss);border-color:rgba(229,117,128,.45)}
+  .filters{display:grid;grid-template-columns:1fr 130px 150px;gap:8px}
+  label.f{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .note{padding:10px 14px;border-radius:10px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.35);color:#f3dcae;font-size:12.5px}
+  .note b{color:#fff5df}
+  .count{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12px;color:var(--muted)}
+  .count b{color:var(--fg)}
+  .count .bad{color:var(--loss)}
+
+  .stepper{display:grid;grid-template-columns:36px 1fr 36px;gap:8px;align-items:center}
+  .stepper button{height:var(--control-h);border-radius:9px;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);cursor:pointer;font-size:18px;line-height:1}
+  .stepper input{text-align:center;font-family:var(--fd);font-size:18px;font-weight:800}
+  .captains{display:grid;gap:8px}
+  .captains .row{display:grid;grid-template-columns:124px 1fr;gap:8px;align-items:center}
+  .captains .row small{font-size:11px;color:var(--muted)}
+  .radio{display:grid;grid-template-columns:auto 1fr;gap:8px;align-items:start;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);font-size:12px;cursor:pointer}
+  .radio input{margin-top:3px;width:auto;height:auto;accent-color:var(--gold)}
+  .radio:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+  .radio span{display:grid;gap:2px}
+  .radio b{font-size:12px}
+  .radio small{color:var(--muted);font-size:11px;line-height:1.35}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .foot{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+  .card-head{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+  .card-head h2 span{font-family:var(--fb);font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--gold);background:var(--gold-soft);border:1px solid rgba(230,182,95,.4);padding:1px 7px;border-radius:99px;margin-left:6px}
+  .list{max-height:392px;overflow:auto}
+  .p{grid-template-columns:1fr auto auto auto}
+  .x{display:grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--muted);font-size:15px;line-height:1;cursor:pointer}
+  .x:hover{border-color:var(--loss);color:var(--loss)}
+  .capt{display:flex;gap:6px;align-items:center}
+  .capt input{flex:1;min-width:0}
+  .capt .ok{color:var(--win);font-size:13px}
+  .capt .missing{font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--loss);white-space:nowrap}
+  .hint{font-size:11px;color:var(--muted)}
+  .cap{display:inline-block;padding:1px 7px;border-radius:99px;font-size:9px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#1a1405;background:var(--gold)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">Torneos <em>Admin</em></div>
+    <div class="tsel">
+      <small>Torneo <span class="tag warn">Previa</span></small>
+      <select aria-label="Torneo"><option>Relámpago Previa · Nov 2026</option></select>
+    </div>
+    <nav class="side" aria-label="Secciones">
+      <span class="navlbl">Gestión</span>
+      <a href="#">Torneos</a>
+      <a href="#">Configuración</a>
+      <a href="#">Reglas</a>
+      <a href="#">Banners</a>
+      <a href="#" class="on" aria-current="page">Previa <span>24</span></a>
+      <a href="#">Observadores</a>
+      <a href="#">Capturas GSI</a>
+      <a href="#">Bolsa de jugadores <span>30</span></a>
+      <a href="#">Usuarios</a>
+    </nav>
+    <a class="btn sm" href="#">↗ Ver página pública</a>
+  </aside>
+
+  <main>
+    <header class="head">
+      <div>
+        <h1>Previa <em>·</em> equipos</h1>
+        <p class="sub">Antes de la liga se arman los equipos: eliges participantes de la bolsa, defines cuántos equipos, un capitán por equipo y el tope de MMR. Después se abre la ruleta.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="#">Ver link público</a>
+        <button class="btn pri" type="button">Guardar y abrir la ruleta</button>
+      </div>
+    </header>
+
+    <nav class="steps" aria-label="Pasos de la previa">
+      <span class="step on"><b>1</b> Participantes</span><i>›</i>
+      <span class="step on"><b>2</b> Equipos y capitanes</span><i>›</i>
+      <span class="step"><b>3</b> Ruleta</span><i>›</i>
+      <span class="step"><b>4</b> Confirmar y jugar</span>
+    </nav>
+
+    <div class="cols">
+      <section class="card">
+        <div class="card-head">
+          <h2>Participantes <span>24</span></h2>
+          <button class="btn pri sm" type="button" data-open-modal>Añadir participantes</button>
+        </div>
+        <p class="muted">Solo jugadores con MMR. La ✕ quita al jugador; si es capitán o ya está en un equipo, primero pide confirmación y avisa de lo que cambia.</p>
+        <div class="list">
+          <div class="p"><span><b>Bg</b> <span class="cap">Team A</span><small>Dota: Bg · EU</small></span><span><span class="role">S4</span></span><span class="mmr">6 971</span><button class="x" type="button" aria-label="Quitar a Bg">×</button></div>
+          <div class="p"><span><b>Idl</b> <span class="cap">Team B</span><small>Dota: idl · EU</small></span><span><span class="role">HC</span><span class="role">MID</span><span class="role">OFF</span></span><span class="mmr">6 349</span><button class="x" type="button" aria-label="Quitar a Idl">×</button></div>
+          <div class="p"><span><b>Watsubro</b> <span class="cap">Team C</span><small>Dota: watsubro · EU</small></span><span><span class="role">MID</span><span class="role">HC</span></span><span class="mmr">5 953</span><button class="x" type="button" aria-label="Quitar a Watsubro">×</button></div>
+          <div class="p"><span><b>Narumi</b> <span class="cap">Team D</span><small>Dota: narumi · EU</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 619</span><button class="x" type="button" aria-label="Quitar a Narumi">×</button></div>
+          <div class="p"><span><b>Tradeo</b> <span class="cap">Team E</span><small>Dota: tradeo- · PE</small></span><span><span class="role">HC</span><span class="role">MID</span></span><span class="mmr">5 614</span><button class="x" type="button" aria-label="Quitar a Tradeo">×</button></div>
+          <div class="p"><span><b>Vonn</b><small>Dota: VaNN · EU</small></span><span><span class="role">MID</span><span class="role">OFF</span><span class="role">S4</span></span><span class="mmr">5 260</span><button class="x" type="button" aria-label="Quitar a Vonn">×</button></div>
+          <div class="p"><span><b>Neytan</b><small>Sin ID de Dota · EU</small></span><span><span class="role">MID</span></span><span class="mmr">5 260</span><button class="x" type="button" aria-label="Quitar a Neytan">×</button></div>
+          <div class="p"><span><b>Elfo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span></span><span class="mmr">5 100</span><button class="x" type="button" aria-label="Quitar a Elfo">×</button></div>
+          <div class="p"><span><b>taiga</b><small>Sin ID de Dota · EU</small></span><span><span class="role">OFF</span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">5 100</span><button class="x" type="button" aria-label="Quitar a taiga">×</button></div>
+          <div class="p"><span><b>Tester</b><small>Sin ID de Dota · PE</small></span><span><span class="role">S4</span><span class="role">S5</span></span><span class="mmr">4 940</span><button class="x" type="button" aria-label="Quitar a Tester">×</button></div>
+          <div class="p"><span><b>Zendo</b><small>Sin ID de Dota · PE</small></span><span><span class="role">HC</span></span><span class="mmr">4 940</span><button class="x" type="button" aria-label="Quitar a Zendo">×</button></div>
+        </div>
+        <div class="count">
+          <span><b>24</b> participantes elegidos</span>
+          <span><b>5</b> capitanes asignados</span>
+          <span><b>6</b> equipos × 5 = <b>30</b></span>
+          <span class="bad">Faltan 6 para completar los equipos</span>
+        </div>
+        <div class="note"><b>Sin validación de cantidad:</b> puedes empezar con menos de 30. Al confirmar, si falta gente, se avisa y no deja cerrar hasta completar los cinco por equipo.</div>
+      </section>
+
+      <div style="display:grid;gap:14px;min-width:0">
+        <section class="card">
+          <h2>Equipos</h2>
+          <div class="stepper">
+            <button type="button" aria-label="Menos equipos">−</button>
+            <input value="6" inputmode="numeric" aria-label="Cantidad de equipos">
+            <button type="button" aria-label="Más equipos">+</button>
+          </div>
+          <p class="muted">Cada equipo tiene 5 jugadores: el capitán y cuatro elegidos en la ruleta.</p>
+          <label class="f">Tope de MMR por equipo
+            <input value="24000" inputmode="numeric">
+            <small class="muted">24 000 por defecto. Si un pick lo pasa, se avisa en grande y se puede confirmar igual.</small>
+          </label>
+        </section>
+
+        <section class="card">
+          <h2>Capitanes</h2>
+          <p class="muted">Escribe para buscar entre los participantes y elige uno por equipo. Si quitas a un capitán de los participantes, aquí queda en rojo hasta que pongas otro.</p>
+          <div class="captains">
+            <div class="row"><small>Team A</small><span class="capt"><input list="participants" value="Bg · 6 971" aria-label="Capitán de Team A"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team B</small><span class="capt"><input list="participants" value="Idl · 6 349" aria-label="Capitán de Team B"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team C</small><span class="capt"><input list="participants" value="Watsubro · 5 953" aria-label="Capitán de Team C"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team D</small><span class="capt"><input list="participants" value="Narumi · 5 619" aria-label="Capitán de Team D"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team E</small><span class="capt"><input list="participants" value="Tradeo · 5 614" aria-label="Capitán de Team E"><span class="ok">✓</span></span></div>
+            <div class="row"><small>Team F</small><span class="capt"><input list="participants" placeholder="Buscar participante…" aria-label="Capitán de Team F"><span class="missing">Falta capitán</span></span></div>
+          </div>
+          <datalist id="participants">
+            <option value="Bg · 6 971"></option>
+            <option value="Idl · 6 349"></option>
+            <option value="Watsubro · 5 953"></option>
+            <option value="Narumi · 5 619"></option>
+            <option value="Tradeo · 5 614"></option>
+            <option value="Vonn · 5 260"></option>
+            <option value="Neytan · 5 260"></option>
+            <option value="Elfo · 5 100"></option>
+            <option value="taiga · 5 100"></option>
+            <option value="Tester · 4 940"></option>
+            <option value="Zendo · 4 940"></option>
+          </datalist>
+          <p class="hint">El buscador sugiere mientras escribes y un participante solo puede ser capitán de un equipo. Los equipos de la previa se llaman Team A, B, C… y el nombre no se cambia aquí.</p>
+        </section>
+
+        <section class="card">
+          <h2>Modo de la ruleta</h2>
+          <div style="display:grid;gap:8px">
+            <label class="radio"><input type="radio" name="wheel" checked><span><b>Puede repetirse</b><small>El que sale elige; se vuelve a girar entre todos los que tengan cupo, aunque repita.</small></span></label>
+            <label class="radio"><input type="radio" name="wheel"><span><b>Una vez por ronda</b><small>Nadie repite hasta que los cinco hayan elegido una vez.</small></span></label>
+            <label class="radio"><input type="radio" name="wheel"><span><b>Serpentina fija</b><small>Sin ruleta: A, B, C… y de vuelta.</small></span></label>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="foot">
+      <span class="muted">La previa se guarda sola: puedes cerrar y volver cuando quieras.</span>
+      <div class="actions">
+        <button class="btn" type="button">Cancelar</button>
+        <button class="btn pri" type="button">Guardar y abrir la ruleta</button>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>

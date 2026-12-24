@@ -16,15 +16,17 @@ afterEach(() => {
 });
 
 describe('tournament formats', () => {
-  it('lists the two formats with their names and descriptions', () => {
-    expect(TOURNAMENT_FORMATS).toEqual(['league_playoffs', 'double_elimination']);
+  it('lists the three formats with their names and descriptions', () => {
+    expect(TOURNAMENT_FORMATS).toEqual(['league_playoffs', 'double_elimination', 'draft_league']);
     expect(FORMAT_INFO.league_playoffs.name).toBe('Liga + Playoffs');
     expect(FORMAT_INFO.league_playoffs.description).toBe('Todos contra todos con tabla, luego semifinales y final con los 4 mejores.');
     expect(FORMAT_INFO.double_elimination.name).toBe('Doble eliminación');
     expect(FORMAT_INFO.double_elimination.description).toBe(
       'Llaves superior e inferior desde el inicio, posiciones asignadas a mano, gran final BO3.',
     );
+    expect(FORMAT_INFO.draft_league.name).toBe('Previa + Doble eliminación');
     expect(isTournamentFormat('double_elimination')).toBe(true);
+    expect(isTournamentFormat('draft_league')).toBe(true);
     expect(isTournamentFormat('swiss')).toBe(false);
   });
 });
@@ -38,7 +40,7 @@ describe('016_tournament_format', () => {
     migrate(db, dir);
     db.exec("INSERT INTO tournaments (name, slug, semifinal_games, final_games) VALUES ('Old', 'old', 3, 5)");
     migrate(db, MIGRATIONS_DIR);
-    expect(db.pragma('user_version', { simple: true })).toBe(17);
+    expect(db.pragma('user_version', { simple: true })).toBe(26);
     const repo = createRepository(db);
     expect(repo.getTournamentBySlug('old')).toMatchObject({ format: 'league_playoffs', semifinalGames: 3, finalGames: 5 });
   });

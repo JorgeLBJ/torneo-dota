@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Previa · Tablero — Previa Nov 2026</title>
+<style>
+:root{--bg:#0c0e18;--panel:#141726;--panel-2:#1b1f33;--line:#272c45;--fg:#eceef7;--muted:#8d93b0;--gold:#e6b65f;--gold-soft:rgba(230,182,95,.14);--win:#5fd3a2;--loss:#e57580;--fd:"Saira Condensed","Arial Narrow",sans-serif;--fb:"Figtree","Segoe UI",system-ui,sans-serif;--control-h:40px;--control-h-sm:32px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+input:focus-visible,.btn:focus-visible,.chip:focus-visible,.combo:focus-visible{border-color:transparent}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);height:100vh;overflow:hidden}
+aside.side{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px 16px;display:flex;flex-direction:column;gap:14px;overflow:hidden}
+.brand{font:800 22px/1 var(--fd);letter-spacing:.04em;text-transform:uppercase}
+.brand em{font-style:normal;color:var(--gold)}
+.lbl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.tsel{display:grid;gap:6px}
+.tsel .row{display:flex;align-items:center;gap:8px}
+.tsel button{height:var(--control-h);border-radius:9px;background:var(--panel-2);border:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 12px;cursor:pointer;width:100%}
+.tsel button svg{color:var(--gold)}
+nav.side{display:grid;gap:6px}
+nav.side ul{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+nav.side a{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:9px;color:var(--muted);text-decoration:none}
+nav.side a:hover{color:var(--fg)}
+nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+nav.side .cnt{display:inline-flex;align-items:center;min-width:22px;height:20px;padding:0 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold);font-size:11px;font-weight:700}
+.locked{margin-top:6px;padding:9px 10px;border:1px dashed var(--line);border-radius:10px;font-size:12px;color:var(--muted);display:grid;gap:2px}
+.locked b{color:var(--fg);font-weight:600;display:flex;gap:6px;align-items:center}
+.side-foot{margin-top:auto;display:grid;gap:8px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+main{padding:22px 32px 22px;display:flex;flex-direction:column;gap:16px;min-width:0;min-height:0;overflow:hidden}
+h1{margin:0;font:800 34px/1 var(--fd);text-transform:uppercase}
+h2{margin:0;font:700 20px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.03em}
+h3{margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--control-h);padding:0 18px;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;color:var(--fg)}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.btn.pri:hover{filter:brightness(1.07);color:#1a1405}
+.btn.sm{height:var(--control-h-sm);padding:0 13px;font-size:12px}
+.btn.block{width:100%}
+.btn.danger{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 40%,var(--line))}
+.btn.danger:hover{border-color:var(--loss);color:var(--loss)}
+.btn:disabled,.btn[aria-disabled="true"]{background:var(--panel-2);border-color:var(--line);color:var(--muted);cursor:not-allowed;filter:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--win);border-color:color-mix(in srgb,var(--win) 40%,transparent);background:color-mix(in srgb,var(--win) 10%,transparent)}
+.pill.next{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft)}
+.pill.bad{color:var(--loss);border-color:color-mix(in srgb,var(--loss) 45%,transparent);background:color-mix(in srgb,var(--loss) 10%,transparent)}
+.pill.live{background:var(--loss);border-color:var(--loss);color:#1a1405}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#1a1405;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.badge{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;font:800 16px/1 var(--fd);color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent);flex:none}
+.badge.sm{width:22px;height:22px;font-size:13px;border-radius:8px}
+.roles{display:inline-flex;gap:3px}
+.role{display:inline-grid;place-items:center;height:18px;padding:0 5px;border:1px solid var(--line);border-radius:8px;font-size:10px;font-weight:700;letter-spacing:.05em;color:var(--muted)}
+.medal{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 8px 0 5px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap;border:1px solid var(--line);color:var(--muted)}
+.medal svg{width:13px;height:13px;flex:none}
+.medal.div{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 38%,transparent)}
+.medal.anc{color:var(--fg)}
+.medal.imm{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.medal.none{border-style:dashed}
+.medal.short{padding:0 6px 0 4px;font-size:10.5px}
+.capm{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:var(--tc);color:#1a1405;font:800 10px/1 var(--fb)}
+.bar{height:8px;border-radius:12px;background:var(--panel-2);overflow:hidden;position:relative;border:1px solid var(--line)}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--tc,var(--gold));border-radius:12px}
+.bar.over>i{background:var(--loss)}
+.in{height:var(--control-h);border-radius:9px;background:var(--panel-2);border:1px solid var(--line);padding:0 12px;width:100%}
+.search{position:relative}
+.search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted)}
+.search .in{padding-left:36px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.chip{height:26px;padding:0 9px;border-radius:99px;border:1px solid var(--line);background:transparent;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.chip:hover{color:var(--fg)}
+.chip[aria-pressed="true"]{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 50%,transparent);background:var(--gold-soft)}
+.chips .sep{width:1px;height:18px;background:var(--line);margin:0 4px}
+.ok-t{color:var(--win)}.bad-t{color:var(--loss)}.gold-t{color:var(--gold)}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0;padding:0;list-style:none}
+.steps a{display:grid;grid-template-columns:30px 1fr;gap:0 10px;align-items:center;padding:9px 14px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel);text-decoration:none;color:var(--fg)}
+.steps a:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.steps .n{grid-row:span 2;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 15px/1 var(--fd);border:1px solid var(--line);color:var(--muted)}
+.steps b{font-weight:700;font-size:13px}
+.steps small{grid-column:2;color:var(--muted);font-size:12px}
+.steps .st{display:none}
+.steps b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps small{white-space:nowrap}
+.steps .warn small{color:var(--gold)}.steps .bad small{color:var(--loss)}.steps .done small{color:var(--win)}
+.steps .done .n{background:color-mix(in srgb,var(--win) 14%,transparent);border-color:color-mix(in srgb,var(--win) 45%,transparent);color:var(--win)}
+.steps .cur{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
+.steps .cur .n{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.steps .warn .n{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 45%,transparent);background:var(--gold-soft)}
+.steps .lock{background:transparent}
+.steps .prog{grid-column:1/-1;margin-top:7px;height:4px}
+.ph{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.ph .crumb{font-size:12px;color:var(--muted);margin-bottom:6px;display:flex;gap:8px;align-items:center}
+.ph .act{display:flex;gap:10px;align-items:center}
+.saved{font-size:12px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.saved::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--win)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.livebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.livebar .meta{font-size:13px;color:var(--muted)}
+.livebar .meta b{color:var(--fg)}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:16px}
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:min-content;gap:12px;align-content:start}
+.team{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:8px}
+.team.over{border-color:color-mix(in srgb,var(--loss) 65%,var(--line));background:color-mix(in srgb,var(--loss) 6%,var(--panel))}
+.team header{display:flex;align-items:center;gap:8px}
+.team header h3{flex:1}
+.team ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
+.slot{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;height:30px;padding:0 8px;border-radius:8px;background:var(--panel-2);font-size:13px}
+.slot .i{font:700 12px/1 var(--fd);color:var(--muted);text-align:center}
+.slot .nm{display:flex;align-items:center;gap:6px;min-width:0;white-space:nowrap;overflow:hidden}
+.slot .nm b{font-weight:600;flex:none}
+.slot .nm .roles{overflow:hidden}
+.slot .c{font-size:9.5px;font-weight:800;letter-spacing:.06em;color:#1a1405;background:var(--tc);border-radius:99px;padding:1px 6px}
+.slot.empty{background:transparent;border:1px dashed var(--line);color:var(--muted);font-size:12px}
+.slot.empty .nm{color:var(--muted)}
+.team .sum{display:grid;gap:5px}
+.team .sum .l{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.team .sum .l b{font:700 17px/1 var(--fd);color:var(--fg)}
+.team.over .sum .l b{color:var(--loss)}
+.side-col{display:grid;grid-template-rows:auto minmax(0,1fr);gap:16px;min-height:0}
+.free{padding:14px 0 6px}
+.free header,.hist header{display:flex;justify-content:space-between;align-items:center;padding:0 14px;gap:8px}
+.free .tools{padding:10px 14px;display:grid;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.seg button{height:28px;padding:0 10px;border:0;background:transparent;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--gold-soft);color:var(--gold)}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 14px;border-top:1px solid var(--line)}
+.frow .nm{font-weight:600;display:flex;gap:6px;align-items:center}
+.frow .meta{display:flex;gap:6px;align-items:center;margin-top:3px;font-size:11px;color:var(--muted)}
+.frow .mmr{font:700 18px/1 var(--fd)}
+.hist{padding:14px 0 8px;display:flex;flex-direction:column;min-height:0}
+.hist ol{list-style:none;margin:8px 0 0;padding:0;overflow:auto;min-height:0}
+.hist li{display:grid;grid-template-columns:30px 22px minmax(0,1fr) auto;gap:8px;align-items:center;padding:5px 14px;font-size:13px;border-top:1px solid var(--line)}
+.hist .no,.hist .rd{color:var(--muted);font-size:12px}
+.hist .flag{font-size:10px;font-weight:700;color:var(--loss)}
+.hist .next{color:var(--gold)}
+.copy{display:flex;align-items:center;gap:0;border:1px solid var(--line);border-radius:99px;height:var(--control-h);padding-left:14px;font-size:12px;color:var(--muted)}
+.copy code{font:600 12px/1 var(--fb);color:var(--fg)}
+.copy .btn{border:0;border-left:1px solid var(--line);border-radius:0 99px 99px 0;margin-left:12px;height:100%}
+.round{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 18px;align-items:center;padding:14px 16px}
+.round p{margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+.round .inwheel{display:flex;gap:6px}
+.round .warnline{grid-column:1/-1;margin:0;padding:8px 10px;border-radius:10px;font-size:12.5px;color:var(--fg);background:color-mix(in srgb,var(--loss) 10%,transparent);border:1px solid color-mix(in srgb,var(--loss) 35%,transparent)}
+.round .warnline span{color:var(--loss)}
+.team.full{border-style:dashed;background:transparent}
+.team.full header h3{color:var(--muted)}
+.team .out{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.inwheel .badge.off{filter:grayscale(1);opacity:.45;position:relative}
+.inwheel .badge.off::after{content:"";position:absolute;left:-3px;right:-3px;top:50%;height:2px;background:var(--muted);transform:rotate(-45deg)}
+.spin{height:48px;padding:0 26px;font-size:16px;letter-spacing:.02em}
+</style>
+</head>
+<body>
+<div class="app"><aside class="side" aria-label="Administración">
+  <div class="brand">Torneos <em>Admin</em></div>
+  <div class="tsel"><div class="row"><span class="lbl">Torneo</span><span class="pill next">Previa</span></div>
+    <button type="button" aria-haspopup="listbox" aria-label="Cambiar de torneo: Previa Nov 2026">Previa Nov 2026 <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+  <nav class="side" aria-label="Secciones"><span class="lbl">Gestión</span><ul><li><a href="#">Torneos</a></li><li><a href="#">Configuración</a></li><li><a href="#">Reglas</a></li><li><a href="#">Banners</a></li><li><a class="on" href="#" aria-current="page">Previa</a></li><li><a href="#">Observadores</a></li><li><a href="#">Capturas GSI</a></li><li><a href="#">Bolsa de jugadores <span class="cnt num">36</span></a></li><li><a href="#">Usuarios</a></li></ul>
+  <div class="locked"><b><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg> Equipos · Fixture · Resultados · Playoffs</b>Se abren al confirmar la previa.</div></nav>
+  <div class="side-foot"><a class="btn sm block" href="#">↗ Ver página pública</a>
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="muted">Sesión: admin</span><a href="#" class="gold-t" style="text-decoration:none;font-weight:600">Cerrar sesión</a></div></div>
+</aside>
+<main>
+  <header class="ph"><div><div class="crumb"><span class="pill live">En vivo</span> Previa Nov 2026 · Ruleta al azar</div><h1>Previa · Tablero</h1></div>
+    <div class="act"><div class="copy" role="group" aria-label="Link público"><span>Link público&nbsp;</span><code>/t/previa-nov-2026/libres</code><button class="btn sm" type="button" data-copy>Copiar</button></div>
+    <button class="btn" type="button" title="Deshacer #18 Santi → Team C">↶ Deshacer #18 · Santi</button>
+    <button class="btn pri spin" type="button">Girar la ruleta</button></div></header>
+  <ol class="steps" aria-label="Pasos de la previa"><li><a href="#p" class="done">
+  <span class="n">✓</span><b>Participantes</b><small>30 de 30</small><span class="st"></span>
+  <span class="bar prog"><i style="width:100%;background:var(--win)"></i></span></a></li><li><a href="#e" class="done">
+  <span class="n">✓</span><b>Equipos y capitanes</b><small>6 de 6 capitanes</small><span class="st"></span>
+  <span class="bar prog"><i style="width:100%;background:var(--win)"></i></span></a></li><li><a href="#r" class="cur" aria-current="step">
+  <span class="n">3</span><b>Ruleta</b><small>18 de 24 elecciones</small><span class="st"></span>
+  <span class="bar prog"><i style="width:75%;"></i></span></a></li><li><a href="#c" class="lock">
+  <span class="n">4</span><b>Confirmar y jugar</b><small>1 de 6 equipos completos</small><span class="st"></span>
+  <span class="bar prog"><i style="width:16.7%;"></i></span></a></li></ol>
+  <div class="cols">
+    <div style="display:flex;flex-direction:column;gap:12px;min-height:0">
+    <section class="tgrid" aria-label="Equipos"><article class="team" aria-label="Team A, 4 de 5, 19 434 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><h3>Team A</h3><span class="pill">4/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#e6b65f" title="Capitán" aria-label="Capitán">C</span><b>Tradeo</b><span class="medal div short" title="Divino V"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div V</span><span class="sr">Divino V</span></span></span><span class="num">5 614</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>radiation</b><span class="medal div short" title="Divino IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div IV</span><span class="sr">Divino IV</span></span></span><span class="num">5 260</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Zendo</b><span class="medal div short" title="Divino II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div II</span><span class="sr">Divino II</span></span></span><span class="num">4 940</span></li><li class="slot"><span class="i">4</span><span class="nm"><b>Wari</b><span class="medal low short" title="Leyenda IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Ley IV</span><span class="sr">Leyenda IV</span></span></span><span class="num">3 620</span></li><li class="slot empty"><span class="i">5</span><span class="nm">Cupo libre</span><span class="num">≤ 4 566</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">19 434</b> / 24 000</span><span class="" style="font-weight:600">quedan 4 566</span></div>
+  <span class="bar" role="img" aria-label="81 % del tope"><i style="width:81.0%;--tc:#e6b65f"></i></span></div>
+</article><article class="team full" aria-label="Team B, 5 de 5, completo, 22 839 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><h3>Team B</h3><span class="pill ok"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Completo 5/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#6fa8ff" title="Capitán" aria-label="Capitán">C</span><b>Sumico</b><span class="medal div short" title="Divino V"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div V</span><span class="sr">Divino V</span></span></span><span class="num">5 619</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>Lucho</b><span class="medal div short" title="Divino V"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div V</span><span class="sr">Divino V</span></span></span><span class="num">5 300</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Raze</b><span class="medal anc short" title="Ancestral III"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Anc III</span><span class="sr">Ancestral III</span></span></span><span class="num">4 210</span></li><li class="slot"><span class="i">4</span><span class="nm"><b>Jomakato</b><span class="medal low short" title="Leyenda II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Ley II</span><span class="sr">Leyenda II</span></span></span><span class="num">3 380</span></li><li class="slot"><span class="i">5</span><span class="nm"><b>Dante</b><span class="medal anc short" title="Ancestral IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Anc IV</span><span class="sr">Ancestral IV</span></span></span><span class="num">4 330</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">22 839</b> / 24 000</span><span class="" style="font-weight:600">sobran 1 161</span></div>
+  <span class="bar" role="img" aria-label="95 % del tope"><i style="width:95.2%;--tc:#6fa8ff"></i></span></div>
+  <div class="out"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect x="2" y="5.2" width="8" height="5.6" rx="1.4" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 5.2V3.8a2 2 0 0 1 4 0v1.4" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>Fuera de la ruleta · ya no puede salir</div>
+</article><article class="team" aria-label="Team C, 4 de 5, 20 145 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><h3>Team C</h3><span class="pill">4/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#5fd3a2" title="Capitán" aria-label="Capitán">C</span><b>Neytan</b><span class="medal div short" title="Divino IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div IV</span><span class="sr">Divino IV</span></span></span><span class="num">5 260</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>Piero</b><span class="medal div short" title="Divino IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div IV</span><span class="sr">Divino IV</span></span></span><span class="num">5 180</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Moko</b><span class="medal div short" title="Divino II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div II</span><span class="sr">Divino II</span></span></span><span class="num">4 880</span></li><li class="slot"><span class="i">4</span><span class="nm"><b>Santi</b><span class="medal div short" title="Divino II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div II</span><span class="sr">Divino II</span></span></span><span class="num">4 825</span></li><li class="slot empty"><span class="i">5</span><span class="nm">Cupo libre</span><span class="num">≤ 3 855</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">20 145</b> / 24 000</span><span class="" style="font-weight:600">quedan 3 855</span></div>
+  <span class="bar" role="img" aria-label="84 % del tope"><i style="width:83.9%;--tc:#5fd3a2"></i></span></div>
+</article><article class="team" aria-label="Team D, 3 de 5, 15 490 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#c58cff" aria-hidden="true">D</span><h3>Team D</h3><span class="pill">3/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#c58cff" title="Capitán" aria-label="Capitán">C</span><b>Phirulays</b><span class="medal div short" title="Divino V"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div V</span><span class="sr">Divino V</span></span></span><span class="num">5 450</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>taiga</b><span class="medal div short" title="Divino III"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div III</span><span class="sr">Divino III</span></span></span><span class="num">5 100</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Tester</b><span class="medal div short" title="Divino II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div II</span><span class="sr">Divino II</span></span></span><span class="num">4 940</span></li><li class="slot empty"><span class="i">4</span><span class="nm">Cupo libre</span><span class="num">≤ 8 510</span></li><li class="slot empty"><span class="i">5</span><span class="nm">Cupo libre</span><span class="num">≤ 8 510</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">15 490</b> / 24 000</span><span class="" style="font-weight:600">quedan 8 510</span></div>
+  <span class="bar" role="img" aria-label="65 % del tope"><i style="width:64.5%;--tc:#c58cff"></i></span></div>
+</article><article class="team over" aria-label="Team E, 4 de 5, 24 621 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#ff8f6b" aria-hidden="true">E</span><h3>Team E</h3><span class="pill bad">4/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#ff8f6b" title="Capitán" aria-label="Capitán">C</span><b>Akira</b><span class="medal imm short" title="Inmortal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.5 3 3.3.5-2.4 2.3.6 3.3L8 9.8l-3 1.5.6-3.3-2.4-2.3 3.3-.5z" fill="currentColor"/><path d="M2.2 9.5c.6 2.4 2.6 4.3 5.8 4.6M13.8 9.5c-.6 2.4-2.6 4.3-5.8 4.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span aria-hidden="true">Inm</span><span class="sr">Inmortal</span></span></span><span class="num">6 120</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>Bg</b><span class="medal imm short" title="Inmortal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.5 3 3.3.5-2.4 2.3.6 3.3L8 9.8l-3 1.5.6-3.3-2.4-2.3 3.3-.5z" fill="currentColor"/><path d="M2.2 9.5c.6 2.4 2.6 4.3 5.8 4.6M13.8 9.5c-.6 2.4-2.6 4.3-5.8 4.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span aria-hidden="true">Inm</span><span class="sr">Inmortal</span></span></span><span class="num">6 971</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Kaido</b><span class="medal imm short" title="Inmortal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.5 3 3.3.5-2.4 2.3.6 3.3L8 9.8l-3 1.5.6-3.3-2.4-2.3 3.3-.5z" fill="currentColor"/><path d="M2.2 9.5c.6 2.4 2.6 4.3 5.8 4.6M13.8 9.5c-.6 2.4-2.6 4.3-5.8 4.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span aria-hidden="true">Inm</span><span class="sr">Inmortal</span></span></span><span class="num">5 830</span></li><li class="slot"><span class="i">4</span><span class="nm"><b>Chino</b><span class="medal imm short" title="Inmortal"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2l1.5 3 3.3.5-2.4 2.3.6 3.3L8 9.8l-3 1.5.6-3.3-2.4-2.3 3.3-.5z" fill="currentColor"/><path d="M2.2 9.5c.6 2.4 2.6 4.3 5.8 4.6M13.8 9.5c-.6 2.4-2.6 4.3-5.8 4.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg><span aria-hidden="true">Inm</span><span class="sr">Inmortal</span></span></span><span class="num">5 700</span></li><li class="slot empty"><span class="i">5</span><span class="nm">Cupo libre</span><span class="num">ya sobre el tope</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">24 621</b> / 24 000</span><span class="bad-t" style="font-weight:600">+621 sobre el tope</span></div>
+  <span class="bar over" role="img" aria-label="103 % del tope"><i style="width:100.0%;--tc:#ff8f6b"></i></span></div>
+</article><article class="team" aria-label="Team F, 4 de 5, 18 979 de 24 000 MMR">
+  <header><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><h3>Team F</h3><span class="pill">4/5</span></header>
+  <ol><li class="slot"><span class="i">1</span><span class="nm"><span class="capm" style="--tc:#62d0e0" title="Capitán" aria-label="Capitán">C</span><b>Vonn</b><span class="medal div short" title="Divino IV"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div IV</span><span class="sr">Divino IV</span></span></span><span class="num">5 260</span></li><li class="slot"><span class="i">2</span><span class="nm"><b>Gato</b><span class="medal div short" title="Divino III"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Div III</span><span class="sr">Divino III</span></span></span><span class="num">5 050</span></li><li class="slot"><span class="i">3</span><span class="nm"><b>Kris</b><span class="medal anc short" title="Ancestral V"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Anc V</span><span class="sr">Ancestral V</span></span></span><span class="num">4 619</span></li><li class="slot"><span class="i">4</span><span class="nm"><b>Mauri</b><span class="medal anc short" title="Ancestral II"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg><span aria-hidden="true">Anc II</span><span class="sr">Ancestral II</span></span></span><span class="num">4 050</span></li><li class="slot empty"><span class="i">5</span><span class="nm">Cupo libre</span><span class="num">≤ 5 021</span></li></ol>
+  <div class="sum"><div class="l"><span><b class="num">18 979</b> / 24 000</span><span class="" style="font-weight:600">quedan 5 021</span></div>
+  <span class="bar" role="img" aria-label="79 % del tope"><i style="width:79.1%;--tc:#62d0e0"></i></span></div>
+</article></section>
+    <section class="card round" aria-labelledby="h-round"><div><h3 id="h-round">En la ruleta · 5 equipos con cupo</h3><p>Azar puro: cada giro sortea entre los equipos con cupo y uno puede volver a salir. Team B está completo y queda fuera.</p></div>
+      <div class="inwheel"><span class="badge " style="--tc:#e6b65f" aria-hidden="true">A</span><span class="badge off" style="--tc:#6fa8ff" title="Team B completo: fuera de la ruleta">B</span><span class="badge " style="--tc:#5fd3a2" aria-hidden="true">C</span><span class="badge " style="--tc:#c58cff" aria-hidden="true">D</span><span class="badge " style="--tc:#ff8f6b" aria-hidden="true">E</span><span class="badge " style="--tc:#62d0e0" aria-hidden="true">F</span></div>
+      <p class="warnline"><span aria-hidden="true">▲</span> Team E ya está <b>+621 sobre el tope</b>: si sale, cualquier elección pedirá confirmación.</p></section>
+    </div>
+    <div class="side-col">
+      <section class="card free" aria-labelledby="h-free"><header><h2 id="h-free">Libres <span class="pill next num">6</span></h2>
+        <div class="seg" role="group" aria-label="Ordenar"><button type="button" aria-pressed="true">MMR ↓</button><button type="button" aria-pressed="false">Nombre</button></div></header>
+        <div class="tools"><div class="chips" role="group" aria-label="Filtrar por rol"><button class="chip" type="button" aria-pressed="true">Todos</button><button class="chip" type="button" aria-pressed="false">HC</button><button class="chip" type="button" aria-pressed="false">MID</button><button class="chip" type="button" aria-pressed="false">OFF</button><button class="chip" type="button" aria-pressed="false">S4</button><button class="chip" type="button" aria-pressed="false">S5</button></div></div>
+        <div><div class="frow"><div><div class="nm">Elfo <span class="muted" style="font-size:11px;font-weight:400">PE</span></div><div class="meta"><span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino III</span><span class="roles"><span class="role">S4</span></span></div></div><span class="mmr num">5 100</span></div><div class="frow"><div><div class="nm">Pancho <span class="muted" style="font-size:11px;font-weight:400">PE</span></div><div class="meta"><span class="medal div"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Divino I</span><span class="roles"><span class="role">MID</span><span class="role">OFF</span></span></div></div><span class="mmr num">4 780</span></div><div class="frow"><div><div class="nm">Fenix <span class="muted" style="font-size:11px;font-weight:400">EU</span></div><div class="meta"><span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral V</span><span class="roles"><span class="role">S4</span><span class="role">S5</span></span></div></div><span class="mmr num">4 500</span></div><div class="frow"><div><div class="nm">iKeizy <span class="muted" style="font-size:11px;font-weight:400">PE</span></div><div class="meta"><span class="medal anc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Ancestral IV</span><span class="roles"><span class="role">HC</span><span class="role">S4</span><span class="role">S5</span></span></div></div><span class="mmr num">4 450</span></div><div class="frow"><div><div class="nm">Yuyo <span class="muted" style="font-size:11px;font-weight:400">EU</span></div><div class="meta"><span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda V</span><span class="roles"><span class="role">OFF</span><span class="role">S4</span></span></div></div><span class="mmr num">3 790</span></div><div class="frow"><div><div class="nm">Nube <span class="muted" style="font-size:11px;font-weight:400">PE</span></div><div class="meta"><span class="medal low"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.2l5.6 2.1v4.2c0 3.4-2.4 6-5.6 7.4C4.8 13.5 2.4 10.9 2.4 7.5V3.3z" fill="currentColor" opacity=".28"/><path d="M8 4.1l1.15 2.35 2.6.38-1.88 1.83.44 2.58L8 10.02l-2.31 1.22.44-2.58L4.25 6.83l2.6-.38z" fill="currentColor"/></svg>Leyenda IV</span><span class="roles"><span class="role">S5</span></span></div></div><span class="mmr num">3 560</span></div></div>
+      </section>
+      <section class="card hist" aria-labelledby="h-hist"><header><h2 id="h-hist">Historial</h2><a href="#" class="gold-t" style="font-size:12px;font-weight:600;text-decoration:none">Ver las 18</a></header>
+        <ol><li><span class="no num">#18</span><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><span>Santi</span><span class="num muted">4 825</span></li><li><span class="no num">#17</span><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><span>Jomakato</span><span class="num muted">3 380</span></li><li><span class="no num">#16</span><span class="badge sm" style="--tc:#6fa8ff" aria-hidden="true">B</span><span>Dante · <span class="ok-t" style="font-size:10px;font-weight:700">COMPLETA TEAM B</span></span><span class="num muted">4 330</span></li><li><span class="no num">#15</span><span class="badge sm" style="--tc:#ff8f6b" aria-hidden="true">E</span><span>Chino <span class="flag">· SOBRE TOPE, CONFIRMADO</span></span><span class="num muted">5 700</span></li><li><span class="no num">#14</span><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><span>Mauri</span><span class="num muted">4 050</span></li><li><span class="no num">#13</span><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><span>Wari</span><span class="num muted">3 620</span></li><li><span class="no num">#12</span><span class="badge sm" style="--tc:#62d0e0" aria-hidden="true">F</span><span>Kris</span><span class="num muted">4 619</span></li><li><span class="no num">#11</span><span class="badge sm" style="--tc:#5fd3a2" aria-hidden="true">C</span><span>Moko</span><span class="num muted">4 880</span></li><li><span class="no num">#10</span><span class="badge sm" style="--tc:#e6b65f" aria-hidden="true">A</span><span>Zendo</span><span class="num muted">4 940</span></li></ol></section>
+    </div>
+  </div>
+</main></div>
+<script>document.querySelector('[data-copy]').addEventListener('click',e=>{e.target.textContent='Copiado ✓';setTimeout(()=>e.target.textContent='Copiar',1600)});
+document.querySelectorAll('.seg,.chips').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}));</script>
+</body>
+</html>

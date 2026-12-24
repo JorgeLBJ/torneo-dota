@@ -115,6 +115,14 @@ describe('same-origin protection', () => {
     expect(res.status).toBe(403);
     expect((await t.get('/admin/torneos', cookie)).status).toBe(200);
   });
+
+  it('shows the cross-site refusal in the panel style under /admin', async () => {
+    const res = await t.send('POST', '/admin/logout', { headers: { origin: 'https://evil.example', accept: 'text/html' } });
+    expect(res.status).toBe(403);
+    const body = await res.text();
+    expect(body).toContain('Torneos Admin');
+    expect(body).toContain('Volver al panel');
+  });
 });
 
 describe('users screen', () => {

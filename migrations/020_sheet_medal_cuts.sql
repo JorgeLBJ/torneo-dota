@@ -1,0 +1,39 @@
+-- The league already had its own threshold table (the sheet's columns I–N), so it replaces the proposal seeded by
+-- migration 018. Only the start of each star is stored; each range ends one MMR before the next start, which
+-- reproduces the sheet exactly (0–150, 151–300, …, Divino V 5261–5619, Inmortal 5620+).
+UPDATE medal_thresholds SET min_mmr = 0 WHERE medal = 'herald' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 151 WHERE medal = 'herald' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 301 WHERE medal = 'herald' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 451 WHERE medal = 'herald' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 601 WHERE medal = 'herald' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 770 WHERE medal = 'guardian' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 921 WHERE medal = 'guardian' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 1071 WHERE medal = 'guardian' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 1221 WHERE medal = 'guardian' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 1371 WHERE medal = 'guardian' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 1540 WHERE medal = 'crusader' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 1691 WHERE medal = 'crusader' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 1841 WHERE medal = 'crusader' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 1991 WHERE medal = 'crusader' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 2141 WHERE medal = 'crusader' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 2310 WHERE medal = 'archon' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 2461 WHERE medal = 'archon' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 2611 WHERE medal = 'archon' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 2761 WHERE medal = 'archon' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 2911 WHERE medal = 'archon' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 3080 WHERE medal = 'legend' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 3231 WHERE medal = 'legend' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 3381 WHERE medal = 'legend' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 3531 WHERE medal = 'legend' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 3681 WHERE medal = 'legend' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 3850 WHERE medal = 'ancient' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 4001 WHERE medal = 'ancient' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 4151 WHERE medal = 'ancient' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 4301 WHERE medal = 'ancient' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 4451 WHERE medal = 'ancient' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 4620 WHERE medal = 'divine' AND star = 1;
+UPDATE medal_thresholds SET min_mmr = 4781 WHERE medal = 'divine' AND star = 2;
+UPDATE medal_thresholds SET min_mmr = 4941 WHERE medal = 'divine' AND star = 3;
+UPDATE medal_thresholds SET min_mmr = 5101 WHERE medal = 'divine' AND star = 4;
+UPDATE medal_thresholds SET min_mmr = 5261 WHERE medal = 'divine' AND star = 5;
+UPDATE medal_thresholds SET min_mmr = 5620 WHERE medal = 'immortal' AND star = 0;

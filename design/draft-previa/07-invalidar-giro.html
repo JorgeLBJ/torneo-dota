@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previa · Invalidar el giro</title>
+<style>
+  :root{
+    --bg:#07080c; --panel:#12141f; --panel-2:#1a1e2e; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:44px; --control-h-sm:34px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 var(--fb);min-height:100vh}
+  button,input{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:var(--control-h);padding:0 18px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:700}
+  .btn.danger{border-color:rgba(229,117,128,.5);color:var(--loss)}
+  .btn.danger:hover{border-color:var(--loss);color:var(--loss);background:rgba(229,117,128,.1)}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+
+  .page{padding:18px 24px;display:grid;gap:16px;opacity:.4;filter:saturate(.6)}
+  .page .top{display:flex;justify-content:space-between;align-items:center}
+  .page h1{margin:0;font-family:var(--fd);font-size:22px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .page .row{display:grid;grid-template-columns:1fr 620px;gap:24px}
+  .page .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;height:380px}
+
+  .backdrop{position:fixed;inset:0;background:rgba(3,4,8,.8);backdrop-filter:blur(2px);display:grid;place-items:center;padding:24px}
+  .dialog{width:min(540px,100%);background:var(--panel);border:1px solid rgba(229,117,128,.45);border-radius:14px;box-shadow:0 24px 70px rgba(0,0,0,.65);overflow:hidden}
+  header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 20px 6px}
+  h2{margin:0;font-family:var(--fd);font-size:22px;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+  .close{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);font-size:18px;line-height:1;cursor:pointer}
+  .close:hover{border-color:var(--gold);color:var(--gold)}
+  .body{padding:4px 20px 10px;display:grid;gap:12px}
+  .body p{margin:0;font-size:13.5px}
+  .body p b{color:#ffd9dd}
+  .who{display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font-size:13px}
+  .who b{font-family:var(--fd);font-size:16px;letter-spacing:.04em;text-transform:uppercase}
+  .who .tag{margin-left:auto;padding:2px 8px;border-radius:99px;border:1px solid rgba(230,182,95,.5);color:var(--gold);font-size:9.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase}
+  label.f{display:grid;gap:6px;font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  input{width:100%;height:42px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);color:var(--fg);font:700 14px/1 var(--fb);letter-spacing:.14em;text-transform:uppercase}
+  #invalidate:disabled{opacity:.5;cursor:not-allowed}
+  .note{margin:0;font-size:11.5px;color:var(--muted)}
+  footer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;padding:14px 20px;border-top:1px solid var(--line);background:var(--panel-2)}
+</style>
+</head>
+<body>
+  <div class="page" aria-hidden="true">
+    <div class="top">
+      <h1>Previa · ruleta</h1>
+      <span>Ronda 3 · Team C esperando elección</span>
+    </div>
+    <div class="row"><div class="box"></div><div class="box"></div></div>
+  </div>
+
+  <div class="backdrop">
+    <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="invTitle" aria-describedby="invBody">
+      <header>
+        <h2 id="invTitle">Invalidar el giro</h2>
+        <button class="close" type="button" aria-label="Cerrar">×</button>
+      </header>
+      <div class="body" id="invBody">
+        <div class="who">
+          <b>Team C</b>
+          <span>Watsubro · capitán</span>
+          <span class="tag">Giro vigente</span>
+        </div>
+        <p>Se anula el turno de <b>Team C</b> y la ruleta vuelve a girar para toda la mesa. <b>No se asigna ningún jugador</b> y no se descuenta nada del tope.</p>
+        <p class="note">Solo para emergencias: el capitán no está, la ruleta salió mal por un error técnico o se transmitió el turno equivocado.</p>
+        <label class="f"><span>Escribe <b style="color:var(--fg)">INVALIDAR</b> para confirmar</span>
+          <input id="confirmText" type="text" autocomplete="off" spellcheck="false" placeholder="INVALIDAR" aria-describedby="confirmHint">
+        </label>
+        <p class="note" id="confirmHint">Se escribe para que nadie invalide un giro por accidente. El botón se activa solo cuando coincide.</p>
+      </div>
+      <footer>
+        <button class="btn" type="button">Cancelar</button>
+        <button class="btn danger" type="button" id="invalidate" disabled>Invalidar giro</button>
+      </footer>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var input = document.getElementById('confirmText');
+      var button = document.getElementById('invalidate');
+      var WORD = 'INVALIDAR';
+      input.addEventListener('input', function () {
+        var ok = input.value.trim().toUpperCase() === WORD;
+        button.disabled = !ok;
+        input.setAttribute('aria-invalid', String(!ok && input.value.trim() !== ''));
+      });
+    })();
+  </script>
+</body>
+</html>

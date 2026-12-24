@@ -1,5 +1,5 @@
 import type { Team } from '../db/repository.js';
-import { DE_SLOTS, type DeSlotKey } from '../domain/double-elimination.js';
+import { findDeSlot, type DeSlotKey } from '../domain/double-elimination.js';
 import { FORMAT_INFO } from '../domain/formats.js';
 import { utcToZoned } from '../format/timezone.js';
 import { deSeriesTitle, shortDate, type BracketMatchView, type PublicDoubleElimination, type PublicModel } from './model.js';
@@ -55,14 +55,15 @@ function doubleEliminationText(name: string, de: PublicDoubleElimination, timezo
     description: join([
       FORMAT_INFO.double_elimination.name,
       de.decided > 0 && `${de.decided}/${de.total} series`,
-      next && `Siguiente: ${deSeriesTitleOf(next.key)}: ${versusOf(next)}`,
+      next && `Siguiente: ${deSeriesTitleOf(next.key, de.teams)}: ${versusOf(next)}`,
     ]),
   };
 }
 
-const deSeriesTitleOf = (key: DeSlotKey): string => {
-  const slot = DE_SLOTS.find((s) => s.key === key)!;
-  return deSeriesTitle(slot.phase, slot.matchNumber)!;
+/** The series' title in a bracket of `teams` teams; a key the bracket does not have reads as a neutral «Serie». */
+const deSeriesTitleOf = (key: DeSlotKey, teams: number): string => {
+  const slot = findDeSlot(key, teams);
+  return (slot && deSeriesTitle(slot.phase, slot.matchNumber, teams)) ?? 'Serie';
 };
 
 function stateText(model: PublicModel): Share {

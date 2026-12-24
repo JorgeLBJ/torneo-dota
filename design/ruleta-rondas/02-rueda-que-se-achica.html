@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ruleta por rondas · La rueda se achica</title>
+<style>
+:root{--bg:#0c0e18;--panel:#141726;--panel-2:#1b1f33;--line:#272c45;--fg:#eceef7;--muted:#8d93b0;--gold:#e6b65f;--gold-soft:rgba(230,182,95,.14);--win:#5fd3a2;--loss:#e57580;--fd:"Saira Condensed","Arial Narrow",sans-serif;--fb:"Figtree","Segoe UI",system-ui,sans-serif;--control-h:40px;--control-h-sm:32px;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb);overflow:hidden}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.btn:focus-visible,.fp:focus-visible{border-color:transparent}
+.sr{position:absolute;left:0;top:0;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.num{font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)}
+.ok-t{color:var(--win)}.bad-t{color:var(--loss)}.gold-t{color:var(--gold)}
+h1,h2,h3{margin:0;font-family:var(--fd);text-transform:uppercase}
+h2{font-weight:700;font-size:20px;line-height:1.1;letter-spacing:.03em}
+h3{font-weight:700;font-size:16px;line-height:1.1;letter-spacing:.04em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:var(--control-h);padding:0 18px;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;line-height:1;white-space:nowrap;text-decoration:none;color:var(--fg)}
+.btn:hover{border-color:var(--gold);color:var(--gold)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+.btn.pri:hover{filter:brightness(1.07);color:#1a1405}
+.btn.sm{height:var(--control-h-sm);padding:0 13px;font-size:12px}
+.btn:disabled{background:var(--panel-2);border-color:var(--line);color:var(--muted);cursor:not-allowed;filter:none}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.pill.ok{color:var(--win);border-color:color-mix(in srgb,var(--win) 40%,transparent);background:color-mix(in srgb,var(--win) 10%,transparent)}
+.pill.next{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 40%,transparent);background:var(--gold-soft)}
+.pill.live{background:var(--loss);border-color:var(--loss);color:#1a1405}
+.pill.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#1a1405;animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+.badge{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;font:800 16px/1 var(--fd);color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent);flex:none}
+.badge.sm{width:22px;height:22px;font-size:13px}
+.capm{width:16px;height:16px;border-radius:50%;display:inline-grid;place-items:center;flex:none;background:var(--tc);color:#1a1405;font:800 10px/1 var(--fb)}
+.bar{height:8px;border-radius:12px;background:var(--panel-2);overflow:hidden;position:relative;border:1px solid var(--line)}
+.bar>i{position:absolute;inset:0 auto 0 0;background:var(--tc,var(--gold));border-radius:12px}
+.bar.over>i{background:var(--loss)}
+
+/* Turn screen frame (same as previa-flujo 04/09) */
+.tb{display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--panel);height:60px}
+.tb .ttl{font:800 22px/1 var(--fd);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+.tb .ttl em{font-style:normal;color:var(--gold)}
+.tb .meta{font-size:13px;color:var(--muted);white-space:nowrap}
+.tb .meta b{color:var(--fg)}
+.tb .sp{flex:1}
+.rnd{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 6px 0 14px;border-radius:99px;border:1px solid color-mix(in srgb,var(--gold) 50%,var(--line));background:var(--gold-soft)}
+.rnd b{font:800 20px/1 var(--fd);text-transform:uppercase;color:var(--gold);letter-spacing:.03em}
+.rnd .dots{display:inline-flex;gap:4px;padding:0 6px}
+.rnd .dots i{width:22px;height:8px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line)}
+.rnd .dots i.d{background:var(--win);border-color:var(--win)}
+.rnd .dots i.c{background:var(--gold);border-color:var(--gold)}
+.rnd small{font-size:12px;color:var(--fg);padding-right:8px}
+
+/* Wheel */
+.wheel{position:relative;flex:none}
+.wheel svg{display:block;width:100%;height:100%;overflow:visible}
+.ticks{animation:idle 90s linear infinite;transform-origin:0 0}
+@keyframes idle{to{transform:rotate(360deg)}}
+.wl{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;line-height:1;color:#1a1405;pointer-events:none;white-space:nowrap;transition:opacity .25s}
+.wl b{font:800 var(--wlb,24px)/1 var(--fd);text-transform:uppercase;letter-spacing:.02em}
+.wl span{font-size:12px;font-weight:700;margin-top:3px}
+.wl.off{color:var(--muted)}
+.wl.off b{text-decoration:line-through;text-decoration-thickness:2px}
+.wl.off span{display:inline-flex;align-items:center;gap:4px;margin-top:5px;padding:2px 8px;border:1px solid var(--line);border-radius:99px;background:var(--panel);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--fg)}
+.hub{position:absolute;left:50%;top:50%;width:var(--hub,120px);height:var(--hub,120px);transform:translate(-50%,-50%);border-radius:50%;background:var(--panel);border:4px solid var(--tc,var(--gold));box-shadow:0 0 0 6px var(--bg),0 20px 60px rgba(0,0,0,.6);display:grid;place-items:center;align-content:center;gap:2px;text-align:center}
+.hub b{font:800 56px/.9 var(--fd);color:var(--tc,var(--gold))}
+.hub span{font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
+body.spinning .hub b{color:var(--muted)}
+
+/* Picker (shared) */
+.pk{display:flex;flex-direction:column;gap:10px;min-height:0}
+.pk-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.pk-k{font-size:11px;font-weight:800;letter-spacing:.16em;color:var(--muted);text-transform:uppercase}
+.pk-name{font:800 var(--pkn,56px)/.9 var(--fd);text-transform:uppercase;color:var(--tc)}
+.pk-cap{font-size:14px}
+.pk-cap b{font-size:17px}
+.pk-nums{display:flex;gap:8px}
+.pk-nums div{border:1px solid var(--line);border-radius:10px;padding:5px 10px;background:var(--panel-2);min-width:96px}
+.pk-nums b{display:block;font:800 21px/1 var(--fd)}
+.pk-nums span{font-size:11px;color:var(--muted)}
+.fl{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.fp{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;text-align:left;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);cursor:pointer}
+.fp:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.fp[aria-pressed="true"]{border-color:var(--gold);background:var(--gold-soft)}
+.fp .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fp .nm small{font-weight:400;color:var(--muted);margin-left:4px}
+.fp .mm{font:700 17px/1 var(--fd);text-align:right}
+.fp .ft{grid-column:1/-1;font-size:11px;font-weight:700}
+.prev{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:10px}
+.prev .eq{font-size:14px;color:var(--muted)}
+.prev .eq b{color:var(--fg)}
+.prev .verdict{font:800 20px/1 var(--fd);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.acts{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.acts .pri{height:48px;padding:0 24px;font-size:16px}
+.acts .note{font-size:12px;color:var(--muted)}
+.ph{display:grid;gap:10px;align-content:center;justify-items:start;flex:1;padding:8px 4px}
+.ph h2{font-size:34px;font-weight:800;line-height:1}
+.ph p{margin:0;color:var(--muted);max-width:520px}
+
+/* Budget strip (shared) */
+.strip{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;padding:12px 40px 14px;border-top:1px solid var(--line);background:var(--panel)}
+.st{border:1px solid var(--line);border-radius:12px;padding:7px 12px;display:grid;grid-template-columns:auto 1fr;gap:3px 10px;align-items:center;background:var(--panel-2)}
+.st.now{border-color:var(--tc);box-shadow:inset 0 0 0 1px var(--tc)}
+.st .n{font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap}
+.st .n small{display:block;font-weight:400;color:var(--muted);font-size:11px}
+.st .v{grid-column:1/-1;display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.st .v b{color:var(--fg);font:700 15px/1 var(--fd)}
+.st .bar{grid-column:1/-1;height:6px}
+.st.out{background:transparent;border-style:dashed}
+.st.out .badge{filter:grayscale(1);opacity:.6}
+.st.out .n,.st.out .v b{color:var(--muted)}
+.st.out .bar>i{background:var(--muted)}
+.tag{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+.pop-in{animation:popin .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes popin{from{transform:scale(.94);opacity:.2}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.turn{height:100vh;display:grid;grid-template-rows:60px minmax(0,1fr) auto;background:radial-gradient(760px 600px at 45% 50%,var(--gold-soft),transparent 70%),var(--bg)}
+.stage{display:grid;grid-template-columns:264px 520px minmax(0,1fr);gap:24px;padding:16px 32px 14px;min-height:0}
+.bench{display:flex;flex-direction:column;gap:10px;padding:14px;min-height:0}
+.bench h2{font-size:16px;line-height:1.15;white-space:nowrap}
+.bench .sub{font-size:12px;color:var(--muted);margin:0}
+.seats{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.seat{display:grid;grid-template-columns:24px auto 1fr;gap:2px 8px;align-items:center;padding:7px 10px;border-radius:10px;border:1px dashed var(--line);background:transparent}
+.seat .o{font:800 15px/1 var(--fd);color:var(--muted)}
+.seat .badge{filter:grayscale(1);opacity:.65}
+.seat .t{font-weight:700;color:var(--muted);line-height:1.2}
+.seat .t s{text-decoration-thickness:2px}
+.seat .t small{display:block;font-weight:400;font-size:11px}
+.seat .pk2{grid-column:2/-1;display:flex;justify-content:space-between;font-size:12px;color:var(--fg)}
+.seat .pk2 b{font:700 14px/1 var(--fd)}
+.seat.empty{grid-template-columns:24px 1fr;color:var(--muted);font-size:12px;border-color:color-mix(in srgb,var(--line) 70%,transparent)}
+.seat.new{animation:seatin .7s cubic-bezier(.2,1.3,.4,1)}
+@keyframes seatin{from{transform:translateX(60px);opacity:0}}
+.inwheel{margin-top:auto;border-top:1px solid var(--line);padding-top:10px;display:grid;gap:6px}
+.inwheel .row{display:flex;gap:6px;flex-wrap:wrap}
+.ret{font-size:12px;color:var(--muted);margin:0;padding:8px 10px;border-radius:10px;background:var(--panel-2);border:1px solid var(--line)}
+.ret b{color:var(--win)}
+.wcol{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;min-height:0}
+.wheel{width:500px;height:500px;--wlb:30px;--hub:124px}
+.wheel .wl span{font-size:13px}
+.spinbtn{min-width:260px;height:52px;font-size:17px}
+.cost{font-size:12px;color:var(--muted);text-align:center;max-width:470px;margin:0}
+.cost b{color:var(--fg)}
+.pcol{min-height:0;display:flex}
+.pkcard{flex:1;padding:16px 18px;--pkn:60px}
+.pkcard .pk-head{flex-wrap:wrap}
+body.spinning .pkcard,body.morph .pkcard{opacity:.3;transition:opacity .3s}
+.empty-ring{font:800 22px/1.1 var(--fd);text-transform:uppercase;fill:var(--muted)}
+.demo{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="turn">
+<header class="tb"><span class="ttl">Previa <em>·</em> Ruleta por rondas</span><span class="pill live">En vivo</span><span class="rnd" id="rnd"></span><span class="meta" id="meta"></span><span class="sp"></span><a class="btn sm" href="#">Cerrar (se guarda)</a></header>
+<main class="stage">
+  <section class="card bench" aria-labelledby="bh">
+    <h2 id="bh">Ya eligieron en la ronda 3</h2>
+    <p class="sub" id="bsub">Salen de la rueda hasta que termine la ronda.</p>
+    <ol class="seats" id="seats"></ol>
+    <div class="inwheel">
+      <span class="pk-k" id="iwk">Siguen en la rueda</span>
+      <div class="row" id="iw"></div>
+      <p class="ret" id="ret">Cuando eligen los seis, la ronda se cierra y <b>vuelven todos a la rueda</b>.</p>
+    </div>
+  </section>
+  <section class="wcol" aria-label="Ruleta">
+    <div class="wheel" id="wheel"></div>
+    <button class="btn pri spinbtn" type="button" id="spin">Girar</button>
+    <p class="cost"><b>Ojo:</b> la rueda cambia de forma en cada elección. Con 2 equipos cada uno ocupa media rueda; con 6, un sexto.</p>
+  </section>
+  <div class="pcol"><section class="card pkcard pk" id="pick" aria-live="polite"></section></div>
+</main>
+<footer class="strip" aria-label="Presupuesto de los equipos" id="strip"></footer>
+</div>
+<p class="sr" aria-live="assertive" id="live"></p>
+<script>
+/* ---- Shared draft-by-rounds model (demo data, consistent with previa-flujo) ---- */
+const CAP=24000,ROUNDS=4,fmt=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g,'\u202f');
+const $=id=>document.getElementById(id);
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TEAMS=[
+ {l:'A',c:'#e6b65f',cap:'Tradeo',cm:5614,picks:{1:['radiation',5260],2:['Zendo',4940],3:['Wari',3620]}},
+ {l:'B',c:'#6fa8ff',cap:'Sumico',cm:5619,picks:{1:['Lucho',5300],2:['Raze',4210],3:['Dante',4330]}},
+ {l:'C',c:'#5fd3a2',cap:'Neytan',cm:5260,picks:{1:['Piero',5180],2:['Moko',4880]}},
+ {l:'D',c:'#c58cff',cap:'Phirulays',cm:5450,picks:{1:['taiga',5100],2:['Tester',4940],3:['Santi',4825]}},
+ {l:'E',c:'#ff8f6b',cap:'Akira',cm:6120,picks:{1:['Bg',6971],2:['Kaido',5830]}},
+ {l:'F',c:'#62d0e0',cap:'Vonn',cm:5260,picks:{1:['Gato',5050],2:['Kris',4619],3:['Mauri',4050]}}];
+/* Free players, MMR desc. 8 left = 2 for round 3 + 6 for round 4. */
+const FREE=[{n:'Chino',r:'PE',m:5700},{n:'Elfo',r:'PE',m:5100},{n:'Pancho',r:'PE',m:4780},{n:'Fenix',r:'EU',m:4500},{n:'iKeizy',r:'PE',m:4450},{n:'Yuyo',r:'EU',m:3790},{n:'Nube',r:'PE',m:3560},{n:'Jomakato',r:'PE',m:3380}];
+/* Pick order inside each round (team indices). */
+const ORDER={1:[4,0,2,5,1,3],2:[3,5,4,1,2,0],3:[1,3,0,5]};
+const S={round:3,cur:2,phase:'landed',sel:0,pick:16,spin:5};
+const done=()=>ORDER[S.round];
+const remaining=()=>TEAMS.map((_,i)=>i).filter(i=>!done().includes(i));
+const freeLeft=()=>FREE.filter(f=>!f.taken);
+const total=i=>{const t=TEAMS[i];return t.cm+Object.values(t.picks).reduce((s,p)=>s+p[1],0)};
+const size=i=>1+Object.keys(TEAMS[i].picks).length;
+function assign(){
+ const f=freeLeft()[S.sel];if(!f||S.cur==null)return;
+ TEAMS[S.cur].picks[S.round]=[f.n,f.m];f.taken=true;done().push(S.cur);S.pick++;S.sel=0;
+ const rem=remaining();
+ if(rem.length===1){S.cur=rem[0];S.phase='last'}
+ else if(!rem.length){S.cur=null;S.phase=S.round===ROUNDS?'final':'end'}
+ else{S.cur=null;S.phase='spin'}
+}
+function nextRound(){S.round++;ORDER[S.round]=[];S.phase='spin';S.cur=null;S.spin=0}
+function drawTeam(){const r=remaining();return r[Math.floor(Math.random()*r.length)]}
+function say(t){const el=$('live');if(el){el.textContent='';setTimeout(()=>el.textContent=t,30)}}
+
+/* ---- Wheel geometry: 0deg = top, clockwise ---- */
+function pt(a,r){const k=a*Math.PI/180;return[r*Math.sin(k),-r*Math.cos(k)]}
+function arc(a0,a1,r){
+ if(a1-a0>=359.9)return`M0 ${-r} A${r} ${r} 0 1 1 0 ${r} A${r} ${r} 0 1 1 0 ${-r} Z`;
+ const[x0,y0]=pt(a0,r),[x1,y1]=pt(a1,r);
+ return`M0 0 L${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1-a0>180?1:0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)} Z`}
+function tween(D,step,end){
+ if(reduce){step(1);end&&end();return}
+ const t0=performance.now();
+ (function f(t){const k=Math.min(1,(t-t0)/D);step(k);if(k<1)requestAnimationFrame(f);else end&&end()})(t0)}
+const easeOut=k=>1-Math.pow(1-k,4),easeIO=k=>k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+/* rotation that puts angle c (disc frame) under the top pointer, with a small jitter inside the slice */
+function landRot(from,c,span){const target=((-c+(Math.random()-.5)*span*.6)%360+360)%360;return from+360*6+(((target-from)%360)+360)%360}
+
+/* ---- Shared picker ---- */
+function fitTxt(i,m){const d=total(i)+m-CAP;return d>0?{c:'bad-t',t:'+'+fmt(d)+' sobre tope'}:{c:'ok-t',t:'entra · sobran '+fmt(-d)}}
+function pickerHTML(cols){
+ const ph=S.phase;
+ if(ph==='spin'){const r=remaining();return`<div class="ph"><span class="pk-k">Ronda ${S.round} de ${ROUNDS} · ${r.length} por elegir</span><h2>Gira la ruleta</h2><p>Sortea entre ${r.map(i=>'Team '+TEAMS[i].l).join(', ')}. ${done().length?'Los que ya eligieron en esta ronda no pueden salir.':'Empieza la ronda: los seis equipos vuelven a estar activos.'}</p></div>`}
+ if(ph==='end')return`<div class="ph"><span class="pk-k">Ronda ${S.round} de ${ROUNDS}</span><h2 class="ok-t">Ronda ${S.round} completa</h2><p>Los seis equipos ya eligieron. Al empezar la ronda ${S.round+1} vuelven todos a la ruleta${S.round+1===ROUNDS?' (es la última ronda)':''}.</p><button class="btn pri" type="button" data-act="next" style="height:48px;font-size:16px">Empezar ronda ${S.round+1} · vuelven los 6</button></div>`;
+ if(ph==='final')return`<div class="ph"><span class="pk-k">24 de 24 elecciones</span><h2 class="ok-t">Draft completo</h2><p>Las cuatro rondas terminaron y los seis equipos tienen sus cinco jugadores.</p><a class="btn pri" href="#" style="height:48px;font-size:16px">Revisar y confirmar</a></div>`;
+ const i=S.cur,t=TEAMS[i],fl=freeLeft(),tot=total(i),rest=CAP-tot,f=fl[S.sel]||fl[0],sum=tot+f.m,d=sum-CAP;
+ const kick=ph==='last'?`Último de la ronda ${S.round} · elige sin girar`:`Salió · giro ${S.spin} de la ronda ${S.round}`;
+ return`<div class="pk-head"><div><span class="pk-k">${kick}</span><div class="pk-name">Team ${t.l}</div><div class="pk-cap"><span class="muted">Capitán</span> <b>${t.cap}</b></div></div>
+ <div class="pk-nums"><div><b class="num">${fmt(tot)}</b><span>de ${fmt(CAP)}</span></div><div><b class="num" style="color:${rest>=0?'var(--tc)':'var(--loss)'}">${rest>=0?fmt(rest):'+'+fmt(-rest)}</b><span>${rest>=0?'le quedan':'sobre tope'}</span></div><div><b class="num">${size(i)}/5</b><span>jugadores</span></div></div></div>
+ <ul class="fl" style="grid-template-columns:repeat(${cols},1fr)" aria-label="Jugadores libres">${fl.map((p,k)=>{const x=fitTxt(i,p.m);return`<li><button class="fp" type="button" data-k="${k}" aria-pressed="${k===S.sel}"><span class="nm">${p.n}<small>${p.r}</small></span><span class="mm num">${fmt(p.m)}</span><span class="ft ${x.c}">${x.t}</span></button></li>`}).join('')}</ul>
+ <div class="prev"><span class="eq num">${fmt(tot)} + <b>${f.n} ${fmt(f.m)}</b> = <b>${fmt(sum)}</b> / ${fmt(CAP)}</span><span class="verdict ${d>0?'bad-t':'ok-t'}">${d>0?'Se pasa por '+fmt(d):'Entra · sobran '+fmt(-d)}</span></div>
+ <div class="acts"><span class="note">${d>0?'Al asignar se pide confirmación por el tope.':'La elección se guarda al instante.'}</span><button class="btn pri" type="button" data-act="assign">Asignar ${f.n} a Team ${t.l}${d>0?'…':''}</button></div>`}
+function bindPicker(root,onChange){
+ root.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.k!=null){S.sel=+b.dataset.k;onChange('sel');root.querySelector(`[data-k="${S.sel}"]`)?.focus();return}
+  if(b.dataset.act==='assign'){const was=S.cur;assign();onChange('assign',was);return}
+  if(b.dataset.act==='next'){nextRound();onChange('next')}}}
+
+/* ---- Shared budget strip ---- */
+function stripHTML(){return TEAMS.map((t,i)=>{const tot=total(i),r=CAP-tot,isDone=done().includes(i),now=i===S.cur;
+ const st=now?`<span class="tag gold-t">${S.phase==='last'?'último · sin girar':'eligiendo'}</span>`:isDone?`<span class="tag">✓ ya eligió R${S.round}</span>`:`<span class="tag ok-t">por elegir</span>`;
+ return`<div class="st${now?' now':''}${isDone?' out':''}" style="--tc:${t.c}"><span class="badge sm" style="--tc:${t.c}" aria-hidden="true">${t.l}</span><span class="n">Team ${t.l} · ${size(i)}/5<small>${t.cap} · ${st}</small></span><span class="v"><b class="num${r<0?' bad-t':''}">${fmt(tot)}</b><span style="font-weight:600" class="${r<0?'bad-t':''}">${r>=0?'quedan '+fmt(r):'+'+fmt(-r)}</span></span><span class="bar${r<0?' over':''}"><i style="width:${Math.min(100,tot/CAP*100).toFixed(1)}%"></i></span></div>`}).join('')}
+function roundPill(){return`<b>Ronda ${S.round} de ${ROUNDS}</b><span class="dots" aria-hidden="true">${[1,2,3,4].map(r=>`<i class="${r<S.round||(r===S.round&&(S.phase==='end'||S.phase==='final'))?'d':r===S.round?'c':''}"></i>`).join('')}</span><small>${S.phase==='final'?'draft completo':S.round===ROUNDS?'última ronda':`queda${ROUNDS-S.round>1?'n':''} ${ROUNDS-S.round} ronda${ROUNDS-S.round>1?'s':''}`}</small>`}
+function metaHTML(){const r=remaining().length;return`<b>${S.pick} de 24 elecciones</b> · ${S.phase==='end'||S.phase==='final'?'ronda cerrada':r===1?'queda 1 en la ronda: elige sin girar':`quedan ${r} en esta ronda`}`}
+
+/* ---- Shrinking wheel: only teams still in the round are drawn; slices animate out/in ---- */
+const W=500,VB=600,R=262;
+const w=TEAMS.map((_,i)=>done().includes(i)?0:1);
+let rot=0,freshSeat=null;const rads=TEAMS.map(()=>R);
+function segs(){const tot=w.reduce((a,b)=>a+b,0);let a=0;return TEAMS.map((t,i)=>{const sp=tot?360*w[i]/tot:0,s={i,a0:a,a1:a+sp,sp,c:a+sp/2};a+=sp;return s})}
+rot=-segs()[S.cur].c;
+function build(){
+ let ticks='';for(let a=0;a<360;a+=5)ticks+=`<line x1="0" y1="-276" x2="0" y2="${a%30?-284:-290}" transform="rotate(${a})"/>`;
+ $('wheel').innerHTML=`<svg viewBox="-300 -300 600 600" role="img" id="wsvg"><circle r="296" fill="var(--panel)" stroke="var(--line)" stroke-width="2"/><g class="ticks" stroke="var(--gold)" stroke-width="2" opacity=".55">${ticks}</g>
+ <circle r="${R}" fill="var(--panel-2)"/><g id="disc">${TEAMS.map((t,i)=>`<path data-i="${i}" fill="${t.c}" stroke="var(--bg)" stroke-width="3"/>`).join('')}<path id="winpath" d="M0 0" fill="none" stroke="var(--fg)" stroke-width="6" stroke-linejoin="round"/></g>
+ <circle r="${R}" fill="none" stroke="var(--gold)" stroke-width="3"/><polygon points="-20,-304 20,-304 0,-252" fill="var(--gold)" stroke="var(--bg)" stroke-width="4" stroke-linejoin="round"/></svg>
+ ${TEAMS.map((t,i)=>`<div class="wl" data-i="${i}"><b>Team ${t.l}</b><span>${t.cap}</span></div>`).join('')}
+ <div class="hub" aria-hidden="true"><span id="hubk">Salió</span><b id="hubl">C</b></div>`}
+function draw(){
+ const ss=segs(),sc=W/VB,lit=S.cur!=null&&!document.body.classList.contains('spinning')&&!document.body.classList.contains('morph');
+ $('disc').setAttribute('transform',`rotate(${rot})`);
+ document.querySelectorAll('#disc path[data-i]').forEach(p=>{const s=ss[+p.dataset.i];const rr=rads[+p.dataset.i];p.setAttribute('d',s.sp>.3&&rr>2?arc(s.a0,s.a1,rr):'M0 0')});
+ $('winpath').setAttribute('d',lit?arc(ss[S.cur].a0,ss[S.cur].a1,R):'M0 0');
+ document.querySelectorAll('.wl').forEach(l=>{const s=ss[+l.dataset.i],full=s.sp>359,ang=full?-rot:s.c+rot,lr=full?180:s.sp>150?160:172,[x,y]=pt(ang,lr*sc);
+  l.style.left=(W/2+x)+'px';l.style.top=(W/2+y)+'px';l.style.opacity=Math.max(0,Math.min(1,(s.sp-14)/30))*Math.max(0,(rads[+l.dataset.i]-R*.6)/(R*.4));
+  l.querySelector('span').textContent=S.phase==='last'&&+l.dataset.i===S.cur?'último · sin girar':TEAMS[+l.dataset.i].cap})}
+function paint(){
+ const r=remaining(),d=done();
+ const hubT=S.phase==='end'?['Ronda '+S.round,'✓']:S.phase==='final'?['Draft','✓']:S.phase==='spin'?['Quedan',String(r.length)]:[S.phase==='last'?'Elige':'Salió',TEAMS[S.cur].l];
+ $('hubk').textContent=hubT[0];$('hubl').textContent=hubT[1];
+ $('wheel').style.setProperty('--tc',S.cur!=null?TEAMS[S.cur].c:S.phase==='end'||S.phase==='final'?'var(--win)':'var(--gold)');
+ $('wsvg').setAttribute('aria-label',r.length?`Ruleta de la ronda ${S.round} con ${r.length} equipo${r.length>1?'s':''}: ${r.map(i=>'Team '+TEAMS[i].l).join(', ')}${S.cur!=null?'; le toca a Team '+TEAMS[S.cur].l:''}`:`Ronda ${S.round} completa: la rueda está vacía hasta empezar la siguiente`);
+ $('bh').textContent=`Ya eligieron en la ronda ${S.round}`;
+ $('bsub').textContent=S.phase==='end'||S.phase==='final'?'Los seis eligieron: la rueda quedó vacía.':d.length?'Salen de la rueda hasta que termine la ronda.':'Nadie eligió todavía en esta ronda.';
+ $('seats').innerHTML=d.map((i,k)=>{const t=TEAMS[i],p=t.picks[S.round];return`<li class="seat${freshSeat===i?' new':''}"><span class="o">${k+1}°</span><span class="badge sm" style="--tc:${t.c}" aria-hidden="true">${t.l}</span><span class="t"><s>Team ${t.l}</s><small>${t.cap} · ya eligió</small></span><span class="pk2"><span>${p[0]}</span><b class="num">${fmt(p[1])}</b></span></li>`}).join('')+
+  Array.from({length:6-d.length},(_,k)=>`<li class="seat empty"><span class="o">${d.length+k+1}°</span><span>${k===5-d.length&&r.length>1?'el último elige sin girar':'libre'}</span></li>`).join('');
+ $('iwk').textContent=r.length?`Siguen en la rueda · ${r.length}`:'Rueda vacía';
+ $('iw').innerHTML=r.length?r.map(i=>`<span class="pill" style="color:${TEAMS[i].c};border-color:color-mix(in srgb,${TEAMS[i].c} 50%,transparent)">Team ${TEAMS[i].l}${i===S.cur?' · eligiendo':''}</span>`).join(''):`<span class="pill ok">Vuelven los 6 en la ronda ${S.round+1>ROUNDS?'—':S.round+1}</span>`;
+ const sp=$('spin'),busy=document.body.classList.contains('spinning')||document.body.classList.contains('morph');
+ sp.disabled=busy||!['spin','landed'].includes(S.phase);
+ sp.textContent=S.phase==='last'?'Sin giro: queda uno solo':S.phase==='end'?'Ronda completa':S.phase==='final'?'Draft completo':S.phase==='landed'?`Volver a girar (demo · ${r.length} en la rueda)`:`Girar · ${r.length} en la rueda`;
+ const pk=$('pick');pk.style.setProperty('--tc',S.cur!=null?TEAMS[S.cur].c:'var(--gold)');pk.innerHTML=pickerHTML(2);
+ $('rnd').innerHTML=roundPill();$('meta').innerHTML=metaHTML();$('strip').innerHTML=stripHTML()}
+function morph(target,D,after){
+ const from=w.slice();document.body.classList.add('morph');paint();
+ tween(D,k=>{const e=easeIO(k);w.forEach((_,i)=>w[i]=from[i]+(target[i]-from[i])*e);draw()},()=>{w.forEach((_,i)=>w[i]=target[i]);document.body.classList.remove('morph');draw();paint();after&&after()})}
+build();draw();paint();
+bindPicker($('pick'),(k,was)=>{
+ if(k==='sel'){paint();return}
+ if(k==='assign'){freshSeat=was;const target=TEAMS.map((_,i)=>done().includes(i)?0:1);
+  morph(target,1000,()=>{freshSeat=null;say(S.phase==='last'?`Team ${TEAMS[was].l} sale de la rueda. Queda solo Team ${TEAMS[S.cur].l}: elige sin girar`:S.phase==='end'?`Ronda ${S.round} completa. La rueda queda vacía hasta la siguiente ronda.`:S.phase==='final'?'Draft completo':`Team ${TEAMS[was].l} sale de la rueda`)});return}
+ if(k==='next'){w.forEach((_,i)=>{w[i]=1;rads[i]=0});rot=0;document.body.classList.add('morph');paint();
+  tween(1300,q=>{rads.forEach((_,i)=>rads[i]=R*easeOut(Math.max(0,Math.min(1,(q-i*.08)/.6))));draw()},()=>{rads.fill(R);document.body.classList.remove('morph');draw();paint();say(`Empieza la ronda ${S.round}: vuelven los seis equipos a la rueda`);$('spin').focus()})}});
+$('spin').addEventListener('click',()=>{
+ const i=drawTeam(),ss=segs(),from=rot,to=landRot(rot,ss[i].c,ss[i].sp);
+ document.body.classList.add('spinning');S.cur=null;S.phase='spin';draw();paint();$('hubl').textContent='?';
+ tween(4200,k=>{rot=from+(to-from)*easeOut(k);draw()},()=>{rot=to%360;document.body.classList.remove('spinning');S.cur=i;S.phase='landed';S.spin++;draw();paint();say(`Salió Team ${TEAMS[i].l}`)})});
+</script>
+</body>
+</html>

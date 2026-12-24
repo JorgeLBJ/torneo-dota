@@ -17,6 +17,8 @@ export interface AppConfig {
   imageStore?: import('./storage/image-store.js').ImageStore | null;
   /** Where Dota match data comes from (OpenDota by default; tests inject a stub). */
   dotaSource?: import('./dota/source.js').DotaMatchSource;
+  /** Where Dota player profiles come from (OpenDota by default; tests inject a stub). */
+  playerSource?: import('./dota/players.js').PlayerSource;
   /** Clock override for tests. */
   now?: () => Date;
 }

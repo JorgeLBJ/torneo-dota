@@ -15,7 +15,7 @@ export function userRoutes(deps: Deps) {
     renderPage(
       c,
       deps,
-      { title: 'Usuarios', active: 'usuarios', tournament: repo.getActiveTournament() },
+      { title: 'Usuarios', active: 'usuarios' },
       <UsersView admins={repo.listAdmins()} currentId={c.get('admin').id} timeZone={adminTimeZone(deps)} />,
     ),
   );

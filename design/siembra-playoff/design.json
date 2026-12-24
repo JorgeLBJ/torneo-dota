@@ -1,0 +1,35 @@
+{
+  "title": "Siembra del playoff · propuesta",
+  "brief": "Siembra del playoff tras la previa: la ruleta reparte las letras de la llave, lugar por lugar.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-letras-por-ruleta.html",
+      "title": "Lugares por clic",
+      "tradeoff": "Clic en cualquier lugar o «siguiente letra»; cuesta más leer la llave con 12–16 equipos.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-plantilla-dinamica.html",
+      "title": "Plantilla dinámica",
+      "tradeoff": "Muestra la regla para 2–16 equipos; las miniaturas son densas para la transmisión.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-resultado.html",
+      "title": "Llave sembrada",
+      "tradeoff": "Revisión antes de generar las llaves; una pantalla más en el flujo.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-lugar-elegido.html",
+      "title": "Lugar elegido · ruleta o a mano",
+      "tradeoff": "Ruleta grande para un solo lugar; el panel tapa el lugar en la llave.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

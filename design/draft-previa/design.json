@@ -1,0 +1,56 @@
+{
+  "title": "Previa y draft de equipos",
+  "brief": "Formato Previa + Liga + Playoffs: elegir participantes de la bolsa (solo con MMR), cantidad de equipos, un capitán por equipo, tope de MMR y ruleta en vivo para el draft, con link público de jugadores libres.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-seleccion.html",
+      "title": "Participantes y equipos",
+      "tradeoff": "Todo lo previo en una sola pantalla con pasos visibles; carga mucha información y deja la ruleta para el siguiente paso.",
+      "width": 1440,
+      "height": 1360
+    },
+    {
+      "file": "04-modal-participantes.html",
+      "title": "Añadir participantes (modal)",
+      "tradeoff": "Buscar y añadir de uno en uno sin cerrar por accidente; obliga a un paso extra frente a una lista con casillas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-confirmar-quitar.html",
+      "title": "Confirmar quitar un capitán",
+      "tradeoff": "Protege el armado y explica las consecuencias; añade un paso al limpiar la lista.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-tablero-draft.html",
+      "title": "Tablero de la ruleta",
+      "tradeoff": "Pensado para transmitir: ruleta grande, aviso de tope imposible de ignorar y equipos con presupuesto; exige pantalla ancha.",
+      "width": 1440,
+      "height": 1040
+    },
+    {
+      "file": "03-link-publico.html",
+      "title": "Link público de libres",
+      "tradeoff": "Dos vistas en la misma página: libres para planificar y equipos para seguir el armado; ya no es una lista neutra.",
+      "width": 1440,
+      "height": 1240
+    },
+    {
+      "file": "06-ruleta-fullscreen.html",
+      "title": "Ruleta a pantalla completa",
+      "tradeoff": "Concentra el turno y el tope en una sola vista de transmisión; tapa el tablero mientras se juega el turno.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-invalidar-giro.html",
+      "title": "Invalidar el giro",
+      "tradeoff": "Da salida a una emergencia sin rehacer el draft; el texto escrito a mano evita invalidar por accidente, y no deja acta del motivo.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

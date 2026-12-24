@@ -1,6 +1,6 @@
 import type { SeriesLength } from './series.js';
 
-export const TOURNAMENT_FORMATS = ['league_playoffs', 'double_elimination'] as const;
+export const TOURNAMENT_FORMATS = ['league_playoffs', 'double_elimination', 'draft_league'] as const;
 export type TournamentFormat = (typeof TOURNAMENT_FORMATS)[number];
 
 export interface FormatInfo {
@@ -19,6 +19,11 @@ export const FORMAT_INFO: Record<TournamentFormat, FormatInfo> = {
     key: 'double_elimination',
     name: 'Doble eliminación',
     description: 'Llaves superior e inferior desde el inicio, posiciones asignadas a mano, gran final BO3.',
+  },
+  draft_league: {
+    key: 'draft_league',
+    name: 'Previa + Doble eliminación',
+    description: 'Antes del playoff se arman los equipos: participantes de la bolsa, capitanes, tope de MMR y ruleta por rondas. Después la ruleta siembra la llave y se juega en doble eliminación.',
   },
 };
 

@@ -1,6 +1,7 @@
 import type { FC } from 'hono/jsx';
 import type { Match, Schedule, Team, Tournament } from '../../db/repository.js';
-import { POSITIONS, type DeSeries, type DeSide } from '../../domain/double-elimination.js';
+import { bracketOpening, positionsFor, type DeSeries, type DeSide } from '../../domain/double-elimination.js';
+import { countWord } from '../../domain/seeding.js';
 import type { BracketSlot } from '../../domain/playoffs.js';
 import { seriesLengthFor } from '../../domain/series.js';
 import type { TournamentState } from '../../services/state.js';
@@ -165,13 +166,30 @@ const SIDES: { side: DeSide; title: string }[] = [
   { side: 'grand', title: 'Gran final' },
 ];
 
-/** The "Llaves" screen of a double-elimination tournament: positions A–F, then the ten series by side and round. */
+const listText = (items: string[]): string => (items.length <= 1 ? items.join('') : `${items.slice(0, -1).join(', ')} y ${items[items.length - 1]}`);
+
+/**
+ * How the bracket opens, from its template: «A vs B y C vs D abren la llave superior; E espera al ganador de A/B y F
+ * al de C/D.» with six teams; byes that meet each other and the two-team final are said as such.
+ */
+function openingText(teams: number): string {
+  if (teams === 2) return 'A vs B juegan directamente la gran final.';
+  const { pairs, waits, meets } = bracketOpening(teams);
+  const opens = `${listText(pairs.map(([a, b]) => `${a} vs ${b}`))} ${pairs.length > 1 ? 'abren' : 'abre'} la llave superior`;
+  const waiting = waits.map(({ bye, pair }, i) => (i === 0 ? `${bye} espera al ganador de ${pair.join('/')}` : `${bye} al de ${pair.join('/')}`));
+  const meeting = meets.map(([a, b]) => `${a} y ${b} se cruzan en la ronda 2`);
+  return [opens, ...(waiting.length > 0 ? [listText(waiting)] : []), ...meeting].join('; ') + '.';
+}
+
+/** The "Llaves" screen of a double-elimination tournament: positions A…(N-th), then the series by side and round. */
 export const DoubleEliminationView: FC<DoubleEliminationViewProps> = ({ tournament, state, now }) => {
   const bracket = state.doubleElimination!;
   const { teamsById, teams } = state;
   const base = `/admin/t/${tournament.id}/playoffs`;
   const team = (id: number | null): Team | null => (id === null ? null : (teamsById.get(id) ?? null));
-  const placed = POSITIONS.every((p) => bracket.positions[p] !== null);
+  const positions = positionsFor(bracket.teams);
+  const lastLetter = positions[positions.length - 1]!;
+  const placed = positions.every((p) => (bracket.positions[p] ?? null) !== null);
   const anyStored = state.playoffMatches.length > 0;
   const hasResults = state.playoffMatches.some((m) => (state.gamesByMatch.get(m.id) ?? []).length > 0);
   const champion = team(bracket.championId);
@@ -218,11 +236,10 @@ export const DoubleEliminationView: FC<DoubleEliminationViewProps> = ({ tourname
       <form method="post" action={`${base}/posiciones`} class="card stack">
         <h2>Posiciones</h2>
         <p class="muted" style="margin:0;font-size:12px">
-          A vs B y C vs D abren la llave superior; E espera al ganador de A/B y F al de C/D. Cambiar una posición borra
-          los resultados que dependían de ella.
+          {openingText(bracket.teams)} Cambiar una posición borra los resultados que dependían de ella.
         </p>
         <div class="de-positions">
-          {POSITIONS.map((p) => (
+          {positions.map((p) => (
             <label class="f">
               Posición {p}
               <Select name={`pos_${p.toLowerCase()}`}>
@@ -236,9 +253,9 @@ export const DoubleEliminationView: FC<DoubleEliminationViewProps> = ({ tourname
             </label>
           ))}
         </div>
-        {teams.length < POSITIONS.length ? (
+        {teams.length < positions.length ? (
           <p class="note" style="margin:0">
-            Hacen falta 6 equipos: agrégalos en <a href={`/admin/t/${tournament.id}/equipos`}>Equipos</a>.
+            Hacen falta {positions.length} equipos: agrégalos en <a href={`/admin/t/${tournament.id}/equipos`}>Equipos</a>.
           </p>
         ) : null}
         <div class="actions">
@@ -255,7 +272,7 @@ export const DoubleEliminationView: FC<DoubleEliminationViewProps> = ({ tourname
           <dialog id="resetBracketDialog" class="confirm-modal" aria-labelledby="resetBracketTitle">
             <h2 id="resetBracketTitle">¿Reiniciar las llaves?</h2>
             <p>
-              Se borran las posiciones A–F{hasResults ? ' y todos los resultados de las llaves' : ''}. No se puede deshacer.
+              Se borran las posiciones A–{lastLetter}{hasResults ? ' y todos los resultados de las llaves' : ''}. No se puede deshacer.
             </p>
             <div class="actions">
               <button class="btn" type="button" autofocus data-confirm-cancel>
@@ -269,10 +286,12 @@ export const DoubleEliminationView: FC<DoubleEliminationViewProps> = ({ tourname
         ) : null}
       </form>
       {placed ? null : (
-        <div class="note">Asigna las seis posiciones para empezar a cargar resultados.</div>
+        <div class="note">Asigna las {countWord(positions.length)} posiciones para empezar a cargar resultados.</div>
       )}
       {SIDES.map(({ side, title }) => {
         const series = bracket.series.filter((s) => s.side === side);
+        // Two teams play only the final: no upper or lower bracket to show.
+        if (series.length === 0) return null;
         const rounds = [...new Set(series.map((s) => s.round))];
         return (
           <section class="stack de-side">

@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sistema de diseño · torneo-dota</title>
+<style>
+  :root{
+    --bg:#0c0e18; --panel:#141726; --panel-2:#1b1f33; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:40px; --control-h-sm:32px;
+    /* Página pública */
+    --p-bg:#07080a; --p-panel:#0f1114; --p-panel-2:#15181c; --p-line:rgba(255,255,255,.08);
+    --p-line-2:rgba(200,170,110,.28); --p-fg:#e8e4dc; --p-muted:#8c8a86; --p-gold:#c8aa6e; --p-gold-hi:#f0dcaa;
+    --crimson:#c23c2a; --radiant:#6dbf4b; --dire:#d2452f;
+    --p-fd:"Cinzel",Georgia,serif; --p-fl:"Barlow Condensed","Arial Narrow",sans-serif; --p-fb:"Barlow","Segoe UI",system-ui,sans-serif;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb);padding:32px}
+  h1{margin:0;font-family:var(--fd);font-weight:800;font-size:34px;line-height:1;text-transform:uppercase}
+  h2{margin:0 0 10px;font-family:var(--fd);font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:.04em}
+  h3{margin:0 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:600}
+  p{margin:0 0 8px}
+  .sub{color:var(--muted);margin:6px 0 0}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--control-h);padding:0 16px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600;font:inherit;font-weight:600}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.sm{height:var(--control-h-sm);padding:0 12px;font-size:12px}
+  .btn.danger:hover{border-color:var(--loss);color:var(--loss)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px}
+  .stack{display:grid;gap:12px}
+  .tagline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  label.f{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  input,select{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:0 12px;width:100%;height:var(--control-h);line-height:1.2;font:inherit;color:inherit}
+  select{appearance:none;-webkit-appearance:none;padding-right:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e6b65f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  input:focus-visible,select:focus-visible{border-color:transparent}
+  .sw{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .sw:last-child{border-bottom:0}
+  .sw i{width:34px;height:34px;border-radius:8px;border:1px solid var(--line);display:block}
+  .sw b{display:block;font-size:12px;font-weight:600}
+  .sw code{font-size:11px;color:var(--muted)}
+  table{width:100%;border-collapse:collapse}
+  th{vertical-align:middle;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-align:left;padding:8px;border-bottom:1px solid var(--line);font-weight:600}
+  td{padding:8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  td.n{font-variant-numeric:tabular-nums}
+  .pill{padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);display:inline-block}
+  .pill.ok{color:var(--win);border-color:rgba(95,211,162,.4)}
+  .pill.next{color:var(--gold);border-color:rgba(230,182,95,.5);background:var(--gold-soft)}
+  .badge{--tc:var(--gold);display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font-family:var(--fd);font-weight:800;font-size:16px;color:var(--tc);background:color-mix(in srgb,var(--tc) 16%,transparent);border:1px solid color-mix(in srgb,var(--tc) 45%,transparent)}
+  .flash{padding:10px 14px;border-radius:10px;font-size:13px;border:1px solid var(--line)}
+  .flash.ok{background:rgba(95,211,162,.1);border-color:rgba(95,211,162,.4);color:var(--win)}
+  .flash.error{background:rgba(229,117,128,.1);border-color:rgba(229,117,128,.45);color:var(--loss)}
+  .flash.warn{background:var(--gold-soft);border-color:rgba(230,182,95,.35);color:#f3dcae}
+  .note{padding:10px 14px;border-radius:10px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.35);color:#f3dcae;font-size:13px}
+  .muted{color:var(--muted)}
+  .swatches{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 24px}
+  .type-row{display:grid;grid-template-columns:120px 1fr;gap:12px;align-items:baseline;border-bottom:1px solid var(--line);padding:8px 0}
+  .type-row small{color:var(--muted);font-size:11px}
+  .meters{display:grid;gap:6px}
+  .meter{display:grid;grid-template-columns:150px 1fr 90px;gap:10px;align-items:center;font-size:12px}
+  .meter i{display:block;height:10px;border-radius:99px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.3)}
+  .meter i b{display:block;height:100%;border-radius:99px;background:var(--gold)}
+  .meters code{font-size:11px;color:var(--muted)}
+  .radius{display:flex;flex-wrap:wrap;gap:10px}
+  .radius div{width:84px;height:84px;background:var(--panel-2);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--muted)}
+  .shadow{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+  .shadow div{height:70px;border-radius:14px;background:var(--panel);border:1px solid var(--line);display:grid;place-items:center;font-size:11px;color:var(--muted)}
+  .rowlink{display:grid;grid-template-columns:230px 1fr;gap:16px;align-items:start}
+  nav.side{display:grid;gap:2px}
+  nav.side a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;color:var(--muted);text-decoration:none;cursor:pointer;font-size:14px}
+  nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+  nav.side a span{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold)}
+  .public{background:var(--p-bg);color:var(--p-fg);border:1px solid var(--p-line);padding:18px;font-family:var(--p-fb);border-radius:0}
+  .public .kicker{font:600 13px/1 var(--p-fl);letter-spacing:.38em;text-transform:uppercase;color:var(--p-gold);display:inline-flex;align-items:center;gap:14px}
+  .public .kicker::before{content:"";width:42px;height:1px;background:linear-gradient(90deg,transparent,var(--p-gold))}
+  .public h4{margin:10px 0 6px;font:900 32px/1 var(--p-fd);letter-spacing:.04em;text-transform:uppercase;background:linear-gradient(180deg,#fff 20%,var(--p-gold-hi) 60%,var(--p-gold) 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .public .tag{display:inline-block;padding:4px 9px;font:700 11px/1 var(--p-fl);letter-spacing:.18em;text-transform:uppercase;border:1px solid var(--p-gold);color:var(--p-gold-hi);background:rgba(200,170,110,.1)}
+  .public table{min-width:0}
+  .public th{font:600 12px/1 var(--p-fl);letter-spacing:.18em;text-transform:uppercase;color:var(--p-muted);text-align:center;padding:12px 10px;border-bottom:1px solid var(--p-line-2);background:#0b0c0f}
+  .public td{font:500 15px/1 var(--p-fl);text-align:center;border-bottom:1px solid var(--p-line);font-variant-numeric:tabular-nums;padding:9px}
+  .public td.l{text-align:left;font-family:var(--p-fl);font-weight:700;font-size:14px;letter-spacing:.03em;text-transform:uppercase}
+  .public tr.q td:first-child{box-shadow:inset 3px 0 0 var(--p-gold);color:var(--p-gold-hi)}
+  .public .rad{color:var(--radiant)}
+  .public .dir{color:var(--dire)}
+  .public .crim{color:var(--crimson)}
+  footer{margin-top:24px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:14px}
+</style>
+</head>
+<body>
+  <header class="stack" style="margin-bottom:22px">
+    <h1>Sistema <span style="color:var(--gold)">de diseño</span></h1>
+    <p class="sub">Tokens y componentes leídos de <code>public/admin.css</code>, <code>public/site.css</code> y <code>src/admin/views/layout.tsx</code>. Un solo tablero para que todo artboard nuevo use los mismos valores.</p>
+  </header>
+
+  <section class="card" style="margin-bottom:18px">
+    <h2>Panel de administración · color</h2>
+    <div class="swatches">
+      <div class="sw"><i style="background:#0c0e18"></i><span><b>--bg</b><code>#0c0e18 · fondo</code></span></div>
+      <div class="sw"><i style="background:#141726"></i><span><b>--panel</b><code>#141726 · tarjetas</code></span></div>
+      <div class="sw"><i style="background:#1b1f33"></i><span><b>--panel-2</b><code>#1b1f33 · controles</code></span></div>
+      <div class="sw"><i style="background:#272c45"></i><span><b>--line</b><code>#272c45 · bordes</code></span></div>
+      <div class="sw"><i style="background:#eceef7"></i><span><b>--fg</b><code>#eceef7 · texto</code></span></div>
+      <div class="sw"><i style="background:#8d93b0"></i><span><b>--muted</b><code>#8d93b0 · secundario</code></span></div>
+      <div class="sw"><i style="background:#e6b65f"></i><span><b>--gold</b><code>#e6b65f · acento</code></span></div>
+      <div class="sw"><i style="background:rgba(230,182,95,.14)"></i><span><b>--gold-soft</b><code>rgba(230,182,95,.14)</code></span></div>
+      <div class="sw"><i style="background:#5fd3a2"></i><span><b>--win</b><code>#5fd3a2 · éxito</code></span></div>
+      <div class="sw"><i style="background:#e57580"></i><span><b>--loss</b><code>#e57580 · error</code></span></div>
+    </div>
+    <h3 style="margin-top:16px">Acentos por equipo (PALETTE)</h3>
+    <div class="tagline">
+      <span class="badge" style="--tc:#e6b65f">A</span>
+      <span class="badge" style="--tc:#6fa8ff">B</span>
+      <span class="badge" style="--tc:#5fd3a2">C</span>
+      <span class="badge" style="--tc:#c58cff">D</span>
+      <span class="badge" style="--tc:#ff8f6b">E</span>
+      <span class="badge" style="--tc:#e57580">F</span>
+      <span class="badge" style="--tc:#62d0e0">G</span>
+      <span class="muted" style="font-size:12px">7 valores · asignados por <code>id % 7</code> · solo en el código del equipo</span>
+    </div>
+  </section>
+
+  <div class="grid" style="margin-bottom:18px">
+    <section class="card">
+      <h2>Tipografía del panel</h2>
+      <div class="type-row"><small>h1 · --fd 34/800</small><span style="font-family:var(--fd);font-size:34px;font-weight:800;text-transform:uppercase;line-height:1">Cantera</span></div>
+      <div class="type-row"><small>h2 · --fd 20/700</small><span style="font-family:var(--fd);font-size:20px;font-weight:700;text-transform:uppercase;letter-spacing:.04em">Tabla de medallas</span></div>
+      <div class="type-row"><small>cuerpo · --fb 14/1.5</small><span style="font-family:var(--fb)">Jugadores registrados para futuros torneos, con la medalla calculada desde el MMR.</span></div>
+      <div class="type-row"><small>th · 11/600 +.08em</small><span style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600">Jugador · Región · MMR</span></div>
+      <div class="type-row" style="border-bottom:0"><small>cifra · --fd tabular</small><span style="font-family:var(--fd);font-size:26px;font-weight:800;font-variant-numeric:tabular-nums">6 971</span></div>
+    </section>
+
+    <section class="card">
+      <h2>Rejilla, radios y sombras</h2>
+      <h3>Espaciado</h3>
+      <div class="meters">
+        <div class="meter"><span>main · 24/32/60</span><i><b style="width:80%"></b></i><code>24 32 60</code></div>
+        <div class="meter"><span>card · 18</span><i><b style="width:22%"></b></i><code>18px</code></div>
+        <div class="meter"><span>gap · 18 / 14 / 12</span><i><b style="width:20%"></b></i><code>3 escalas</code></div>
+        <div class="meter"><span>control · 40 / 32</span><i><b style="width:52%"></b></i><code>--control-h</code></div>
+      </div>
+      <h3 style="margin-top:14px">Radios</h3>
+      <div class="radius">
+        <div style="border-radius:99px">99px</div>
+        <div style="border-radius:14px">14px</div>
+        <div style="border-radius:12px">12px</div>
+        <div style="border-radius:10px">10px</div>
+        <div style="border-radius:9px">9px</div>
+        <div style="border-radius:8px">8px</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-bottom:18px">
+    <h2>Componentes</h2>
+    <div class="grid">
+      <div class="stack">
+        <h3>Botones</h3>
+        <div class="tagline">
+          <button class="btn pri" type="button">Nuevo jugador</button>
+          <button class="btn" type="button">Importar</button>
+          <button class="btn sm" type="button">Editar</button>
+          <button class="btn sm danger" type="button">Eliminar</button>
+        </div>
+        <h3 style="margin-top:8px">Avisos</h3>
+        <div class="flash ok">Jugador guardado.</div>
+        <div class="flash warn">2 jugadores no tienen MMR: su medalla queda pendiente.</div>
+        <div class="flash error">El MMR debe ser un número entre 0 y 20 000.</div>
+        <div class="note">La medalla se calcula con la tabla de <b>Medallas</b>; nunca se escribe a mano.</div>
+      </div>
+      <div class="stack">
+        <h3>Formulario</h3>
+        <label class="f">Jugador
+          <input value="Vonn">
+        </label>
+        <label class="f">Región
+          <select><option>EU · Europa</option><option selected>PE · Perú</option><option>US · Estados Unidos</option></select>
+        </label>
+        <div class="tagline"><span class="pill next">Divina IV</span><span class="pill ok">Confirmado</span><span class="pill">Support 4</span></div>
+      </div>
+      <div class="stack">
+        <h3>Tabla</h3>
+        <table>
+          <thead><tr><th>Jugador</th><th>MMR</th><th>Medalla</th></tr></thead>
+          <tbody>
+            <tr><td>Vonn</td><td class="n">5 260</td><td><span class="pill next">Divina IV</span></td></tr>
+            <tr><td>Bg</td><td class="n">6 971</td><td><span class="pill next">Inmortal</span></td></tr>
+            <tr><td>Gremory</td><td class="n muted">—</td><td><span class="pill">Sin MMR</span></td></tr>
+          </tbody>
+        </table>
+        <h3 style="margin-top:8px">Navegación</h3>
+        <nav class="side" aria-label="Ejemplo de navegación">
+          <a href="#" class="on">Cantera <span>30</span></a>
+          <a href="#">Usuarios</a>
+        </nav>
+      </div>
+    </div>
+  </section>
+
+  <section class="rowlink" style="margin-bottom:18px">
+    <section class="card">
+      <h2>Página pública</h2>
+      <p class="muted" style="font-size:13px">Otro sistema: radio 0, fuentes Cinzel y Barlow. No se mezcla con el panel.</p>
+      <div class="swatches" style="grid-template-columns:1fr">
+        <div class="sw"><i style="background:#07080a"></i><span><b>--bg</b><code>#07080a</code></span></div>
+        <div class="sw"><i style="background:#c8aa6e"></i><span><b>--gold</b><code>#c8aa6e</code></span></div>
+        <div class="sw"><i style="background:#f0dcaa"></i><span><b>--gold-hi</b><code>#f0dcaa</code></span></div>
+        <div class="sw"><i style="background:#6dbf4b"></i><span><b>--radiant</b><code>#6dbf4b</code></span></div>
+        <div class="sw"><i style="background:#d2452f"></i><span><b>--dire</b><code>#d2452f</code></span></div>
+        <div class="sw"><i style="background:#c23c2a"></i><span><b>--crimson</b><code>#c23c2a</code></span></div>
+      </div>
+    </section>
+    <section class="public">
+      <span class="kicker">Torneo activo</span>
+      <h4>Posiciones</h4>
+      <div class="tagline" style="margin-bottom:12px"><span class="tag">Grupos</span><span class="tag crim">En vivo</span></div>
+      <table>
+        <thead><tr><th></th><th style="text-align:left">Equipo</th><th>PJ</th><th>K−D</th><th>Pts</th></tr></thead>
+        <tbody>
+          <tr class="q"><td>1</td><td class="l">Equipo A</td><td>6</td><td><span class="rad">+42</span></td><td>6</td></tr>
+          <tr class="q"><td>2</td><td class="l">Equipo B</td><td>6</td><td><span class="dir">−12</span></td><td>4</td></tr>
+          <tr><td>3</td><td class="l">Equipo C</td><td>6</td><td><span class="rad">+8</span></td><td>3</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </section>
+
+  <footer>Fuentes: <code>public/admin.css</code> · <code>public/site.css</code> · <code>src/admin/views/layout.tsx</code>. Ningún valor de este tablero se inventó.</footer>
+</body>
+</html>

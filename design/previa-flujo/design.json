@@ -1,0 +1,70 @@
+{
+  "title": "Previa · flujo mejorado",
+  "brief": "Flujo completo de la previa con mejores estilos: configurar, añadir, ruleta, tope, confirmar y link público.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-configurar.html",
+      "title": "Configurar la previa",
+      "tradeoff": "Todo en una pantalla; la lista de participantes hace scroll interno.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-anadir-participantes.html",
+      "title": "Añadir participantes (modal)",
+      "tradeoff": "Filtros y alta en el sitio; se cierra solo con Esc, ✕ o Listo.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-tablero.html",
+      "title": "Tablero entre giros",
+      "tradeoff": "Equipos, libres e historial juntos; libres e historial en una columna estrecha.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-ruleta-giro.html",
+      "title": "Ruleta en vivo: salió Team C",
+      "tradeoff": "Pantalla completa para transmitir; el resto del panel queda a un clic.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-sobre-tope.html",
+      "title": "Aviso de tope sobre la ruleta",
+      "tradeoff": "Aviso imposible de pasar por alto; forzar el pase exige un clic deliberado.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "06-confirmar.html",
+      "title": "Revisión final y confirmación",
+      "tradeoff": "Revisión antes de confirmar; un clic más.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "07-link-publico.html",
+      "title": "Link público · Equipos",
+      "tradeoff": "Estilo del sitio público; hay que bajar para ver los seis equipos.",
+      "width": 1440,
+      "height": 1280
+    },
+    {
+      "file": "08-link-publico-movil.html",
+      "title": "Link público · móvil",
+      "tradeoff": "Adaptado al móvil; comparar equipos exige desplazarse.",
+      "width": 390,
+      "height": 844
+    },
+    {
+      "file": "09-asignacion-directa.html",
+      "title": "Asignación directa (último equipo)",
+      "tradeoff": "Sin giro cuando un solo equipo tiene cupo; la rueda queda de adorno.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

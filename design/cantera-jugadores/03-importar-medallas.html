@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolsa de jugadores · Importar y medallas</title>
+<style>
+  :root{
+    --bg:#0c0e18; --panel:#141726; --panel-2:#1b1f33; --line:#272c45; --fg:#eceef7; --muted:#8d93b0;
+    --gold:#e6b65f; --gold-soft:rgba(230,182,95,.14); --win:#5fd3a2; --loss:#e57580;
+    --fd:"Saira Condensed","Arial Narrow",sans-serif; --fb:"Figtree","Segoe UI",system-ui,sans-serif;
+    --control-h:40px; --control-h-sm:32px;
+    color-scheme:dark;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--fb)}
+  button,input,select,textarea{font:inherit;color:inherit}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+  input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible{border-color:transparent}
+  a{color:var(--gold)}
+  .shell{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:18px;position:sticky;top:0;height:100vh}
+  .brand{font-family:var(--fd);font-weight:800;font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+  .brand em{font-style:normal;color:var(--gold)}
+  .tsel{display:grid;gap:4px}
+  .tsel small,.navlbl{font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+  select,input{background:var(--panel-2);border:1px solid var(--line);border-radius:9px;padding:0 12px;width:100%;height:var(--control-h);line-height:1.2}
+  select{appearance:none;-webkit-appearance:none;padding-right:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5 6 6.5 11 1.5' fill='none' stroke='%23e6b65f' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:12px 8px}
+  nav.side{display:grid;gap:2px}
+  nav.side a{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;color:var(--muted);text-decoration:none}
+  nav.side a.on{background:var(--panel-2);color:var(--fg);box-shadow:inset 2px 0 0 var(--gold)}
+  nav.side a span{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--gold-soft);color:var(--gold)}
+  main{padding:24px 32px 56px;display:grid;gap:18px;align-content:start;min-width:0}
+  .head{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between}
+  h1{margin:0;font-family:var(--fd);font-weight:800;font-size:34px;line-height:1;text-transform:uppercase}
+  .sub{color:var(--muted);margin:4px 0 0;max-width:760px}
+  .actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--control-h);padding:0 16px;line-height:1;white-space:nowrap;border-radius:99px;border:1px solid var(--line);background:transparent;cursor:pointer;font-weight:600}
+  .btn:hover{border-color:var(--gold);color:var(--gold)}
+  .btn.pri{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .btn.sm{height:var(--control-h-sm);padding:0 12px;font-size:12px}
+  .btn.ghost{border-color:transparent;color:var(--muted)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:12px;align-content:start;min-width:0}
+  h2{margin:0;font-family:var(--fd);font-weight:700;font-size:20px;text-transform:uppercase;letter-spacing:.04em;display:flex;gap:10px;align-items:center}
+  h2 i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:7px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.45);color:var(--gold);font-size:13px}
+  h3{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+  p{margin:0}
+  .muted{color:var(--muted)}
+  .cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+  .stack{display:grid;gap:10px}
+
+  textarea{width:100%;min-height:112px;padding:10px 12px;border-radius:9px;background:var(--panel-2);border:1px solid var(--line);resize:vertical;font:12px/1.65 ui-monospace,"Cascadia Mono","Consolas",monospace;color:var(--fg)}
+  .hintline{font-size:12px;color:var(--muted)}
+  .hintline code{font-size:11.5px;color:var(--gold)}
+
+  table{width:100%;border-collapse:collapse}
+  th{vertical-align:middle;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);font-weight:600;white-space:nowrap}
+  td{padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  td.n{font-variant-numeric:tabular-nums}
+  .medal{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;border-radius:99px;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .medal.hi{color:var(--gold);border-color:rgba(230,182,95,.5);background:var(--gold-soft)}
+  .medal.top{background:var(--gold);border-color:var(--gold);color:#1a1405}
+  .medal.empty{border-style:dashed}
+  .pill{padding:2px 8px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+  .pill.ok{color:var(--win);border-color:rgba(95,211,162,.4)}
+  .pill.warn{color:var(--gold);border-color:rgba(230,182,95,.5);background:var(--gold-soft)}
+  .flag{display:inline-grid;place-items:center;min-width:28px;height:18px;padding:0 5px;border-radius:5px;background:var(--panel-2);border:1px solid var(--line);font-size:9.5px;font-weight:800;letter-spacing:.08em}
+  .flag.none{border-style:dashed;color:var(--muted)}
+  .tier-input{width:96px;height:32px;padding:0 8px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+  .tier-count{font-size:11px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+  .band{display:grid;gap:0}
+  .band h3{margin:10px 0 4px}
+  .band:first-of-type h3{margin-top:0}
+  .probe{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;padding:12px;border-radius:10px;border:1px solid rgba(230,182,95,.35);background:var(--gold-soft)}
+  .probe label{display:grid;gap:4px;font-size:12px;color:#f3dcae}
+  .probe .result{display:grid;gap:1px;justify-items:end;color:var(--gold);font-family:var(--fd);font-size:20px;font-weight:800;text-transform:uppercase;line-height:1;white-space:nowrap}
+  .probe .result small{font-family:var(--fb);font-size:10px;font-weight:600;letter-spacing:.06em;color:#f3dcae;text-transform:none}
+  .note{padding:10px 14px;border-radius:10px;background:var(--gold-soft);border:1px solid rgba(230,182,95,.35);color:#f3dcae;font-size:12.5px}
+  .note b{color:#fff5df}
+  .err{color:var(--loss);font-size:12px}
+
+  .sync{display:grid;gap:14px}
+  .sync-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;align-items:start}
+  .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+  .result-card{border:1px solid var(--line);border-radius:12px;background:var(--panel-2);padding:12px;display:grid;gap:10px}
+  .who{display:flex;align-items:center;gap:10px}
+  .avatar{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:9px;background:var(--panel);border:1px solid var(--line);font-family:var(--fd);font-weight:800;color:var(--gold);font-size:14px}
+  .who b{display:block;font-size:14px}
+  .who small{display:block;font-size:11px;color:var(--muted)}
+  .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}
+  .kv dt{color:var(--muted)}
+  .kv dd{margin:0;font-weight:600}
+  .yesno{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .yesno ul{margin:6px 0 0;padding-left:16px;display:grid;gap:4px;font-size:12px;color:var(--muted)}
+  .yesno b{font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+  .yesno .y b{color:var(--win)}
+  .yesno .n b{color:var(--loss)}
+  .yesno li::marker{color:var(--line)}
+</style>
+</head>
+<body>
+<div class="shell">
+  <aside>
+    <div class="brand">Torneos <em>Admin</em></div>
+    <div class="tsel">
+      <small>Torneo</small>
+      <select aria-label="Torneo"><option>Torneo All vs All · Oct 2026</option><option>+ Nuevo torneo…</option></select>
+    </div>
+    <nav class="side" aria-label="Secciones">
+      <span class="navlbl">Gestión</span>
+      <a href="#">Torneos</a>
+      <a href="#">Configuración</a>
+      <a href="#">Reglas</a>
+      <a href="#">Banners</a>
+      <a href="#">Equipos <span>7</span></a>
+      <a href="#">Fixture</a>
+      <a href="#">Resultados <span>12/21</span></a>
+      <a href="#">Playoffs</a>
+      <a href="#">Observadores</a>
+      <a href="#">Capturas GSI</a>
+      <a href="#" class="on" aria-current="page">Bolsa de jugadores <span>30</span></a>
+      <a href="#">Usuarios</a>
+    </nav>
+    <a class="btn sm" href="#">↗ Ver página pública</a>
+  </aside>
+
+  <main>
+    <header class="head">
+      <div>
+        <h1>Bolsa <em style="font-style:normal;color:var(--gold)">·</em> importar</h1>
+        <p class="sub">Traer los 30 jugadores de la hoja y dejar la regla MMR → medalla en un solo lugar editable. El MMR registrado manda; Dota se consulta cuando tú quieras.</p>
+      </div>
+      <div class="actions">
+        <a class="btn" href="#">Volver a la bolsa</a>
+        <button class="btn pri" type="button">Guardar tabla</button>
+      </div>
+    </header>
+
+    <div class="cols">
+      <section class="card">
+        <h2><i>1</i> Pegar desde la hoja</h2>
+        <p class="hintline">Copia las filas en el orden <code>Jugador · Región · MMR · Roles</code>. La columna «Rango de Medalla» de la hoja se ignora: la medalla se calcula desde el MMR.</p>
+        <textarea aria-label="Filas pegadas desde la hoja de cálculo" spellcheck="false">Vonn	eu	5260	Mid, Off Lane, Support 4
+Phirulays	eu	5450	Support 4, Support 5
+Gremory	pe		Mid
+Sumico	pe	5619	Hard Carry
+Neytan	eu	5260	Mid, Hard Carry
+iKeizy		4450	Support 4, Support 5, Hard Carry</textarea>
+        <div class="stack">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+            <h3>Vista previa · 6 de 30 filas</h3>
+            <span class="hintline">columnas separadas por tabulación</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th scope="col">Jugador</th><th scope="col">Región</th><th scope="col" style="text-align:right">MMR</th><th scope="col">Medalla calculada</th><th scope="col">Aviso</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Vonn</td><td><span class="flag">EU</span></td><td class="n" style="text-align:right">5 260</td><td><span class="medal hi">Divina IV</span></td><td><span class="pill ok">Listo</span></td></tr>
+              <tr><td>Phirulays</td><td><span class="flag">EU</span></td><td class="n" style="text-align:right">5 450</td><td><span class="medal top">Inmortal</span></td><td><span class="pill ok">Listo</span></td></tr>
+              <tr><td>Gremory</td><td><span class="flag">PE</span></td><td class="n muted" style="text-align:right">—</td><td><span class="medal empty">Sin medalla</span></td><td><span class="pill warn">Falta MMR</span></td></tr>
+              <tr><td>Sumico</td><td><span class="flag">PE</span></td><td class="n" style="text-align:right">5 619</td><td><span class="medal top">Inmortal</span></td><td><span class="pill warn">La hoja decía «Divine 5»</span></td></tr>
+              <tr><td>Neytan</td><td><span class="flag">EU</span></td><td class="n" style="text-align:right">5 260</td><td><span class="medal hi">Divina IV</span></td><td><span class="pill ok">Listo</span></td></tr>
+              <tr><td>iKeizy</td><td><span class="flag none">—</span></td><td class="n" style="text-align:right">4 450</td><td><span class="medal">Antigua IV</span></td><td><span class="pill warn">Falta región</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="note"><b>Nada se guarda hasta confirmar.</b> Las 2 filas con aviso entran igual: la medalla queda pendiente o la región vacía, y se completan después desde la tabla.</div>
+        <div class="actions">
+          <button class="btn pri" type="button">Importar 6 jugadores</button>
+          <button class="btn ghost" type="button">Cancelar</button>
+          <span class="hintline" style="margin-left:auto">Revisado contra 30 filas de la hoja</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2><i>2</i> Tabla de medallas</h2>
+        <p class="hintline">Nuestro sistema manda: el MMR registrado define la medalla. Estos cortes se editan sin tocar código cuando Valve cambia la escala o la liga usa otra.</p>
+        <div class="band">
+          <h3>Divina</h3>
+          <table>
+            <thead><tr><th scope="col">Medalla</th><th scope="col" style="text-align:right">Desde MMR</th><th scope="col" style="text-align:right">Jugadores</th></tr></thead>
+            <tbody>
+              <tr><td>Divina I</td><td style="text-align:right"><input class="tier-input" value="4620" inputmode="numeric" aria-label="MMR mínimo de Divina I"></td><td class="tier-count">0</td></tr>
+              <tr><td>Divina II</td><td style="text-align:right"><input class="tier-input" value="4781" inputmode="numeric" aria-label="MMR mínimo de Divina II"></td><td class="tier-count">2</td></tr>
+              <tr><td>Divina III</td><td style="text-align:right"><input class="tier-input" value="4941" inputmode="numeric" aria-label="MMR mínimo de Divina III"></td><td class="tier-count">2</td></tr>
+              <tr><td>Divina IV</td><td style="text-align:right"><input class="tier-input" value="5101" inputmode="numeric" aria-label="MMR mínimo de Divina IV"></td><td class="tier-count">2</td></tr>
+              <tr><td>Divina V</td><td style="text-align:right"><input class="tier-input" value="5261" inputmode="numeric" aria-label="MMR mínimo de Divina V"></td><td class="tier-count">0</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="band">
+          <h3>Inmortal</h3>
+          <table>
+            <tbody>
+              <tr><td>Inmortal</td><td style="text-align:right"><input class="tier-input" value="5620" inputmode="numeric" aria-label="MMR mínimo de Inmortal"></td><td class="tier-count">9</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="probe">
+          <label>Probar un MMR
+            <input value="5263" inputmode="numeric" aria-label="MMR para probar la medalla">
+          </label>
+          <span class="result" aria-live="polite">Divina V<small>5 261 – 5 619</small></span>
+        </div>
+        <p class="hintline">La tabla es la de la hoja: 0–150, 151–300, … y Divino de 4 620 a 5 619. Inmortal no tiene techo fijo: se abre en 5 620 y compite por la tabla de líderes regional.</p>
+      </section>
+    </div>
+
+    <section class="card sync">
+      <h2><i>3</i> Actualizar desde Dota (a demanda)</h2>
+        <p class="hintline">Sin cron y sin trabajos en segundo plano: se consulta solo cuando pulsas un botón. Al vincular el ID se trae también el <b>apodo de Dota</b>: se guarda como alias y nunca pisa el nombre que escribiste. El MMR sigue mandando.</p>
+      <div class="sync-grid">
+        <div class="stack">
+          <div class="row">
+            <label class="stack" style="gap:4px;font-size:12px;color:var(--muted)">ID de amigo de Dota (account_id)
+              <input value="86745912" inputmode="numeric">
+            </label>
+            <div class="actions" style="gap:6px">
+              <button class="btn" type="button">Traer este jugador</button>
+              <button class="btn" type="button">Actualizar los 11 visibles</button>
+            </div>
+          </div>
+          <div class="result-card">
+            <div class="who">
+              <span class="avatar" aria-hidden="true">VO</span>
+              <span><b>Vonn</b><small>Cuenta 86745912 · recién vinculada</small></span>
+              <span class="pill ok" style="margin-left:auto">Respondió</span>
+            </div>
+            <dl class="kv">
+              <dt>Apodo en Dota</dt><dd>VaNN <span class="pill next" style="margin-left:4px">Nuevo</span></dd>
+              <dt>Nombre en la bolsa</dt><dd>Vonn <span class="muted">· tú lo escribiste</span></dd>
+              <dt>Medalla de sus últimas partidas</dt><dd>Ancestral III <span class="muted">(rank_tier 63)</span></dd>
+              <dt>Tu MMR registrado</dt><dd>5 260 · <span style="color:var(--gold)">Divina IV</span></dd>
+              <dt>Puesto en la tabla de líderes</dt><dd class="muted">—</dd>
+              <dt>Última consulta</dt><dd>3 nov 2026, 14:12</dd>
+            </dl>
+            <div class="note"><b>VaNN ≠ Vonn:</b> el apodo de Dota se guarda como alias y se muestra bajo el nombre, así reconoces quién es en la partida sin cambiar cómo lo anotas. La medalla de la API queda como referencia; el MMR que escribes manda.</div>
+            <div class="actions">
+              <button class="btn sm" type="button">Guardar alias</button>
+              <button class="btn sm" type="button">Usar VaNN como nombre</button>
+              <button class="btn sm" type="button">Guardar medalla de referencia</button>
+            </div>
+          </div>
+        </div>
+        <div class="yesno">
+          <div class="y">
+            <b>Sí se puede traer</b>
+            <ul>
+              <li>Apodo actual, guardado como alias</li>
+              <li>Avatar para reconocerlo de un vistazo</li>
+              <li>Medalla de sus últimas partidas (rank_tier)</li>
+              <li>Puesto de líder si es Inmortal</li>
+              <li>Su MMR, solo si está en la tabla de líderes</li>
+            </ul>
+          </div>
+          <div class="n">
+            <b>No se puede traer</b>
+            <ul>
+              <li>El MMR exacto del resto: solo una estimación</li>
+              <li>La lista de candidatos de tu liga</li>
+              <li>Historial de MMR por temporada</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <p class="hintline">OpenDota permite unas 60 consultas por minuto: la actualización en lote va una por una y no bloquea la pantalla.</p>
+    </section>
+  </main>
+</div>
+</body>
+</html>

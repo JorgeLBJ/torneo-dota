@@ -11,7 +11,9 @@
     "start": "node dist/server.js",
     "fetch:heroes": "tsx scripts/fetch-heroes.ts",
     "seed:oct2026": "tsx --env-file-if-exists=.env scripts/seed-october-2026.ts",
-    "render:og": "tsx --env-file-if-exists=.env scripts/render-og.ts"
+    "seed:bolsa": "tsx --env-file-if-exists=.env src/seed-bolsa.ts",
+    "render:og": "tsx --env-file-if-exists=.env scripts/render-og.ts",
+    "fetch:ranks": "tsx scripts/fetch-ranks.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.2",

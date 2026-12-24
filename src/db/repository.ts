@@ -4,7 +4,11 @@ import { bannerState, type BannerTab } from '../domain/banners.js';
 import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from '../domain/formats.js';
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
+import type { MedalKey, PoolStatus } from '../domain/pool.js';
+import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKind, type DraftSettings, type DraftSkip, type DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
+import type { Position } from '../domain/double-elimination.js';
+import type { Seed } from '../domain/seeding.js';
 
 // All SQL of the application lives in this module.
 
@@ -43,10 +47,12 @@ export interface Tournament {
   /** ISO 8601 UTC instant it was archived (hidden from the admin selector), or null. */
   archivedAt: string | null;
   createdAt: string;
+  /** Teams of its double-elimination bracket (2–16; 6 unless a seeded previa set it): what every series means. */
+  bracketTeams: number;
 }
 
 export type TournamentPatch = Partial<
-  Omit<Tournament, 'id' | 'createdAt' | 'isActive' | 'streamMatchId' | 'format' | 'archivedAt'>
+  Omit<Tournament, 'id' | 'createdAt' | 'isActive' | 'streamMatchId' | 'format' | 'archivedAt' | 'bracketTeams'>
 >;
 
 export interface ScheduleDay {
@@ -163,6 +169,43 @@ const gameCols = (p: string, snapshot = true) => `${p}id, ${p}match_id AS matchI
   ${p}radiant_team_id AS radiantTeamId, ${p}dota_match_id AS dotaMatchId, ${snapshot ? `${p}dota_snapshot` : 'NULL'} AS dotaSnapshot, ${p}imported_at AS importedAt,
   CASE WHEN ${p}dota_snapshot IS NULL THEN NULL WHEN json_valid(${p}dota_snapshot) AND json_extract(${p}dota_snapshot, '$.source') = 'gsi' THEN 'gsi' ELSE 'opendota' END AS dotaSource`;
 
+export interface PoolPlayer {
+  id: number;
+  name: string;
+  /** Region code from pool_regions, or null when it is not set yet. */
+  region: string | null;
+  /** Nullable: without MMR the screen shows "Sin medalla" instead of guessing. */
+  mmr: number | null;
+  /** Dota friend id (32-bit); unique across the pool. */
+  accountId: number | null;
+  /** Nickname reported by Dota, kept as an alias: the admin's name is never overwritten. */
+  dotaNick: string | null;
+  status: PoolStatus;
+  notes: string | null;
+  /** Medal of the player's last parsed matches (rank_tier), for reference only. */
+  apiRankTier: number | null;
+  /** Immortal leaderboard position reported by Dota, or null. */
+  apiLeaderboardRank: number | null;
+  apiSyncedAt: string | null;
+  /** Positions 1–5, sorted. */
+  roles: number[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PoolPlayerInput = Pick<PoolPlayer, 'name' | 'region' | 'mmr' | 'accountId' | 'status' | 'notes' | 'roles'>;
+
+export interface PoolRegion {
+  code: string;
+  label: string;
+}
+
+export interface MedalCutRow {
+  medal: MedalKey;
+  star: number;
+  minMmr: number;
+}
+
 export interface Admin {
   id: number;
   username: string;
@@ -250,6 +293,8 @@ export interface GsiCaptureLink {
   team1Name: string | null;
   team2Name: string | null;
   gameNumber: number;
+  /** Bracket size of the tournament, which names its double-elimination series (absent: six). */
+  bracketTeams?: number;
 }
 
 /** A capture as the admin list shows it: score and duration are read from the stored JSON without loading it. */
@@ -279,7 +324,7 @@ const TOURNAMENT_COLS = `id, name, slug, format, qualifiers, game, points_win AS
   tiebreakers, group_legs AS groupLegs, group_games AS groupGames, semifinal_games AS semifinalGames, final_games AS finalGames,
   stream_match_id AS streamMatchId,
   rules_text AS rulesText, rules_html AS rulesHtml, show_tiebreak_box AS showTiebreakBox, timezone, stream_url AS streamUrl, is_active AS isActive,
-  archived_at AS archivedAt, created_at AS createdAt`;
+  archived_at AS archivedAt, created_at AS createdAt, bracket_teams AS bracketTeams`;
 const TEAM_COLS = 'id, tournament_id AS tournamentId, code, name, captain, hero, image_key AS imageKey';
 const MATCH_COLS = `m.id, m.tournament_id AS tournamentId, m.phase, m.round, m.match_number AS matchNumber, m.is_tiebreak AS isTiebreak,
   m.starts_at AS startsAt, m.ends_at AS endsAt, t.timezone AS timezone,
@@ -296,7 +341,7 @@ const GSI_ROW_SELECT = `SELECT c.dota_match_id AS dotaMatchId, o.name AS observe
   ${gsiJson('$.map.radiant_score')} AS radiantScore, ${gsiJson('$.map.dire_score')} AS direScore,
   ${gsiJson('$.map.clock_time')} AS durationSec, ${gsiJson('$.map.win_team')} AS winTeam,
   g.game_number AS linkGame, m.id AS linkMatchId, m.phase AS linkPhase, m.round AS linkRound, m.match_number AS linkNumber,
-  t.id AS linkTournamentId, t.name AS linkTournamentName, t1.name AS linkTeam1, t2.name AS linkTeam2
+  t.id AS linkTournamentId, t.name AS linkTournamentName, t.bracket_teams AS linkBracketTeams, t1.name AS linkTeam1, t2.name AS linkTeam2
   FROM gsi_captures c
   LEFT JOIN observer_tokens o ON o.id = c.observer_token_id
   LEFT JOIN match_games g ON g.dota_match_id = c.dota_match_id
@@ -348,6 +393,7 @@ interface RawGsiRow {
   linkNumber: number | null;
   linkTournamentId: number | null;
   linkTournamentName: string | null;
+  linkBracketTeams: number | null;
   linkTeam1: string | null;
   linkTeam2: string | null;
 }
@@ -380,9 +426,18 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
             team1Name: r.linkTeam1,
             team2Name: r.linkTeam2,
             gameNumber: r.linkGame ?? 1,
+            bracketTeams: r.linkBracketTeams ?? 6,
           },
   };
 }
+
+const POOL_COLS = `id, name, region, mmr, account_id AS accountId, dota_nick AS dotaNick, status, notes,
+  api_rank_tier AS apiRankTier, api_leaderboard_rank AS apiLeaderboardRank, api_synced_at AS apiSyncedAt,
+  created_at AS createdAt, updated_at AS updatedAt`;
+
+interface PoolPlayerRow extends Omit<PoolPlayer, 'roles'> {}
+
+const toPoolPlayer = (row: PoolPlayerRow, roles: number[]): PoolPlayer => ({ ...row, roles });
 
 export function createRepository(db: Database.Database, now: () => Date = () => new Date()) {
   const q = {
@@ -427,6 +482,109 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       `SELECT date, phase, start_times AS startTimes, slot_minutes AS slotMinutes
        FROM schedule_days WHERE tournament_id = ? ORDER BY position`,
     ),
+
+    // Bolsa de jugadores
+    insertPoolPlayer: db.prepare(
+      `INSERT INTO pool_players (name, region, mmr, account_id, dota_nick, status, notes, created_at, updated_at)
+       VALUES (@name, @region, @mmr, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
+    ),
+    poolPlayerById: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE id = ?`),
+    poolPlayerByAccount: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE account_id = ?`),
+    listPoolPlayers: db.prepare(`SELECT ${POOL_COLS} FROM pool_players ORDER BY name COLLATE NOCASE, id`),
+    updatePoolPlayer: db.prepare(
+      `UPDATE pool_players SET name = @name, region = @region, mmr = @mmr, account_id = @accountId,
+         dota_nick = @dotaNick, status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
+    ),
+    setPoolSync: db.prepare(
+      `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier,
+         api_leaderboard_rank = @apiLeaderboardRank, api_synced_at = @apiSyncedAt,
+         updated_at = @updatedAt WHERE id = @id`,
+    ),
+    deletePoolPlayer: db.prepare('DELETE FROM pool_players WHERE id = ?'),
+    deletePoolRoles: db.prepare('DELETE FROM pool_roles WHERE player_id = ?'),
+    insertPoolRole: db.prepare('INSERT INTO pool_roles (player_id, position) VALUES (?, ?)'),
+    listPoolRoles: db.prepare('SELECT player_id, position FROM pool_roles ORDER BY player_id, position'),
+    listRolesOfPlayer: db.prepare('SELECT position FROM pool_roles WHERE player_id = ? ORDER BY position').pluck(),
+    listMedalCuts: db.prepare('SELECT medal, star, min_mmr AS minMmr FROM medal_thresholds ORDER BY min_mmr'),
+    updateMedalCut: db.prepare('UPDATE medal_thresholds SET min_mmr = @minMmr WHERE medal = @medal AND star = @star'),
+    listPoolRegions: db.prepare('SELECT code, label FROM pool_regions ORDER BY code'),
+    insertPoolRegion: db.prepare('INSERT INTO pool_regions (code, label) VALUES (@code, @label)'),
+    deletePoolRegion: db.prepare('DELETE FROM pool_regions WHERE code = ?'),
+    poolRegionInUse: db.prepare('SELECT EXISTS(SELECT 1 FROM pool_players WHERE region = ?)').pluck(),
+
+    // Previa (draft)
+    insertDraftSettings: db.prepare(
+      `INSERT INTO draft_settings (tournament_id, teams, mmr_cap, status, pending_slot, confirmed_at)
+       VALUES (@tournamentId, @teams, @mmrCap, 'open', NULL, NULL)`,
+    ),
+    draftSettingsByTournament: db.prepare(
+      `SELECT teams, mmr_cap AS mmrCap, status, pending_slot AS pendingSlot, confirmed_at AS confirmedAt
+         FROM draft_settings WHERE tournament_id = ?`,
+    ),
+    updateDraftSettings: db.prepare(
+      `UPDATE draft_settings SET teams = @teams, mmr_cap = @mmrCap, status = @status, pending_slot = @pendingSlot,
+         confirmed_at = @confirmedAt WHERE tournament_id = @tournamentId`,
+    ),
+    listDraftParticipants: db.prepare(
+      `SELECT p.id, p.name, p.region, p.mmr, p.dota_nick AS dotaNick
+         FROM draft_participants dp JOIN pool_players p ON p.id = dp.player_id
+        WHERE dp.tournament_id = ? ORDER BY p.name COLLATE NOCASE`,
+    ),
+    listDraftParticipantRoles: db.prepare(
+      `SELECT dp.player_id AS playerId, r.position FROM draft_participants dp
+         JOIN pool_roles r ON r.player_id = dp.player_id
+        WHERE dp.tournament_id = ? ORDER BY r.position`,
+    ),
+    insertDraftParticipant: db.prepare('INSERT INTO draft_participants (tournament_id, player_id) VALUES (?, ?)'),
+    deleteDraftParticipant: db.prepare('DELETE FROM draft_participants WHERE tournament_id = ? AND player_id = ?'),
+    draftTournamentsOfPlayer: db
+      .prepare(
+        `SELECT t.name FROM draft_participants dp JOIN tournaments t ON t.id = dp.tournament_id
+          WHERE dp.player_id = ? ORDER BY t.name COLLATE NOCASE`,
+      )
+      .pluck(),
+    listDraftCaptains: db.prepare('SELECT slot, player_id AS playerId FROM draft_captains WHERE tournament_id = ? ORDER BY slot'),
+    upsertDraftCaptain: db.prepare(
+      'INSERT INTO draft_captains (tournament_id, slot, player_id) VALUES (?, ?, ?) ON CONFLICT(tournament_id, slot) DO UPDATE SET player_id = excluded.player_id',
+    ),
+    deleteDraftCaptain: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND slot = ?'),
+    deleteDraftCaptainOfPlayer: db.prepare('DELETE FROM draft_captains WHERE tournament_id = ? AND player_id = ?'),
+    listDraftPicks: db.prepare(
+      'SELECT slot, player_id AS playerId, pick_number AS pickNumber FROM draft_picks WHERE tournament_id = ? ORDER BY pick_number',
+    ),
+    maxDraftPickNumber: db.prepare('SELECT COALESCE(MAX(pick_number), 0) FROM draft_picks WHERE tournament_id = ?').pluck(),
+    lastDraftPick: db.prepare(
+      `SELECT slot, player_id AS playerId, pick_number AS pickNumber FROM draft_picks
+       WHERE tournament_id = ? ORDER BY pick_number DESC LIMIT 1`,
+    ),
+    insertDraftPick: db.prepare(
+      `INSERT INTO draft_picks (tournament_id, slot, player_id, pick_number, created_at)
+       VALUES (@tournamentId, @slot, @playerId, @pickNumber, @createdAt)`,
+    ),
+    deleteDraftPicksOfPlayer: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND player_id = ?'),
+    deleteLastDraftPick: db.prepare(
+      'DELETE FROM draft_picks WHERE tournament_id = ? AND pick_number = (SELECT MAX(pick_number) FROM draft_picks WHERE tournament_id = ?)',
+    ),
+    listDraftSkips: db.prepare('SELECT round, slot FROM draft_round_skips WHERE tournament_id = ? ORDER BY id'),
+    insertDraftSkip: db.prepare(
+      'INSERT INTO draft_round_skips (tournament_id, round, slot, created_at) VALUES (@tournamentId, @round, @slot, @createdAt)',
+    ),
+    deleteDraftSkipsAfter: db.prepare('DELETE FROM draft_round_skips WHERE tournament_id = ? AND round > ?'),
+    deleteDraftPickByNumber: db.prepare('DELETE FROM draft_picks WHERE tournament_id = ? AND pick_number = ?'),
+    listDraftRoundKinds: db.prepare('SELECT round, kind FROM draft_round_kinds WHERE tournament_id = ? ORDER BY round'),
+    upsertDraftRoundKind: db.prepare(
+      `INSERT INTO draft_round_kinds (tournament_id, round, kind, created_at) VALUES (@tournamentId, @round, @kind, @createdAt)
+         ON CONFLICT(tournament_id, round) DO UPDATE SET kind = excluded.kind, created_at = excluded.created_at`,
+    ),
+    deleteDraftRoundKind: db.prepare('DELETE FROM draft_round_kinds WHERE tournament_id = ? AND round = ?'),
+    listDraftSeeds: db.prepare('SELECT letter, slot FROM draft_seeds WHERE tournament_id = ? ORDER BY letter'),
+    insertDraftSeed: db.prepare(
+      'INSERT INTO draft_seeds (tournament_id, letter, slot, created_at) VALUES (@tournamentId, @letter, @slot, @createdAt)',
+    ),
+    deleteDraftSeed: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ? AND letter = ?'),
+    deleteDraftSeeds: db.prepare('DELETE FROM draft_seeds WHERE tournament_id = ?'),
+    setTournamentFormat: db.prepare('UPDATE tournaments SET format = ? WHERE id = ?'),
+    setBracketTeams: db.prepare('UPDATE tournaments SET bracket_teams = ? WHERE id = ?'),
 
     insertTeam: db.prepare(
       'INSERT INTO teams (tournament_id, code, name, captain, hero) VALUES (@tournamentId, @code, @name, @captain, @hero)',
@@ -737,6 +895,40 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     );
   });
 
+  const poolPlayerById = (id: number): PoolPlayer | undefined => {
+    const row = q.poolPlayerById.get(id) as PoolPlayerRow | undefined;
+    return row && toPoolPlayer(row, q.listRolesOfPlayer.all(id) as number[]);
+  };
+  const saveRoles = (playerId: number, roles: number[]): void => {
+    q.deletePoolRoles.run(playerId);
+    for (const position of roles) q.insertPoolRole.run(playerId, position);
+  };
+
+  const draftSettingsOf = (tournamentId: number): DraftSettings | undefined =>
+    q.draftSettingsByTournament.get(tournamentId) as DraftSettings | undefined;
+  const draftStateOf = (tournamentId: number): DraftState | undefined => {
+    const settings = draftSettingsOf(tournamentId);
+    if (!settings) return undefined;
+    const roles = new Map<number, number[]>();
+    for (const row of q.listDraftParticipantRoles.all(tournamentId) as { playerId: number; position: number }[]) {
+      const list = roles.get(row.playerId) ?? [];
+      list.push(row.position);
+      roles.set(row.playerId, list);
+    }
+    const participants = (q.listDraftParticipants.all(tournamentId) as Omit<DraftPlayer, 'roles'>[]).map((row) => ({
+      ...row,
+      roles: roles.get(row.id) ?? [],
+    }));
+    return {
+      settings,
+      participants,
+      captains: q.listDraftCaptains.all(tournamentId) as DraftState['captains'],
+      picks: q.listDraftPicks.all(tournamentId) as DraftPick[],
+      skips: q.listDraftSkips.all(tournamentId) as DraftSkip[],
+      roundKinds: q.listDraftRoundKinds.all(tournamentId) as DraftState['roundKinds'],
+    };
+  };
+
   return {
     /** Runs several repository calls as one atomic unit: any throw rolls all of them back. */
     transaction: inTransaction,
@@ -744,8 +936,13 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     // Tournaments
     createTournament(input: { name: string; slug: string; qualifiers?: number; format?: TournamentFormat }): Tournament {
       const format = input.format ?? 'league_playoffs';
-      const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
-      return requireRow(tournamentById(Number(info.lastInsertRowid)), 'Tournament');
+      return inTransaction(() => {
+        const info = q.insertTournament.run({ qualifiers: 4, ...input, format, ...initialSeriesLengths(format) });
+        const id = Number(info.lastInsertRowid);
+        // A draft tournament starts in the previa: settings exist from day one, teams do not.
+        if (format === 'draft_league') q.insertDraftSettings.run({ tournamentId: id, teams: 6, mmrCap: DRAFT_CAP_DEFAULT });
+        return requireRow(tournamentById(id), 'Tournament');
+      });
     },
     getTournamentById: tournamentById,
     getTournamentBySlug(slug: string): Tournament | undefined {
@@ -824,6 +1021,173 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       q.deleteTeam.run(id);
     },
     teamHasMatches: (teamId: number): boolean => q.teamHasMatches.get({ id: teamId }) === 1,
+
+    // Bolsa de jugadores (a global registry: it belongs to no tournament)
+    listPoolPlayers(): PoolPlayer[] {
+      const roles = new Map<number, number[]>();
+      for (const row of q.listPoolRoles.all() as { player_id: number; position: number }[]) {
+        const list = roles.get(row.player_id) ?? [];
+        list.push(row.position);
+        roles.set(row.player_id, list);
+      }
+      return (q.listPoolPlayers.all() as PoolPlayerRow[]).map((row) => toPoolPlayer(row, roles.get(row.id) ?? []));
+    },
+    getPoolPlayer: poolPlayerById,
+    findPoolPlayerByAccount(accountId: number): PoolPlayer | undefined {
+      const row = q.poolPlayerByAccount.get(accountId) as PoolPlayerRow | undefined;
+      return row && toPoolPlayer(row, q.listRolesOfPlayer.all(row.id) as number[]);
+    },
+    createPoolPlayer(input: PoolPlayerInput): PoolPlayer {
+      const stamp = now().toISOString();
+      return inTransaction(() => {
+        const info = q.insertPoolPlayer.run({ ...input, dotaNick: null, createdAt: stamp, updatedAt: stamp });
+        const id = Number(info.lastInsertRowid);
+        saveRoles(id, input.roles);
+        return requireRow(poolPlayerById(id), 'PoolPlayer');
+      });
+    },
+    updatePoolPlayer(id: number, input: PoolPlayerInput): PoolPlayer {
+      return inTransaction(() => {
+        const current = requireRow(poolPlayerById(id), 'PoolPlayer');
+        q.updatePoolPlayer.run({ ...input, dotaNick: current.dotaNick, id, updatedAt: now().toISOString() });
+        saveRoles(id, input.roles);
+        return requireRow(poolPlayerById(id), 'PoolPlayer');
+      });
+    },
+    deletePoolPlayer(id: number): void {
+      q.deletePoolPlayer.run(id);
+    },
+    /** Names of the tournaments whose previa includes this pool player (deleting it would cascade into them). */
+    listDraftTournamentsOfPlayer: (playerId: number): string[] => q.draftTournamentsOfPlayer.all(playerId) as string[],
+    /** Stores what the Dota lookup returned; the admin's name is untouched. */
+    syncPoolPlayer(
+      id: number,
+      synced: { dotaNick: string | null; apiRankTier: number | null; apiLeaderboardRank: number | null; apiSyncedAt: string },
+    ): PoolPlayer {
+      requireRow(poolPlayerById(id), 'PoolPlayer');
+      q.setPoolSync.run({ ...synced, id, updatedAt: synced.apiSyncedAt });
+      return requireRow(poolPlayerById(id), 'PoolPlayer');
+    },
+    listMedalCuts: (): MedalCutRow[] => q.listMedalCuts.all() as MedalCutRow[],
+    saveMedalCuts(cuts: MedalCutRow[]): void {
+      inTransaction(() => {
+        for (const cut of cuts) q.updateMedalCut.run(cut);
+      });
+    },
+    listPoolRegions: (): PoolRegion[] => q.listPoolRegions.all() as PoolRegion[],
+    createPoolRegion(code: string, label: string): void {
+      q.insertPoolRegion.run({ code, label });
+    },
+    deletePoolRegion(code: string): void {
+      q.deletePoolRegion.run(code);
+    },
+    poolRegionInUse: (code: string): boolean => q.poolRegionInUse.get(code) === 1,
+
+    // Previa (draft) of a draft_league tournament
+    getDraftSettings: draftSettingsOf,
+    getDraftState: draftStateOf,
+    updateDraftSettings(
+      tournamentId: number,
+      patch: Partial<Pick<DraftSettings, 'teams' | 'mmrCap' | 'status' | 'pendingSlot' | 'confirmedAt'>>,
+    ): DraftSettings {
+      const current = requireRow(draftSettingsOf(tournamentId), 'DraftSettings');
+      q.updateDraftSettings.run({ ...current, ...patch, tournamentId });
+      return requireRow(draftSettingsOf(tournamentId), 'DraftSettings');
+    },
+    addDraftParticipant(tournamentId: number, playerId: number): void {
+      q.insertDraftParticipant.run(tournamentId, playerId);
+    },
+    /** Removing a participant also drops their captaincy and their picks (the caller asks first). */
+    removeDraftParticipant(tournamentId: number, playerId: number): void {
+      inTransaction(() => {
+        q.deleteDraftCaptainOfPlayer.run(tournamentId, playerId);
+        q.deleteDraftPicksOfPlayer.run(tournamentId, playerId);
+        q.deleteDraftParticipant.run(tournamentId, playerId);
+      });
+    },
+    /** A player can captain only one team: setting them elsewhere moves them (swaps stay legal). */
+    setDraftCaptain(tournamentId: number, slot: number, playerId: number | null): void {
+      if (playerId === null) {
+        q.deleteDraftCaptain.run(tournamentId, slot);
+        return;
+      }
+      inTransaction(() => {
+        q.deleteDraftCaptainOfPlayer.run(tournamentId, playerId);
+        q.upsertDraftCaptain.run(tournamentId, slot, playerId);
+      });
+    },
+    /** Removes the most recent pick so its player returns to the free list; returns it, or null if none. */
+    undoLastDraftPick(tournamentId: number): DraftPick | null {
+      return inTransaction(() => {
+        const last = q.lastDraftPick.get(tournamentId) as DraftPick | undefined;
+        if (!last) return null;
+        q.deleteLastDraftPick.run(tournamentId, tournamentId);
+        return last;
+      });
+    },
+    addDraftPick(tournamentId: number, slot: number, playerId: number): void {
+      inTransaction(() => {
+        q.insertDraftPick.run({
+          tournamentId,
+          slot,
+          playerId,
+          // MAX+1, not COUNT+1: removing a picked participant leaves gaps, and a repeated number would make
+          // «Deshacer» (delete the highest number) remove two picks at once.
+          pickNumber: (q.maxDraftPickNumber.get(tournamentId) as number) + 1,
+          createdAt: now().toISOString(),
+        });
+      });
+    },
+    /** Records a SALTAR move: in reverse round `round`, team `slot` goes to the end of the queue. */
+    addDraftSkip(tournamentId: number, round: number, slot: number): void {
+      q.insertDraftSkip.run({ tournamentId, round, slot, createdAt: now().toISOString() });
+    },
+    /** Forgets the moves of rounds after `round` (an undo or a removal stepped the draft back). */
+    deleteDraftSkipsAfter(tournamentId: number, round: number): void {
+      q.deleteDraftSkipsAfter.run(tournamentId, round);
+    },
+    /** Deletes the given picks (an invalidated round); their players return to the free list. */
+    deleteDraftPicks(tournamentId: number, pickNumbers: number[]): void {
+      inTransaction(() => {
+        for (const pickNumber of pickNumbers) q.deleteDraftPickByNumber.run(tournamentId, pickNumber);
+      });
+    },
+    /** Stores (or changes) the kind chosen for a round from the second on (L42). */
+    setDraftRoundKind(tournamentId: number, round: number, kind: DraftRoundKind): void {
+      q.upsertDraftRoundKind.run({ tournamentId, round, kind, createdAt: now().toISOString() });
+    },
+    /** Forgets the kind of a round, so the organizer is asked again when it comes. */
+    deleteDraftRoundKind(tournamentId: number, round: number): void {
+      q.deleteDraftRoundKind.run(tournamentId, round);
+    },
+    /** The playoff letters given so far after the previa (S13, S14), A → the last letter. */
+    listDraftSeeds: (tournamentId: number): Seed[] => q.listDraftSeeds.all(tournamentId) as Seed[],
+    addDraftSeed(tournamentId: number, letter: Position, slot: number): void {
+      q.insertDraftSeed.run({ tournamentId, letter, slot, createdAt: now().toISOString() });
+    },
+    deleteDraftSeed(tournamentId: number, letter: Position): void {
+      q.deleteDraftSeed.run(tournamentId, letter);
+    },
+    /** Every letter goes (reopening the previa). */
+    clearDraftSeeds(tournamentId: number): void {
+      q.deleteDraftSeeds.run(tournamentId);
+    },
+    /**
+     * The only format change the app makes: a seeded draft tournament becomes a double elimination (S13), so the
+     * existing Llaves screens and the public playoffs take over. The format stays out of `updateTournament` on purpose.
+     */
+    setTournamentFormat(tournamentId: number, format: TournamentFormat): Tournament {
+      if (q.setTournamentFormat.run(format, tournamentId).changes === 0) throw new Error('Tournament not found');
+      return requireRow(tournamentById(tournamentId), 'Tournament');
+    },
+    /**
+     * The size of the double-elimination bracket (S14): set by the seeding before its series are created, since it
+     * decides what every stored series means. The column's CHECK refuses anything outside 2–16.
+     */
+    setBracketTeams(tournamentId: number, teams: number): Tournament {
+      if (q.setBracketTeams.run(teams, tournamentId).changes === 0) throw new Error('Tournament not found');
+      return requireRow(tournamentById(tournamentId), 'Tournament');
+    },
 
     // Matches
     insertMatches(matches: NewMatch[]): void {

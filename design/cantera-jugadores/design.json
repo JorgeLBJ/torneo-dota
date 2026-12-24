@@ -1,0 +1,28 @@
+{
+  "title": "Bolsa de jugadores",
+  "brief": "Registro aparte de los torneos para anotar quién está disponible: MMR registrado que define la medalla, ID de Dota vinculado con su apodo como alias, roles 1-5 y región (PE/EU, ampliable por tabla). Se consulta OpenDota a demanda, sin cron, solo como referencia. Tres pantallas: tabla diaria, tablero por rol y migración/medallas.",
+  "artboards": [
+    {
+      "file": "01-tabla-operativa.html",
+      "title": "Tabla operativa",
+      "tradeoff": "Densa y rápida para cargar y corregir decenas de filas; se apoya en el patrón de tabla del panel y pierde la lectura visual por posición.",
+      "width": 1440,
+      "height": 990
+    },
+    {
+      "file": "02-tablero-por-rol.html",
+      "title": "Tablero por rol",
+      "tradeoff": "Muestra de un vistazo qué falta por posición y región, y prepara el armado de equipos; es más lenta para editar en lote y repite jugadores en varias columnas.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-importar-medallas.html",
+      "title": "Importar y medallas",
+      "tradeoff": "Resuelve la migración de la hoja y deja la regla MMR → medalla editable con su vista previa; no es una pantalla de uso diario.",
+      "width": 1440,
+      "height": 1460
+    }
+  ],
+  "feature": "odd/tasks/bolsa-jugadores.md"
+}

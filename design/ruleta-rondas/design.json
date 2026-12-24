@@ -1,0 +1,42 @@
+{
+  "title": "Ruleta por rondas · ideas",
+  "brief": "Ruleta por rondas: cada capitán elige una vez por ronda; ideas para que se entienda en la transmisión.",
+  "feature": "odd/tasks/previa-draft.md",
+  "artboards": [
+    {
+      "file": "01-rueda-y-grilla.html",
+      "title": "Rueda + grilla de rondas",
+      "tradeoff": "Grilla igual a su hoja; más información en pantalla y rueda más chica.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "02-rueda-que-se-achica.html",
+      "title": "La rueda se achica",
+      "tradeoff": "Como lo hacían a mano; la rueda cambia de forma en cada elección.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "03-pista-de-rondas.html",
+      "title": "Pista de rondas",
+      "tradeoff": "Progreso de rondas muy claro; la franja superior le quita alto a la rueda.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "04-rueda-y-grilla-ronda-1.html",
+      "title": "Rueda + grilla · ronda 1 con 23 libres",
+      "tradeoff": "El selector escala a muchos libres; la lista hace scroll dentro del panel.",
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "file": "05-ronda-inversa.html",
+      "title": "Ronda inversa · sin ruleta",
+      "tradeoff": "Cola de orden como protagonista; la rueda desaparece en esa ronda.",
+      "width": 1440,
+      "height": 900
+    }
+  ]
+}

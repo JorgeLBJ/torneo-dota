@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "chosen": "01-tabla-operativa.html",
+  "handoffs": {
+    "01-tabla-operativa.html": {
+      "status": "implemented",
+      "queued": false,
+      "sentAt": "2026-11-03T23:23:17.785Z",
+      "startedAt": "2026-11-03T23:23:23.303Z",
+      "implementedAt": "2026-11-04T01:04:34.203Z",
+      "note": "Importar hoja eliminado; Actualizar desde Dota pide confirmación con el conteo y muestra loader; Traer muestra loader sin confirmación.",
+      "previewUrl": "http://127.0.0.1:3210/admin/bolsa"
+    }
+  }
+}

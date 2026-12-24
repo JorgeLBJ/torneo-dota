@@ -38,9 +38,27 @@ export interface NavInfo {
   publicUrl?: string;
   /** Final GSI captures no saved game uses yet (badge of "Capturas GSI"). */
   unlinkedCaptures?: number;
+  /** Players in the pool (badge of "Bolsa de jugadores"). */
+  poolCount?: number;
+  /** A draft_league tournament whose previa is still open. */
+  draftOpen?: boolean;
 }
 
-export type Section = 'torneos' | 'config' | 'reglas' | 'banners' | 'equipos' | 'fixture' | 'resultados' | 'playoffs' | 'usuarios' | 'observadores' | 'capturas' | 'cuenta';
+export type Section =
+  | 'torneos'
+  | 'config'
+  | 'reglas'
+  | 'banners'
+  | 'equipos'
+  | 'fixture'
+  | 'resultados'
+  | 'playoffs'
+  | 'usuarios'
+  | 'observadores'
+  | 'capturas'
+  | 'bolsa'
+  | 'previa'
+  | 'cuenta';
 
 interface LayoutProps {
   title: string;
@@ -63,12 +81,22 @@ const SECTIONS: TournamentSection[] = [
 ];
 
 /** Where a tournament opens in the admin: Resultados, or Llaves for double elimination (it has no group stage). */
-export function tournamentHomePath(tournament: Pick<Tournament, 'id' | 'format'>): string {
+export function tournamentHomePath(tournament: Pick<Tournament, 'id' | 'format'>, draftOpen = false): string {
+  if (tournament.format === 'draft_league' && draftOpen) return `/admin/t/${tournament.id}/previa`;
   return `/admin/t/${tournament.id}/${tournament.format === 'double_elimination' ? 'playoffs' : 'resultados'}`;
 }
 
-/** A double-elimination tournament has no group stage: no Fixture or Resultados, and its playoffs are "Llaves". */
-export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined): TournamentSection[] {
+/**
+ * A double-elimination tournament has no group stage: no Fixture or Resultados, and its playoffs are "Llaves".
+ * `seeding`: a draft tournament between the previa confirmation and the bracket (S13); like the open previa it has
+ * nothing to show in Equipos, Fixture, Resultados or Playoffs, and its Previa entry leads to the seeding.
+ */
+export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined, draftOpen = false, seeding = false): TournamentSection[] {
+  if (tournament?.format === 'draft_league') {
+    // The previa owns the team building: until it is confirmed there are no teams, fixture or results to show.
+    const base = draftOpen || seeding ? SECTIONS.filter((s) => s.key === 'config' || s.key === 'reglas' || s.key === 'banners') : SECTIONS;
+    return [...base, { key: 'previa', path: seeding ? 'previa/siembra' : 'previa', label: 'Previa' }];
+  }
   if (tournament?.format !== 'double_elimination') return SECTIONS;
   return SECTIONS.filter((s) => s.key !== 'fixture' && s.key !== 'resultados').map((s) =>
     s.key === 'playoffs' ? { ...s, label: 'Llaves' } : s,
@@ -103,7 +131,10 @@ const Document: FC<PropsWithChildren<{ title: string }>> = ({ title, children })
 export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admin, nav, flash, children }) => {
   const { current } = nav;
   const section = SECTIONS.find((s) => s.key === active)?.path ?? 'config';
-  const sections = sectionsFor(current);
+  // Confirmed (not open) draft tournament with no league fixture: it is waiting for its seeding. A draft tournament
+  // confirmed before S13 has group matches and keeps every section.
+  const seeding = current?.format === 'draft_league' && !nav.draftOpen && nav.total === 0;
+  const sections = sectionsFor(current, nav.draftOpen, seeding);
   const badge = (value: string | number) => <span>{value}</span>;
   return (
     <Document title={title}>
@@ -117,15 +148,23 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admi
               Torneo
               {current?.isActive ? <span class="pill next">Activo</span> : null}
             </small>
-            <Select data-nav-select aria-label="Torneo">
-              {nav.tournaments.map((t) => (
-                <option value={`/admin/t/${t.id}/${section}`} selected={t.id === current?.id}>
-                  {t.isActive ? '● ' : ''}
-                  {t.name}
-                </option>
-              ))}
-              <option value="/admin/torneos">+ Nuevo torneo…</option>
-            </Select>
+            {nav.tournaments.length === 0 ? (
+              // With no tournament there is nothing to navigate: a select whose only option is "+ Nuevo torneo…"
+              // is already selected, so choosing it fires no change event and looks broken. Link instead.
+              <a class="btn sm" href="/admin/torneos">
+                + Nuevo torneo…
+              </a>
+            ) : (
+              <Select data-nav-select aria-label="Torneo">
+                {nav.tournaments.map((t) => (
+                  <option value={`/admin/t/${t.id}/${section}`} selected={t.id === current?.id}>
+                    {t.isActive ? '● ' : ''}
+                    {t.name}
+                  </option>
+                ))}
+                <option value="/admin/torneos">+ Nuevo torneo…</option>
+              </Select>
+            )}
           </div>
           <nav class="side" aria-label="Secciones">
             <span class="navlbl">Gestión</span>
@@ -147,6 +186,10 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admi
             <a href="/admin/capturas" class={active === 'capturas' ? 'on' : ''} data-live-nav="capturas">
               Capturas GSI
               {nav.unlinkedCaptures ? badge(`${nav.unlinkedCaptures} sin vincular`) : null}
+            </a>
+            <a href="/admin/bolsa" class={active === 'bolsa' ? 'on' : ''}>
+              Bolsa de jugadores
+              {nav.poolCount ? badge(nav.poolCount) : null}
             </a>
             <a href="/admin/usuarios" class={active === 'usuarios' ? 'on' : ''}>
               Usuarios

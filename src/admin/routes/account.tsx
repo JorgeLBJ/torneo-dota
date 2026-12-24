@@ -18,7 +18,7 @@ export function accountRoutes(deps: Deps) {
   const { repo } = deps;
 
   app.get('/cuenta', (c) =>
-    renderPage(c, deps, { title: 'Cambiar contraseña', active: 'cuenta', tournament: repo.getActiveTournament() }, <AccountView />),
+    renderPage(c, deps, { title: 'Cambiar contraseña', active: 'cuenta' }, <AccountView />),
   );
 
   app.post('/cuenta', async (c) => {

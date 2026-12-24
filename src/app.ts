@@ -10,12 +10,15 @@ import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { AppConfig } from './config.js';
 import { clockOf } from './clock.js';
 import { createRepository } from './db/repository.js';
+import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
 import { GSI_MAX_BODY_BYTES, gsiRoutes } from './gsi/routes.js';
 import { publicApp } from './public/routes.js';
+import { freeRoutes } from './public/free.js';
 import { CapturedDotaSource } from './dota/captured.js';
 import { OpenDotaSource } from './dota/opendota.js';
+import { OpenDotaPlayerSource } from './dota/players.js';
 import { CachedDotaSource } from './dota/source.js';
 import { LocalImageStore } from './storage/local.js';
 
@@ -46,6 +49,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   const images = config.imageStore ?? null;
   // Matches our observers captured win; anything else goes to the configured source (cached OpenDota by default).
   const dota = new CapturedDotaSource(repo, config.dotaSource ?? new CachedDotaSource(new OpenDotaSource()));
+  const player = config.playerSource ?? new OpenDotaPlayerSource();
   const app = new Hono();
 
   const smallBodies = bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.text('La solicitud es demasiado grande.', 413) });
@@ -100,9 +104,21 @@ export function createApp({ db, config }: CreateAppOptions) {
   }
   app.get('/favicon.svg', (c) => c.body(FAVICON_SVG, 200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' }));
   app.get('/favicon.ico', (c) => c.body(null, 204));
-  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota }));
+  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota, player }));
   app.route('/', gsiRoutes({ repo, events }));
+  app.route('/', freeRoutes({ repo }));
   app.route('/', publicApp({ repo, events, config, now, images }));
+  // Anything under /admin keeps the panel's look; inside a tournament whose previa is still open the second
+  // way out is that previa, otherwise the tournament list. The public 404 stays as it was.
+  app.notFound((c) => {
+    const path = c.req.path;
+    if (path !== '/admin' && !path.startsWith('/admin/')) return c.html(errorPage({ status: 404 }), 404);
+    const tid = Number(/^\/admin\/t\/(\d+)(?:\/|$)/.exec(path)?.[1] ?? 0);
+    const tournament = tid ? repo.getTournamentById(tid) : undefined;
+    const draftOpen = tournament?.format === 'draft_league' && repo.getDraftSettings(tid)?.status === 'open';
+    const links = draftOpen ? [{ href: `/admin/t/${tid}/previa`, label: 'Ir a la previa' }] : [{ href: '/admin/torneos', label: 'Ver torneos' }];
+    return c.html(errorPage({ status: 404, area: 'admin', links }), 404);
+  });
 
   return { app, repo, events };
 }

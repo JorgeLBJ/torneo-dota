@@ -24,7 +24,7 @@ export function tournamentListRoutes(deps: Deps) {
 
   app.get('/', (c) => {
     const active = repo.getActiveTournament();
-    return c.redirect(active ? tournamentHomePath(active) : '/admin/torneos', 303);
+    return c.redirect(active ? tournamentHomePath(active, active.format === 'draft_league') : '/admin/torneos', 303);
   });
 
   app.get('/torneos', (c) => {
@@ -36,7 +36,7 @@ export function tournamentListRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Torneos', active: 'torneos', tournament: repo.getActiveTournament() },
+      { title: 'Torneos', active: 'torneos' },
       <TournamentsView rows={rows} timeZone={adminTimeZone(deps)} />,
     );
   });
@@ -56,7 +56,7 @@ export function tournamentListRoutes(deps: Deps) {
     if (!repo.getActiveTournament()) repo.setActiveTournament(tournament.id);
     deps.events.tournamentChanged(tournament.id);
     setFlash(c, 'ok', `Torneo "${tournament.name}" creado.`);
-    return c.redirect(`/admin/t/${tournament.id}/config`, 303);
+    return c.redirect(`/admin/t/${tournament.id}/${tournament.format === 'draft_league' ? 'previa' : 'config'}`, 303);
   });
 
   app.post('/t/:tid/activar', (c) => {

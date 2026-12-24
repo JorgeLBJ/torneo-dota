@@ -5,7 +5,9 @@
   var app = document.getElementById('app');
   if (!app) return;
 
-  var TABS = ['partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
+  var TABS = ['previa', 'partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
+  // The previa's own view (equipos / libres) and its free-players controls live here, so a live refresh keeps them.
+  var previa = { view: 'equipos', role: '', sort: 'mmr', q: '' };
   var state = { tab: tabFromHash() || defaultTab(), filter: '' };
 
   // A format may not show every tab (double elimination has no Partidos or Posiciones): only a tab on the page counts.
@@ -13,8 +15,14 @@
     return TABS.indexOf(key) >= 0 && !!app.querySelector('.tab[data-tab="' + key + '"]');
   }
 
+  // "#previa-libres" / "#previa-equipos" open the previa on that view (the old /t/:slug/libres link redirects there).
   function tabFromHash() {
     var key = location.hash.replace(/^#/, '');
+    var sub = /^previa-(equipos|libres)$/.exec(key);
+    if (sub && shownTab('previa')) {
+      previa.view = sub[1];
+      return 'previa';
+    }
     return shownTab(key) ? key : null;
   }
 
@@ -133,6 +141,53 @@
   }
   setInterval(applyElapsed, 60000);
 
+  // The previa: switch between its two views and filter / sort the free players. Every row is in the page;
+  // rows are only hidden or moved, never cut into pages.
+  function applyPrevia() {
+    var panel = app.querySelector('[data-panel="previa"]');
+    if (!panel) return;
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-pv-view]'), function (button) {
+      button.setAttribute('aria-pressed', String(button.getAttribute('data-pv-view') === previa.view));
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-pv-pane]'), function (pane) {
+      var on = pane.getAttribute('data-pv-pane') === previa.view;
+      pane.hidden = !on;
+      pane.classList.toggle('on', on);
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-pv-role]'), function (chip) {
+      chip.setAttribute('aria-pressed', String(chip.getAttribute('data-pv-role') === previa.role));
+    });
+    Array.prototype.forEach.call(panel.querySelectorAll('[data-pv-sort]'), function (chip) {
+      chip.setAttribute('aria-pressed', String(chip.getAttribute('data-pv-sort') === previa.sort));
+    });
+    var search = panel.querySelector('[data-pv-search]');
+    if (search && search.value !== previa.q) search.value = previa.q;
+    var body = panel.querySelector('[data-pv-rows]');
+    if (!body || !window.SiteCore) return;
+    var rows = Array.prototype.slice.call(body.querySelectorAll('[data-free-row]'));
+    // data-name is the player's name and Dota nick, already folded by the server: the search finds either.
+    var data = rows.map(function (row) {
+      return {
+        name: row.getAttribute('data-name') || '',
+        mmr: Number(row.getAttribute('data-mmr')) || 0,
+        roles: (row.getAttribute('data-roles') || '').split(' ').filter(Boolean).map(Number)
+      };
+    });
+    var order = window.SiteCore.previaOrder(data, { q: previa.q, role: previa.role, sort: previa.sort });
+    var none = body.querySelector('[data-pv-none]');
+    rows.forEach(function (row) { row.hidden = true; });
+    order.forEach(function (i) {
+      rows[i].hidden = false;
+      body.insertBefore(rows[i], none);
+    });
+    if (none) none.hidden = order.length > 0;
+    var count = panel.querySelector('[data-pv-count]');
+    if (count) {
+      var shownText = order.length === 1 ? '1 jugador libre' : order.length + ' jugadores libres';
+      count.textContent = order.length === rows.length ? shownText : shownText + ' de ' + rows.length;
+    }
+  }
+
   function apply() {
     try {
       localize();
@@ -140,6 +195,7 @@
       /* keep what the server rendered */
     }
     applyTabs();
+    applyPrevia();
     applyFilter();
     applyElapsed();
     scheduleBoundary();
@@ -157,12 +213,31 @@
     if (chip) {
       state.filter = chip.getAttribute('data-filter') || '';
       applyFilter();
+      return;
     }
+    var pv = event.target.closest && event.target.closest('[data-pv-view],[data-pv-role],[data-pv-sort]');
+    if (pv) {
+      if (pv.hasAttribute('data-pv-view')) {
+        previa.view = pv.getAttribute('data-pv-view');
+        history.replaceState(null, '', '#previa-' + previa.view);
+      }
+      if (pv.hasAttribute('data-pv-role')) previa.role = pv.getAttribute('data-pv-role');
+      if (pv.hasAttribute('data-pv-sort')) previa.sort = pv.getAttribute('data-pv-sort');
+      applyPrevia();
+    }
+  });
+
+  // The search filters as the visitor types; it is not a form, so nothing reloads and the tab stays.
+  app.addEventListener('input', function (event) {
+    if (!event.target.hasAttribute || !event.target.hasAttribute('data-pv-search')) return;
+    previa.q = event.target.value;
+    applyPrevia();
   });
 
   window.addEventListener('hashchange', function () {
     state.tab = tabFromHash() || state.tab;
     applyTabs();
+    applyPrevia();
   });
 
   apply();
