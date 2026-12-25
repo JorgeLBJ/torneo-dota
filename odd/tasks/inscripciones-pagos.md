@@ -105,9 +105,9 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 - [x] T18 Fix the 7 defects of the fourth independent review (S5, L34) — route: inline
 
 ### Build
-- [ ] T19 Accounts in the data layer: players with account, sessions, email codes, invitations, MMR history, corroborated mark; MMR always required (S3, S5) — route: inline — Risk: items 1, 2
-- [ ] T20 Registrations, screenshots and tournament settings in the data layer, with their state rules (S1, S6) — route: inline — Risk: item 1
-- [ ] T21 Payment methods, Yape QR and append-only history in the data layer (S8, S9) — route: inline
+- [x] T19 Accounts in the data layer: players with account, sessions, email codes, invitations, MMR history, corroborated mark; MMR always required (S3, S5) — route: inline — Risk: items 1, 2 — commit 753a850
+- [x] T20 Registrations, screenshots and tournament settings in the data layer, with their state rules (S1, S6) — route: inline — Risk: item 1 — commit 38264bf
+- [x] T21 Payment methods, Yape QR and append-only history in the data layer (S8, S9) — route: inline
 - [ ] T22 Mail port and player area skeleton: session, guard, layout, styles, body limits (S5) — route: inline — Risk: items 2, 5
 - [ ] T23 Sign-up, code, sign-in, recovery and activation: 02, 03, 04 (S5) — route: delegated (parallel units) — Risk: item 2
 - [ ] T24 Player panel, registration and payment, my payments, my record: 05–09 (S1, S5) — route: delegated (parallel units)
@@ -156,4 +156,5 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 - L35 (user, 2026-12-25, verbatim): "vamos con la construcción de una vez". Approves the mockups and authorizes the build.
 - L36 (evidence, 2026-12-25): map of the app by six read-only explorers. What shapes the build: every stored image is public today; `pool_players` cannot be rebuilt in a migration (four tables cascade from it); only the previa takes players from the pool, Liga and Doble eliminación have no roster; there is no mail, job queue or CSRF guard outside `/admin`; bodies over 64 KB need their own entry in `src/app.ts`. Baseline before the first change: 1688 of 1689 tests pass and the typecheck is clean. Known failure on `main`: `test/public-routes.test.ts` "lists days, rounds, the bye team…" expects «Siguiente» for dates of October 2026 and uses the real clock.
 - L37 (user, 2026-12-25, verbatim): "Porque la contraseña al registrar no tiene dob le input de verificar password?". Answered: one field with «Mostrar» was the implementer's assumption to keep the sign-up short (L26), and a mistyped password is recovered with a code. The user has not asked for the second field; it stays as one until they do.
-- Next: T19.
+- L38 (evidence, 2026-12-25): T19 and T20 done, tests written with each rule. Suite 1729/1729 after T20 and the typecheck clean. Teams of Liga and Doble eliminación got their own table (`team_players`): `teams.captain` stays as the name the public pages show. Native review of T19 (`753a850`, high: authentication) prepared in a detached worktree, waiting for the user's consent; T20 and later units pending assessment.
+- Next: T22.

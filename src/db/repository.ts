@@ -12,9 +12,11 @@ import type { Seed } from '../domain/seeding.js';
 import type { AccountState } from '../domain/accounts.js';
 import { isPayMethod, type PayMethod, type RegistrationMode } from '../domain/registrations.js';
 import { createAccountStore } from './accounts.js';
+import { createPaymentMethodStore } from './payment-methods.js';
 import { createRegistrationStore } from './registrations.js';
 
 export type { CodePurpose, EmailCode, MmrEntry, PlayerAccount, PlayerInvite } from './accounts.js';
+export type { PaymentChange, PaymentLogEntry, PaymentMethod } from './payment-methods.js';
 export type {
   NewRegistration,
   Registration,
@@ -25,7 +27,8 @@ export type {
   TeamPlayer,
 } from './registrations.js';
 
-// All SQL of the application lives in src/db: here, in accounts.ts (player accounts) and in registrations.ts.
+// All SQL of the application lives in src/db: here, in accounts.ts (player accounts), registrations.ts and
+// payment-methods.ts.
 
 export type Phase = 'group' | 'semifinal' | 'final';
 export type TiebreakerKey = 'kd' | 'kills' | 'h2h' | 'extra';
@@ -1090,6 +1093,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
 
     ...accounts.api,
     ...registrations,
+    ...createPaymentMethodStore(db, now),
 
     // Jugadores (a global registry: it belongs to no tournament)
     listPoolPlayers(): PoolPlayer[] {
