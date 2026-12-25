@@ -1,9 +1,9 @@
 import { raw } from 'hono/html';
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import { assetUrl } from '../../assets.js';
-import type { PoolPlayer } from '../../db/repository.js';
 import { Icon, type IconName } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
+import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
 
 const FONTS =
@@ -96,7 +96,7 @@ const SECTIONS: { key: PanelSection; label: string; href: string; icon: IconName
 export interface PanelPageProps {
   title: string;
   active: PanelSection;
-  player: PoolPlayer;
+  player: SignedInPlayer;
   flash?: Flash | undefined;
   /** Narrow column, for lists and single forms. */
   slim?: boolean;
@@ -117,6 +117,12 @@ export const PanelPage: FC<PropsWithChildren<PanelPageProps>> = ({ title, active
               <span>{label}</span>
             </a>
           ))}
+          {player.alsoAdmin ? (
+            <a class="pt-admin" href="/admin">
+              <Icon name="sliders" size={20} />
+              <span>Administración</span>
+            </a>
+          ) : null}
         </nav>
         <div class="pt-me">
           <span title={player.name}>{player.name}</span>

@@ -8,7 +8,7 @@ import { readBody } from '../form.js';
 import { renderPage } from '../render.js';
 import { checkNewPassword } from '../validate.js';
 import { AccountView, TooManyAttemptsPage } from '../views/auth.js';
-import { SESSION_COOKIE } from './auth.js';
+import { SESSION_COOKIE } from '../session.js';
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 

@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { currentAdmin } from '../admin/session.js';
 import { pendingCode } from '../auth/email-code.js';
 import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession } from '../auth/player-session.js';
 import type { EmailCode, PoolPlayer } from '../db/repository.js';
@@ -64,17 +65,23 @@ export const tournamentSlug = (raw: string | undefined): string => (raw && /^[a-
 /** Id of a registration, as it travels in `?inscripcion=` and hidden fields; anything else is dropped. */
 export const registrationId = (raw: string | undefined): string => (raw && /^\d{1,12}$/.test(raw) ? raw : '');
 
-/** Only signed-in players go on; the rest sign in first and come back to the tournament or registration they came for. */
+/**
+ * Only signed-in players go on. The rest sign in first and come back to the tournament or registration they came for;
+ * whoever wants to register is asked before whether they have an account. /cuenta itself is «Mi cuenta», the door of the
+ * admins too: with only their session open it leads to the administration.
+ */
 export function requirePlayer(deps: PlayerDeps) {
   return createMiddleware<PlayerEnv>(async (c, next) => {
     const player = currentPlayer(c, deps);
     if (!player) {
+      if (/^\/cuenta\/?$/.test(c.req.path) && currentAdmin(c, deps)) return c.redirect('/admin', 303);
       const slug = tournamentSlug(/^\/cuenta\/torneos\/([^/]+)/.exec(c.req.path)?.[1]);
       const registration = registrationId(/^\/cuenta\/inscripciones\/([^/]+)$/.exec(c.req.path)?.[1]);
+      if (slug && c.req.method === 'GET') return c.redirect(`/cuenta/tienes-cuenta?torneo=${slug}`, 303);
       const back = slug ? `?torneo=${slug}` : registration ? `?inscripcion=${registration}` : '';
       return c.redirect(`/cuenta/entrar${back}`, 303);
     }
-    c.set('player', player);
+    c.set('player', { ...player, alsoAdmin: currentAdmin(c, deps) !== undefined });
     return next();
   });
 }

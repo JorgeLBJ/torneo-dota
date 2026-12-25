@@ -7,6 +7,7 @@ import { shortDate, shortDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodIcon } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
+import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
 import { PanelPage } from './layout.js';
 import { closingText, dayMonth, playerState, registerPath, registrationPath, StateTag, STATE_TAGS } from './registration.js';
@@ -26,7 +27,7 @@ export interface Entry {
 }
 
 export interface PanelProps {
-  player: PoolPlayer;
+  player: SignedInPlayer;
   flash?: Flash | undefined;
   /** The active tournament first. */
   entries: Entry[];
@@ -297,7 +298,7 @@ export interface PaymentLine {
   timeZone: string;
 }
 
-export const PaymentsPage: FC<{ player: PoolPlayer; flash?: Flash | undefined; payments: PaymentLine[] }> = ({ player, flash, payments }) => (
+export const PaymentsPage: FC<{ player: SignedInPlayer; flash?: Flash | undefined; payments: PaymentLine[] }> = ({ player, flash, payments }) => (
   <PanelPage title="Mis pagos" active="pagos" player={player} flash={flash} slim>
     <div class="pt-head">
       <h1>Mis pagos</h1>

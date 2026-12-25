@@ -20,6 +20,8 @@ export interface PlayerDeps {
 
 /** Attempts allowed per visitor address (`loginEmail`: per account), so nobody can guess, spam or drain the mailbox. */
 export interface PlayerLimits {
+  /** Admins at the players' door: the very limiter of /admin/login, so a second door gives no more guesses. */
+  admin: LoginRateLimiter;
   login: LoginRateLimiter;
   loginEmail: LoginRateLimiter;
   /** Codes one visitor gets for one email in a day: half of what the email may receive, so its owner always has some left. */
@@ -34,5 +36,11 @@ export interface PlayerLimits {
   uploads: LoginRateLimiter;
 }
 
+/** Who is looking at the panel. */
+export interface SignedInPlayer extends PoolPlayer {
+  /** An admin's session is open in this browser too. */
+  alsoAdmin: boolean;
+}
+
 /** `player` is only set on the routes behind requirePlayer. */
-export type PlayerEnv = { Variables: { player: PoolPlayer } };
+export type PlayerEnv = { Variables: { player: SignedInPlayer } };

@@ -253,16 +253,59 @@ export const ReadyPage: FC<Common> = ({ card, torneo }) => (
   </AuthPage>
 );
 
-export type LoginProblem = 'wrong' | 'wait' | 'blocked';
+/** What this browser left open, told to whoever is about to sign in. */
+export interface HalfDone {
+  /** A sign-up that is waiting for its code: until then that account does not exist. */
+  code: boolean;
+  /** An admin's session. */
+  admin: boolean;
+}
+
+const HalfDoneNotice: FC<{ halfDone?: HalfDone | undefined }> = ({ halfDone }) =>
+  halfDone?.code ? (
+    <Alert kind="warn" title="Te falta escribir tu código">
+      Te lo enviamos por correo para terminar de crear tu cuenta. <a href="/cuenta/codigo">Escribir el código</a>
+    </Alert>
+  ) : halfDone?.admin ? (
+    <Alert kind="warn" icon="user" title="Estás dentro como administrador">
+      Para entrar como jugador, usa tu correo. <a href="/admin">Volver a la administración</a>
+    </Alert>
+  ) : null;
+
+/** The two ways on for somebody who wants to register; both keep the tournament. */
+export const AskPage: FC<{ card: TournamentCard; flash?: Flash | undefined; torneo: string; halfDone: HalfDone }> = ({ card, flash, torneo, halfDone }) => (
+  <AuthPage title="¿Ya tienes cuenta?" card={card} flash={flash}>
+    <h1>¿Ya tienes cuenta?</h1>
+    <p>La necesitas para inscribirte en {card.tournament.name}.</p>
+    <HalfDoneNotice halfDone={halfDone} />
+    <nav class="ask" aria-label="¿Ya tienes cuenta?">
+      <a href={withTournament('/cuenta/entrar', torneo)}>
+        <b>Sí, ya tengo cuenta</b>
+        <small>Entra y sigue con tu inscripción.</small>
+        <Icon name="right" size={22} />
+      </a>
+      <a href={withTournament('/cuenta/crear', torneo)}>
+        <b>No, quiero crearla</b>
+        <small>Con tu correo, tu ID de Dota y tu MMR.</small>
+        <Icon name="right" size={22} />
+      </a>
+    </nav>
+  </AuthPage>
+);
+
+export type LoginProblem = 'wrong' | 'wrongUser' | 'wait' | 'blocked';
 const LOGIN_ALERTS: Record<LoginProblem, { title: string; text: string; icon: 'alert' | 'lock' }> = {
-  wrong: { title: 'Correo o contraseña incorrectos', text: 'Revisa las mayúsculas de la contraseña y vuelve a intentarlo.', icon: 'alert' },
+  wrong: { title: 'Datos incorrectos', text: 'Revisa tu correo y las mayúsculas de la contraseña.', icon: 'alert' },
+  // Said of whatever was typed without «@», whether or not an admin has that username.
+  wrongUser: { title: 'Datos incorrectos', text: 'Revisa tu usuario y las mayúsculas de la contraseña. Si juegas, entra con tu correo.', icon: 'alert' },
   wait: { title: 'Demasiados intentos', text: 'Espera unos minutos y vuelve a intentarlo.', icon: 'lock' },
   blocked: { title: 'Tu cuenta está bloqueada', text: 'Escribe al organizador si crees que es un error.', icon: 'lock' },
 };
 
-export const LoginPage: FC<Common & { inscripcion?: string; email?: string; problem?: LoginProblem; alert?: string; errors?: FieldErrors<'email' | 'pass'> }> = ({ card, flash, torneo, inscripcion, email, problem, alert, errors = {} }) => (
+export const LoginPage: FC<Common & { halfDone?: HalfDone; inscripcion?: string; email?: string; problem?: LoginProblem; alert?: string; errors?: FieldErrors<'email' | 'pass'> }> = ({ card, flash, torneo, halfDone, inscripcion, email, problem, alert, errors = {} }) => (
   <AuthPage title="Entrar" card={card} flash={flash}>
     <h1>Entrar</h1>
+    <HalfDoneNotice halfDone={halfDone} />
     {problem ? (
       <Alert kind="error" title={LOGIN_ALERTS[problem].title} icon={LOGIN_ALERTS[problem].icon}>
         {LOGIN_ALERTS[problem].text}
@@ -271,7 +314,13 @@ export const LoginPage: FC<Common & { inscripcion?: string; email?: string; prob
     {alert ? <Alert kind="error">{alert}</Alert> : null}
     <form class="pt-form" method="post" action="/cuenta/entrar" novalidate>
       <Carry torneo={torneo} inscripcion={inscripcion} />
-      <Field id="email" label="Correo" error={errors.email} input={{ ...EMAIL_INPUT, value: email, autocomplete: 'username', required: true }} />
+      <Field
+        id="email"
+        label="Correo o usuario"
+        error={errors.email}
+        help="Si juegas, tu correo. Si administras los torneos, tu usuario."
+        input={{ ...EMAIL_INPUT, type: 'text', inputmode: 'email', value: email, autocomplete: 'username', required: true }}
+      />
       <PasswordField id="pass" label="Contraseña" error={errors.pass} input={{ autocomplete: 'current-password', maxlength: 200, required: true }} />
       <button type="submit" class="pt-btn pri block">
         Entrar
@@ -301,6 +350,7 @@ export const ForgotPage: FC<Common & { inscripcion?: string; email?: string; err
         Volver a Entrar
       </a>
     </form>
+    <p>Si administras los torneos, pide a otro administrador que te cree un usuario nuevo.</p>
   </AuthPage>
 );
 

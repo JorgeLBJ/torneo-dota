@@ -4,6 +4,8 @@ import { hashPassword, verifyPassword } from '../../auth/password.js';
 import { maskEmail, parseCode, parseEmail, parseNewPassword, resendWait } from '../../domain/accounts.js';
 import { parseAccountId } from '../../domain/pool.js';
 import { readBody, str, type Body } from '../../admin/form.js';
+import { currentAdmin, signInAdmin } from '../../admin/session.js';
+import { checkUsername } from '../../admin/validate.js';
 import { clientKey } from '../../security.js';
 import {
   askDota,
@@ -30,6 +32,7 @@ import { cancelVerification, currentPlayer, endPlayerSession, forgetCode, regist
 import {
   ActivatePage,
   AlreadyRegisteredPage,
+  AskPage,
   CodePage,
   ExpiredInvitePage,
   ForgotPage,
@@ -40,6 +43,7 @@ import {
   SignupPage,
   type ActivationField,
   type FieldErrors,
+  type HalfDone,
   type SignupField,
   withDestination,
 } from '../views/access.js';
@@ -218,11 +222,23 @@ export function accessRoutes(deps: PlayerDeps) {
   });
 
   // ---------- Sign in and out ----------
+  const halfDone = (c: Context): HalfDone => ({ code: verificationOf(c, deps)?.pending.purpose === 'signup', admin: currentAdmin(c, deps) !== undefined });
+
+  /** Asked to whoever wants to register and has not signed in. Only for a tournament that takes registrations now. */
+  app.get('/tienes-cuenta', (c) => {
+    const torneo = tournamentSlug(c.req.query('torneo'));
+    if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo), 303);
+    const chosen = torneo ? repo.getTournamentBySlug(torneo) : undefined;
+    if (!chosen) return c.redirect('/cuenta/entrar', 303);
+    const card = tournamentCard(repo, chosen, now());
+    return card.status === 'abierta' && !chosen.archivedAt ? c.html(<AskPage card={card} flash={takeFlash(c)} torneo={torneo} halfDone={halfDone(c)} />) : c.redirect(`/cuenta/entrar?torneo=${torneo}`, 303);
+  });
+
   app.get('/entrar', (c) => {
     const torneo = tournamentSlug(c.req.query('torneo'));
     const inscripcion = registrationId(c.req.query('inscripcion'));
     if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo, inscripcion), 303);
-    return c.html(<LoginPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} inscripcion={inscripcion} />);
+    return c.html(<LoginPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} inscripcion={inscripcion} halfDone={halfDone(c)} />);
   });
 
   app.post('/entrar', async (c) => {
@@ -232,9 +248,17 @@ export function accessRoutes(deps: PlayerDeps) {
     const typed = str(body, 'email');
     const password = secret(body, 'pass');
     const page = { card: cardFor(torneo), torneo, inscripcion, email: typed };
+    // An admin's username never holds «@» (checkUsername) and an email always does: what was typed tells whose account it is.
+    const isAdmin = !typed.includes('@') && checkUsername(typed).ok;
     const email = parseEmail(typed);
-    if (!email.ok || password === '') {
-      return c.html(<LoginPage {...page} errors={{ ...(email.ok ? {} : { email: email.error }), ...(password === '' ? { pass: 'Escribe tu contraseña.' } : {}) }} />, 400);
+    if (!(email.ok || isAdmin) || password === '') {
+      const wrong = email.ok || isAdmin ? {} : { email: typed === '' ? 'Escribe tu correo o tu usuario.' : typed.includes('@') ? email.error : 'Escribe tu correo completo, con «@».' };
+      return c.html(<LoginPage {...page} errors={{ ...wrong, ...(password === '' ? { pass: 'Escribe tu contraseña.' } : {}) }} />, 400);
+    }
+    if (!email.ok) {
+      const result = await signInAdmin(c, deps, limits.admin, typed, password);
+      if (result === 'ok') return c.redirect('/admin', 303);
+      return result === 'wait' ? c.html(<LoginPage {...page} problem="wait" />, 429) : c.html(<LoginPage {...page} problem="wrongUser" />, 401);
     }
     // Counted before the slow hash check, so parallel guesses cannot all slip past the limit.
     if (!limits.login.consume(address(c)) || !limits.loginEmail.consume(email.value)) return c.html(<LoginPage {...page} problem="wait" />, 429);

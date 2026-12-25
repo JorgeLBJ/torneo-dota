@@ -149,7 +149,7 @@ describe('creating an account', () => {
     const tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago' });
     t.repo.updateTournament(tournament.id, { registration: 'abierta', feePen: 3000, feeEur: 800 });
     const door = await t.get('/cuenta/torneos/relampago/inscribirme');
-    expect(door.headers.get('location')).toBe('/cuenta/entrar?torneo=relampago');
+    expect(door.headers.get('location')).toBe('/cuenta/tienes-cuenta?torneo=relampago');
     const page = await (await t.get('/cuenta/crear?torneo=relampago')).text();
     expect(page).toContain('S/ 30.00 o 8.00 € por jugador');
     const done = await verify(await signUp({ torneo: 'relampago' }), t.mail.codeFor('nayra@correo.example'));
@@ -175,7 +175,7 @@ describe('signing in', () => {
     const pages = await Promise.all(tries.map(async (res) => (await res.text()).replace(/value="[^"]*"/g, '')));
     expect(tries.map((res) => res.status)).toEqual([401, 401]);
     expect(pages[0]).toBe(pages[1]);
-    expect(pages[0]).toContain('Correo o contraseña incorrectos');
+    expect(pages[0]).toContain('Datos incorrectos');
     for (let i = 0; i < 3; i += 1) await t.post('/cuenta/entrar', { email: 'nayra@correo.example', pass: 'x' });
     const stopped = await t.post('/cuenta/entrar', { email: 'nayra@correo.example', pass: PLAYER_PASSWORD });
     expect(stopped.status).toBe(429);
@@ -187,7 +187,7 @@ describe('signing in', () => {
     const cookie = await t.enter(email);
     t.repo.setPlayerBlocked(id, true);
     expect((await t.get('/cuenta', cookie)).status).toBe(303);
-    expect(await (await t.post('/cuenta/entrar', { email, pass: 'otra-clave' })).text()).toContain('Correo o contraseña incorrectos');
+    expect(await (await t.post('/cuenta/entrar', { email, pass: 'otra-clave' })).text()).toContain('Datos incorrectos');
     expect(await (await t.post('/cuenta/entrar', { email, pass: PLAYER_PASSWORD })).text()).toContain('Tu cuenta está bloqueada');
   });
 

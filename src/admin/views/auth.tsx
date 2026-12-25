@@ -88,6 +88,9 @@ export const AccountView: FC = () => (
         Cambiar contraseña
       </button>
     </form>
+    <p class="sub">
+      ¿También juegas? Tu cuenta de jugador es otra. <a href="/cuenta/entrar">Abrir mi panel de jugador</a>
+    </p>
   </>
 );
 

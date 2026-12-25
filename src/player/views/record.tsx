@@ -1,5 +1,5 @@
 import type { FC } from 'hono/jsx';
-import type { PoolPlayer } from '../../db/repository.js';
+import type { SignedInPlayer } from '../context.js';
 import { MEDAL_ORDER, positionLabel, type Medal } from '../../domain/pool.js';
 import { Icon } from '../../icons.js';
 import type { Flash } from '../flash.js';
@@ -8,7 +8,7 @@ import { EMAIL_INPUT, Field, PanelPage, PasswordField } from './layout.js';
 export type RecordErrors = Partial<Record<'dota' | 'email' | 'current' | 'pass', string>>;
 
 export interface RecordPageProps {
-  player: PoolPlayer;
+  player: SignedInPlayer;
   flash?: Flash | undefined;
   medal: Medal | null;
   region: string | undefined;

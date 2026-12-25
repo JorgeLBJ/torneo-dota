@@ -1,11 +1,12 @@
 import type { Child, FC } from 'hono/jsx';
-import type { PaymentMethod, PoolPlayer, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
+import type { PaymentMethod, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
 import { bare, METHOD_INFO } from '../../domain/payment-methods.js';
 import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, OPERATION_MAX, PAY_METHODS, type PayMethod, seatsLeftText } from '../../domain/registrations.js';
 import { shortDate, shortDateTime, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodIcon, MethodTag, type IconName } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
+import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
 import { Alert, Field, PanelPage } from './layout.js';
 
@@ -162,7 +163,7 @@ const Head: FC<{ title: string; children: Child }> = ({ title, children }) => (
 );
 
 export interface RegisterData {
-  player: PoolPlayer;
+  player: SignedInPlayer;
   card: TournamentCard;
   flash?: Flash | undefined;
 }
@@ -553,7 +554,7 @@ const SentData: FC<{ registration: RegistrationRow; timeZone: string }> = ({ reg
 };
 
 export interface RegistrationPageProps {
-  player: PoolPlayer;
+  player: SignedInPlayer;
   flash?: Flash | undefined;
   registration: RegistrationRow;
   tournament: Tournament;

@@ -68,6 +68,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   const uploadLimiter = new LoginRateLimiter({ maxFailures: 30, windowMs: 60_000 });
   const minute = 60_000;
   const limits = {
+    admin: limiter,
     login: new LoginRateLimiter(),
     loginEmail: new LoginRateLimiter({ maxFailures: 10, windowMs: 15 * minute }),
     codesPerEmail: new LoginRateLimiter({ maxFailures: CODES_PER_EMAIL / 2, windowMs: 24 * 60 * minute }),
