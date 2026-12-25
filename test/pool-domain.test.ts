@@ -133,6 +133,14 @@ describe('search normalization', () => {
     expect(matchesSearch('Vonn', 'vonn eu')).toBe(false);
     expect(matchesSearch('Vonn', '')).toBe(true);
   });
+
+  it('reads every alphabet, and symbols only as they are', () => {
+    expect(matchesSearch('Дмитрий', 'дмитрии')).toBe(true);
+    expect(matchesSearch('中文 Player', '中')).toBe(true);
+    expect(matchesSearch('Vonn', 'Дмитрий')).toBe(false);
+    expect(matchesSearch('Vonn', '%')).toBe(false);
+    expect(matchesSearch('100%_real', '%_')).toBe(true);
+  });
 });
 
 describe('roles', () => {

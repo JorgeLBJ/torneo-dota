@@ -247,21 +247,22 @@ export function validateMedalCuts(cuts: readonly { medal: MedalKey; star: number
 
 /**
  * Search normalization: lower case, no accents and no punctuation, so "Watsúbro", "watsubro" and "WATSU" all match
- * each other and a name written with a trailing dot or hyphen is still found.
+ * each other and a name written with a trailing dot or hyphen is still found. Letters of any alphabet are kept.
  */
 export function normalizeSearch(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}+/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
 /** Every word of the query has to appear somewhere in the text (in any order). */
 export function matchesSearch(text: string, query: string): boolean {
   const needle = normalizeSearch(query);
-  if (needle === '') return true;
+  // Only symbols: looked for as they are.
+  if (needle === '') return text.includes(query.trim());
   const haystack = normalizeSearch(text);
   return needle.split(' ').every((word) => haystack.includes(word));
 }

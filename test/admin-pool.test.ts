@@ -118,6 +118,16 @@ describe('jugadores: the list (S2)', () => {
     t.repo.setPlayerChecked(fresh.id, 'admin');
     expect(await page()).not.toContain('podría ser');
   });
+
+  it('does not take a name in another alphabet, or made of symbols, for everybody', async () => {
+    add('Cristiano');
+    add('★★★★');
+    await withAccount('Дмитрий', { accountId: 1 });
+    await withAccount('Ana', { accountId: 2 });
+    expect(await page()).not.toContain('podría ser');
+    add('Дмитрий 2');
+    expect(await page()).toContain('<b>Дмитрий</b> podría ser <b>Дмитрий 2</b>');
+  });
 });
 
 describe('jugadores: por corroborar (S3, S5)', () => {

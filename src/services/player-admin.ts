@@ -3,7 +3,7 @@ import { fail, ok, type Checked } from '../checked.js';
 import type { MedalCutRow, PoolPlayer, Repository } from '../db/repository.js';
 import type { PlayerSource, PlayerSummary } from '../dota/players.js';
 import { INVITE_TTL_MS } from '../domain/accounts.js';
-import { MEDAL_GAP, matchesSearch, normalizeRoles, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, starsApart } from '../domain/pool.js';
+import { MEDAL_GAP, matchesSearch, normalizeRoles, normalizeSearch, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, starsApart } from '../domain/pool.js';
 import { askDota } from './accounts.js';
 
 // What an admin does with a player of the registry.
@@ -97,7 +97,8 @@ export const driftedPlayers = (players: PoolPlayer[], cuts: MedalCutRow[]): Pool
 
 /** Accounts still to corroborate that look like a player who was already in the list without one. */
 export function possibleDuplicates(players: PoolPlayer[]): { fresh: PoolPlayer; old: PoolPlayer }[] {
-  const names = (player: PoolPlayer) => [player.name, player.dotaNick].filter((name): name is string => !!name && name.length >= 4);
+  // Shorter names, or made only of symbols, look like too many others.
+  const names = (player: PoolPlayer) => [player.name, player.dotaNick].filter((name): name is string => !!name && normalizeSearch(name).length >= 4);
   const alike = (a: PoolPlayer, b: PoolPlayer) => names(a).some((one) => names(b).some((two) => matchesSearch(one, two) || matchesSearch(two, one)));
   const old = players.filter((player) => player.account !== 'con');
   return players

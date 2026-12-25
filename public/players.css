@@ -1,4 +1,7 @@
 /* «Jugadores»: the list, the record of a player and joining two records. */
+/* Names start as the nickname in Dota: up to 40 characters, often without a space. */
+.head>div{min-width:0}
+.head h1{overflow-wrap:anywhere}
 .pl-filters{padding:14px 18px}
 .pl-filters .chips a{text-decoration:none}
 .qtabs a.hot b{background:var(--gold);color:#1a1405}
