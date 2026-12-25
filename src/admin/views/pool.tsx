@@ -1,7 +1,7 @@
 import type { FC } from 'hono/jsx';
 import type { MedalCutRow, PoolPlayer, PoolRegion, RegistrationRow, Tournament } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
-import { MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, starsApart, type Medal } from '../../domain/pool.js';
+import { DEFAULT_REGION, MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, starsApart, type Medal } from '../../domain/pool.js';
 import type { Lookup } from '../../services/player-admin.js';
 import { Select } from './parts.js';
 import { InviteDialog, type InviteShown } from './player-record.js';
@@ -243,7 +243,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
                   id: player.id,
                   accountId: player.accountId === null ? '' : String(player.accountId),
                   mmr: player.mmr === null ? '' : String(player.mmr),
-                  region: player.region ?? 'PE',
+                  region: player.region ?? DEFAULT_REGION,
                   roles: player.roles.map(String),
                 };
           const dota = `dota-${player.id}`;
@@ -638,7 +638,7 @@ export const MedalsView: FC<{
                       <td>{region.label}</td>
                       <td>{inUse}</td>
                       <td>
-                        {inUse === 0 ? (
+                        {inUse === 0 && region.code !== DEFAULT_REGION ? (
                           <form method="post" action={`/admin/jugadores/regiones/${region.code}/eliminar`}>
                             <button class="btn sm ghost danger" type="submit">
                               Quitar

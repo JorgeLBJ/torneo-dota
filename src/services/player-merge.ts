@@ -1,5 +1,6 @@
 import { fail, ok, type Checked } from '../checked.js';
 import type { MergedPlayer, PoolPlayer, Repository } from '../db/repository.js';
+import { NOTES_MAX } from '../domain/pool.js';
 import { listText } from '../format/human.js';
 
 // Joining the account somebody just created with the record that was already in the list.
@@ -33,6 +34,8 @@ export function pickSides(old: PoolPlayer, fresh: PoolPlayer, asked: (choice: Ch
   ) as Sides;
 }
 
+const joinedNotes = (old: PoolPlayer, fresh: PoolPlayer): string => [old.notes, fresh.notes].filter(Boolean).join('\n');
+
 /** The record as it will be. It stays corroborated only if what an admin checked, the ID and the MMR, does not change. */
 export function mergedPlayer(old: PoolPlayer, fresh: PoolPlayer, sides: Sides): MergedPlayer {
   const from = (choice: Choice) => (sides[choice] === 1 ? fresh : old);
@@ -52,7 +55,7 @@ export function mergedPlayer(old: PoolPlayer, fresh: PoolPlayer, sides: Sides): 
     apiSyncedAt: dota.apiSyncedAt,
     checkedAt: checked?.checkedAt ?? null,
     checkedBy: checked?.checkedBy ?? null,
-    notes: [old.notes, fresh.notes].filter(Boolean).join('\n') || null,
+    notes: joinedNotes(old, fresh) || null,
     roles: from('roles').roles,
   };
 }
@@ -75,6 +78,7 @@ export function mergeRefusal(repo: Repository, fresh: PoolPlayer, old: PoolPlaye
     conflicts.registrations.length ? `los dos tienen una inscripción en ${named(conflicts.registrations)} (anula una primero)` : '',
     conflicts.previas.length ? `los dos están en la previa de ${named(conflicts.previas)} (quita a uno primero)` : '',
     conflicts.teams.length ? `los dos tienen equipo en ${named(conflicts.teams)} (quita a uno primero)` : '',
+    joinedNotes(old, fresh).length > NOTES_MAX ? `sus notas juntas pasan de ${NOTES_MAX} caracteres (acorta una primero)` : '',
   ].filter(Boolean);
   return reasons.length ? `No se pueden unir: ${listText(reasons)}.` : null;
 }

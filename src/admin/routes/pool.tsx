@@ -1,6 +1,6 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer } from '../../db/repository.js';
-import { DEFAULT_MEDAL_CUTS, matchesSearch, medalForMmr, parseMmrInput, validateMedalCuts } from '../../domain/pool.js';
+import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, matchesSearch, medalForMmr, parseMmrInput, validateMedalCuts } from '../../domain/pool.js';
 import { dayAndMonth, shortDateTime } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { askDota } from '../../services/accounts.js';
@@ -249,7 +249,9 @@ export function poolRoutes(deps: Deps) {
 
   app.post('/jugadores/regiones/:code/eliminar', (c) => {
     const code = c.req.param('code').toUpperCase();
-    if (repo.poolRegionInUse(code)) {
+    if (code === DEFAULT_REGION) {
+      setFlash(c, 'error', `No se puede quitar ${code}: es la región con la que empieza cada jugador nuevo.`);
+    } else if (repo.poolRegionInUse(code)) {
       setFlash(c, 'error', `No se puede quitar ${code}: tiene jugadores asignados.`);
     } else if (repo.listPoolRegions().some((region) => region.code === code)) {
       repo.deletePoolRegion(code);

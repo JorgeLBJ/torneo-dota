@@ -241,3 +241,16 @@ describe('merging a captain', () => {
     expect(t.repo.getTeam(team.id)!.captain).toBe('SumicoPE');
   });
 });
+
+describe('two notes that do not fit in one record', () => {
+  it('are shortened by the admin first, never cut', async () => {
+    const { old, fresh } = await pair({ notes: 'a'.repeat(300) });
+    t.repo.updatePoolPlayer(fresh.id, { ...fresh, notes: 'b'.repeat(300) });
+    const res = await merge(fresh, old);
+    expect(await flashText(t, res, cookie).catch(() => res.text())).toContain('sus notas juntas pasan de 500 caracteres (acorta una primero)');
+    expect(get(fresh.id)).toBeDefined();
+    t.repo.updatePoolPlayer(fresh.id, { ...fresh, notes: 'b'.repeat(199) });
+    await merge(fresh, old);
+    expect(get(old.id)!.notes).toHaveLength(500);
+  });
+});

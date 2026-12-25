@@ -206,6 +206,8 @@ export const isPoolStatus = (value: string): value is PoolStatus => POOL_STATUSE
 
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;
+/** Region a new player starts with, until an admin changes it. */
+export const DEFAULT_REGION = 'PE';
 export const MMR_MAX = 20000;
 /** Dota's account_id is the 32-bit friend id, not the 64-bit SteamID64. */
 export const ACCOUNT_ID_MAX = 4294967295;

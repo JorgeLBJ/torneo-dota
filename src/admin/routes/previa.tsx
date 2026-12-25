@@ -40,6 +40,7 @@ import {
   type Seed,
   type SeedingState,
 } from '../../domain/seeding.js';
+import { CAPTAIN_TEXT } from '../../db/captain-names.js';
 import type { Tournament } from '../../db/repository.js';
 import { assignPositions } from '../../services/double-elimination.js';
 import { dropStaleKinds, removeFromPrevia, reopenPrevia } from '../../services/previa.js';
@@ -597,7 +598,7 @@ export function previaRoutes(deps: Deps) {
       // tie the team to its draft slot until the seeding renames it: the slot number does both, and a digit never
       // collides with the letter codes A…P given when the seeding is confirmed.
       for (const team of draftTeams(fresh)) {
-        repo.createTeam(tournament.id, { code: String(team.slot), name: TEAM_UNKNOWN, captain: team.captain ?? team.players[0]?.name ?? '' });
+        repo.createTeam(tournament.id, { code: String(team.slot), name: TEAM_UNKNOWN, captain: (team.captain ?? team.players[0]?.name ?? '').slice(0, CAPTAIN_TEXT) });
       }
       repo.updateDraftSettings(tournament.id, { status: 'confirmed', confirmedAt: deps.now().toISOString() });
       return true;

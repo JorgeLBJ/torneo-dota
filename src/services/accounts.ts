@@ -4,7 +4,7 @@ import { tokenHash } from '../auth/player-session.js';
 import type { EmailCode, PlayerInvite, PoolPlayer, Repository } from '../db/repository.js';
 import type { PlayerSource, PlayerSummary } from '../dota/players.js';
 import { DotaLookupError } from '../dota/source.js';
-import { parseAccountId, parseMmrInput } from '../domain/pool.js';
+import { DEFAULT_REGION, parseAccountId, parseMmrInput } from '../domain/pool.js';
 
 // What an email code finishes: nothing typed by a visitor touches the registry until the address is proven.
 
@@ -73,7 +73,7 @@ function finishSignup(repo: Repository, pending: EmailCode, now: Date): Checked<
   // Somebody may have taken either of them while the code travelled.
   if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
   if (playerWithDotaId(repo, accountId)) return fail(DOTA_TAKEN);
-  const player = repo.createPoolPlayer({ name, region: 'PE', mmr, accountId, status: 'confirmado', notes: null, roles: [] }, { declared: true });
+  const player = repo.createPoolPlayer({ name, region: DEFAULT_REGION, mmr, accountId, status: 'confirmado', notes: null, roles: [] }, { declared: true });
   saveProfile(repo, player.id, profile, now);
   repo.createPlayerAccount({ playerId: player.id, email: pending.email, passwordHash });
   return ok(player.id);

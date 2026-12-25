@@ -323,4 +323,11 @@ describe('jugadores: medals and regions', () => {
     expect(await flashText(t, removed, cookie)).toContain('Región BR quitada');
     expect(t.repo.listPoolRegions().map((region) => region.code)).toEqual(['EU', 'PE']);
   });
+
+  it('keeps the region every new player starts with, even unused', async () => {
+    expect(await page(`${poolUrl}/medallas`)).not.toContain('/regiones/PE/eliminar');
+    const res = await t.post(`${poolUrl}/regiones/PE/eliminar`, {}, cookie);
+    expect(await flashText(t, res, cookie)).toContain('No se puede quitar PE: es la región con la que empieza cada jugador nuevo.');
+    expect(t.repo.listPoolRegions().map((region) => region.code)).toContain('PE');
+  });
 });

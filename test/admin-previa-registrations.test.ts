@@ -277,3 +277,18 @@ describe('previa: what happened while it was confirmed', () => {
     expect(flash).not.toMatch(/Salió|Salieron|Entró|Entraron/);
   });
 });
+
+describe('a captain with a long name', () => {
+  it('keeps following the player after the previa is confirmed', async () => {
+    t.repo.updateDraftSettings(tournament.id, { teams: 2 });
+    const players = Array.from({ length: 10 }, (_, i) => byHand(i === 0 ? `Capi ${'x'.repeat(50)}` : `Jugador ${i}`));
+    for (const slot of [1, 2]) t.repo.setDraftCaptain(tournament.id, slot, players[slot - 1]!.id);
+    players.slice(2).forEach((player, i) => t.repo.addDraftPick(tournament.id, (i % 2) + 1, player.id));
+    const done = await t.post(`${url}/confirmar`, { revisado: '1' }, cookie);
+    expect(await flashText(t, done, cookie)).not.toContain('Falta');
+    const captains = () => t.repo.listTeams(tournament.id).map((team) => team.captain);
+    expect(captains()[0]).toBe(players[0]!.name.slice(0, 40));
+    t.repo.updatePoolPlayer(players[0]!.id, { ...players[0]!, name: 'Corto' });
+    expect(captains()).toContain('Corto');
+  });
+});
