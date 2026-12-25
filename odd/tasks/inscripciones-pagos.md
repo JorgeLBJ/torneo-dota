@@ -110,12 +110,12 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 - [x] T21 Payment methods, Yape QR and append-only history in the data layer (S8, S9) — route: inline — commit 5e693c4
 - [x] T22 Mail port and player area skeleton: session, guard, layout, styles, body limits (S5) — route: inline — Risk: items 2, 5 — commits d7cd443, b1ff97f
 - [x] T23 Sign-up, code, sign-in, recovery and activation: 02, 03, 04 (S5) — route: inline — Risk: item 2 — commit b1ff97f
-- [ ] T24 Player panel, registration and payment, my payments, my record: 05–09 (S1, S5) — route: delegated (parallel units)
-- [ ] T25 Jugadores, record, corroborate, MMR history, invite, block, merge: 14–16 (S2, S3) — route: delegated (parallel units) — Risk: item 1 (merge)
-- [ ] T26 Payment inbox, review, notices, refund, manual registration, payment methods: 10–13 (S1, S4, S8, S9) — route: delegated (parallel units)
-- [ ] T27 Create and configure a tournament, Inscritos, public page: 01, 17–19 (S1, S6) — route: delegated (parallel units)
-- [ ] T28 Previa and Equipos load the confirmed players: 20, 21 (S6) — route: delegated (parallel units)
-- [ ] T29 Navigation (f26b620), Administradores (22), README and deployment guide — route: inline
+- [x] T24 Player panel, registration and payment, my payments, my record: 05–09 (S1, S5) — route: delegated (parallel units) — commit d33d9b5
+- [x] T25 Jugadores, record, corroborate, MMR history, invite, block, merge: 14–16 (S2, S3) — route: delegated (parallel units) — Risk: item 1 (merge) — commits 313dd77, 27f6533
+- [x] T26 Payment inbox, review, notices, refund, manual registration, payment methods: 10–13 (S1, S4, S8, S9) — route: delegated (parallel units) — commits 1205e47, bf77772
+- [x] T27 Create and configure a tournament, Inscritos, public page: 01, 17–19 (S1, S6) — route: delegated (parallel units) — commits 4963e3e, bf77772
+- [x] T28 Previa and Equipos load the confirmed players: 20, 21 (S6) — route: delegated (parallel units) — commits 67bb86a, 27b4370
+- [x] T29 Navigation (f26b620), Administradores (22), README and deployment guide — route: inline — commits f26b620, 4239b2a
 - [ ] T30 Whole journey in a real browser, independent verification of the high-risk items and fixes — route: delegated verifier
 
 ## Log
@@ -160,3 +160,7 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 - Next: T22.
 - **L39** (2026-12-25) T22 and T23 done inline, because both share the session, the layout and the code flow. 24 access tests; full suite 1769/1769; every screen looked at in Chrome at 1280 and 390 px. Deviations from the mockups: signing in with an unverified email sends the code at once and goes to the code screen (03 sinverificar asked for one more click); an activated player lands on the panel; a taken email is told in sign-up (needed to help the player), never in recovery.
 - **L40** (2026-12-25) Shared foundation of the panel in f26b620: menu, `/admin/jugadores` with a redirect from `/admin/bolsa`, player and payment pieces, `assets` per page, event `registrationsChanged`. T24 to T28 launched as seven parallel writers with disjoint files (reason: independent units of several files each) and two independent verifiers. Next: read their reports, run the seam check, fix, commit per module.
+- **L41** (user, 2026-12-25, verbatim): "por ahora usa email hog o algo para que puedas hacer los smoke tests de cabo  a rabo." Done with Mailpit through `MAIL_TEST_SMTP` (cdfe4bb): it takes priority over Gmail and the server refuses to start with it in production.
+- **L42** (evidence, 2026-12-25) T24 to T28 integrated and committed as eight work units; each one typechecks and passes its own tests, and the full suite is 1991/1991. The two verifiers of the parallel build and the journey found defects, all fixed with a test: reopening a previa kept players whose registration was cancelled and left out those confirmed later; `teams.captain` did not follow a renamed or merged player; a manual entry over a waiting payment could forget a refund (it now asks «¿Llegó ese dinero?»); rejecting because the money did not arrive could promise a refund; a screenshot over the limit ended in a plain 413; a style of the player area broke the «Región» column of the public page.
+- **L43** (evidence, 2026-12-25) Smoke test in Chrome with real emails in the test mailbox, on a copy of the data: accounts walk 13/13 and whole journey 43/43 (payment methods, tournaments, sign-up, payment, correction, rejection, refund, manual entry, previa and reopening, full tournament, teams, invite, block, merge, every admin page on desktop and phone).
+- **L44** (evidence, 2026-12-25) Native risk assessment per commit: high and due for review 753a850, b1ff97f, f26b620, 4239b2a and 1205e47; the rest medium, not due. No review has started: each one needs the user's consent. Next: T30, five independent verifiers with a refuter each.
