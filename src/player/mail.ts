@@ -26,6 +26,13 @@ function forVisitor<T>(deps: PlayerDeps, visitor: string, email: string, issue: 
   return issued;
 }
 
+/** A code that could not be sent costs nothing: a mailbox that fails for a while must not use up anybody's day. */
+function giveBack(deps: PlayerDeps, visitor: string, email: string): void {
+  deps.repo.unlogCodeSend(email);
+  deps.limits.codesPerEmail.refund(`${visitor} ${email}`);
+  deps.limits.codesPerVisitor.refund(visitor);
+}
+
 /** A new code, not sent yet. `visitor` is the address of who asks (see `clientKey`). */
 export const newCodeFor = (deps: PlayerDeps, visitor: string, request: CodeRequest) =>
   forVisitor(deps, visitor, request.email, () => issueCode(deps.repo, request, deps.now()));
@@ -39,7 +46,9 @@ export async function sendNewCode(deps: PlayerDeps, visitor: string, request: Co
   if (!deps.mailer) return fail(NO_MAIL);
   const issued = newCodeFor(deps, visitor, request);
   if (!issued.ok) return issued;
-  return (await deliver(deps, request.email, request.purpose, issued.value.code)) ? ok(issued.value.token) : fail(NOT_SENT);
+  if (await deliver(deps, request.email, request.purpose, issued.value.code)) return ok(issued.value.token);
+  giveBack(deps, visitor, request.email);
+  return fail(NOT_SENT);
 }
 
 /** Returns the address the new code went to. */
@@ -49,6 +58,7 @@ export async function sendAnotherCode(deps: PlayerDeps, visitor: string, verific
   if (!issued.ok) return issued;
   if (await deliver(deps, issued.value.email, verification.pending.purpose, issued.value.code)) return ok(issued.value.email);
   undoReissue(deps.repo, issued.value);
+  giveBack(deps, visitor, issued.value.email);
   return fail(NOT_SENT);
 }
 

@@ -93,6 +93,7 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
     deleteCodesOf: db.prepare('DELETE FROM email_codes WHERE player_id = ?'),
     purgeCodes: db.prepare('DELETE FROM email_codes WHERE sent_at <= ?'),
     logSend: db.prepare('INSERT INTO email_code_sends (email, sent_at, mailed) VALUES (?, ?, ?)'),
+    unlogSend: db.prepare('DELETE FROM email_code_sends WHERE rowid = (SELECT MAX(rowid) FROM email_code_sends WHERE email = ?)'),
     purgeSends: db.prepare('DELETE FROM email_code_sends WHERE sent_at <= ?'),
     countSends: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE sent_at > ? AND mailed = 1').pluck(),
     countSendsTo: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE email = ? AND sent_at > ?').pluck(),
@@ -192,6 +193,10 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
         q.purgeSends.run(since);
         q.purgeCodes.run(since);
         q.logSend.run(email, now().toISOString(), mailed ? 1 : 0);
+      },
+      /** The last code for this address never left. */
+      unlogCodeSend(email: string): void {
+        q.unlogSend.run(email);
       },
       countCodeSends: (since: string, email?: string) =>
         (email === undefined ? q.countSends.get(since) : q.countSendsTo.get(email, since)) as number,

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueCode } from '../src/auth/email-code.js';
 import { newToken, tokenHash } from '../src/auth/player-session.js';
-import { CODES_PER_VISITOR } from '../src/domain/accounts.js';
+import { CODES_PER_EMAIL, CODES_PER_VISITOR } from '../src/domain/accounts.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
 import { confirmRegistration } from '../src/services/registrations.js';
 import { openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
@@ -435,6 +435,31 @@ describe('limits a stranger cannot turn against the players', () => {
     // The tries already spent stay spent.
     expect(await (await verify(cookie, code === '000000' ? '111111' : '000000')).text()).toContain('Te quedan 3 intentos.');
     expect((await verify(cookie, code)).headers.get('location')).toBe('/cuenta/lista');
+  });
+
+  it('does not spend the codes of the day on emails that could not be sent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    t.db.close();
+    t = await makePlayerApp();
+    t.dota.answers.set(123456789, { nick: 'Nayra', rankTier: 63 });
+    t.mail.fail = true;
+    for (let i = 0; i < CODES_PER_EMAIL + 1; i += 1) {
+      const res = await t.post('/cuenta/crear', form());
+      expect([res.status, (await res.text()).includes('No pudimos enviar el correo')]).toEqual([503, true]);
+      vi.advanceTimersByTime(2 * MINUTE);
+      t.wait(2 * MINUTE);
+    }
+    t.mail.fail = false;
+    const cookie = await signUp();
+    // Neither do the ones asked for again.
+    for (let i = 0; i < CODES_PER_EMAIL + 1; i += 1) {
+      vi.advanceTimersByTime(2 * MINUTE);
+      t.wait(2 * MINUTE);
+      t.mail.fail = i < CODES_PER_EMAIL;
+      await t.post('/cuenta/codigo/reenviar', {}, cookie);
+    }
+    expect((await verify(cookie, t.mail.codeFor('nayra@correo.example'))).headers.get('location')).toBe('/cuenta/lista');
+    expect(t.mail.sent).toHaveLength(2);
   });
 
   it('counts the tries of a new password before the slow hash', async () => {

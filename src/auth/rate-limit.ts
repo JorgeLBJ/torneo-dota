@@ -52,6 +52,11 @@ export class LoginRateLimiter {
     return (this.attempts.get(key) ?? []).filter((t) => t > cutoff).length >= this.maxFailures;
   }
 
+  /** Gives back the last attempt counted. */
+  refund(key: string): void {
+    this.attempts.get(key)?.pop();
+  }
+
   /** A successful login gives the key a fresh budget. */
   reset(key: string): void {
     this.attempts.delete(key);
