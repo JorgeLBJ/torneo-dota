@@ -205,6 +205,15 @@ describe('registering and paying', () => {
     expect(registrations()).toEqual([]);
   });
 
+  it('says that an empty file cannot be attached, instead of missing it', async () => {
+    open();
+    const html = await (await pay(PAY, {}, { bytes: new Uint8Array(), name: 'vacia.png', type: 'image/png' })).text();
+    expect(html).toContain('vacia.png no se puede adjuntar');
+    expect(html).toContain('El archivo está vacío. Elige otra captura.');
+    expect(html).not.toContain('Falta la captura');
+    expect(registrations()).toEqual([]);
+  });
+
   it('limits how many screenshots one player uploads', async () => {
     open();
     for (let i = 0; i < 10; i++) expect((await pay(PAY, { operation: 'x' })).status).toBe(400);

@@ -46,6 +46,20 @@ const BANNER_UPLOAD_PATH = /^\/admin\/t\/\d+\/banners(\/\d+)?$/; // create/updat
 const PAYMENT_UPLOAD_PATH =
   /^\/(cuenta\/torneos\/[^/]+\/inscribirme|cuenta\/inscripciones\/\d+|admin\/medios-de-pago\/yape|admin\/pagos\/manual)$/; // the forms that carry a payment picture
 
+/** Largest unread body worth waiting for; the connection of anything bigger is just cut. */
+const MAX_DISCARDED_BYTES = 40 * 1024 * 1024;
+
+/** Reads what nobody read of a request, keeping nothing. */
+async function discardBody(request: Request): Promise<void> {
+  if (request.bodyUsed || !request.body || request.body.locked || Number(request.headers.get('content-length') ?? Infinity) > MAX_DISCARDED_BYTES) return;
+  const reader = request.body.getReader();
+  try {
+    while (!(await reader.read()).done);
+  } catch {
+    // The browser went away: there is nobody left to answer.
+  }
+}
+
 export function createApp({ db, config }: CreateAppOptions) {
   const now = clockOf(config);
   const repo = createRepository(db, now);
@@ -90,6 +104,12 @@ export function createApp({ db, config }: CreateAppOptions) {
     },
   });
   const gsiBodies = bodyLimit({ maxSize: GSI_MAX_BODY_BYTES, onError: (c) => c.json({ error: 'too_large' }, 413) });
+  // Session over, tournament closed, picture too big: these forms are often answered without reading the picture, and a
+  // browser still sending it shows a connection error instead of the answer. What is left is read and thrown away first.
+  app.use('*', async (c, next) => {
+    await next();
+    if (c.req.method === 'POST' && PAYMENT_UPLOAD_PATH.test(c.req.path)) await discardBody(c.req.raw);
+  });
   // Only the image upload, payment and GSI routes may carry a large body; everything else keeps the small cap.
   app.use('*', (c, next) => {
     if (c.req.path === GSI_PATH) return gsiBodies(c, next);

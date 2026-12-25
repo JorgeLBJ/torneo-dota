@@ -1,7 +1,7 @@
 import type { Child, FC } from 'hono/jsx';
 import type { PaymentMethod, PoolPlayer, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
 import { bare, METHOD_INFO } from '../../domain/payment-methods.js';
-import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, PAY_METHODS, seatsLeftText, type PayMethod } from '../../domain/registrations.js';
+import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, OPERATION_MAX, PAY_METHODS, type PayMethod, seatsLeftText } from '../../domain/registrations.js';
 import { shortDate, shortDateTime, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodIcon, MethodTag, type IconName } from '../../icons.js';
@@ -74,7 +74,7 @@ const AmountAndOperation: FC<{ values: PayValues; errors: PayErrors; method?: Ch
         </>
       }
       error={errors.operation}
-      input={{ value: values.operation, maxlength: 40, autocomplete: 'off', placeholder: 'Está en tu comprobante' }}
+      input={{ value: values.operation, maxlength: OPERATION_MAX, autocomplete: 'off', placeholder: 'Está en tu comprobante' }}
     />
   );
   // The corrected payment puts the method beside the amount; the first one has already chosen it above.

@@ -1,6 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { rawStr, readBody, str, positiveInt, type Body } from '../../admin/form.js';
+import { fail } from '../../checked.js';
 import type { RegistrationRow, Tournament } from '../../db/repository.js';
 import {
   currencyOf,
@@ -56,7 +57,8 @@ export function registrationRoutes(deps: PlayerDeps) {
   /** Checks what was sent and processes the screenshot; `accepted` are the methods this form may name. */
   async function readPayment(body: Body, playerId: number, accepted: readonly PayMethod[]): Promise<Read> {
     const values = typed(body);
-    const file = body.proof instanceof File && body.proof.size > 0 ? body.proof : null;
+    // Without a choice, browsers send a file with neither name nor content.
+    const file = body.proof instanceof File && (body.proof.size > 0 || body.proof.name !== '') ? body.proof : null;
     if (file && !limits.uploads.consume(`player:${playerId}`)) return { kind: 'limited', values };
     const errors: PayErrors = {};
     const method = isPayMethod(values.method) && accepted.includes(values.method) ? values.method : null;
@@ -65,7 +67,7 @@ export function registrationRoutes(deps: PlayerDeps) {
     if (!amount.ok) errors.amount = amount.error;
     const operation = method ? parseOperation(method, values.operation) : null;
     if (operation && !operation.ok) errors.operation = operation.error;
-    const proof = file ? await processProofImage(new Uint8Array(await file.arrayBuffer())) : null;
+    const proof = !file ? null : file.size > 0 ? await processProofImage(new Uint8Array(await file.arrayBuffer())) : fail('El archivo está vacío. Elige otra captura.');
     if (!file) errors.proof = { title: 'Falta la captura', text: 'Adjunta la captura de tu pago.' };
     else if (proof && !proof.ok) errors.proof = { title: `${file.name.slice(0, 80)} no se puede adjuntar`, text: proof.error };
     if (method && amount.ok && operation?.ok && proof?.ok) return { kind: 'ok', payment: { method, amount: amount.value, operation: operation.value, proof: proof.value } };

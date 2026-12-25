@@ -64,6 +64,9 @@ describe('money and operation numbers', () => {
 
   it('asks for a number in Peru and lets Europe leave it out', () => {
     expect(value(parseOperation('yape', ' 0128 '))).toBe('0128');
+    // As long as the field lets it be.
+    expect(value(parseOperation('yape', '1'.repeat(40)))).toBe('1'.repeat(40));
+    expect(parseOperation('yape', '1'.repeat(41)).ok).toBe(false);
     expect(parseOperation('yape', '').ok).toBe(false);
     expect(parseOperation('bcp', '12A').ok).toBe(false);
     expect(value(parseOperation('bizum', ''))).toBeNull();

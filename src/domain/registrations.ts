@@ -67,6 +67,9 @@ export function parsePaidAmount(raw: string, error = 'Escribe el monto que pagas
   return cents === null || cents === 0 ? fail(error) : ok(cents);
 }
 
+/** Longest operation number, in the field and when it is checked. */
+export const OPERATION_MAX = 40;
+
 /**
  * The operation number of the receipt. Banks in Europe may print letters in it, or print none at all, so there it is
  * optional; in Peru it is digits and always present.
@@ -75,9 +78,9 @@ export function parseOperation(method: PayMethod, raw: string): Checked<string |
   const text = raw.trim().replace(/\s+/g, ' ');
   if (currencyOf(method) === 'EUR') {
     if (text === '') return ok(null);
-    return text.length <= 40 && /^(?=.*\d)[\w\s./-]+$/.test(text) ? ok(text) : fail('Copia el número como sale en tu comprobante, o deja el campo vacío.');
+    return text.length <= OPERATION_MAX && /^(?=.*\d)[\w\s./-]+$/.test(text) ? ok(text) : fail('Copia el número como sale en tu comprobante, o deja el campo vacío.');
   }
-  return /^\d{1,30}$/.test(text) ? ok(text) : fail('Escribe el número de operación de tu comprobante. Solo lleva números.');
+  return text.length <= OPERATION_MAX && /^\d+$/.test(text) ? ok(text) : fail('Escribe el número de operación de tu comprobante. Solo lleva números.');
 }
 
 export interface RegistrationTerms {

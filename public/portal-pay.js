@@ -38,6 +38,7 @@
   drop.classList.add('ready');
 
   const problem = (file) => {
+    if (file.size === 0) return 'El archivo está vacío. Elige otra captura.';
     if (!TYPES.includes(file.type)) return 'Sube una imagen JPG, PNG o WebP de hasta 8 MB, por ejemplo una captura de pantalla del comprobante.';
     return file.size > MAX_BYTES ? 'Pesa más de 8 MB. Sube una imagen JPG, PNG o WebP de hasta 8 MB.' : '';
   };
@@ -76,8 +77,12 @@
   drop.addEventListener('dragover', (event) => event.preventDefault());
   drop.addEventListener('drop', (event) => {
     event.preventDefault();
-    if (!event.dataTransfer.files.length) return;
-    input.files = event.dataTransfer.files;
+    const [first] = event.dataTransfer.files;
+    if (!first) return;
+    // Only one is sent: the one shown.
+    const one = new DataTransfer();
+    one.items.add(first);
+    input.files = one.files;
     input.dispatchEvent(new Event('change', { bubbles: true }));
   });
   preview.querySelector('[data-change]').addEventListener('click', () => input.click());
