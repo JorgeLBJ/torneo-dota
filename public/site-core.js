@@ -118,8 +118,9 @@
   }
 
   var PANEL_KEYS = ['partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
-  // Panels that only some pages have (the previa while it is published): both sides must agree on each of them.
-  var OPTIONAL_PANEL_KEYS = ['previa'];
+  // Panels that only some pages have (the previa while it is published, the registered players while the tournament
+  // takes registrations): both sides must agree on each of them.
+  var OPTIONAL_PANEL_KEYS = ['inscritos', 'previa'];
 
   /**
    * Whether a refreshed fragment can be patched region by region into the current page. Both must have the

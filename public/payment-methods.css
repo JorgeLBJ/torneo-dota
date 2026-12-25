@@ -1,0 +1,55 @@
+/* Medios de pago (mockup 13). */
+.accounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.account{display:flex;flex-direction:column;gap:14px;margin:0;scroll-margin-top:12px}
+.account header{display:flex;gap:12px;align-items:center}
+.account header div{flex:1;min-width:0}
+.account h2,.account p{margin:0}
+.account header p{color:var(--muted);font-size:13px}
+.account .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.account .fields .f input:not([type=checkbox]){width:100%;min-width:0;font-size:14px;color:var(--fg)}
+.account .fields .f input[type=file]{height:auto;font-size:12px}
+.account .hint{font-size:12px;color:var(--muted)}
+.account .f input[aria-invalid="true"]{border-color:var(--loss,#e5735f)}
+.qr-field{grid-column:1 / -1;display:grid;gap:6px}
+.qr-field>span:first-child{font-size:12px;color:var(--muted)}
+.qr-line{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.qr-line img{flex:none;width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px}
+.qr-line img[hidden]{display:none}
+.qr-line div{display:grid;gap:8px;min-width:0}
+.qr-line b{font-weight:600;overflow-wrap:anywhere}
+.qr-line div span{display:flex;gap:8px;flex-wrap:wrap}
+/* With JavaScript the buttons drive the native controls, which stay out of sight. */
+.qr-field.js .qr-native{display:none}
+.account .foot{margin-top:auto;display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.account .foot .btn{justify-self:start}
+.account .foot form{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.account .switch{font-size:14px}
+.account .switch input{margin:0}
+.account .last{font-size:12px;color:var(--muted)}
+.account .last a{display:block;width:max-content;margin-top:4px}
+.account [role=status]{color:var(--win);font-size:13px}
+.log{display:grid;gap:12px;scroll-margin-top:12px}
+.log h2,.log p{margin:0}
+.log .lead{color:var(--muted);font-size:13px}
+.log .qtabs a{text-decoration:none}
+.log td{vertical-align:top}
+.log td:first-child,.log td:last-child{white-space:nowrap}
+.log ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.log li{overflow-wrap:anywhere}
+.log del{color:var(--muted);text-decoration-thickness:1px}
+.log ins{text-decoration:none;font-weight:600}
+.log tr.fresh td{background:var(--gold-soft)}
+.contact{max-width:560px;display:grid;gap:12px;scroll-margin-top:12px}
+.contact h2,.contact p{margin:0}
+.contact p{color:var(--muted);font-size:13px}
+.contact .copyline{flex-wrap:wrap;align-items:end}
+.contact .f{flex:1 1 220px}
+.contact [role=status]{color:var(--win)}
+@media (max-width:1180px){.account .fields{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .accounts{grid-template-columns:minmax(0,1fr)}
+  .log td:first-child,.log td:last-child{white-space:normal}
+  .log table.cards tr{grid-template-columns:1fr 1fr}
+  .log td:nth-child(2){grid-column:1 / -1;grid-row:1}
+  .log td:nth-child(3){grid-column:1 / -1;grid-row:3}
+}

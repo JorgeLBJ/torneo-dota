@@ -15,6 +15,7 @@ import { loadState } from '../services/state.js';
 import { buildMatchDetail } from './detail.js';
 import { buildPublicBanner, buildPublicModel } from './model.js';
 import { previaPanelHtml, previaView } from './free.js';
+import { registrationView } from './registration.js';
 import {
   ComingSoonContent,
   NotFoundContent,
@@ -64,8 +65,12 @@ export function publicApp({ repo, events, config, now, images = null }: PublicDe
     // The page and its live fragment decide the previa the same way, so a refresh never adds or drops it by mistake.
     const view = previaView(repo, tournament);
     const previa = view ? { html: previaPanelHtml(view), open: view.open } : null;
-    return { model, node: <PublicContent model={model} sources={sources} previa={previa} /> };
+    const registration = registrationView(repo, tournament, model, now());
+    return { model, node: <PublicContent model={model} sources={sources} previa={previa} registration={registration} /> };
   };
+
+  /** A decided payment moves the places of a page with registrations; the others have nothing to redraw. */
+  const takesRegistrations = (tournament: Tournament | undefined) => tournament !== undefined && tournament.registration !== 'sin';
 
   /** Twitch embeds must name every page that frames the player: this host and, by default, Google Sites. */
   const parentHosts = (c: Context) => parentHostsFor(requestHost(c, config.trustProxy), config.streamParentHosts);
@@ -203,17 +208,27 @@ export function publicApp({ repo, events, config, now, images = null }: PublicDe
     const members = new Set<() => void>();
     let unsubscribe: (() => void) | undefined;
     let lastActive: number | null = null;
+    const wake = () => {
+      for (const notify of [...members]) notify();
+    };
     const onChange = (changedId: number) => {
       const active = repo.getActiveTournament()?.id ?? null;
       const relevant = changedId === active || active !== lastActive;
       lastActive = active;
-      if (relevant) for (const notify of [...members]) notify();
+      if (relevant) wake();
     };
     return {
       join(notify: () => void): () => void {
         if (members.size === 0) {
           lastActive = repo.getActiveTournament()?.id ?? null;
-          unsubscribe = events.onAnyChanged(onChange);
+          const changed = events.onAnyChanged(onChange);
+          const decided = events.onRegistrationsChanged(() => {
+            if (takesRegistrations(repo.getActiveTournament())) wake();
+          });
+          unsubscribe = () => {
+            changed();
+            decided();
+          };
         }
         members.add(notify);
         return () => {
@@ -230,7 +245,16 @@ export function publicApp({ repo, events, config, now, images = null }: PublicDe
   app.get('/t/:slug/events', (c) => {
     const tournament = repo.getTournamentBySlug(c.req.param('slug'));
     if (!tournament) return c.text('Torneo no encontrado.', 404);
-    return live(c, (notify) => events.onTournamentChanged(tournament.id, notify));
+    return live(c, (notify) => {
+      const changed = events.onTournamentChanged(tournament.id, notify);
+      const decided = events.onRegistrationsChanged(() => {
+        if (takesRegistrations(repo.getTournamentById(tournament.id))) notify();
+      });
+      return () => {
+        changed();
+        decided();
+      };
+    });
   });
   app.get('/events', (c) => live(c, (notify) => rootStream.join(notify)));
 
