@@ -132,10 +132,10 @@
   if (!list || !window.fetch || !window.DOMParser) return;
   var filters = document.querySelector('[data-filters]');
   // Too narrow for the open payment to sit beside the queue.
-  var phone = window.matchMedia('(max-width:1100px)');
+  var narrow = window.matchMedia('(max-width:1100px)');
   var selected = openIn(list);
   var asked = 0;
-  // Something changed while a dialog was open: asked for when it closes.
+  // Something changed while the admin was busy: asked for when they end.
   var late = false;
 
   function openIn(region) {
@@ -160,6 +160,18 @@
     if (box) document.documentElement.style.setProperty('--above', Math.max(16, box.getBoundingClientRect().top) + 'px');
   }
 
+  function later() {
+    late = true;
+    // A dialog tells when it closes; a decision whose answer got lost does not.
+    if (list.querySelector('.is-busy')) window.setTimeout(catchUp, 5000);
+  }
+
+  function catchUp() {
+    if (!late) return;
+    late = false;
+    refresh(true);
+  }
+
   function address() {
     var params = new URLSearchParams(new FormData(filters));
     if (selected) params.set('ver', selected);
@@ -175,7 +187,7 @@
   // The dialogs and confirm buttons drawn by admin.js only exist for the first page: wire the fresh ones here.
   function refresh(announce) {
     if (busy()) {
-      late = true;
+      later();
       return;
     }
     var turn = ++asked;
@@ -188,7 +200,7 @@
       .then(function (html) {
         if (!html || turn !== asked) return;
         if (busy()) {
-          late = true;
+          later();
           return;
         }
         var doc = new DOMParser().parseFromString(html, 'text/html');
@@ -196,7 +208,7 @@
         var fresh = doc.querySelector('[data-live="list"]');
         // Another payment must not take the place of the open one while the admin is about to press a button.
         // The one they asked for (`selected`) may.
-        var hold = announce && !phone.matches && openIn(list) !== null && selected === openIn(list) && Boolean(fresh) && deciding(fresh) !== deciding(list);
+        var hold = announce && !narrow.matches && openIn(list) !== null && selected === openIn(list) && Boolean(fresh) && deciding(fresh) !== deciding(list);
         if (hold) holdOpen();
         // The same payment drawn again stays where it was being read.
         var pane = list.querySelector('#detail');
@@ -276,7 +288,7 @@
     document.querySelector('main').append(toast);
     see.addEventListener('click', function (event) {
       var target = list.querySelector('.req[data-id="' + id + '"]');
-      if (phone.matches || !target) return;
+      if (narrow.matches || !target) return;
       event.preventDefault();
       toast.remove();
       open(id);
@@ -305,7 +317,7 @@
     }
     var row = event.target.closest('.req');
     // Without room beside the queue the request opens in its own page, as does a click meant for a new tab.
-    if (!row || phone.matches || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    if (!row || narrow.matches || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
     open(row.getAttribute('data-id'));
   });
@@ -313,11 +325,7 @@
   // `close` does not bubble.
   list.addEventListener(
     'close',
-    function () {
-      if (!late) return;
-      late = false;
-      refresh(true);
-    },
+    catchUp,
     true,
   );
 

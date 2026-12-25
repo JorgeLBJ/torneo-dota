@@ -312,6 +312,17 @@ describe('a decision that takes a while to be answered', () => {
     expect([page.submit(reject, button()), page.submit(confirm, pressed)]).toEqual([true, false]);
   });
 
+  it('asks for what changed meanwhile when the answer never comes', async () => {
+    const page = openInbox('/admin/pagos');
+    deciding = true;
+    server.queue = ['1', '2', '3', '4'];
+    await page.change();
+    expect(page.queue()).toEqual(['1', '2', '3']);
+    deciding = false;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(page.queue()).toEqual(['1', '2', '3', '4']);
+  });
+
   it('leaves alone what only asks', () => {
     const page = openInbox('/admin/pagos');
     const filters = form('get');
