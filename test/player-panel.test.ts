@@ -460,6 +460,8 @@ describe('what the independent check found', () => {
     t.repo.updateTournament(tournament.id, { feePen: 0, feeEur: 0 });
     const res = await pay(PAY);
     expect(res.headers.get('location')).toBe(PAY);
+    // Without the screenshot too: only the page that asked for money sends a method.
+    expect((await pay(PAY, {}, null)).headers.get('location')).toBe(PAY);
     expect(registrations()).toEqual([]);
     expect(await page(PAY, `${cookie}; ${flashCookie(res)}`)).toContain('Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
   });

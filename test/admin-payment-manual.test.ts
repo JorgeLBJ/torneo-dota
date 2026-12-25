@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
 import { flashText } from './helpers/app.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
-import { endRegistration, submitRegistration, versionOf } from '../src/services/registrations.js';
+import { endRegistration, submitRegistration } from '../src/services/registrations.js';
 import { addToRegistry, openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
@@ -21,9 +21,8 @@ const text = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 const send = async (fields: Record<string, string>, file?: { bytes: Uint8Array; type: string }) => {
   const form = new FormData();
   const base = { torneo: String(tour.id), kind: 'efectivo', method: 'efectivo', amount: '30.00', paidOn: '2026-12-24', note: '' };
-  // The page writes what it saw waiting for each player.
-  const live = t.repo.getLiveRegistration(Number(fields.torneo ?? tour.id), Number(fields.player));
-  const seen = { [`seen_${fields.player}`]: live ? versionOf(live) : '' };
+  // The page writes how far the registrations had got when it was opened.
+  const seen = { seen: String(t.repo.lastRegistrationEvent()) };
   for (const [key, value] of Object.entries({ ...base, ...seen, ...fields })) form.set(key, value);
   if (file) form.set('proof', new File([new Uint8Array(file.bytes)], 'x', { type: file.type }));
   return t.upload('/admin/pagos/manual', form, sid);
@@ -175,16 +174,16 @@ describe('a payment that changed while the form was open', () => {
   it('is shown before it is replaced', async () => {
     const nayra = addToRegistry(t.repo, 'Nayra');
     const opened = await html(`/admin/pagos/manual?torneo=${tour.id}&jugador=${nayra.id}`);
-    expect(opened).toContain(`name="seen_${nayra.id}" value=""`);
+    const before = /name="seen" value="(\d+)"/.exec(opened)![1]!;
     const paid = sendPayment(t.repo, tour.id, nayra.id);
-    const res = await send({ player: String(nayra.id), arrived: 'si', [`seen_${nayra.id}`]: '' });
+    const res = await send({ player: String(nayra.id), arrived: 'si', seen: before });
     expect(res.status).toBe(400);
     const again = await res.text();
     expect(text(again)).toContain('El pago de Nayra cambió mientras llenabas el formulario. Revisa y vuelve a inscribir.');
     expect(text(again)).toContain('¿Llegó ese dinero?');
     expect(t.repo.getRegistration(paid.id)!.state).toBe('revision');
-    const seen = new RegExp(`name="seen_${nayra.id}" value="([^"]+)"`).exec(again)![1]!;
-    expect((await send({ player: String(nayra.id), arrived: 'no', [`seen_${nayra.id}`]: seen })).status).toBe(303);
+    const seen = /name="seen" value="(\d+)"/.exec(again)![1]!;
+    expect((await send({ player: String(nayra.id), arrived: 'no', seen })).status).toBe(303);
     expect(t.repo.getRegistration(paid.id)).toMatchObject({ state: 'anulado', refund: 'no' });
   });
 });

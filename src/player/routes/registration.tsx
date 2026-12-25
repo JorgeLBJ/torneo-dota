@@ -137,7 +137,7 @@ export function registrationRoutes(deps: PlayerDeps) {
     let payment: Payment | null = null;
     if (isFree(tournament)) {
       // Sent from a page opened while it still had a price: the payment must not vanish without a word.
-      if (body.proof instanceof File && body.proof.size > 0) {
+      if (body.method !== undefined) {
         setFlash(c, 'error', 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
         return c.redirect(back, 303);
       }

@@ -146,6 +146,8 @@ export function createRegistrationStore(db: Database.Database, now: () => Date) 
     proofs: db.prepare('SELECT id, created_at AS createdAt FROM registration_proofs WHERE registration_id = ? ORDER BY id'),
     proof: db.prepare('SELECT image FROM registration_proofs WHERE id = ? AND registration_id = ?').pluck(),
     insertEvent: db.prepare('INSERT INTO registration_events (registration_id, kind, message, author, created_at) VALUES (?, ?, ?, ?, ?)'),
+    lastEvent: db.prepare('SELECT COALESCE(MAX(id), 0) FROM registration_events').pluck(),
+    lastEventOf: db.prepare('SELECT COALESCE(MAX(id), 0) FROM registration_events WHERE registration_id = ?').pluck(),
     listEvents: db.prepare('SELECT kind, message, author, created_at AS createdAt FROM registration_events WHERE registration_id = ? ORDER BY id'),
 
     listTeamPlayers: db.prepare(
@@ -221,6 +223,8 @@ export function createRegistrationStore(db: Database.Database, now: () => Date) 
       q.insertEvent.run(registrationId, kind, by.message ?? null, by.author ?? null, now().toISOString());
     },
     /** Oldest first. */
+    /** Grows with everything that happens, to one registration or to any: tells whether something changed since a page was opened. */
+    lastRegistrationEvent: (registrationId?: number) => (registrationId === undefined ? q.lastEvent.get() : q.lastEventOf.get(registrationId)) as number,
     listRegistrationEvents: (registrationId: number) => q.listEvents.all(registrationId) as RegistrationEvent[],
 
     /** Every player with a team in the tournament, captains first within each team. */

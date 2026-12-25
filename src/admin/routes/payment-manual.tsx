@@ -7,13 +7,13 @@ import { processProofImage } from '../../images/process.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify } from '../../services/notices.js';
-import { registerByHand, versionOf, type ManualEntry } from '../../services/registrations.js';
+import { registerByHand, type ManualEntry } from '../../services/registrations.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
 import { isDate, positiveInt, rawStr, readBody, str, type Body } from '../form.js';
 import { renderPage } from '../render.js';
 import { FILTER_METHODS } from '../views/payments.js';
-import { ManualView, seenField, type ManualErrors, type ManualProps, type ManualValues } from '../views/payment-manual.js';
+import { ManualView, type ManualErrors, type ManualProps, type ManualValues } from '../views/payment-manual.js';
 
 interface Show {
   values: ManualValues;
@@ -61,6 +61,7 @@ export function paymentManualRoutes(deps: Deps) {
       deps,
       { title: 'Inscribir a mano', active: 'pagos', assets: ['payments.css', 'payments.js'], status },
       <ManualView
+        seen={repo.lastRegistrationEvent()}
         tournaments={tournaments()}
         tournament={tournament}
         players={players}
@@ -172,7 +173,7 @@ export function paymentManualRoutes(deps: Deps) {
     const existing = creating ? undefined : repo.getPoolPlayer(positiveInt(values.player) ?? 0);
     if (!creating && !existing) errors.player = 'Elige un jugador de la lista.';
     const live = existing && repo.getLiveRegistration(tournament.id, existing.id);
-    if (existing && live?.state !== 'confirmado' && str(body, seenField(existing.id)) !== (live ? versionOf(live) : '')) {
+    if (existing && live && live.state !== 'confirmado' && repo.lastRegistrationEvent(live.id) > (positiveInt(str(body, 'seen')) ?? 0)) {
       errors.player = `El pago de ${existing.name} cambió mientras llenabas el formulario. Revisa y vuelve a inscribir.`;
       // Whatever was answered about the money was about another payment, or about none.
       values.arrived = '';
