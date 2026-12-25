@@ -34,11 +34,17 @@ export function rememberCode(c: Context, deps: PlayerDeps, token: string): void 
 }
 export const forgetCode = (c: Context): void => void deleteCookie(c, CODE_COOKIE, { path: '/cuenta' });
 
+/** `token` is the secret of the browser that started it. */
+export interface Verification {
+  token: string;
+  pending: EmailCode;
+}
+
 /**
  * The verification this browser has in progress. A change of email is only its player's while they are signed in:
  * the cookie may outlive the session on a shared computer.
  */
-export function verificationOf(c: Context, deps: PlayerDeps): { token: string; pending: EmailCode } | undefined {
+export function verificationOf(c: Context, deps: PlayerDeps): Verification | undefined {
   const token = codeToken(c);
   const pending = pendingCode(deps.repo, token);
   if (!token || !pending) return undefined;

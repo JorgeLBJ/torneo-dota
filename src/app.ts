@@ -57,7 +57,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   const limits = {
     login: new LoginRateLimiter(),
     loginEmail: new LoginRateLimiter({ maxFailures: 10, windowMs: 15 * minute }),
-    recovery: new LoginRateLimiter({ maxFailures: CODES_PER_EMAIL / 2, windowMs: 24 * 60 * minute }),
+    codesPerEmail: new LoginRateLimiter({ maxFailures: CODES_PER_EMAIL / 2, windowMs: 24 * 60 * minute }),
     codes: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
     lookup: new LoginRateLimiter({ maxFailures: 20, windowMs: minute }),
     uploads: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),

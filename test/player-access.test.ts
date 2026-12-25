@@ -362,17 +362,29 @@ describe('a change of email left unfinished', () => {
 });
 
 describe('limits a stranger cannot turn against the players', () => {
-  it('waits a minute between codes for one address, however they are asked for', async () => {
+  it('sends one email to who asks twice in a minute, and never locks them out for insisting', async () => {
     const { email } = await t.addPlayer();
-    for (const address of [email, 'nadie@correo.example']) {
-      expect((await t.post('/cuenta/recuperar', { email: address })).status).toBe(303);
-      const early = await t.post('/cuenta/recuperar', { email: address });
-      expect(early.status).toBe(429);
-      expect(await early.text()).toContain('Podrás pedir otro código en 60 segundos.');
+    let cookie = cookiesOf(await t.post('/cuenta/recuperar', { email }));
+    for (let i = 0; i < 6; i += 1) {
+      const again = await t.post('/cuenta/recuperar', { email }, cookie);
+      expect([again.status, again.headers.get('location')]).toEqual([303, '/cuenta/restablecer']);
+      await t.post('/cuenta/codigo/reenviar', {}, cookie);
     }
     expect(t.mail.sent).toHaveLength(1);
-    t.wait(MINUTE);
-    expect((await t.post('/cuenta/recuperar', { email })).status).toBe(303);
+    t.wait(2 * 60 * MINUTE);
+    cookie = cookiesOf(await t.post('/cuenta/recuperar', { email }));
+    expect(t.mail.sent).toHaveLength(2);
+    expect((await t.post('/cuenta/restablecer', { code: t.mail.codeFor(email), pass: 'direwins2027' }, cookie)).status).toBe(303);
+  });
+
+  it('lets a person go back to the address they had corrected, or sign in again from another browser', async () => {
+    const cookie = await signUp({ email: 'nayra@correo.example' });
+    for (const email of ['nayr@correo.example', 'nayra@correo.example']) expect((await t.post('/cuenta/codigo/correo', { email }, cookie)).status).toBe(303);
+    expect((await verify(cookie, t.mail.codeFor('nayra@correo.example'))).headers.get('location')).toBe('/cuenta/lista');
+
+    const { id } = await t.addPlayer({ name: 'Rexo' });
+    t.repo.setPlayerEmail(id, 'otro@correo.example', false);
+    for (let i = 0; i < 2; i += 1) expect((await t.post('/cuenta/entrar', { email: 'otro@correo.example', pass: PLAYER_PASSWORD })).headers.get('location')).toBe('/cuenta/codigo');
   });
 
   it('leaves codes for the owner when somebody else spends theirs', async () => {
@@ -387,6 +399,12 @@ describe('limits a stranger cannot turn against the players', () => {
     }
     expect(last).toBe(429);
     expect((await ask('198.51.100.7')).status).toBe(303);
+
+    // The same for somebody who has not signed up yet.
+    const join = (ip: string, dota: number) => t.send('POST', '/cuenta/crear', { form: form({ email: 'nueva@correo.example', dota: String(dota), nick: 'Nueva' }), headers: { 'x-forwarded-for': ip } });
+    for (let i = 0; i < 8; i += 1) last = (await join('203.0.113.10', 700 + i)).status;
+    expect(last).toBe(503);
+    expect((await join('198.51.100.8', 800)).headers.get('location')).toBe('/cuenta/codigo');
   });
 
   it('does not count towards the mailbox what was never sent', async () => {

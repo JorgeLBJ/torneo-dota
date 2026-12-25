@@ -92,7 +92,6 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
     purgeSends: db.prepare('DELETE FROM email_code_sends WHERE sent_at <= ?'),
     countSends: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE sent_at > ? AND mailed = 1').pluck(),
     countSendsTo: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE email = ? AND sent_at > ?').pluck(),
-    lastSendTo: db.prepare('SELECT MAX(sent_at) FROM email_code_sends WHERE email = ?').pluck(),
 
     saveInvite: db.prepare(
       `INSERT INTO player_invites (player_id, token_hash, created_by, created_at, expires_at)
@@ -186,7 +185,6 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
         q.purgeCodes.run(since);
         q.logSend.run(email, now().toISOString(), mailed ? 1 : 0);
       },
-      lastCodeSend: (email: string) => (q.lastSendTo.get(email) as string | null) ?? undefined,
       countCodeSends: (since: string, email?: string) =>
         (email === undefined ? q.countSends.get(since) : q.countSendsTo.get(email, since)) as number,
 

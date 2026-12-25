@@ -3,23 +3,46 @@ import { issueCode, reissueCode, type CodeRequest } from '../auth/email-code.js'
 import { codeMessage } from '../mail/messages.js';
 import { sendQuietly } from '../mail/send.js';
 import type { PlayerDeps } from './context.js';
+import type { Verification } from './session.js';
 
 const NOT_SENT = 'No pudimos enviar el correo. Revisa que esté bien escrito y vuelve a intentarlo en unos minutos.';
 
+const NO_MAIL = 'Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde.';
+
+/**
+ * Gives a code to a visitor within their part of what the email may receive in a day. Only a code really issued
+ * counts: insisting too soon must not shut anybody out.
+ */
+function forVisitor<T>(deps: PlayerDeps, visitor: string, email: string, issue: () => Checked<T>): Checked<T> {
+  const key = `${visitor} ${email}`;
+  if (deps.limits.codesPerEmail.isFull(key)) return fail('Ya pediste muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
+  const issued = issue();
+  if (issued.ok) deps.limits.codesPerEmail.consume(key);
+  return issued;
+}
+
+/** A new code, not sent yet. `visitor` is the address of who asks (see `clientKey`). */
+export const newCodeFor = (deps: PlayerDeps, visitor: string, request: CodeRequest) =>
+  forVisitor(deps, visitor, request.email, () => issueCode(deps.repo, request, deps.now()));
+
+/** Another code for the verification in progress, or for a corrected address; not sent yet. */
+export const anotherCodeFor = (deps: PlayerDeps, visitor: string, { token, pending }: Verification, email = pending.email) =>
+  forVisitor(deps, visitor, email, () => reissueCode(deps.repo, token, deps.now(), email));
+
 /** Issues a code and sends it; the token goes to the visitor's cookie. */
-export async function sendNewCode(deps: PlayerDeps, request: CodeRequest): Promise<Checked<string>> {
-  if (!deps.mailer) return fail('Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde.');
-  const issued = issueCode(deps.repo, request, deps.now());
+export async function sendNewCode(deps: PlayerDeps, visitor: string, request: CodeRequest): Promise<Checked<string>> {
+  if (!deps.mailer) return fail(NO_MAIL);
+  const issued = newCodeFor(deps, visitor, request);
   if (!issued.ok) return issued;
   return (await deliver(deps, request.email, request.purpose, issued.value.code)) ? ok(issued.value.token) : fail(NOT_SENT);
 }
 
-/** Another code for the verification in progress, or for a corrected address. */
-export async function sendAnotherCode(deps: PlayerDeps, token: string, purpose: CodeRequest['purpose'], email?: string): Promise<Checked<string>> {
-  if (!deps.mailer) return fail('Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde.');
-  const issued = reissueCode(deps.repo, token, deps.now(), email);
+/** Returns the address the new code went to. */
+export async function sendAnotherCode(deps: PlayerDeps, visitor: string, verification: Verification, email?: string): Promise<Checked<string>> {
+  if (!deps.mailer) return fail(NO_MAIL);
+  const issued = anotherCodeFor(deps, visitor, verification, email);
   if (!issued.ok) return issued;
-  return (await deliver(deps, issued.value.email, purpose, issued.value.code)) ? ok(issued.value.email) : fail(NOT_SENT);
+  return (await deliver(deps, issued.value.email, verification.pending.purpose, issued.value.code)) ? ok(issued.value.email) : fail(NOT_SENT);
 }
 
 /** False when it could not be sent. */

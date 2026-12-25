@@ -46,6 +46,12 @@ export class LoginRateLimiter {
     return true;
   }
 
+  /** Whether `consume` would refuse now; counts nothing. */
+  isFull(key: string): boolean {
+    const cutoff = this.now() - this.windowMs;
+    return (this.attempts.get(key) ?? []).filter((t) => t > cutoff).length >= this.maxFailures;
+  }
+
   /** A successful login gives the key a fresh budget. */
   reset(key: string): void {
     this.attempts.delete(key);

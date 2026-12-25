@@ -22,8 +22,8 @@ export interface PlayerDeps {
 export interface PlayerLimits {
   login: LoginRateLimiter;
   loginEmail: LoginRateLimiter;
-  /** Recoveries of one account from one visitor address, below what the account gets in a day. */
-  recovery: LoginRateLimiter;
+  /** Codes one visitor gets for one email in a day: half of what the email may receive, so its owner always has some left. */
+  codesPerEmail: LoginRateLimiter;
   /** Sign-ups, activations and every request of a code. */
   codes: LoginRateLimiter;
   /** «Dota dice…» while the ID is being typed. */

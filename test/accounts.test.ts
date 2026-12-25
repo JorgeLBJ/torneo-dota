@@ -201,10 +201,7 @@ describe('email codes', () => {
   });
 
   it('caps the codes one address gets in a day, whoever asks', () => {
-    for (let i = 0; i < CODES_PER_EMAIL; i += 1) {
-      ask();
-      wait(60_000);
-    }
+    for (let i = 0; i < CODES_PER_EMAIL; i += 1) ask();
     expect(issueCode(repo, { purpose: 'reset', email: 'nayra@correo.example', playerId: null }, now()).ok).toBe(false);
     expect(ask('otra@correo.example').code).toBeTruthy();
     wait(24 * 60 * 60_000);

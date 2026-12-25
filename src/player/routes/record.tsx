@@ -85,9 +85,10 @@ export function recordRoutes(deps: PlayerDeps) {
     const email = parseEmail(typed);
     if (!email.ok) return wrong(email.error);
     if (email.value === player.email) return wrong('Ese ya es tu correo.');
-    if (!limits.codes.consume(clientKey(c, deps.config.trustProxy))) return wrong(TOO_MANY, 429);
+    const visitor = clientKey(c, deps.config.trustProxy);
+    if (!limits.codes.consume(visitor)) return wrong(TOO_MANY, 429);
     if (repo.getPlayerAccountByEmail(email.value)) return wrong(EMAIL_TAKEN);
-    const sent = await sendNewCode(deps, { purpose: 'email', email: email.value, playerId: player.id });
+    const sent = await sendNewCode(deps, visitor, { purpose: 'email', email: email.value, playerId: player.id });
     if (!sent.ok) return wrong(sent.error, 503);
     rememberCode(c, deps, sent.value);
     return c.redirect('/cuenta/codigo', 303);
