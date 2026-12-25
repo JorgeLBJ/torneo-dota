@@ -10,11 +10,22 @@ import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 import type { Position } from '../domain/double-elimination.js';
 import type { Seed } from '../domain/seeding.js';
 import type { AccountState } from '../domain/accounts.js';
+import { isPayMethod, type PayMethod, type RegistrationMode } from '../domain/registrations.js';
 import { createAccountStore } from './accounts.js';
+import { createRegistrationStore } from './registrations.js';
 
 export type { CodePurpose, EmailCode, MmrEntry, PlayerAccount, PlayerInvite } from './accounts.js';
+export type {
+  NewRegistration,
+  Registration,
+  RegistrationCounts,
+  RegistrationEvent,
+  RegistrationEventKind,
+  RegistrationRow,
+  TeamPlayer,
+} from './registrations.js';
 
-// All SQL of the application lives in src/db: here, and in accounts.ts for the player accounts.
+// All SQL of the application lives in src/db: here, in accounts.ts (player accounts) and in registrations.ts.
 
 export type Phase = 'group' | 'semifinal' | 'final';
 export type TiebreakerKey = 'kd' | 'kills' | 'h2h' | 'extra';
@@ -53,6 +64,19 @@ export interface Tournament {
   createdAt: string;
   /** Teams of its double-elimination bracket (2–16; 6 unless a seeded previa set it): what every series means. */
   bracketTeams: number;
+  /** Whether players can register: it never took registrations, open, or closed by the admin. */
+  registration: RegistrationMode;
+  /** Price in cents for who pays in soles and for who pays in euros; both 0: free. */
+  feePen: number;
+  feeEur: number;
+  /** Places; one is taken when a registration is confirmed. */
+  seats: number;
+  /** ISO 8601 UTC instant registrations close by themselves, or null. */
+  registrationClosesAt: string | null;
+  /** What the organizer tells the players when they pay. */
+  payMessage: string;
+  /** Accounts accepted in this tournament (their data is shared by all of them). */
+  payMethods: PayMethod[];
 }
 
 export type TournamentPatch = Partial<
@@ -340,7 +364,9 @@ const TOURNAMENT_COLS = `id, name, slug, format, qualifiers, game, points_win AS
   tiebreakers, group_legs AS groupLegs, group_games AS groupGames, semifinal_games AS semifinalGames, final_games AS finalGames,
   stream_match_id AS streamMatchId,
   rules_text AS rulesText, rules_html AS rulesHtml, show_tiebreak_box AS showTiebreakBox, timezone, stream_url AS streamUrl, is_active AS isActive,
-  archived_at AS archivedAt, created_at AS createdAt, bracket_teams AS bracketTeams`;
+  archived_at AS archivedAt, created_at AS createdAt, bracket_teams AS bracketTeams,
+  registration, fee_pen AS feePen, fee_eur AS feeEur, seats, registration_closes_at AS registrationClosesAt,
+  pay_message AS payMessage, pay_methods AS payMethods`;
 const TEAM_COLS = 'id, tournament_id AS tournamentId, code, name, captain, hero, image_key AS imageKey';
 const MATCH_COLS = `m.id, m.tournament_id AS tournamentId, m.phase, m.round, m.match_number AS matchNumber, m.is_tiebreak AS isTiebreak,
   m.starts_at AS startsAt, m.ends_at AS endsAt, t.timezone AS timezone,
@@ -368,8 +394,9 @@ const GSI_ROW_SELECT = `SELECT c.dota_match_id AS dotaMatchId, o.name AS observe
 const ADMIN_COLS = 'id, username, password_hash AS passwordHash, created_at AS createdAt';
 const SESSION_COLS = 'id, admin_id AS adminId, expires_at AS expiresAt';
 
-type TournamentRow = Omit<Tournament, 'tiebreakers' | 'isActive' | 'showTiebreakBox' | 'format'> & {
+type TournamentRow = Omit<Tournament, 'tiebreakers' | 'isActive' | 'showTiebreakBox' | 'format' | 'payMethods'> & {
   format: string;
+  payMethods: string;
   tiebreakers: string;
   isActive: number;
   showTiebreakBox: number;
@@ -388,7 +415,8 @@ function toTournament(row: TournamentRow): Tournament {
   const known = row.tiebreakers.split(',').filter((k): k is TiebreakerKey => (TIEBREAKER_KEYS as readonly string[]).includes(k));
   // The column has no CHECK (see migration 016); an unknown key is read as the original format.
   const format = isTournamentFormat(row.format) ? row.format : 'league_playoffs';
-  return { ...row, format, tiebreakers: [...new Set(known)], isActive: row.isActive === 1, showTiebreakBox: row.showTiebreakBox === 1 };
+  const payMethods = row.payMethods.split(',').filter(isPayMethod);
+  return { ...row, format, payMethods, tiebreakers: [...new Set(known)], isActive: row.isActive === 1, showTiebreakBox: row.showTiebreakBox === 1 };
 }
 
 interface RawGsiRow {
@@ -481,7 +509,9 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       `UPDATE tournaments SET name = @name, slug = @slug, qualifiers = @qualifiers, game = @game,
          points_win = @pointsWin, points_loss = @pointsLoss, tiebreakers = @tiebreakers,
          group_legs = @groupLegs, group_games = @groupGames, semifinal_games = @semifinalGames, final_games = @finalGames,
-         rules_text = @rulesText, rules_html = @rulesHtml, show_tiebreak_box = @showTiebreakBox, timezone = @timezone, stream_url = @streamUrl WHERE id = @id`,
+         rules_text = @rulesText, rules_html = @rulesHtml, show_tiebreak_box = @showTiebreakBox, timezone = @timezone, stream_url = @streamUrl,
+         registration = @registration, fee_pen = @feePen, fee_eur = @feeEur, seats = @seats,
+         registration_closes_at = @registrationClosesAt, pay_message = @payMessage, pay_methods = @payMethods WHERE id = @id`,
     ),
     setLive: db.prepare('UPDATE matches SET live_game_number = @gameNumber, live_started_at = @startedAt WHERE id = @id'),
     setStream: db.prepare('UPDATE tournaments SET stream_match_id = @matchId WHERE id = @id'),
@@ -915,6 +945,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
 
   const inTransaction = <T>(work: () => T): T => db.transaction(work)();
   const accounts = createAccountStore(db, now);
+  const registrations = createRegistrationStore(db, now);
 
   const replaceScheduleDaysTx = db.transaction((tournamentId: number, days: ScheduleDay[]) => {
     q.deleteScheduleDays.run(tournamentId);
@@ -990,7 +1021,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       if (!isValidTimeZone(next.timezone)) throw new Error(`Invalid time zone "${next.timezone}"`);
       return inTransaction(() => {
         const before = requireRow(tournamentById(id), 'Tournament');
-        q.updateTournament.run({ ...next, tiebreakers: next.tiebreakers.join(','), showTiebreakBox: next.showTiebreakBox ? 1 : 0 });
+        q.updateTournament.run({ ...next, payMethods: next.payMethods.join(','), tiebreakers: next.tiebreakers.join(','), showTiebreakBox: next.showTiebreakBox ? 1 : 0 });
         // A different series length changes who wins the matches that already have games.
         if (before.groupGames !== next.groupGames || before.semifinalGames !== next.semifinalGames || before.finalGames !== next.finalGames) {
           for (const matchId of q.matchIdsOfTournament.all(id) as number[]) refreshAggregate(matchId);
@@ -1058,6 +1089,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     teamHasMatches: (teamId: number): boolean => q.teamHasMatches.get({ id: teamId }) === 1,
 
     ...accounts.api,
+    ...registrations,
 
     // Jugadores (a global registry: it belongs to no tournament)
     listPoolPlayers(): PoolPlayer[] {

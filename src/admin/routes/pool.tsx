@@ -376,6 +376,16 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', `No se puede borrar: participa en la previa de ${previas.map((name) => `«${name}»`).join(', ')}. Quítalo de la previa primero.`);
       return c.redirect('/admin/bolsa', 303);
     }
+    const teams = repo.listTeamTournamentsOfPlayer(player.id);
+    if (teams.length > 0) {
+      setFlash(c, 'error', `No se puede borrar: tiene equipo en ${teams.map((name) => `«${name}»`).join(', ')}. Quítalo del equipo primero.`);
+      return c.redirect('/admin/bolsa', 303);
+    }
+    // Payments are the organizer's record: they outlive the player's wish to leave.
+    if (repo.listRegistrations({ playerId: player.id }).length > 0) {
+      setFlash(c, 'error', `No se puede borrar: «${player.name}» tiene inscripciones o pagos registrados.`);
+      return c.redirect('/admin/bolsa', 303);
+    }
     repo.deletePoolPlayer(player.id);
     setFlash(c, 'ok', `«${player.name}» se quitó de la bolsa.`);
     return c.redirect('/admin/bolsa', 303);

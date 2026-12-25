@@ -25,7 +25,6 @@ import {
   parseDraftSettings,
   pendingAfterChange,
   roundPicks,
-  staleRoundKinds,
   TEAM_UNKNOWN,
   teamLabel,
 } from '../../domain/draft.js';
@@ -43,6 +42,7 @@ import {
 } from '../../domain/seeding.js';
 import type { Tournament } from '../../db/repository.js';
 import { assignPositions } from '../../services/double-elimination.js';
+import { dropStaleKinds, removeFromPrevia } from '../../services/previa.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
 import { setFlash } from '../flash.js';
@@ -76,24 +76,6 @@ function turnTeam(state: DraftState, slot: number) {
 
 /** «P4, P5 y P6» for the flash messages. */
 const listNames = (names: string[]) => names.join(', ').replace(/, ([^,]+)$/, ' y $1');
-
-/**
- * Drops the stored kinds of rounds left without picks (undo, removal, invalidated round) and returns the state
- * without them. The SALTAR moves of those rounds go too: they only ordered a round that now starts over.
- */
-function dropStaleKinds(deps: Deps, tournamentId: number, state: DraftState): DraftState {
-  const stale = staleRoundKinds(state);
-  if (stale.length === 0) return state;
-  for (const round of stale) deps.repo.deleteDraftRoundKind(tournamentId, round);
-  // Rounds without picks are the current one and the ones after it, so «from the first stale round on» is exact.
-  const from = Math.min(...stale);
-  deps.repo.deleteDraftSkipsAfter(tournamentId, from - 1);
-  return {
-    ...state,
-    roundKinds: state.roundKinds.filter((entry) => !stale.includes(entry.round)),
-    skips: state.skips.filter((skip) => skip.round < from),
-  };
-}
 
 export function previaRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
@@ -312,28 +294,7 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'warn', `${player.name} es ${where}. Si lo quitas, ese equipo queda incompleto: confirma desde la lista.`);
       return c.redirect(`${back(tournament.id)}?quitar=${player.id}`, 303);
     }
-    // Removing the pending team's captain leaves nobody to make that pick: the turn is dropped. A removed pick
-    // can also step the draft back a round, so moves of later rounds are forgotten and the turn recomputed.
-    const removedState: DraftState = {
-      ...state,
-      captains: state.captains.filter((captain) => captain.playerId !== player.id),
-      picks: state.picks.filter((pick) => pick.playerId !== player.id),
-    };
-    const skips = liveSkips(removedState);
-    repo.transaction(() => {
-      repo.removeDraftParticipant(tournament.id, player.id);
-      repo.deleteDraftSkipsAfter(tournament.id, draftRound(removedState).number);
-      // A removed pick can empty a round: its chosen kind goes too, so that round is asked again (L42).
-      const kept = picked ? dropStaleKinds(deps, tournament.id, removedState) : removedState;
-      const pendingSlot = pendingAfterChange(state, {
-        teams: state.settings.teams,
-        captains: removedState.captains,
-        picks: removedState.picks,
-        skips,
-        roundKinds: kept.roundKinds,
-      });
-      if (pendingSlot !== state.settings.pendingSlot) repo.updateDraftSettings(tournament.id, { pendingSlot });
-    });
+    removeFromPrevia(repo, tournament.id, state, player.id);
     setFlash(c, 'ok', `${player.name} se quitó de la previa.`);
     return c.redirect(back(tournament.id), 303);
   });
@@ -509,7 +470,7 @@ export function previaRoutes(deps: Deps) {
       if (!last) return null;
       // Undo can step back into the previous round: the moves of any later round no longer apply, and a round
       // left without picks forgets its chosen kind (round 1 is never stored), so it is asked again.
-      const undone = dropStaleKinds(deps, tournament.id, { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) });
+      const undone = dropStaleKinds(repo, tournament.id, { ...state, picks: state.picks.filter((pick) => pick.pickNumber !== last.pickNumber) });
       const after: DraftState = { ...undone, skips: liveSkips(undone) };
       repo.deleteDraftSkipsAfter(tournament.id, draftRound(undone).number);
       repo.updateDraftSettings(tournament.id, { pendingSlot: directTurn(after) });
@@ -619,7 +580,7 @@ export function previaRoutes(deps: Deps) {
       const freed = roundPicks(state, round).map((entry) => entry.player.name);
       repo.deleteDraftPicks(tournament.id, pickNumbers);
       repo.deleteDraftSkipsAfter(tournament.id, round - 1);
-      const cleared = dropStaleKinds(deps, tournament.id, {
+      const cleared = dropStaleKinds(repo, tournament.id, {
         ...state,
         picks: state.picks.filter((pick) => !pickNumbers.includes(pick.pickNumber)),
         skips: state.skips.filter((skip) => skip.round < round),

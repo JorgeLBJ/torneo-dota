@@ -120,7 +120,7 @@ const ArchivedTable: FC<{ rows: TournamentRow[]; timeZone: string }> = ({ rows, 
                 <details class="tour-delete">
                   <summary class="btn sm danger">Eliminar…</summary>
                   <form class="stack" method="post" action={`/admin/t/${t.id}/eliminar`}>
-                    <p class="err-text">Se borran sus equipos, partidos, banners e imágenes. No se puede deshacer.</p>
+                    <p class="err-text">Se borran sus equipos, partidos, inscripciones con sus pagos, banners e imágenes. No se puede deshacer.</p>
                     <label class="f">
                       Escribe «{t.name}» para confirmar
                       <input name="confirm_name" required autocomplete="off" />

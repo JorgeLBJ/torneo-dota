@@ -111,7 +111,7 @@ export function tournamentListRoutes(deps: Deps) {
     repo.deleteTournament(tournament.id);
     if (deps.images) await discardImages(deps.images, keys);
     deps.events.tournamentChanged(tournament.id);
-    setFlash(c, 'ok', `Torneo "${tournament.name}" eliminado con sus equipos, partidos e imágenes.`);
+    setFlash(c, 'ok', `Torneo "${tournament.name}" eliminado con sus equipos, partidos, inscripciones e imágenes.`);
     return c.redirect('/admin/torneos', 303);
   });
 
