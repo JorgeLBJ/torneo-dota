@@ -91,6 +91,13 @@ export interface RegistrationTerms {
 export const feeOf = (terms: Pick<RegistrationTerms, 'feePen' | 'feeEur'>, currency: Currency): number =>
   currency === 'EUR' ? terms.feeEur : terms.feePen;
 
+export function amountText({ method, amount, currency }: { method: RegistrationMethod; amount: number; currency: Currency }): string {
+  if (method === 'exonerado') return 'Exonerado';
+  return method === 'gratis' ? 'Sin costo' : formatMoney(amount, currency);
+}
+
+/** «Queda 1 cupo», «Quedan 12 cupos». */
+export const seatsLeftText = (left: number): string => (left === 1 ? 'Queda 1 cupo' : `Quedan ${Math.max(0, left)} cupos`);
 export const isFree = (terms: Pick<RegistrationTerms, 'feePen' | 'feeEur'>): boolean => terms.feePen === 0 && terms.feeEur === 0;
 
 /** `sin`: it never took registrations, so the public pages do not mention them. */

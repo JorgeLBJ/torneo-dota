@@ -1,408 +1,460 @@
 import type { FC } from 'hono/jsx';
-import type { PoolPlayer, PoolRegion, MedalCutRow } from '../../db/repository.js';
-import {
-  MEDAL_NAMES,
-  MEDAL_ORDER,
-  POOL_STATUSES,
-  POSITIONS,
-  medalBand,
-  medalForMmr,
-  medalFromRankTier,
-  medalLabel,
-  statusLabel,
-  type Medal,
-  type PoolStatus,
-} from '../../domain/pool.js';
+import type { MedalCutRow, PoolPlayer, PoolRegion, RegistrationRow, Tournament } from '../../db/repository.js';
+import type { PlayerSummary } from '../../dota/players.js';
+import { MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, starsApart, type Medal } from '../../domain/pool.js';
+import type { Lookup } from '../../services/player-admin.js';
 import { Select } from './parts.js';
-import { MedalBadge, RegionFlag, RoleTags } from './player-parts.js';
+import { InviteDialog, type InviteShown } from './player-record.js';
+import {
+  AccountTag,
+  CheckTag,
+  FieldError,
+  MatchNote,
+  MedalBadge,
+  OwnMmr,
+  PlayerWho,
+  RegionFlag,
+  RegionOptions,
+  RegistrationPill,
+  RoleChecks,
+  RoleTags,
+  invalid,
+  num,
+} from './player-parts.js';
+
+export const VIEWS = ['todos', 'porcorroborar', 'revisar', 'sincuenta'] as const;
+export type View = (typeof VIEWS)[number];
 
 export interface PoolFilters {
   q: string;
   region: string;
   role: string;
-  status: string;
+  account: string;
 }
 
-export interface PoolCounts {
-  total: number;
-  shown: number;
-  immortal: number;
-  noMmr: number;
-  noRegion: number;
+const VIEW_LABELS: Record<View, string> = { todos: 'Todos', porcorroborar: 'Por corroborar', revisar: 'MMR por revisar', sincuenta: 'Sin cuenta' };
+
+export const viewPath = (view: View): string => (view === 'todos' ? '/admin/jugadores' : `/admin/jugadores?ver=${view}`);
+
+/** A row of «Por corroborar» as the admin is filling it in. */
+export interface CheckRow {
+  id: number;
+  accountId: string;
+  mmr: string;
+  region: string;
+  roles: string[];
+  errors?: { accountId?: string | undefined; mmr?: string | undefined };
+  lookup?: Lookup;
 }
 
-const StatusPill: FC<{ status: PoolStatus }> = ({ status }) => (
-  <span class={`pill ${status === 'confirmado' ? 'ok' : status === 'en_duda' ? 'next' : status === 'descartado' ? 'off' : ''}`}>
-    {statusLabel(status)}
-  </span>
-);
-
-const syncLabel = (player: PoolPlayer): string => {
-  if (player.accountId === null) return 'Sin ID de Dota';
-  return player.dotaNick ? `Dota: ${player.dotaNick}` : 'Cuenta vinculada';
-};
-
-/** One row: name + Dota alias, region, account, MMR, derived medal, roles, status and the row actions. */
-const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts }) => {
-  const medal = medalForMmr(player.mmr, cuts);
-  const reference = medalFromRankTier(player.apiRankTier);
-  return (
-    <tr>
-      <td data-label="Jugador">
-        <span class="pool-who">
-          <b>{player.name}</b>
-          <small class={player.accountId === null ? 'muted' : ''}>{syncLabel(player)}</small>
-          {reference && medal && reference.label !== medal.label ? (
-            <small class="pool-ref" title="Medalla de sus últimas partidas según la API; el MMR registrado manda.">
-              Dota dice {reference.label}
-            </small>
-          ) : null}
-          {player.apiLeaderboardRank === null ? null : <small class="pool-ref">Líder #{player.apiLeaderboardRank}</small>}
-        </span>
-      </td>
-      <td data-label="Región">
-        <RegionFlag code={player.region} />
-      </td>
-      <td data-label="ID de Dota">
-        <span class={`pool-acc${player.accountId === null ? ' none' : ''}`}>{player.accountId ?? '—'}</span>
-      </td>
-      <td data-label="MMR" class="n" style="text-align:right">
-        {player.mmr === null ? <span class="muted">—</span> : player.mmr.toLocaleString('es-PE')}
-      </td>
-      <td data-label="Medalla">
-        <MedalBadge medal={medal} />
-      </td>
-      <td data-label="Roles">
-        <RoleTags roles={player.roles} />
-      </td>
-      <td data-label="Estado">
-        <StatusPill status={player.status} />
-      </td>
-      <td data-label="Acciones">
-        <div class="pool-actions">
-          {player.accountId === null ? null : (
-            <form method="post" action={`/admin/jugadores/${player.id}/traer`} data-busy-on-submit>
-              <button class="btn sm" type="submit">
-                Traer
-              </button>
-            </form>
-          )}
-          <a class="btn sm ghost" href={`/admin/jugadores/${player.id}/editar`}>
-            Editar
-          </a>
-        </div>
-      </td>
-    </tr>
-  );
-};
-
-const filtersQuery = (filters: PoolFilters, patch: Partial<PoolFilters>): string => {
-  const next = { ...filters, ...patch };
-  const params = new URLSearchParams();
-  if (next.q) params.set('q', next.q);
-  if (next.region) params.set('region', next.region);
-  if (next.role) params.set('role', next.role);
-  if (next.status) params.set('status', next.status);
-  const query = params.toString();
-  return query === '' ? '/admin/jugadores' : `/admin/jugadores?${query}`;
-};
-
-export const PoolView: FC<{
+export interface ListProps {
+  view: View;
   players: PoolPlayer[];
+  shown: PoolPlayer[];
+  counts: Record<View, number>;
   filters: PoolFilters;
   regions: PoolRegion[];
   cuts: MedalCutRow[];
-  counts: PoolCounts;
-}> = ({ players, filters, regions, cuts, counts }) => {
-  const withAccount = players.filter((player) => player.accountId !== null);
-  return (
-  <>
-    <div class="head">
-      <div>
-        <h1>Bolsa de jugadores</h1>
-        <p class="sub">
-          Quién está disponible para entrar a un torneo. El MMR que registras manda la medalla; Dota solo se consulta para contrastar, cuando tú lo pides.
-        </p>
-      </div>
-      <div class="actions">
-        {withAccount.length > 0 ? (
-          <details class="pool-confirm">
-            <summary class="btn">Actualizar desde Dota</summary>
-            <form method="post" action="/admin/jugadores/actualizar" data-busy-on-submit>
-              {withAccount.map((p) => (
-                <input type="hidden" name="ids" value={String(p.id)} />
-              ))}
-              <p class="muted">
-                Se consultará OpenDota para {withAccount.length} {withAccount.length === 1 ? 'jugador' : 'jugadores'} con ID,
-                uno por uno. Se actualizan el apodo, la medalla de referencia y el puesto de líder; el MMR no cambia.
-              </p>
-              <button class="btn pri" type="submit">
-                Confirmar y actualizar
-              </button>
-            </form>
-          </details>
-        ) : null}
-        <a class="btn" href="/admin/jugadores/medallas">
-          Medallas
-        </a>
-        <a class="btn pri" href="/admin/jugadores/nuevo">
-          Nuevo jugador
-        </a>
-      </div>
-    </div>
+  tournament: Tournament | undefined;
+  registrations: Map<number, RegistrationRow>;
+  duplicates: { fresh: PoolPlayer; old: PoolPlayer }[];
+  typed?: CheckRow | undefined;
+  drift: { since: Map<number, string>; lastSync: string | null; error?: { id: number; text: string; value: string } | undefined };
+  invite?: InviteShown | undefined;
+}
 
-    <section class="card" style="padding:14px 18px">
-      <form method="get" action="/admin/jugadores" class="pool-filters">
-        <label class="f grow">
-          Buscar
-          <input name="q" value={filters.q} placeholder="Nombre, apodo de Dota o ID" maxlength="60" />
-        </label>
-        <label class="f">
-          Región
-          <Select name="region">
-            <option value="" selected={filters.region === ''}>
-              Todas
+const filtersQuery = (filters: PoolFilters, patch: Partial<PoolFilters>): string => {
+  const params = new URLSearchParams(Object.entries({ ...filters, ...patch }).filter(([, value]) => value !== ''));
+  return params.size === 0 ? '/admin/jugadores' : `/admin/jugadores?${params}`;
+};
+
+const Filters: FC<{ filters: PoolFilters; regions: PoolRegion[] }> = ({ filters, regions }) => (
+  <section class="card pl-filters">
+    <form method="get" action="/admin/jugadores" class="pool-filters">
+      <label class="f grow">
+        Buscar
+        <input name="q" value={filters.q} placeholder="Nombre, correo o ID de Dota" maxlength="60" />
+      </label>
+      <label class="f">
+        Región
+        <Select name="region">
+          <option value="" selected={filters.region === ''}>
+            Todas
+          </option>
+          {regions.map((region) => (
+            <option value={region.code} selected={filters.region === region.code}>
+              {region.code} · {region.label}
             </option>
-            {regions.map((region) => (
-              <option value={region.code} selected={filters.region === region.code}>
-                {region.code} · {region.label}
-              </option>
-            ))}
-            <option value="none" selected={filters.region === 'none'}>
-              Sin región
-            </option>
-          </Select>
-        </label>
-        <div class="f">
-          <span>Rol</span>
-          <div class="chips" role="group" aria-label="Filtrar por rol">
-            <a class={`btn sm${filters.role === '' ? ' on' : ''}`} href={filtersQuery(filters, { role: '' })}>
-              Todos
+          ))}
+        </Select>
+      </label>
+      <div class="f">
+        <span>Rol</span>
+        <div class="chips" role="group" aria-label="Filtrar por rol">
+          {[{ position: '', label: 'Todos' }, ...POSITIONS.map((p) => ({ position: String(p.position), label: p.label }))].map(({ position, label }) => (
+            <a
+              class={`btn sm${filters.role === position ? ' on' : ''}`}
+              href={filtersQuery(filters, { role: position })}
+              title={label}
+              aria-current={filters.role === position ? 'true' : undefined}
+            >
+              {position || 'Todos'}
             </a>
-            {POSITIONS.map((position) => (
-              <a class={`btn sm${filters.role === String(position.position) ? ' on' : ''}`} href={filtersQuery(filters, { role: String(position.position) })} title={position.label}>
-                {position.position}
-              </a>
-            ))}
-          </div>
+          ))}
         </div>
-        <label class="f">
-          Estado
-          <Select name="status">
-            <option value="" selected={filters.status === ''}>
-              Todos
+      </div>
+      <label class="f">
+        Cuenta
+        <Select name="account">
+          {[
+            ['', 'Todas'],
+            ['con', 'Con cuenta'],
+            ['invitado', 'Invitado'],
+            ['sin', 'Sin cuenta'],
+          ].map(([value, label]) => (
+            <option value={value} selected={filters.account === value}>
+              {label}
             </option>
-            {POOL_STATUSES.map((status) => (
-              <option value={status} selected={filters.status === status}>
-                {statusLabel(status)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}
-        <button class="btn sm" type="submit">
-          Filtrar
-        </button>
-      </form>
-    </section>
+          ))}
+        </Select>
+      </label>
+      {filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}
+      <button class="btn sm" type="submit">
+        Filtrar
+      </button>
+    </form>
+  </section>
+);
 
-    <section class="card" style="padding:0">
-      <div class="scroll-x">
-        <table class="cards pool-table">
-          <caption class="sr-only">
-            Bolsa de jugadores: {counts.shown} de {counts.total} jugadores con los filtros actuales
-          </caption>
-          <thead>
+const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, registrations }) => (
+  <section class="card pl-card">
+    <div class="scroll-x">
+      <table class="cards pl-table">
+        <caption class="sr-only">Jugadores</caption>
+        <thead>
+          <tr>
+            <th scope="col">Jugador</th>
+            <th scope="col">Cuenta e ID de Dota</th>
+            <th scope="col">Región</th>
+            <th scope="col" class="num">
+              MMR
+            </th>
+            <th scope="col">Medalla</th>
+            <th scope="col">Roles</th>
+            {tournament ? <th scope="col">{tournament.name}</th> : null}
+            <th scope="col">
+              <span class="sr-only">Acciones</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {shown.length === 0 ? (
             <tr>
-              <th scope="col" style="padding-left:18px">
-                Jugador
-              </th>
-              <th scope="col">Región</th>
-              <th scope="col">ID de Dota</th>
-              <th scope="col" style="text-align:right">
-                MMR
-              </th>
-              <th scope="col">Medalla</th>
-              <th scope="col">Roles</th>
-              <th scope="col">Estado</th>
-              <th scope="col">
-                <span class="sr-only">Acciones</span>
-              </th>
+              <td colspan={tournament ? '8' : '7'} class="muted">
+                {players.length === 0
+                  ? 'Todavía no hay jugadores. Usa «Nuevo jugador» para cargar el primero.'
+                  : view === 'sincuenta'
+                    ? 'Todos los jugadores ya tienen cuenta.'
+                    : 'Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».'}
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {players.length === 0 ? (
+          ) : (
+            shown.map((player) => (
               <tr>
-                <td colspan="8" class="muted" style="padding:22px 18px">
-                  {counts.total === 0
-                    ? 'Todavía no hay jugadores. Usa «Nuevo jugador» para cargar el primero.'
-                    : 'Ningún jugador coincide con esos filtros.'}
+                <td data-label="Jugador">
+                  <PlayerWho player={player} />
+                </td>
+                <td data-label="Cuenta e ID de Dota">
+                  <div>
+                    <AccountTag account={player.account} />
+                    {player.account === 'con' ? (
+                      <span class="id-tag">
+                        <CheckTag player={player} />
+                      </span>
+                    ) : null}
+                  </div>
+                </td>
+                <td data-label="Región">
+                  <RegionFlag code={player.region} />
+                </td>
+                <td data-label="MMR" class="num">
+                  {num(player.mmr)}
+                  <OwnMmr declared={player.mmrDeclared} />
+                </td>
+                <td data-label="Medalla">
+                  <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
+                </td>
+                <td data-label="Roles">
+                  <RoleTags roles={player.roles} />
+                </td>
+                {tournament ? (
+                  <td data-label={tournament.name}>
+                    <RegistrationPill state={registrations.get(player.id)?.state} />
+                  </td>
+                ) : null}
+                <td data-label="Acciones">
+                  <div class="pool-actions">
+                    {view === 'sincuenta' ? (
+                      <form method="post" action={`/admin/jugadores/${player.id}/invitar`}>
+                        <input type="hidden" name="desde" value="lista" />
+                        <button class="btn sm" type="submit">
+                          {player.account === 'invitado' ? 'Reenviar invitación' : 'Invitar'}
+                        </button>
+                      </form>
+                    ) : null}
+                    <a class="btn sm ghost" href={`/admin/jugadores/${player.id}`} aria-label={`Ficha de ${player.name}`}>
+                      Ficha
+                    </a>
+                  </div>
                 </td>
               </tr>
-            ) : (
-              players.map((player) => <PoolRow player={player} cuts={cuts} />)
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="foot">
-      <span class="pool-counters">
-        Mostrando <b>{counts.shown}</b> de <b>{counts.total}</b> · <b>{counts.immortal}</b> Inmortal · <b>{counts.noMmr}</b> sin MMR ·{' '}
-        <b>{counts.noRegion}</b> sin región
-      </span>
-      <div class="note">
-        <span>
-          La medalla se calcula desde el MMR con la tabla de <b>Medallas</b>; el apodo de Dota se guarda como alias y nunca cambia el nombre.
-        </span>{' '}
-        <a href="/admin/jugadores/medallas">Ver tabla de medallas</a>
-      </div>
+            ))
+          )}
+        </tbody>
+      </table>
     </div>
+  </section>
+);
+
+const Says: FC<{ summary: PlayerSummary; mmr: string; cuts: MedalCutRow[] }> = ({ summary, mmr, cuts }) => (
+  <>
+    <span>
+      Dota dice: <b>{summary.nick ?? 'sin apodo'}</b>
+    </span>
+    <MedalBadge medal={medalFromRankTier(summary.rankTier)} />
+    <MatchNote mmr={/^\d+$/.test(mmr.trim()) ? Number(mmr) : null} rankTier={summary.rankTier} cuts={cuts} />
   </>
+);
+
+const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }) => (
+  <section class="card verify-card">
+    <p class="verify-lead">El jugador indicó su ID de Dota y su MMR al crear su cuenta. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
+    <ul class="verify" aria-label="Cuentas por corroborar">
+      {shown.length === 0 ? (
+        <li>
+          <p class="verify-empty">No queda ninguna cuenta por corroborar.</p>
+        </li>
+      ) : (
+        shown.map((player) => {
+          const row: CheckRow =
+            typed?.id === player.id
+              ? typed
+              : {
+                  id: player.id,
+                  accountId: player.accountId === null ? '' : String(player.accountId),
+                  mmr: player.mmr === null ? '' : String(player.mmr),
+                  region: player.region ?? 'PE',
+                  roles: player.roles.map(String),
+                };
+          const dota = `dota-${player.id}`;
+          const mmr = `mmr-${player.id}`;
+          return (
+            <li id={`jugador-${player.id}`}>
+              <form method="post" action={`/admin/jugadores/${player.id}/corroborar`}>
+                <input type="hidden" name="ver" value="porcorroborar" />
+                <div class="who-col">
+                  <PlayerWho player={player} />
+                  <span>
+                    <RegionFlag code={player.region} /> <RegistrationPill state={registrations.get(player.id)?.state} />
+                  </span>
+                </div>
+                <div>
+                  <label class="f" for={dota}>
+                    ID de Dota
+                  </label>
+                  <div class="row-inline">
+                    <input id={dota} name="accountId" value={row.accountId} inputmode="numeric" data-digits maxlength="10" placeholder="86745912" {...invalid(dota, row.errors?.accountId)} />
+                    <button class="btn sm" type="submit" name="consultar" value={String(player.id)} formmethod="get" formaction="/admin/jugadores">
+                      Consultar
+                    </button>
+                  </div>
+                  <FieldError id={dota} error={row.errors?.accountId} />
+                  {row.lookup ? (
+                    <div class="dota-says" role="status">
+                      {'error' in row.lookup ? <span class="err-text">{row.lookup.error}</span> : <Says summary={row.lookup.summary} mmr={row.mmr} cuts={cuts} />}
+                    </div>
+                  ) : null}
+                </div>
+                <div>
+                  <label class="f" for={mmr}>
+                    MMR
+                  </label>
+                  <input id={mmr} name="mmr" class="wide-input" value={row.mmr} inputmode="numeric" data-digits maxlength="5" placeholder="Ej. 3200" {...invalid(mmr, row.errors?.mmr)} />
+                  <FieldError id={mmr} error={row.errors?.mmr} />
+                  {player.mmrDeclared ? <small class="mmr-own">Indicado al crear la cuenta: {num(player.mmr)}</small> : null}
+                  <div class="verify-medal">
+                    <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
+                  </div>
+                  <label class="f" for={`region-${player.id}`}>
+                    Región
+                  </label>
+                  <Select id={`region-${player.id}`} name="region" class="region">
+                    <RegionOptions regions={regions} value={row.region} />
+                  </Select>
+                </div>
+                <div class="roles-col">
+                  <RoleChecks roles={row.roles} label={`Roles de ${player.name}`} />
+                </div>
+                <div class="pool-actions">
+                  <button class="btn sm pri" type="submit">
+                    Corroborar
+                  </button>
+                  <a class="btn sm ghost" href={`/admin/jugadores/${player.id}`} aria-label={`Ficha de ${player.name}`}>
+                    Ficha
+                  </a>
+                </div>
+              </form>
+            </li>
+          );
+        })
+      )}
+    </ul>
+  </section>
+);
+
+const DriftList: FC<ListProps> = ({ shown, cuts, drift }) => (
+  <section class="card verify-card">
+    <p class="verify-lead">
+      Dota no publica el MMR, pero sí la medalla. Aquí están los jugadores cuya medalla en Dota ya se alejó 2 estrellas o más de su MMR.
+      {drift.lastSync ? <span class="muted"> Última consulta: {drift.lastSync}.</span> : null}
+    </p>
+    <ul class="verify drift" aria-label="MMR por revisar">
+      {shown.length === 0 ? (
+        <li>
+          <p class="verify-empty">
+            {drift.lastSync ? 'Todos los MMR van con su medalla en Dota.' : 'Todavía no se consultó Dota. Usa «Actualizar desde Dota».'}
+          </p>
+        </li>
+      ) : (
+        shown.map((player) => {
+          const apart = starsApart(player.mmr, player.apiRankTier, cuts)!;
+          const error = drift.error?.id === player.id ? drift.error : undefined;
+          const id = `new-${player.id}`;
+          return (
+            <li>
+              <form method="post" action={`/admin/jugadores/${player.id}/mmr`}>
+                <div class="who-col">
+                  <PlayerWho player={player} />
+                  <span class="small muted">ID de Dota {player.accountId}</span>
+                </div>
+                <div class="sides">
+                  <div>
+                    <span class="f">En tu lista</span>
+                    <b class="num">{num(player.mmr)} MMR</b>
+                    <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
+                    {drift.since.has(player.id) ? <small class="muted">Desde el {drift.since.get(player.id)}</small> : null}
+                  </div>
+                  <div>
+                    <span class="f">En Dota</span>
+                    <b>
+                      {apart > 0 ? 'Subió' : 'Bajó'} {Math.abs(apart)} estrellas
+                    </b>
+                    <MedalBadge medal={medalFromRankTier(player.apiRankTier)} />
+                  </div>
+                </div>
+                <div>
+                  <label class="f" for={id}>
+                    MMR nuevo
+                  </label>
+                  <input id={id} name="mmr" class="wide-input" value={error?.value ?? ''} inputmode="numeric" data-digits maxlength="5" {...invalid(id, error?.text)} />
+                  <FieldError id={id} error={error?.text} />
+                  <div class="pool-actions">
+                    <button class="btn sm pri" type="submit" name="accion" value="guardar">
+                      Guardar MMR
+                    </button>
+                    <button class="btn sm" type="submit" name="accion" value="igual">
+                      Dejar igual
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </li>
+          );
+        })
+      )}
+    </ul>
+  </section>
+);
+
+const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
+  const count = (test: (player: PoolPlayer) => boolean) => shown.filter(test).length;
+  return (
+    <div class="foot">
+      {view === 'todos' ? (
+        <span class="pool-counters">
+          <span>
+            Mostrando <b>{shown.length}</b> de <b>{players.length}</b> jugadores: <b>{count((p) => medalForMmr(p.mmr, cuts)?.medal === 'immortal')}</b> Inmortal,{' '}
+            <b>{count((p) => p.account === 'con' && !p.checkedAt)}</b> por corroborar.
+          </span>
+        </span>
+      ) : (
+        <span>
+          {view === 'porcorroborar'
+            ? 'Cada jugador se corrobora por separado.'
+            : view === 'revisar'
+              ? 'Cada cambio queda en el historial de MMR de su ficha.'
+              : 'La invitación le permite crear su cuenta; sus datos competitivos se conservan.'}
+        </span>
+      )}
+    </div>
   );
 };
 
-export interface PlayerFormValues {
-  name: string;
-  region: string;
-  mmr: string;
-  accountId: string;
-  status: string;
-  notes: string;
-  roles: string[];
-}
-
-export interface LookupResult {
-  nick: string | null;
-  rankTier: number | null;
-  leaderboardRank: number | null;
-}
-
-export const PlayerFormView: FC<{
-  player?: PoolPlayer;
-  values: PlayerFormValues;
-  regions: PoolRegion[];
-  cuts: MedalCutRow[];
-  lookup?: LookupResult;
-  lookupError?: string;
-}> = ({ player, values, regions, cuts, lookup, lookupError }) => {
-  const editing = player !== undefined;
-  const action = editing ? `/admin/jugadores/${player.id}` : '/admin/jugadores';
-  const previewMedal = medalForMmr(Number(values.mmr.replace(/[.\s]/g, '')) || null, cuts);
-  const reference = lookup ? medalFromRankTier(lookup.rankTier) : null;
+export const PoolView: FC<ListProps> = (props) => {
+  const { view, players, counts, filters, regions, duplicates, invite } = props;
+  const withAccount = players.filter((player) => player.accountId !== null);
   return (
     <>
       <div class="head">
         <div>
-          <h1>{editing ? 'Editar jugador' : 'Nuevo jugador'}</h1>
-          <p class="sub">
-            Consulta el ID de Dota primero: trae el apodo, la medalla de referencia y evita duplicados. El MMR y la medalla de la liga los pones tú.
-          </p>
+          <h1>Jugadores</h1>
+          <p class="sub">Todas las personas registradas, con o sin cuenta. El jugador indica su MMR al crear su cuenta; después solo lo cambias tú.</p>
         </div>
         <div class="actions">
-          <a class="btn" href="/admin/jugadores">
-            Volver a la bolsa
+          {withAccount.length > 0 ? (
+            <form method="post" action="/admin/jugadores/actualizar" data-busy-on-submit>
+              {withAccount.map((player) => (
+                <input type="hidden" name="ids" value={String(player.id)} />
+              ))}
+              <button class="btn" type="submit">
+                Actualizar desde Dota
+              </button>
+            </form>
+          ) : null}
+          <a class="btn" href="/admin/jugadores/medallas">
+            Medallas
+          </a>
+          <a class="btn pri" href="/admin/jugadores/nuevo">
+            Nuevo jugador
           </a>
         </div>
       </div>
 
-      {lookupError ? (
-        <div class="flash error" role="alert">
-          {lookupError}
-        </div>
-      ) : null}
-      {lookup ? (
-        <div class="flash ok" role="status">
-          Dota dice: <b>{lookup.nick ?? 'sin apodo'}</b>
-          {reference ? ` · medalla de referencia ${reference.label}` : ' · sin medalla calibrada'}
-          {lookup.leaderboardRank === null ? '' : ` · líder #${lookup.leaderboardRank}`}
-          {lookup.nick && values.name === '' ? ' · usa ese apodo como nombre si lo dejas vacío.' : ''}
-        </div>
-      ) : null}
+      {view === 'todos' || view === 'sincuenta'
+        ? duplicates.map(({ fresh, old }) => (
+            <div class="note dup" role="status">
+              <span>
+                <b>{fresh.name}</b> podría ser <b>{old.name}</b>, que ya estaba en la lista.
+              </span>
+              <a class="btn sm" href={`/admin/jugadores/unir?cuenta=${fresh.id}&con=${old.id}`}>
+                Comparar
+              </a>
+            </div>
+          ))
+        : null}
 
-      <form method="post" action={action} class="card row-form" data-pool-form>
-        <h2>{editing ? `Datos de ${player.name}` : 'Datos del jugador'}</h2>
-        <p class="muted" style="grid-column:1 / -1">
-          Dota no publica el MMR: lo escribes tú y la medalla se calcula con la tabla. Si Dota reporta otra medalla, se muestra como referencia.
-        </p>
-        <label class="f">
-          ID de Dota (amigo)
-          <span class="row-inline">
-            <input name="accountId" value={values.accountId} inputmode="numeric" data-digits pattern="[0-9]{1,10}" title="Solo números: el ID de amigo, por ejemplo 86745912" placeholder="86745912" maxlength="10" />
-            <button class="btn sm" type="submit" name="accion" value="consultar" formmethod="get" formnovalidate formaction={editing ? `/admin/jugadores/${player.id}/editar` : '/admin/jugadores/nuevo'}>
-              Consultar
-            </button>
-          </span>
-        </label>
-        <label class="f">
-          Nombre
-          <input name="name" value={values.name} maxlength="60" required placeholder="Cómo lo conoces" />
-        </label>
-        <label class="f">
-          Región
-          <Select name="region">
-            <option value="" selected={values.region === ''}>
-              Sin región
-            </option>
-            {regions.map((region) => (
-              <option value={region.code} selected={values.region === region.code}>
-                {region.code} · {region.label}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label class="f">
-          MMR
-          <input name="mmr" value={values.mmr} inputmode="numeric" data-digits pattern="[0-9. ]{1,7}" title="Solo números: por ejemplo 5260" placeholder="5260" maxlength="7" required />
-        </label>
-        <label class="f">
-          Estado
-          <Select name="status">
-            {POOL_STATUSES.map((status) => (
-              <option value={status} selected={values.status === status}>
-                {statusLabel(status)}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div class="f" style="grid-column:1 / -1">
-          <span>Roles</span>
-          <div class="pool-checks">
-            {POSITIONS.map((position) => (
-              <label class="pool-check">
-                <input type="checkbox" name="roles" value={String(position.position)} checked={values.roles.includes(String(position.position))} />
-                {position.position} · {position.label}
-              </label>
-            ))}
-          </div>
-        </div>
-        <label class="f" style="grid-column:1 / -1">
-          Nota
-          <textarea name="notes" rows="2" maxlength="500" placeholder="Contacto, disponibilidad, quién lo invitó…">{values.notes}</textarea>
-        </label>
-        <div class="actions" style="grid-column:1 / -1">
-          <button class="btn pri" type="submit">
-            {editing ? 'Guardar cambios' : 'Añadir a la bolsa'}
-          </button>
-          <span class="muted">{previewMedal ? `Con ese MMR la medalla es ${previewMedal.label}.` : 'Si no tiene MMR, pon 0.'}</span>
-        </div>
-      </form>
+      <nav class="qtabs" aria-label="Vistas de la lista">
+        {VIEWS.map((item) => (
+          <a href={viewPath(item)} class={item === 'porcorroborar' && counts[item] > 0 ? 'hot' : undefined} aria-current={item === view ? 'page' : undefined}>
+            {VIEW_LABELS[item]} <b>{counts[item]}</b>
+          </a>
+        ))}
+      </nav>
 
-      {editing ? (
-        <section class="card pool-delete">
-          <h2>Quitar de la bolsa</h2>
-          <details>
-            <summary class="btn danger">Eliminar a {player.name}</summary>
-            <form method="post" action={`/admin/jugadores/${player.id}/eliminar`}>
-              <p class="err-text">Se borran sus datos y sus roles. No se puede deshacer.</p>
-              <button class="btn danger" type="submit">
-                Sí, eliminar del todo
-              </button>
-            </form>
-          </details>
-        </section>
-      ) : null}
+      {view === 'todos' ? <Filters filters={filters} regions={regions} /> : null}
+      {view === 'porcorroborar' ? <CheckList {...props} /> : view === 'revisar' ? <DriftList {...props} /> : <PlayerTable {...props} />}
+      <Foot {...props} />
+      {invite ? <InviteDialog {...invite} /> : null}
     </>
   );
 };
@@ -445,7 +497,7 @@ export const MedalsView: FC<{
         </div>
         <div class="actions">
           <a class="btn" href="/admin/jugadores">
-            Volver a la bolsa
+            Volver a Jugadores
           </a>
         </div>
       </div>

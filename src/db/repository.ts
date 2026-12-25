@@ -12,6 +12,7 @@ import type { Seed } from '../domain/seeding.js';
 import type { AccountState } from '../domain/accounts.js';
 import { isPayMethod, type PayMethod, type RegistrationMode } from '../domain/registrations.js';
 import { createAccountStore } from './accounts.js';
+import { captainRenamer } from './captain-names.js';
 import { createPaymentMethodStore } from './payment-methods.js';
 import { createRegistrationStore } from './registrations.js';
 
@@ -27,8 +28,8 @@ export type {
   TeamPlayer,
 } from './registrations.js';
 
-// All SQL of the application lives in src/db: here, in accounts.ts (player accounts), registrations.ts and
-// payment-methods.ts.
+// All SQL of the application lives in src/db: here, in accounts.ts (player accounts), registrations.ts,
+// payment-methods.ts and player-merge.ts.
 
 export type Phase = 'group' | 'semifinal' | 'final';
 export type TiebreakerKey = 'kd' | 'kills' | 'h2h' | 'extra';
@@ -556,6 +557,9 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     updatePoolPlayer: db.prepare(
       `UPDATE pool_players SET name = @name, region = @region, mmr = @mmr, mmr_declared = @mmrDeclared, account_id = @accountId,
          dota_nick = @dotaNick, checked_at = @checkedAt, checked_by = @checkedBy,
+         -- What Dota said belongs to the ID it was asked about.
+         api_rank_tier = CASE WHEN account_id IS @accountId THEN api_rank_tier END,
+         api_leaderboard_rank = CASE WHEN account_id IS @accountId THEN api_leaderboard_rank END,
          status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
     ),
     setPoolCheck: db.prepare(
@@ -968,6 +972,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     const row = q.poolPlayerById.get(id) as PoolPlayerRow | undefined;
     return row && toPoolPlayer(row, q.listRolesOfPlayer.all(id) as number[]);
   };
+  const renameCaptain = captainRenamer(db);
   const saveRoles = (playerId: number, roles: number[]): void => {
     q.deletePoolRoles.run(playerId);
     for (const position of roles) q.insertPoolRole.run(playerId, position);
@@ -1140,6 +1145,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
           updatedAt: now().toISOString(),
         });
         saveRoles(id, input.roles);
+        if (current.name !== input.name) renameCaptain(id, current.name, input.name);
         if (!sameMmr && input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: by.declared ? 'player' : 'admin', author: by.author ?? null });
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });

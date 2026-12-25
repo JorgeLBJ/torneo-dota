@@ -8,6 +8,7 @@ import { configRoutes } from './routes/config.js';
 import { dotaRoutes } from './routes/dota.js';
 import { fixtureRoutes } from './routes/fixture.js';
 import { observerRoutes } from './routes/observers.js';
+import { playerRecordRoutes } from './routes/player-record.js';
 import { poolRoutes } from './routes/pool.js';
 import { previaRoutes } from './routes/previa.js';
 import { errorPage } from '../http-errors.js';
@@ -70,6 +71,7 @@ export function adminApp(deps: Deps) {
   app.route('/', userRoutes(deps));
   app.route('/', observerRoutes(deps));
   app.route('/', poolRoutes(deps));
+  app.route('/', playerRecordRoutes(deps));
   app.route('/', paymentRoutes(deps));
   app.route('/', paymentMethodRoutes(deps));
   app.route('/', captureRoutes(deps));

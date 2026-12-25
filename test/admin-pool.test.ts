@@ -1,284 +1,266 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { PlayerSource } from '../src/dota/players.js';
 import type { PoolPlayer } from '../src/db/repository.js';
 import { DEFAULT_MEDAL_CUTS } from '../src/domain/pool.js';
-import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { flashText } from './helpers/app.js';
+import { makePlayerApp, type PlayerApp } from './helpers/player.js';
+import { addToRegistry, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
-let t: TestApp;
+let t: PlayerApp;
 let cookie: string;
-const synced: number[] = [];
-const stub: PlayerSource = {
-  async fetch(accountId) {
-    synced.push(accountId);
-    return { accountId, nick: 'VaNN', rankTier: 43, leaderboardRank: null };
-  },
-};
-const NOW = new Date('2026-11-03T12:00:00Z');
 
 beforeEach(async () => {
-  synced.length = 0;
-  t = await makeApp({ playerSource: stub, now: () => NOW });
+  t = await makePlayerApp();
   cookie = await t.login();
 });
 afterEach(() => t.db.close());
 
-const add = (input: Partial<PoolPlayer> & { name: string }): PoolPlayer =>
-  t.repo.createPoolPlayer({
-    region: null,
-    mmr: null,
-    accountId: null,
-    status: 'por_contactar',
-    notes: null,
-    roles: [],
-    ...input,
-  });
+const add = (name: string, over: Partial<PoolPlayer> = {}): PoolPlayer => addToRegistry(t.repo, name, over);
+const withAccount = async (name: string, over: Parameters<PlayerApp['addPlayer']>[0] = {}): Promise<PoolPlayer> => {
+  const { id } = await t.addPlayer({ name, ...over });
+  return t.repo.getPoolPlayer(id)!;
+};
+/** Dota answers for the ID and the panel stores what it said. */
+const sync = (player: PoolPlayer, rankTier: number, at = t.clock.now.toISOString()) =>
+  t.repo.syncPoolPlayer(player.id, { dotaNick: 'VaNN', apiRankTier: rankTier, apiLeaderboardRank: null, apiSyncedAt: at });
 
 const poolUrl = '/admin/jugadores';
+const page = async (path = poolUrl) => (await t.get(path, cookie)).text();
+/** The rows of the list, without the chrome around them. */
+const rows = (html: string) => /<tbody>([\s\S]*?)<\/tbody>/.exec(html)![1]!;
+const tab = (html: string, label: string) => new RegExp(`${label} <b>(\\d+)</b>`).exec(html)?.[1];
 
-describe('bolsa de jugadores: schema and seed', () => {
-  it('creates the pool tables, PE and EU, and the default medal cuts', () => {
-    expect(t.repo.listPoolRegions()).toEqual([
-      { code: 'EU', label: 'Europa' },
-      { code: 'PE', label: 'Perú' },
-    ]);
-    expect(t.repo.listMedalCuts()).toHaveLength(36);
-    expect(t.repo.listMedalCuts().at(-1)).toEqual({ medal: 'immortal', star: 0, minMmr: 5620 });
-  });
-});
-
-describe('bolsa de jugadores: the table screen', () => {
-  it('lists players with the medal derived from the MMR', async () => {
-    add({ name: 'Vonn', region: 'EU', mmr: 5260, roles: [2, 3, 4] });
-    add({ name: 'Bg', region: 'EU', mmr: 5700, roles: [4] });
-    add({ name: 'Gremory', region: 'PE', roles: [2] });
-    const html = await (await t.get(poolUrl, cookie)).text();
-    expect(html).toContain('Bolsa de jugadores');
-    expect(html).toContain('Vonn');
-    expect(html).toContain('Divino IV');
-    expect(html).toContain('Inmortal');
-    expect(html).toContain('Sin medalla');
-    expect(html).toContain('Mostrando <b>3</b> de <b>3</b>');
-    expect(html).toContain('<b>1</b> Inmortal');
-    expect(html).toContain('<b>1</b> sin MMR');
-    expect(html).toContain('<b>0</b> sin región');
+describe('jugadores: the list (S2)', () => {
+  it('is a global section called Jugadores, with no trace of the old name or status', async () => {
+    add('Vonn', { status: 'por_contactar' });
+    const html = await page();
+    expect(html).toContain('<h1>Jugadores</h1>');
+    expect(html).toContain('Todas las personas registradas, con o sin cuenta.');
+    expect(html).not.toMatch(/bolsa|Por contactar|name="status"/i);
+    expect(html).toContain('href="/admin/jugadores/medallas"');
+    expect(html).toContain('href="/admin/jugadores/nuevo"');
   });
 
-  it('is a global section: it works with no tournament and appears in the nav', async () => {
-    expect(t.repo.getActiveTournament()).toBeUndefined();
-    const res = await t.get(poolUrl, cookie);
-    expect(res.status).toBe(200);
-    const html = await res.text();
-    expect(html).toContain('href="/admin/jugadores"');
-    expect(html).toContain('Nuevo jugador');
+  it('shows account, corroborated mark, MMR with its own-declared mark, medal and the registration', async () => {
+    const tournament = openTournament(t.repo);
+    setUpMethods(t.repo);
+    const nayra = await withAccount('Nayra', { mmr: 4310 });
+    sendPayment(t.repo, tournament.id, nayra.id);
+    add('Sumico', { mmr: 5260 });
+    const html = await page();
+    const body = rows(html);
+    expect(body).toContain('nayra@correo.example');
+    expect(body).toContain('Con cuenta');
+    expect(body).toContain('Por corroborar');
+    expect(body).toContain('Indicado al crear la cuenta');
+    expect(body).toContain('Sin cuenta');
+    expect(body).toContain('Divino IV');
+    expect(body).toContain('Por revisar');
+    expect(body).toContain('No inscrito');
+    expect(html).toContain('Relámpago Enero</th>');
+    expect(body).toContain(`href="/admin/jugadores/${nayra.id}"`);
+    expect(html).toContain('Mostrando <b>2</b> de <b>2</b> jugadores: <b>0</b> Inmortal, <b>1</b> por corroborar.');
   });
 
-  it('keeps one action per row: Traer only with a Dota id, Editar always', async () => {
-    add({ name: 'Vonn', accountId: 111 });
-    add({ name: 'Gremory' });
-    const html = await (await t.get(poolUrl, cookie)).text();
-    expect(html.match(/>\s*Traer\s*</g)).toHaveLength(1);
-    expect(html).not.toContain('Vincular');
-    // The bulk update asks first and marks the submit so the page can show a loader.
-    expect(html).toContain('Confirmar y actualizar');
-    expect(html).toContain('data-busy-on-submit');
-    // The sheet import was removed on request.
-    expect(html).not.toContain('Importar hoja');
-    expect((await t.get(`${poolUrl}/importar`, cookie)).status).toBe(404);
-  });
-
-  it('marks the MMR and the Dota id inputs as digits only', async () => {
-    const html = await (await t.get(`${poolUrl}/nuevo`, cookie)).text();
-    expect(html).toMatch(/name="mmr"[^>]*data-digits/);
-    expect(html).toMatch(/name="accountId"[^>]*data-digits/);
-  });
-
-  it('searches without caring about case, accents or punctuation', async () => {
-    add({ name: 'Watsubro', region: 'EU' });
-    add({ name: 'iKeizy', region: 'PE' });
-    add({ name: 'Tradeo', region: 'PE' });
-    const cases = ['WATSU', 'watsúbro', 'keizy', 'tradeo-', 'iKeizy.'];
-    for (const query of cases) {
-      const html = await (await t.get(`${poolUrl}?q=${encodeURIComponent(query)}`, cookie)).text();
-      expect(html).toContain('Mostrando <b>1</b> de <b>3</b>');
+  it('searches by name, Dota nickname, email and ID, ignoring case and accents', async () => {
+    const nayra = await withAccount('Nayra', { accountId: 86745912, email: 'luna@correo.example' });
+    sync(nayra, 43);
+    add('Watsubro');
+    for (const q of ['NÁYRA', 'vann', 'luna@correo', '8674591']) {
+      const html = await page(`${poolUrl}?q=${encodeURIComponent(q)}`);
+      expect(rows(html), q).toContain('Nayra');
+      expect(rows(html), q).not.toContain('Watsubro');
+      expect(html).toContain('Mostrando <b>1</b> de <b>2</b>');
     }
+    expect(await page(`${poolUrl}?q=zzz`)).toContain('Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».');
   });
 
-  it('filters by text, region, role and status', async () => {
-    const vonn = add({ name: 'Vonn', region: 'EU', mmr: 5260, roles: [2], status: 'confirmado' });
-    add({ name: 'Elfo', region: 'PE', mmr: 5100, roles: [4] });
-    const byText = await (await t.get(`${poolUrl}?q=von`, cookie)).text();
-    expect(byText).toContain('Vonn');
-    expect(byText).not.toContain('Elfo');
-    const byRegion = await (await t.get(`${poolUrl}?region=PE`, cookie)).text();
-    expect(byRegion).toContain('Elfo');
-    expect(byRegion).not.toContain('Vonn');
-    const byRole = await (await t.get(`${poolUrl}?role=4`, cookie)).text();
-    expect(byRole).toContain('Elfo');
-    expect(byRole).not.toContain('Vonn');
-    const byStatus = await (await t.get(`${poolUrl}?status=confirmado`, cookie)).text();
-    expect(byStatus).toContain('Vonn');
-    expect(byStatus).not.toContain('Elfo');
-    const byAccount = await (await t.get(`${poolUrl}?q=${vonn.name}`, cookie)).text();
-    expect(byAccount).toContain('Mostrando <b>1</b> de <b>2</b>');
-  });
-});
-
-describe('bolsa de jugadores: create and edit', () => {
-  it('adds a player with roles and normalized values', async () => {
-    const res = await t.post(
-      poolUrl,
-      { name: ' Vonn ', region: 'EU', mmr: '5.260', status: 'confirmado', accountId: '', roles: ['2', '3', '4'], notes: '  lo invitó Idl ' },
-      cookie,
-    );
-    expect(res.status).toBe(303);
-    expect(await flashText(t, res, cookie)).toContain('se añadió');
-    expect(t.repo.listPoolPlayers()).toMatchObject([
-      { name: 'Vonn', region: 'EU', mmr: 5260, status: 'confirmado', roles: [2, 3, 4], notes: 'lo invitó Idl' },
-    ]);
+  it('filters by region, role and account', async () => {
+    add('Vonn', { region: 'EU', roles: [2] });
+    add('Elfo', { region: 'PE', roles: [4] });
+    await withAccount('Nayra', { region: 'PE' });
+    expect(rows(await page(`${poolUrl}?region=EU`))).not.toContain('Elfo');
+    expect(rows(await page(`${poolUrl}?role=4`))).not.toContain('Vonn');
+    const sin = rows(await page(`${poolUrl}?account=sin`));
+    expect(sin).toContain('Vonn');
+    expect(sin).not.toContain('Nayra');
+    const con = rows(await page(`${poolUrl}?account=con`));
+    expect(con).toContain('Nayra');
+    expect(con).not.toContain('Vonn');
   });
 
-  it('asks for the MMR, and takes 0 from who has none (S5)', async () => {
-    const res = await t.post(poolUrl, { name: 'Gremory', region: 'PE', mmr: '', status: 'por_contactar' }, cookie);
-    expect(await flashText(t, res, cookie)).toContain('Escribe el MMR. Si no tiene, pon 0.');
-    expect(t.repo.listPoolPlayers()).toHaveLength(0);
-    await t.post(poolUrl, { name: 'Gremory', region: 'PE', mmr: '0', status: 'por_contactar' }, cookie);
-    expect(t.repo.listPoolPlayers()[0]).toMatchObject({ mmr: 0, roles: [] });
+  it('has the four views as tabs with their counts, and marks the current one', async () => {
+    await withAccount('Nayra');
+    add('Sumico');
+    const html = await page(`${poolUrl}?ver=sincuenta`);
+    expect([tab(html, 'Todos'), tab(html, 'Por corroborar'), tab(html, 'MMR por revisar'), tab(html, 'Sin cuenta')]).toEqual(['2', '1', '0', '1']);
+    expect(html).toMatch(/aria-current="page"[^>]*>\s*Sin cuenta/);
+    expect(rows(html)).toContain('Sumico');
+    expect(rows(html)).not.toContain('Nayra');
+    expect(html).toContain('La invitación le permite crear su cuenta; sus datos competitivos se conservan.');
   });
 
-  it('keeps who changed the MMR and when (S5)', async () => {
-    const player = add({ name: 'Vonn', mmr: 5100 });
-    await t.post(`${poolUrl}/${player.id}`, { name: 'Vonn', mmr: '5260', status: 'confirmado' }, cookie);
-    await t.post(`${poolUrl}/${player.id}`, { name: 'Vonn S', mmr: '5260', status: 'confirmado' }, cookie);
-    expect(t.repo.listMmrHistory(player.id).map(({ mmr, origin, author }) => [mmr, origin, author])).toEqual([
-      [5260, 'admin', 'admin'],
-      [5100, 'admin', null],
-    ]);
+  it('offers to invite only in «Sin cuenta», and to resend when already invited', async () => {
+    const sumico = add('Sumico');
+    expect(await page()).not.toContain('/invitar"');
+    expect(await page(`${poolUrl}?ver=sincuenta`)).toContain(`action="/admin/jugadores/${sumico.id}/invitar"`);
+    t.repo.savePlayerInvite({ playerId: sumico.id, tokenHash: 'x', createdBy: 'admin', expiresAt: '2027-01-01T00:00:00.000Z' });
+    const html = await page(`${poolUrl}?ver=sincuenta`);
+    expect(html).toContain('Reenviar invitación');
+    expect(rows(html)).toContain('Invitado');
   });
 
-  it('rejects a duplicated Dota id and leaves the existing row untouched', async () => {
-    add({ name: 'Vonn', accountId: 86745912 });
-    const res = await t.post(poolUrl, { name: 'Otro', mmr: '0', accountId: '86745912', status: 'por_contactar' }, cookie);
-    expect(res.status).toBe(303);
-    expect(await flashText(t, res, cookie)).toContain('ya está vinculado a «Vonn»');
-    expect(t.repo.listPoolPlayers()).toHaveLength(1);
-  });
-
-  it('validates with Spanish messages and stores nothing', async () => {
-    add({ name: 'Vonn', accountId: 123 });
-    const cases: [Record<string, string>, string][] = [
-      [{ name: '' }, 'nombre del jugador'],
-      [{ name: 'X', mmr: 'mucho' }, 'MMR'],
-      [{ name: 'X', mmr: '20001' }, 'MMR'],
-      [{ name: 'X', mmr: '' }, 'Escribe el MMR'],
-      [{ name: 'X', mmr: '0', status: 'inventado' }, 'estado'],
-      [{ name: 'X', region: 'US' }, 'región'],
-      [{ name: 'X', mmr: '0', accountId: '76561197960265728' }, 'ID de Dota'],
-      [{ name: 'X', mmr: '0', accountId: '123' }, 'ya está vinculado'],
-      [{ name: 'X', mmr: '0', status: 'por_contactar', notes: 'x'.repeat(501) }, 'nota'],
-    ];
-    for (const [form, message] of cases) {
-      const res = await t.post(poolUrl, form, cookie);
-      expect(res.status).toBe(303);
-      expect(await flashText(t, res, cookie)).toContain(message);
-    }
-    expect(t.repo.listPoolPlayers()).toHaveLength(1);
-  });
-
-  it('edits a player and replaces its roles', async () => {
-    const player = add({ name: 'Vonn', region: 'EU', mmr: 5260, roles: [2, 3] });
-    const res = await t.post(
-      `${poolUrl}/${player.id}`,
-      { name: 'Vonn', region: 'PE', mmr: '5300', status: 'en_duda', accountId: '', roles: ['1'] },
-      cookie,
-    );
-    expect(res.status).toBe(303);
-    expect(t.repo.getPoolPlayer(player.id)).toMatchObject({ region: 'PE', mmr: 5300, status: 'en_duda', roles: [1] });
-  });
-
-  it('deletes a player and its roles', async () => {
-    const player = add({ name: 'Vonn', roles: [1, 4] });
-    const res = await t.post(`${poolUrl}/${player.id}/eliminar`, {}, cookie);
-    expect(res.status).toBe(303);
-    expect(t.repo.getPoolPlayer(player.id)).toBeUndefined();
-    expect(t.db.prepare('SELECT COUNT(*) AS n FROM pool_roles').get()).toEqual({ n: 0 });
-  });
-
-  it('JD-S-002: refuses to delete a player who is in a previa, and still deletes the others', async () => {
-    const tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
-    const drafted = add({ name: 'Vonn', mmr: 5000 });
-    const free = add({ name: 'Elfo', mmr: 4000 });
-    t.repo.addDraftParticipant(tournament.id, drafted.id);
-    const blocked = await t.post(`${poolUrl}/${drafted.id}/eliminar`, {}, cookie);
-    expect(blocked.status).toBe(303);
-    expect(await flashText(t, blocked, cookie)).toContain('No se puede borrar: participa en la previa de «Relámpago». Quítalo de la previa primero.');
-    expect(t.repo.getPoolPlayer(drafted.id)).toBeDefined();
-    expect(t.repo.getDraftState(tournament.id)!.participants.map((p) => p.id)).toEqual([drafted.id]);
-    const removed = await t.post(`${poolUrl}/${free.id}/eliminar`, {}, cookie);
-    expect(removed.status).toBe(303);
-    expect(t.repo.getPoolPlayer(free.id)).toBeUndefined();
-  });
-
-  it('answers 404-style with a flash for a player that does not exist', async () => {
-    const res = await t.post(`${poolUrl}/999/eliminar`, {}, cookie);
-    expect(res.status).toBe(303);
-    expect(await flashText(t, res, cookie)).toContain('no existe');
+  it('points out an account that may be an existing record, until it is corroborated', async () => {
+    const old = add('Sumico');
+    const fresh = await withAccount('SumicoPE', { accountId: 1 });
+    const html = await page();
+    expect(html).toContain('<b>SumicoPE</b> podría ser <b>Sumico</b>, que ya estaba en la lista.');
+    expect(html).toContain(`/admin/jugadores/unir?cuenta=${fresh.id}&amp;con=${old.id}`);
+    t.repo.setPlayerChecked(fresh.id, 'admin');
+    expect(await page()).not.toContain('podría ser');
   });
 });
 
-describe('bolsa de jugadores: Dota data on demand', () => {
-  it('pulls the nickname and the reference medal without touching the typed name or the MMR', async () => {
-    const player = add({ name: 'Vonn', mmr: 5260, accountId: 86745912 });
-    const res = await t.post(`${poolUrl}/${player.id}/traer`, {}, cookie);
-    expect(res.status).toBe(303);
-    const flash = await flashText(t, res, cookie);
-    expect(flash).toContain('apodo «VaNN»');
-    expect(flash).toContain('no publica el MMR');
-    expect(t.repo.getPoolPlayer(player.id)).toMatchObject({
-      name: 'Vonn',
-      mmr: 5260,
-      dotaNick: 'VaNN',
-      apiRankTier: 43,
-      apiLeaderboardRank: null,
-      apiSyncedAt: NOW.toISOString(),
-    });
-    // The API medal is only a reference; when it disagrees the screen says so.
-    const html = await (await t.get(poolUrl, cookie)).text();
-    expect(html).toContain('Dota dice Arconte III');
-    expect(html).toContain('Divino IV');
+describe('jugadores: por corroborar (S3, S5)', () => {
+  const url = `${poolUrl}?ver=porcorroborar`;
+  const form = (over: Record<string, string | string[]> = {}) => ({ accountId: '86745912', mmr: '4500', region: 'PE', roles: ['1', '2'], ...over });
+
+  it('lists the accounts still to check, those with a payment to review first', async () => {
+    const tournament = openTournament(t.repo);
+    setUpMethods(t.repo);
+    await withAccount('Abel', { accountId: 1 });
+    const zed = await withAccount('Zed', { accountId: 2 });
+    sendPayment(t.repo, tournament.id, zed.id);
+    add('Sinelli');
+    const html = await page(url);
+    expect(html.indexOf('<b>Zed</b>')).toBeLessThan(html.indexOf('<b>Abel</b>'));
+    expect(html).not.toContain('<b>Sinelli</b>');
+    expect(html).toContain('Indicado al crear la cuenta: 4,310');
+    expect(html).toContain('Cada jugador se corrobora por separado.');
   });
 
-  it('refuses to pull a player without a Dota id', async () => {
-    const player = add({ name: 'Gremory' });
-    const res = await t.post(`${poolUrl}/${player.id}/traer`, {}, cookie);
-    expect(await flashText(t, res, cookie)).toContain('no tiene ID de Dota');
-    expect(synced).toHaveLength(0);
-  });
-
-  it('prefills the new-player form from the Dota account, and flags an id already in use', async () => {
-    const html = await (await t.get(`${poolUrl}/nuevo?accountId=86745912`, cookie)).text();
+  it('consults Dota without saving anything, keeping what was typed', async () => {
+    const nayra = await withAccount('Nayra');
+    t.dota.answers.set(86745912, { nick: 'VaNN', rankTier: 43 });
+    const html = await page(`${url}&consultar=${nayra.id}&accountId=86745912&mmr=4310&region=EU&roles=3`);
     expect(html).toContain('Dota dice: <b>VaNN</b>');
-    expect(html).toContain('medalla de referencia Arconte III');
-    expect(html).toContain('value="VaNN"');
-    add({ name: 'Vonn', accountId: 86745912 });
-    const taken = await (await t.get(`${poolUrl}/nuevo?accountId=86745912`, cookie)).text();
-    expect(taken).toContain('ya está vinculado a «Vonn»');
+    expect(html).toContain('No coincide: con 4,310 MMR sería Ancestral IV.');
+    expect(html).toContain('value="86745912"');
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ accountId: null, dotaNick: null, region: 'PE', roles: [], checkedAt: null });
   });
 
-  it('updates every selected player with an account, one by one', async () => {
-    const a = add({ name: 'Vonn', accountId: 111 });
-    const b = add({ name: 'Bg', accountId: 222 });
-    const c = add({ name: 'Gremory' });
-    const res = await t.post(`${poolUrl}/actualizar`, { ids: [String(a.id), String(b.id), String(c.id)] }, cookie);
-    const flash = await flashText(t, res, cookie);
-    expect(flash).toContain('Actualizados 2 de 3');
-    expect(flash).toContain('Gremory');
-    expect(synced).toEqual([111, 222]);
-    expect(t.repo.getPoolPlayer(a.id)?.dotaNick).toBe('VaNN');
-    expect(t.repo.getPoolPlayer(b.id)?.apiRankTier).toBe(43);
+  it('corroborates with ID and MMR, keeping the history with the admin name', async () => {
+    const nayra = await withAccount('Nayra');
+    t.wait(1000);
+    const res = await t.post(`${poolUrl}/${nayra.id}/corroborar`, form(), cookie);
+    expect([res.status, res.headers.get('location')]).toEqual([303, url]);
+    expect(await flashText(t, res, cookie)).toContain('Datos de Nayra corroborados.');
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ accountId: 86745912, mmr: 4500, roles: [1, 2], checkedBy: 'admin', mmrDeclared: false });
+    expect(t.repo.listMmrHistory(nayra.id)[0]).toMatchObject({ mmr: 4500, origin: 'admin', author: 'admin' });
+    expect(await page(url)).toContain('No queda ninguna cuenta por corroborar.');
+  });
+
+  it('refuses without ID or MMR, or with somebody else’s ID, saying it by the field', async () => {
+    const nayra = await withAccount('Nayra');
+    add('Vonn', { accountId: 111 });
+    const cases: [Record<string, string>, string][] = [
+      [{ accountId: '' }, 'Falta el ID de Dota. Es obligatorio para corroborar.'],
+      [{ accountId: '111' }, 'Ese ID de Dota ya es de Vonn.'],
+      [{ mmr: '' }, 'Escribe el MMR. Si no tiene, pon 0.'],
+      [{ mmr: '20001' }, 'MMR'],
+    ];
+    for (const [over, message] of cases) {
+      const res = await t.post(`${poolUrl}/${nayra.id}/corroborar`, form(over), cookie);
+      expect(res.status, message).toBe(400);
+      const html = await res.text();
+      expect(html).toContain(message);
+      expect(html).toContain('aria-invalid="true"');
+    }
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ checkedAt: null, accountId: null, mmr: 4310 });
+  });
+
+  it('does not corroborate twice, nor a player without account or that does not exist', async () => {
+    const nayra = await withAccount('Nayra');
+    await t.post(`${poolUrl}/${nayra.id}/corroborar`, form(), cookie);
+    const again = await t.post(`${poolUrl}/${nayra.id}/corroborar`, form({ mmr: '100' }), cookie);
+    expect(await flashText(t, again, cookie)).toContain('ya estaba corroborado');
+    const loose = add('Loose');
+    const none = await t.post(`${poolUrl}/${loose.id}/corroborar`, form({ accountId: '5' }), cookie);
+    expect(await flashText(t, none, cookie)).toContain('no tiene cuenta');
+    const ghost = await t.post(`${poolUrl}/999/corroborar`, form(), cookie);
+    expect(await flashText(t, ghost, cookie)).toContain('no existe');
+    expect(t.repo.getPoolPlayer(nayra.id)?.mmr).toBe(4500);
+    expect(t.repo.getPoolPlayer(loose.id)).toMatchObject({ accountId: null, checkedAt: null });
   });
 });
 
-describe('bolsa de jugadores: medals and regions', () => {
+describe('jugadores: MMR por revisar (S3)', () => {
+  const url = `${poolUrl}?ver=revisar`;
+  /** Corroborated yesterday with 4,310 (Ancestral IV); today Dota shows `rankTier`. */
+  const drifted = (name: string, rankTier: number) => {
+    const player = add(name, { mmr: 4310, accountId: name.length * 1000 + name.charCodeAt(0) });
+    t.repo.setPlayerChecked(player.id, 'admin');
+    t.wait(86_400_000);
+    sync(player, rankTier);
+    return player;
+  };
+
+  it('lists corroborated players whose medal is two stars or more away', async () => {
+    drifted('Lejos', 71);
+    drifted('Cerca', 65);
+    const unchecked = add('Sinmirar', { mmr: 4310, accountId: 9 });
+    sync(unchecked, 71);
+    const html = await page(url);
+    expect(html).toContain('<b>Lejos</b>');
+    expect(html).not.toContain('<b>Cerca</b>');
+    expect(html).not.toContain('<b>Sinmirar</b>');
+    expect(tab(html, 'MMR por revisar')).toBe('1');
+    expect(html).toContain('Subió 2 estrellas');
+    expect(html).toContain('Última consulta: 27 dic 2026, 10:00.');
+  });
+
+  it('writes the new MMR in the history, or leaves it as it is, and takes the player off the list', async () => {
+    const up = drifted('Arriba', 71);
+    const stay = drifted('Quieto', 71);
+    t.wait(1000);
+    const saved = await t.post(`${poolUrl}/${up.id}/mmr`, { mmr: '4700', accion: 'guardar' }, cookie);
+    expect(await flashText(t, saved, cookie)).toContain('MMR de Arriba: de 4,310 a 4,700.');
+    const kept = await t.post(`${poolUrl}/${stay.id}/mmr`, { mmr: '', accion: 'igual' }, cookie);
+    expect(await flashText(t, kept, cookie)).toContain('Quieto se queda con 4,310 MMR.');
+    expect(t.repo.listMmrHistory(up.id)[0]).toMatchObject({ mmr: 4700, author: 'admin' });
+    expect(t.repo.listMmrHistory(stay.id)).toHaveLength(1);
+    expect(await page(url)).toContain('Todos los MMR van con su medalla en Dota.');
+    const stale = await t.post(`${poolUrl}/${up.id}/mmr`, { mmr: '100', accion: 'guardar' }, cookie);
+    expect(await flashText(t, stale, cookie)).toContain('ya no está por revisar');
+    expect(t.repo.getPoolPlayer(up.id)?.mmr).toBe(4700);
+  });
+
+  it('asks for the new MMR before saving', async () => {
+    const up = drifted('Arriba', 71);
+    const res = await t.post(`${poolUrl}/${up.id}/mmr`, { mmr: '', accion: 'guardar' }, cookie);
+    expect(res.status).toBe(400);
+    expect(await res.text()).toContain('Escribe el MMR nuevo.');
+    expect(t.repo.getPoolPlayer(up.id)?.mmr).toBe(4310);
+  });
+
+  it('updates from Dota every player with an ID, one by one, and lands on this view', async () => {
+    const a = add('Vonn', { accountId: 111 });
+    const b = add('Bg', { accountId: 222 });
+    const c = add('Gremory');
+    t.dota.answers.set(111, { nick: 'VaNN', rankTier: 43 });
+    const list = await page();
+    expect(list).toContain('Actualizar desde Dota');
+    expect(list).toContain('data-busy-on-submit');
+    const res = await t.post(`${poolUrl}/actualizar`, { ids: [String(a.id), String(b.id), String(c.id)] }, cookie);
+    expect(res.headers.get('location')).toBe(url);
+    const flash = await flashText(t, res, cookie);
+    expect(flash).toContain('Actualizados 1 de 3');
+    expect(flash).toContain('Bg, Gremory');
+    expect(t.dota.asked).toEqual([111, 222]);
+    expect(t.repo.getPoolPlayer(a.id)).toMatchObject({ dotaNick: 'VaNN', apiRankTier: 43, mmr: 4000 });
+  });
+});
+
+describe('jugadores: medals and regions', () => {
   const cutsForm = (patch: Record<string, string> = {}) => {
     const form: Record<string, string> = {};
     for (const cut of t.repo.listMedalCuts()) form[`mmr:${cut.medal}:${cut.star}`] = String(patch[`${cut.medal}:${cut.star}`] ?? cut.minMmr);
@@ -286,7 +268,7 @@ describe('bolsa de jugadores: medals and regions', () => {
   };
 
   it('saves the cut table and the derived medal changes at once', async () => {
-    add({ name: 'Vonn', mmr: 5260 });
+    add('Vonn', { mmr: 5260 });
     const res = await t.post(`${poolUrl}/medallas`, cutsForm({ 'divine:5': '5250' }), cookie);
     expect(await flashText(t, res, cookie)).toContain('Tabla de medallas guardada');
     expect(t.repo.listMedalCuts().find((cut) => cut.medal === 'divine' && cut.star === 5)?.minMmr).toBe(5250);
@@ -333,7 +315,7 @@ describe('bolsa de jugadores: medals and regions', () => {
   it('adds a region and refuses to remove one in use', async () => {
     const added = await t.post(`${poolUrl}/regiones`, { code: 'br', label: 'Brasil' }, cookie);
     expect(await flashText(t, added, cookie)).toContain('Región BR agregada');
-    const player = add({ name: 'Kris', region: 'BR' });
+    const player = add('Kris', { region: 'BR' });
     const blocked = await t.post(`${poolUrl}/regiones/BR/eliminar`, {}, cookie);
     expect(await flashText(t, blocked, cookie)).toContain('No se puede quitar BR');
     t.repo.deletePoolPlayer(player.id);

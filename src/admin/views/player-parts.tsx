@@ -1,7 +1,7 @@
 import type { FC } from 'hono/jsx';
-import type { PoolPlayer } from '../../db/repository.js';
+import type { PoolPlayer, PoolRegion } from '../../db/repository.js';
 import type { AccountState } from '../../domain/accounts.js';
-import { MEDAL_GAP, MEDAL_ORDER, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
+import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
 import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
 import { Icon } from '../../icons.js';
 
@@ -80,3 +80,51 @@ export const MatchNote: FC<{ mmr: number | null; rankTier: number | null; cuts: 
     </span>
   );
 };
+
+/** The account a player signs in with, or nothing: the second line under their name. */
+export const PlayerWho: FC<{ player: Pick<PoolPlayer, 'name' | 'email'> }> = ({ player }) => (
+  <span class="pool-who">
+    <b>{player.name}</b>
+    <small>{player.email ?? 'Sin cuenta'}</small>
+  </span>
+);
+
+/** The registration of a player in one tournament; without one they are «No inscrito». */
+export const RegistrationPill: FC<{ state: RegistrationState | undefined }> = ({ state }) =>
+  state ? <StatePill state={state} /> : <span class="pill">No inscrito</span>;
+
+/** What marks a field as wrong for screen readers and ties the message to it. */
+export const invalid = (id: string, error: string | undefined) =>
+  error ? ({ 'aria-invalid': 'true', 'aria-describedby': `${id}-error` } as const) : {};
+
+export const FieldError: FC<{ id: string; error: string | undefined }> = ({ id, error }) =>
+  error ? (
+    <span class="err-text" id={`${id}-error`} role="alert">
+      {error}
+    </span>
+  ) : null;
+
+export const RegionOptions: FC<{ regions: PoolRegion[]; value: string }> = ({ regions, value }) => (
+  <>
+    <option value="" selected={value === ''}>
+      Sin región
+    </option>
+    {regions.map((region) => (
+      <option value={region.code} selected={value === region.code}>
+        {region.code} · {region.label}
+      </option>
+    ))}
+  </>
+);
+
+/** The five positions as checkboxes; `full` writes their names next to the number. */
+export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string }> = ({ roles, label, full, form }) => (
+  <div class="pool-checks" role="group" aria-label={label}>
+    {POSITIONS.map(({ position, label: name, short }) => (
+      <label class="pool-check" title={name}>
+        <input type="checkbox" name="roles" value={String(position)} checked={roles.includes(String(position))} form={form} />
+        {full ? `${position} · ${name}` : short}
+      </label>
+    ))}
+  </div>
+);

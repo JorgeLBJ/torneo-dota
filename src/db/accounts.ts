@@ -192,6 +192,10 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
         q.saveInvite.run({ ...input, createdAt: now().toISOString() });
       },
       getPlayerInvite: (playerId: number) => q.inviteOfPlayer.get(playerId) as PlayerInvite | undefined,
+      /** Cancels the activation link. */
+      deletePlayerInvite(playerId: number): void {
+        q.deleteInvite.run(playerId);
+      },
       /** The invite behind a link, only while it is still valid. */
       findPlayerInvite: (tokenHash: string) => q.inviteByToken.get(tokenHash, now().toISOString()) as PlayerInvite | undefined,
 
