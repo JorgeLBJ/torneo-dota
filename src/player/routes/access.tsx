@@ -25,6 +25,7 @@ import {
 import { helpLink } from '../../services/help-contact.js';
 import { openTournaments, tournamentCard, type TournamentCard } from '../../services/tournament-card.js';
 import { tokenHash } from '../../auth/player-session.js';
+import { utcToZoned } from '../../format/timezone.js';
 import { OwnJoinBlock } from '../../public/registration.js';
 import type { PlayerDeps, PlayerEnv } from '../context.js';
 import { setFlash, takeFlash } from '../flash.js';
@@ -229,8 +230,12 @@ export function accessRoutes(deps: PlayerDeps) {
     if (!player) return c.json({ name: null, join: null });
     const tournament = repo.getTournamentBySlug(tournamentSlug(c.req.query('torneo')));
     const registration = tournament && !tournament.archivedAt ? repo.getLiveRegistration(tournament.id, player.id) : undefined;
-    const join = tournament && registration ? String(<OwnJoinBlock registration={registration} dates={tournamentCard(repo, tournament, now()).dates} />) : null;
-    return c.json({ name: player.name, join });
+    if (!tournament || !registration) return c.json({ name: player.name, join: null });
+    // The dates are news only until the first day of play is over.
+    const today = utcToZoned(now().toISOString(), tournament.timezone).date;
+    const begun = repo.listScheduleDays(tournament.id).some((day) => day.date < today);
+    const dates = begun ? null : tournamentCard(repo, tournament, now()).dates;
+    return c.json({ name: player.name, join: String(<OwnJoinBlock registration={registration} dates={dates} />) });
   });
 
   const halfDone = (c: Context): HalfDone => {

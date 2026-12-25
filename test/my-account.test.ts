@@ -96,6 +96,20 @@ describe('who is looking', () => {
     expect(join).toContain(link);
   });
 
+  it('announces the dates only until the first day of play', async () => {
+    t.repo.replaceScheduleDays(tournament.id, [
+      { date: '2027-01-16', phase: 'semifinal', startTimes: ['14:00'], slotMinutes: 60 },
+      { date: '2027-01-17', phase: 'final', startTimes: ['14:00'], slotMinutes: 60 },
+    ]);
+    confirmRegistration(t.repo, sendPayment(t.repo, tournament.id, id).id, 'admin', t.clock.now);
+    // Ten at night in Lima: already the next day in UTC.
+    t.clock.now = new Date('2027-01-17T03:00:00.000Z');
+    cookie = await t.enter(t.repo.getPoolPlayer(id)!.email!);
+    expect(text((await ask()).join)).toContain('El torneo se juega el 16 y 17 de enero.');
+    t.clock.now = new Date('2027-01-17T05:00:00.000Z');
+    expect(text((await ask()).join)).toBe('Ya estás inscrito Tu cupo está confirmado. Ver mi inscripción');
+  });
+
   it('keeps telling it when registrations close or fill up', async () => {
     const sent = sendPayment(t.repo, tournament.id, id);
     askCorrection(t.repo, sent.id, 'La captura no se lee', 'admin', t.clock.now);
