@@ -143,7 +143,7 @@
   } catch { /* the sample address stays */ }
   document.querySelectorAll('form[data-go]').forEach((form) => form.addEventListener('submit', () => {
     if (!MOCK.require(form.dataset.go === '05' ? { code: MOCK.RULES.code } : { 'reset-code': MOCK.RULES.code, new: MOCK.RULES.pass })) return;
-    location.href = `${MOCK.page(form.dataset.go)}${form.dataset.go === '05' ? '?j=papuchini#sin' : ''}`;
+    location.href = MOCK.carry(`${MOCK.page(form.dataset.go)}${form.dataset.go === '05' ? '?j=papuchini#sin' : ''}`);
   }));
 })();
 </script>

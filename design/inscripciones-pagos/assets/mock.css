@@ -17,6 +17,7 @@ html.clean .mk-bar{display:none}
 @media (max-width:760px){.mk-name,.mk-kind,.mk-new{display:none!important}.mk-bar{gap:6px;padding:0 6px}}
 html.show-new [data-new]{outline:2px dashed #7aa7ff!important;outline-offset:3px;position:relative}
 html.show-new [data-new]::after{content:attr(data-new);position:absolute;right:-3px;top:-3px;transform:translateY(-100%);z-index:60;padding:3px 7px;background:#7aa7ff;color:#07122e;font:700 11px/1 system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;border-radius:4px 4px 0 0;pointer-events:none}
+@media (min-width:761px){html.show-new .pt-admin[data-new]::after{top:100%;transform:none;border-radius:0 0 4px 4px}}
 .mk-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72)}
 dialog.mk-open{position:fixed;inset:0;margin:auto;z-index:100;max-height:calc(100vh - 90px);overflow:auto}
 

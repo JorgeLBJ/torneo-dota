@@ -30,14 +30,14 @@
 <div class="pt-auth">
 <div class="pt-auth-art">
   <a class="pt-brand" href="01-publico-inscripciones.html">Torneos <em>Dota</em></a>
-  <h2>Relámpago Enero 2027</h2>
-  <p>Se juega el 16 y 17 de enero. S/ 30.00 por jugador, inscripciones hasta el 10 de enero.</p>
+  <h2 id="art-title">Relámpago Enero 2027</h2>
+  <p id="art-line">Se juega el 16 y 17 de enero. S/ 30.00 por jugador, inscripciones hasta el 10 de enero.</p>
 </div>
 <main>
   <span class="done-mark" data-state="lista" data-icon="check" data-size="30"></span>
   <h1><span data-state="formulario errores sindota">Crea tu cuenta</span><span data-state="existe">Ese ID de Dota ya está registrado</span><span data-state="codigo codigomal">Verifica tu correo</span><span data-state="lista">Tu cuenta está lista</span></h1>
 
-  <p data-state="formulario sindota">¿Ya tienes una? <a href="03-entrar.html">Entrar</a></p>
+  <p data-state="formulario sindota">¿Ya tienes una? <a href="03-entrar.html" data-carry>Entrar</a></p>
   <p class="required" data-state="formulario">Son cuatro datos y todos son obligatorios.</p>
 
   <div class="pt-alert bad summary" role="alert" data-state="errores">
@@ -52,7 +52,7 @@
       <label for="email">Correo</label>
       <input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="email-help">
       <small id="email-help" data-state="formulario sindota">Con él entras a tu cuenta. Te enviaremos un código para verificarlo.</small>
-      <span class="err" data-state="errores"><span>Ese correo ya tiene una cuenta. <a href="03-entrar.html">Entra</a> o <a href="03-entrar.html#olvide">recupera tu contraseña</a>.</span></span>
+      <span class="err" data-state="errores"><span>Ese correo ya tiene una cuenta. <a href="03-entrar.html" data-carry>Entra</a> o <a href="03-entrar.html#olvide" data-carry>recupera tu contraseña</a>.</span></span>
     </div>
     <div class="pt-field" data-bad>
       <label for="dota">ID de Dota</label>
@@ -104,8 +104,8 @@
 
   <p data-state="existe">Puede que ya hayas jugado un torneo con nosotros. No necesitas registrarte otra vez.</p>
   <div class="pt-actions" data-state="existe">
-    <a class="pt-btn pri block" href="03-entrar.html">Entrar</a>
-    <a class="pt-btn block" href="03-entrar.html#olvide">Recuperar mi contraseña</a>
+    <a class="pt-btn pri block" href="03-entrar.html" data-carry>Entrar</a>
+    <a class="pt-btn block" href="03-entrar.html#olvide" data-carry>Recuperar mi contraseña</a>
   </div>
   <p data-state="existe">Si nunca creaste tu cuenta, pide al organizador tu enlace de activación. Este es el mensaje que se enviará:</p>
   <p class="wa-msg" data-state="existe">Hola, quiero activar mi cuenta de Torneos Dota. Mi ID de Dota es <span data-dota></span>.</p>
@@ -119,12 +119,21 @@
     <p><b>Tu correo está verificado</b>El organizador todavía tiene que corroborar tu ID de Dota y tu MMR. Mientras tanto ya puedes inscribirte y pagar.</p>
   </div>
   <p data-state="lista">Todavía no estás inscrito en ningún torneo. Elige uno, paga y tu cupo se asegura cuando el organizador confirma el pago.</p>
-  <div class="pt-actions" data-state="lista"><a class="pt-btn pri block" href="05-mi-panel.html">Ver torneos abiertos</a></div>
+  <div class="pt-actions" data-state="lista"><a class="pt-btn pri block" id="go-join" href="06-inscribirme.html">Inscribirme en Relámpago Enero 2027</a><a class="pt-btn block" id="go-open" href="05-mi-panel.html">Ver torneos abiertos</a></div>
 </main>
 </div>
 <script src="assets/mock.js"></script>
 <script>
 (() => {
+  // ?sin=1: no tournament takes registrations now, so none is offered.
+  if (new URLSearchParams(location.search).has('sin')) {
+    document.getElementById('art-title').textContent = 'Torneos de Dota 2';
+    document.getElementById('art-line').textContent = 'Crea tu cuenta una vez y úsala para inscribirte en cada torneo.';
+    document.getElementById('go-join').remove();
+    const open = document.getElementById('go-open');
+    open.classList.add('pri');
+    open.href = '05-mi-panel.html#vacio';
+  }
   const sample = { email: 'nayra@correo.example', dota: '12A45B789', mmr: '4310', pass: 'radiant' };
   // The medal is a quick way for the player to notice a mistyped number.
   const mmr = document.getElementById('mmr');

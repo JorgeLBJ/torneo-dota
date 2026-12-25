@@ -5,11 +5,11 @@
   // ---------- Pages (the index and the toolbar read this list) ----------
   // kind: nueva | cambia | propuesta (a view the user did not ask for)
   const PAGES = [
-    { n: '01', file: '01-publico-inscripciones.html', title: 'Página pública con inscripciones', who: 'jugador', kind: 'cambia', states: { abiertas: 'Abiertas', ultimos: 'Últimos cupos', completo: 'Cupos completos', cerradas: 'Cerradas' } },
+    { n: '01', file: '01-publico-inscripciones.html', title: 'Página pública', who: 'jugador', kind: 'cambia', states: { abiertas: 'Abiertas', ultimos: 'Últimos cupos', completo: 'Cupos completos', cerradas: 'Cerradas', dentro: 'Ya entró', revision: 'Ya entró, en revisión', correccion: 'Ya entró, con corrección', inscrito: 'Ya entró, inscrito', juego: 'Torneo sin inscripciones', sintorneo: 'Sin torneo publicado' } },
     { n: '02', file: '02-registro.html', title: 'Crear cuenta', who: 'jugador', kind: 'nueva', states: { formulario: 'Formulario', errores: 'Con errores', existe: 'Ya existe tu ID de Dota', sindota: 'Dota no responde', codigo: 'Código del correo', codigomal: 'Código incorrecto', lista: 'Cuenta creada' } },
-    { n: '03', file: '03-entrar.html', title: 'Entrar', who: 'jugador', kind: 'nueva', states: { entrar: 'Entrar', error: 'Datos incorrectos', olvide: 'Olvidé mi contraseña', sinverificar: 'Correo sin verificar', bloqueada: 'Demasiados intentos' } },
+    { n: '03', file: '03-entrar.html', title: 'Entrar', who: 'jugador', kind: 'nueva', states: { entrar: 'Entrar', pregunta: '¿Ya tienes cuenta?', jugador: 'Entra un jugador', administrador: 'Entra un administrador', error: 'Datos incorrectos', olvide: 'Olvidé mi contraseña', sinverificar: 'Correo sin verificar', bloqueada: 'Demasiados intentos' } },
     { n: '04', file: '04-activar-cuenta.html', title: 'Activar cuenta o nueva contraseña', who: 'jugador', kind: 'propuesta', states: { activar: 'Activar (invitado)', codigo: 'Código del correo', restablecer: 'Nueva contraseña', vencido: 'Enlace vencido' } },
-    { n: '05', file: '05-mi-panel.html', title: 'Mi panel', who: 'jugador', kind: 'nueva', states: { sin: 'Sin inscribirse', revision: 'En revisión', observado: 'Necesita corrección', confirmado: 'Inscrito', porcorroborar: 'Inscrito, por corroborar', rechazado: 'Pago rechazado', anulado: 'Inscripción anulada', vacio: 'Sin torneos abiertos' } },
+    { n: '05', file: '05-mi-panel.html', title: 'Mi panel', who: 'jugador', kind: 'nueva', states: { sin: 'Sin inscribirse', revision: 'En revisión', observado: 'Necesita corrección', confirmado: 'Inscrito', porcorroborar: 'Inscrito, por corroborar', rechazado: 'Pago rechazado', anulado: 'Inscripción anulada', vacio: 'Sin torneos abiertos', organiza: 'También es administrador' } },
     { n: '06', file: '06-inscribirme.html', title: 'Inscribirme y pagar', who: 'jugador', kind: 'nueva', states: { pagar: 'Elegir medio y pagar', adjunta: 'Captura adjunta', error: 'Archivo no válido', enviado: 'Enviado', gratis: 'Torneo sin costo', completo: 'Cupos completos', cerradas: 'Inscripciones cerradas' } },
     { n: '07', file: '07-mi-inscripcion.html', title: 'Mi inscripción', who: 'jugador', kind: 'nueva', states: { revision: 'En revisión', observado: 'Necesita corrección', confirmado: 'Inscrito', rechazado: 'Pago rechazado', anulado: 'Anulada' } },
     { n: '08', file: '08-mis-pagos.html', title: 'Mis pagos', who: 'jugador', kind: 'propuesta', states: { lista: 'Con historial', vacio: 'Sin pagos' } },
@@ -205,6 +205,7 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     upload: '<path d="M12 16V5M7.5 9.5 12 5l4.5 4.5M5 19h14"/>', download: '<path d="M12 5v11M7.5 11.5 12 16l4.5-4.5M5 19h14"/>', image: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 5-4.5 3.5 3 2.5-2 3.5 3"/>',
     copy: '<rect x="9" y="9" width="11" height="11" rx="1.5"/><path d="M15 9V5.500A1.500 1.500 0 0 0 13.500 4h-8A1.500 1.500 0 0 0 4 5.500v8A1.500 1.500 0 0 0 5.500 15H9"/>', search: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500"/>',
     home: '<path d="M4 11.500 12 5l8 6.500V20h-5.500v-5h-5v5H4z"/>', card: '<rect x="3.500" y="6" width="17" height="12.500" rx="1.500"/><path d="M3.500 10.500h17M7 15h4"/>', user: '<circle cx="12" cy="8.500" r="3.700"/><path d="M4.500 20c.8-4 3.700-5.800 7.500-5.800s6.700 1.800 7.500 5.800"/>',
+    sliders: '<path d="M4 7h8M20 7h-2M4 17h2M20 17h-8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/>',
     exit: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>', zoom: '<circle cx="11" cy="11" r="6.500"/><path d="m16 16 4.500 4.500M11 8.500v5M8.500 11h5"/>', link: '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700L12 7M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700L12 17"/>',
     left: '<path d="M14.500 6 8.500 12l6 6"/>', right: '<path d="m9.500 6 6 6-6 6"/>', cash: '<rect x="3.500" y="7" width="17" height="10.500" rx="1.500"/><circle cx="12" cy="12.200" r="2.500"/>',
   };
@@ -253,9 +254,26 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     const links = items.map(([key, label, n, ic]) => `<a href="${page(n)}"${active === key ? ' aria-current="page"' : ''}>${icon(ic, 20)}<span>${label}</span></a>`).join('');
     const bar = document.createElement('header');
     bar.className = 'pt-bar';
-    bar.innerHTML = `<div class="pt-bar-in"><a class="pt-brand" href="${page('01')}">Torneos <em>Dota</em></a><nav class="pt-nav" aria-label="Tu cuenta">${links}</nav><div class="pt-me"><span>Nayra</span><a href="${page('03')}" class="pt-out">${icon('exit', 17)}<span>Salir</span></a></div></div>`;
+    bar.innerHTML = `<div class="pt-bar-in"><a class="pt-brand" href="${page('01')}">Torneos <em>Dota</em></a><nav class="pt-nav" aria-label="Tu cuenta">${links}<a class="pt-admin" href="${page('20')}" hidden${active === 'panel' ? ' data-new="Nuevo: ir a la administración"' : ''}>${icon('sliders', 20)}<span>Administración</span></a></nav><div class="pt-me"><span>Nayra</span><a href="${page('03')}" class="pt-out">${icon('exit', 17)}<span>Salir</span></a></div></div>`;
     main.before(bar);
     main.classList.add('pt-main');
+    // The site as the player who is signed in finds it, and the administration for who has both sessions: 05 decides
+    // it and the other pages of the bar remember it.
+    const both = (value) => { try { if (value !== undefined) sessionStorage.setItem('mock-both', value); return sessionStorage.getItem('mock-both') === '1'; } catch { return value === '1'; } };
+    document.addEventListener('mock:state', ({ detail }) => {
+      const seen = { revision: 'revision', enviado: 'revision', observado: 'correccion', confirmado: 'inscrito', porcorroborar: 'inscrito', organiza: 'inscrito' }[detail] || 'dentro';
+      bar.querySelector('.pt-brand').href = `${page('01')}#${seen}`;
+      const admin = active === 'panel' ? both(detail === 'organiza' ? '1' : '0') : both();
+      bar.querySelector('.pt-admin').hidden = !admin;
+      bar.querySelector('.pt-nav a').href = `${page('05')}${admin ? '#organiza' : ''}`;
+    });
+  }
+
+  /** ?torneo=1 (came to register) and ?sin=1 (no tournament takes registrations) follow the visitor from page to page. */
+  function carry(href) {
+    const kept = ['torneo', 'sin'].filter((key) => new URLSearchParams(location.search).has(key) && !href.includes(`${key}=1`)).map((key) => `${key}=1`).join('&');
+    const [path, hash] = href.split('#');
+    return kept ? `${path}${path.includes('?') ? '&' : '?'}${kept}${hash ? `#${hash}` : ''}` : href;
   }
 
   // ---------- States, dialogs, toolbar ----------
@@ -284,6 +302,8 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     const auto = [...document.querySelectorAll('dialog[data-open-on]')].find((d) => d.dataset.openOn.split(' ').includes(state));
     if (auto) openDialog(auto.id);
     document.dispatchEvent(new CustomEvent('mock:state', { detail: state }));
+    const marks = document.querySelector('.mk-new');
+    if (marks) marks.style.display = [...document.querySelectorAll('[data-new]')].some((el) => el.getClientRects().length) ? '' : 'none';
   }
   function toolbar() {
     if (!current) return;
@@ -303,7 +323,7 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     });
   }
 
-  window.MOCK = { PAGES, T, T0, T1, T2, T3, ORG, MESSAGE, METHODS, players, byName, inState, medal, medalBadge, starsApart, matchNote, MMR_SINCE, isEuro, accountOf, roleTags, flag, num, pill, accountTag, checkTag, lookup, amountText, methodName, icon, proof, proofFor, methodOf, methodIcon, methodTag, money, coin, feeOf, ROLES, STATES, openDialog, closeDialogs, page: (n) => PAGES.find((p) => p.n === n).file };
+  window.MOCK = { carry, PAGES, T, T0, T1, T2, T3, ORG, MESSAGE, METHODS, players, byName, inState, medal, medalBadge, starsApart, matchNote, MMR_SINCE, isEuro, accountOf, roleTags, flag, num, pill, accountTag, checkTag, lookup, amountText, methodName, icon, proof, proofFor, methodOf, methodIcon, methodTag, money, coin, feeOf, ROLES, STATES, openDialog, closeDialogs, page: (n) => PAGES.find((p) => p.n === n).file };
 
   /**
    * Sign-up checks shared by 02 and 04: every field is required. Writes one message under each wrong field, focuses the
@@ -448,5 +468,6 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDialogs(); });
   addEventListener('hashchange', applyState);
   // Page scripts run after this file, so the first state is applied once they have rendered.
+  document.querySelectorAll('a[data-carry]').forEach((a) => a.setAttribute('href', carry(a.getAttribute('href'))));
   addEventListener('DOMContentLoaded', () => { MOCK.hydrate(); toolbar(); applyState(); });
 })();

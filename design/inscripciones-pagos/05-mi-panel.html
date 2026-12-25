@@ -47,7 +47,7 @@
   <p data-state="observado">Tu inscripción necesita una corrección para confirmarse.</p>
   <p data-state="rechazado">El organizador rechazó tu pago, así que no estás inscrito.</p>
   <p data-state="anulado">Tu inscripción se anuló, así que no estás inscrito.</p>
-  <p data-state="confirmado">Tu cupo está confirmado. Nos vemos en la previa.</p>
+  <p data-state="confirmado organiza">Tu cupo está confirmado. Nos vemos en la previa.</p>
   <p data-state="porcorroborar">Tu cupo está confirmado.</p>
 </div>
 
@@ -56,7 +56,7 @@
 <article class="pase bad" data-state="observado" aria-label="Torneo activo"></article>
 <article class="pase bad" data-state="rechazado" aria-label="Torneo activo"></article>
 <article class="pase bad" data-state="anulado" aria-label="Torneo activo"></article>
-<article class="pase ok" data-state="confirmado porcorroborar" aria-label="Torneo activo"></article>
+<article class="pase ok" data-state="confirmado porcorroborar organiza" aria-label="Torneo activo"></article>
 
 <section class="empty-pass" data-state="vacio">
   <h2>No hay torneos con inscripciones abiertas</h2>
@@ -64,7 +64,7 @@
   <a class="pt-btn" href="08-mis-pagos.html">Ver mis pagos</a>
 </section>
 
-<section class="quiet" data-state="sin revision observado confirmado porcorroborar rechazado anulado">
+<section class="quiet" data-state="sin revision observado confirmado porcorroborar rechazado anulado organiza">
   <h2 class="pt-h2">También con inscripciones abiertas</h2>
   <div class="row">
     <div><h3 id="t2-name"></h3><p id="t2-info"></p></div>
@@ -160,7 +160,7 @@
   // Only the confirmed state is already checked: every other link to the profile, top bar included, opens it as pending.
   document.addEventListener('mock:state', (e) => {
     if (invited) return;
-    const hash = e.detail === 'confirmado' ? 'completa' : 'pendiente';
+    const hash = ['confirmado', 'organiza'].includes(e.detail) ? 'completa' : 'pendiente';
     document.querySelectorAll('a[href^="09-mi-ficha.html"]').forEach((a) => { a.setAttribute('href', `09-mi-ficha.html#${hash}`); });
   });
 })();

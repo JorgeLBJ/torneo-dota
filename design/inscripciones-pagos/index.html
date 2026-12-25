@@ -75,14 +75,14 @@ td:first-child{font-weight:600}
     <p class="intro">Las dos filas avanzan juntas, de izquierda a derecha. Cada enlace abre la vista de ese momento.</p>
     <div class="flow">
       <div class="lane">Jugador</div>
-      <div><p>Ve el torneo abierto, el costo y los cupos.</p><a href="01-publico-inscripciones.html">Página pública</a></div>
-      <div><p>Crea su cuenta con su correo, su ID de Dota y su MMR, y verifica el correo con un código.</p><a href="02-registro.html">Crear cuenta</a><a href="02-registro.html#codigo">Código del correo</a><a href="03-entrar.html">Entrar</a></div>
+      <div><p>Ve el torneo abierto, el costo y los cupos. Entra a su cuenta cuando quiera, haya torneo o no.</p><a href="01-publico-inscripciones.html">Página pública</a><a href="01-publico-inscripciones.html#inscrito">La misma, si ya entró</a><a href="03-entrar.html#jugador">Entrar a mi cuenta</a></div>
+      <div><p>Crea su cuenta con su correo, su ID de Dota y su MMR, y verifica el correo con un código.</p><a href="03-entrar.html#pregunta">¿Ya tienes cuenta?</a><a href="02-registro.html">Crear cuenta</a><a href="02-registro.html#codigo">Código del correo</a><a href="03-entrar.html">Entrar</a></div>
       <div><p>Paga por Yape, BCP, Bizum o IBAN y adjunta la captura.</p><a href="05-mi-panel.html">Mi panel</a><a href="06-inscribirme.html">Inscribirme y pagar</a></div>
       <div><p>Sigue el estado. Si algo falla, lee el motivo y envía otra captura.</p><a href="07-mi-inscripcion.html">En revisión</a><a href="07-mi-inscripcion.html#observado">Necesita corrección</a></div>
       <div><p>Ve que está inscrito y qué sigue.</p><a href="05-mi-panel.html#confirmado">Panel del inscrito</a></div>
       <div class="idle"></div>
       <div class="lane row2">Organizador</div>
-      <div class="row2"><p>Define costo, cupos, cierre y medios de pago.</p><a href="17-torneos.html#crear">Crear torneo</a><a href="18-configuracion.html">Configuración</a><a href="13-medios-de-pago.html">Medios de pago</a></div>
+      <div class="row2"><p>Entra por el mismo botón «Mi cuenta» y llega a la administración. Define costo, cupos, cierre y medios de pago.</p><a href="03-entrar.html#administrador">Entrar como administrador</a><a href="17-torneos.html#crear">Crear torneo</a><a href="18-configuracion.html">Configuración</a><a href="13-medios-de-pago.html">Medios de pago</a></div>
       <div class="row2"><p>Corrobora el ID y el MMR de cada cuenta nueva, y los revisa cada cierto tiempo.</p><a href="14-jugadores.html#porcorroborar">Por corroborar</a><a href="14-jugadores.html#revisar">MMR por revisar</a><a href="15-jugador-ficha.html#nueva">Ficha del jugador</a><a href="14-jugadores.html#invitar">Invitar a los de la Bolsa</a></div>
       <div class="row2"><p>Ve el pago nuevo en su bandeja, desde cualquier pantalla.</p><a href="10-pagos.html#nuevo">Llega un pago</a></div>
       <div class="row2"><p>Compara la captura con su cuenta y decide.</p><a href="11-revisar-pago.html">Revisar</a><a href="11-revisar-pago.html#observar">Pedir corrección</a><a href="11-revisar-pago.html#anular">Anular y devolver</a></div>
@@ -108,6 +108,7 @@ td:first-child{font-weight:600}
         <tr><td>Estado a mano: por contactar, confirmado, en duda, descartado</td><td>Estado de la inscripción en cada torneo</td><td>Sale del pago, así que nadie tiene que mantenerlo.</td></tr>
         <tr><td>Previa: «Añadir participantes» desde la Bolsa</td><td>Los inscritos ya están cargados</td><td>Solo queda dejar fuera a alguien cuando haga falta.</td></tr>
         <tr><td>Equipos: nombre y capitán escritos a mano, sin jugadores</td><td>Cada equipo se arma con inscritos</td><td>Es lo que hace que el pago valga también en Liga y en Doble eliminación.</td></tr>
+        <tr><td>La página pública no tiene por dónde entrar, y la administración se abre con otra dirección</td><td>Un botón «Mi cuenta» siempre visible y una sola pantalla para entrar</td><td>El jugador ve su panel aunque no haya torneos abiertos, y cada uno llega solo a donde le toca.</td></tr>
         <tr><td>Usuarios</td><td>Administradores</td><td>Ahora los jugadores también tienen cuenta y se confundirían.</td></tr>
       </tbody>
     </table></div>
@@ -117,6 +118,10 @@ td:first-child{font-weight:600}
     <h2 id="decisiones">Por confirmar</h2>
     <p class="intro">Los mockups ya asumen la respuesta de la derecha. Si alguna no va, cambia la vista correspondiente.</p>
     <ul class="decisions">
+      <li><b>¿A dónde lleva «Mi cuenta»?</b><p>Si no has entrado, a Entrar. Si ya entraste, directo a tu panel: el jugador al suyo y el administrador a la administración. Quien tenga las dos sesiones abiertas va a su panel de jugador, que muestra un acceso a <a href="05-mi-panel.html#organiza">Administración</a>.</p></li>
+      <li><b>¿Qué pasa al tocar «Inscribirme»?</b><p>Si no has entrado, se te pregunta si ya tienes cuenta: con «Sí» entras y con «No» la creas, y en los dos casos sigues con tu inscripción. Si ya entraste, no se pregunta nada y vas directo a pagar.</p></li>
+      <li><b>¿Cambia la página pública si ya entraste?</b><p>Sí. Aparece tu nombre en lugar de «Mi cuenta» y el recuadro dice cómo va tu inscripción. Dentro de Google Sites el navegador no deja saber quién eres, así que ahí se ve siempre la versión general; al tocar el botón sí se te reconoce.</p></li>
+      <li><b>¿Cómo sabe quién eres al entrar?</b><p>Por lo que escribes: los jugadores entran con su correo y los administradores con su usuario, que nunca lleva «@». La dirección que hoy usa la administración sigue funcionando.</p></li>
       <li><b>¿Cuándo se ocupa el cupo?</b><p>Al confirmar el pago, no al enviarlo. Con los cupos llenos ya nadie puede pagar; si quedaron pagos por revisar, el organizador los rechaza y devuelve, o confirma por encima del límite.</p></li>
       <li><b>¿Quién pone el MMR?</b><p>El jugador, una sola vez, al crear su cuenta. Es obligatorio siempre, también cuando inscribes a alguien a mano; quien no tiene pone 0. El número queda marcado como «Indicado al crear la cuenta» hasta que un administrador lo corrobora; después solo lo cambia un administrador y cada cambio queda en su historial. Dota no publica el MMR, pero sí la medalla: «Actualizar desde Dota» señala a quienes ya no coinciden.</p></li>
       <li><b>¿Puede jugar alguien que no está corroborado?</b><p>Sí. Corroborar es tarea del organizador y no frena nada: el jugador se inscribe, paga y entra a la Previa y a los equipos con el MMR que indicó, marcado como «Indicado al crear la cuenta».</p></li>

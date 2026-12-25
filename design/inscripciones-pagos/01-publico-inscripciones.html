@@ -3,13 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relámpago Enero 2027 · Mockup</title>
+<title>Página pública · Mockup</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="../../public/site.css">
 <link rel="stylesheet" href="assets/portal.css">
 <link rel="stylesheet" href="assets/mock.css">
 <style>
-.hero{background:var(--bg)}
+/* The account button has a row of its own, so it never covers the title nor the live notice. */
+.hero{background:var(--bg);align-content:space-between;gap:20px;padding-top:16px}
+.hero-top{display:flex;justify-content:flex-end}
+.my-account{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 18px;border:1px solid var(--gold);background:rgba(7,8,10,.72);color:var(--gold-hi);font:700 17px/1 var(--fl);letter-spacing:.03em;text-decoration:none}
+#account-name{max-width:20ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
+.my-account:hover{background:var(--gold);color:#171207}
+.my-account:focus-visible{outline:2px solid var(--gold-hi);outline-offset:3px}
 /* Room for the accents of the gradient-clipped title. */
 .hero h1{padding-top:.22em;margin-top:-.22em}
 .hero::before{background-image:url("../../public/img/hero-bg.jpg")}
@@ -41,14 +47,31 @@ a.tab{text-decoration:none}
 </head>
 <body data-surface="public" data-mock="01">
 <header class="hero">
-  <div class="wrap hero-inner">
+  <div class="wrap hero-top"><a class="my-account" id="account" href="03-entrar.html" data-new="Nuevo: siempre visible"><span data-icon="user" data-size="20"></span><span id="account-name">Mi cuenta</span></a></div>
+  <div class="wrap hero-inner" data-state="sintorneo">
+    <span class="kicker">Dota 2</span>
+    <h1>Próximamente</h1>
+    <p class="lede">El próximo torneo se publicará aquí muy pronto.</p>
+  </div>
+  <div class="wrap hero-inner" data-state="juego">
+    <span class="kicker">Dota 2, octubre 2026</span>
+    <h1>Torneo All vs All · Oct 2026</h1>
+    <div class="sides"><span class="r">Radiant</span><i>vs</i><span class="d">Dire</span></div>
+    <div class="phases">
+      <div class="cur"><small>Fase de grupos</small><b>03 y 10 Oct</b></div>
+      <div><small>Semifinales</small><b>11 Oct</b></div>
+      <div><small>Gran final</small><b>17 Oct</b></div>
+    </div>
+    <div class="prog" role="progressbar" aria-label="Progreso de la fase de grupos" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i style="width:0%"></i></div>
+  </div>
+  <div class="wrap hero-inner" data-state="abiertas ultimos completo cerradas dentro revision correccion inscrito">
     <span class="kicker">Dota 2, enero 2027</span>
     <h1>Relámpago Enero 2027</h1>
     <div class="sides"><span class="r">Radiant</span><i>vs</i><span class="d">Dire</span></div>
     <div class="phases" data-new="Cambia: fase de inscripciones">
-      <div class="cur" data-state="abiertas ultimos completo"><small>Inscripciones</small><b>hasta 10 ene</b></div>
+      <div class="cur" data-state="abiertas ultimos completo dentro revision correccion inscrito"><small>Inscripciones</small><b>hasta 10 ene</b></div>
       <div data-state="cerradas"><small>Inscripciones</small><b>cerradas</b></div>
-      <div data-state="abiertas ultimos completo"><small>Previa</small><b>14 ene</b></div>
+      <div data-state="abiertas ultimos completo dentro revision correccion inscrito"><small>Previa</small><b>14 ene</b></div>
       <div class="cur" data-state="cerradas"><small>Previa</small><b>14 ene</b></div>
       <div><small>Se juega</small><b>16 y 17 ene</b></div>
     </div>
@@ -56,19 +79,34 @@ a.tab{text-decoration:none}
 
     <div class="join" data-new="Nuevo: inscripción">
       <p class="wide" data-state="cerradas"><b>Inscripciones cerradas</b>Lo que sigue es la previa, el jueves 14 de enero a las 20:00.</p>
-      <p data-state="abiertas ultimos"><b>S/ 30.00</b>o 8.00 € desde Europa<span class="pay-tag" style="display:flex;margin-top:8px"><img class="pay-ico" src="assets/yape.webp" alt="Yape" width="26" height="26"><img class="pay-ico" src="assets/bcp.webp" alt="BCP" width="26" height="26"><img class="pay-ico" src="assets/bizum.webp" alt="Bizum" width="26" height="26"><img class="pay-ico" src="assets/iban.svg" alt="IBAN" width="26" height="26"></span></p>
-      <p class="places" data-state="abiertas"><b>Quedan 8 cupos</b>Cierra el domingo 10 de enero, 23:59</p>
+      <p data-state="abiertas ultimos dentro"><b>S/ 30.00</b>o 8.00 € desde Europa<span class="pay-tag" style="display:flex;margin-top:8px"><img class="pay-ico" src="assets/yape.webp" alt="Yape" width="26" height="26"><img class="pay-ico" src="assets/bcp.webp" alt="BCP" width="26" height="26"><img class="pay-ico" src="assets/bizum.webp" alt="Bizum" width="26" height="26"><img class="pay-ico" src="assets/iban.svg" alt="IBAN" width="26" height="26"></span></p>
+      <p class="places" data-state="abiertas dentro"><b>Quedan 8 cupos</b>Cierra el domingo 10 de enero, 23:59</p>
       <p class="places" data-state="ultimos"><b>Quedan 2 cupos</b>Cierra el domingo 10 de enero, 23:59</p>
       <p class="wide" data-state="completo"><b>Cupos completos</b>Si se anula una inscripción, vuelve a abrirse un cupo.</p>
-      <div class="join-go">
-        <a class="pt-btn pri" href="02-registro.html" data-state="abiertas ultimos">Inscribirme</a>
-        <a href="03-entrar.html">Ya tengo cuenta</a>
+      <p class="wide" data-state="revision"><b>Tu pago está en revisión</b>Tu cupo se asegura cuando el organizador lo confirme. Te avisamos por correo.</p>
+      <p class="wide" data-state="inscrito"><b>Ya estás inscrito</b>Tu cupo está confirmado. El torneo se juega el 16 y 17 de enero.</p>
+      <p class="wide" data-state="correccion"><b>Tu inscripción necesita una corrección</b>Mira qué falta y envíalo para asegurar tu cupo.</p>
+      <div class="join-go" data-state="abiertas ultimos dentro revision correccion inscrito">
+        <a class="pt-btn pri" href="03-entrar.html#pregunta" data-state="abiertas ultimos">Inscribirme</a>
+        <a class="pt-btn pri" href="06-inscribirme.html" data-state="dentro">Inscribirme</a>
+        <a class="pt-btn" href="07-mi-inscripcion.html#revision" data-state="revision">Ver mi inscripción</a>
+        <a class="pt-btn" href="07-mi-inscripcion.html#confirmado" data-state="inscrito">Ver mi inscripción</a>
+        <a class="pt-btn pri" href="07-mi-inscripcion.html#observado" data-state="correccion">Corregir mi inscripción</a>
       </div>
     </div>
   </div>
 </header>
 
-<div class="tabs-bar" data-new="Nuevo: pestaña Inscritos">
+<div class="tabs-bar" data-state="juego">
+  <div class="tabs" role="tablist" aria-label="Secciones del torneo">
+    <a class="tab" role="tab" aria-selected="true" href="#">Partidos</a>
+    <a class="tab" role="tab" aria-selected="false" href="#">En vivo</a>
+    <a class="tab" role="tab" aria-selected="false" href="#">Posiciones</a>
+    <a class="tab" role="tab" aria-selected="false" href="#">Playoffs</a>
+    <a class="tab" role="tab" aria-selected="false" href="#">Reglas</a>
+  </div>
+</div>
+<div class="tabs-bar" data-new="Nuevo: pestaña Inscritos" data-state="abiertas ultimos completo cerradas dentro revision correccion inscrito">
   <div class="tabs" role="tablist" aria-label="Secciones del torneo">
     <a class="tab" role="tab" aria-selected="true" href="#">Inscritos</a>
     <a class="tab" role="tab" aria-selected="false" href="#">Previa</a>
@@ -79,11 +117,12 @@ a.tab{text-decoration:none}
 </div>
 
 <main class="wrap">
-  <section class="panel on pv">
+  <section class="panel on" data-state="juego" data-fixture></section>
+  <section class="panel on pv" data-state="abiertas ultimos completo cerradas dentro revision correccion inscrito">
     <div class="sec"><h2>Inscritos</h2><span data-total></span></div>
     <div class="places-meter" data-new="Nuevo: cupos">
       <ol aria-hidden="true" data-cells></ol>
-      <p><strong data-taken></strong><span data-state="abiertas ultimos">Tu cupo se asegura cuando el organizador confirma tu pago.</span></p>
+      <p><strong data-taken></strong><span data-state="abiertas ultimos dentro">Tu cupo se asegura cuando el organizador confirma tu pago.</span></p>
     </div>
     <div class="tbl-wrap">
       <table class="pv-free">
@@ -105,7 +144,7 @@ a.tab{text-decoration:none}
   const rest = MOCK.players.filter((p) => p.state !== 'confirmado' && p.state !== 'anulado')
     .map((p) => (p.name === 'Nayra' ? { ...p, roles: [2, 4] } : p))
     .filter((p) => p.checked || p.account !== 'con' || p.name === 'Nayra');
-  const sizes = { abiertas: confirmed.length, ultimos: MOCK.T1.seats - 2, completo: MOCK.T1.seats, cerradas: confirmed.length };
+  const sizes = { dentro: confirmed.length, revision: confirmed.length, correccion: confirmed.length, inscrito: confirmed.length + 1, abiertas: confirmed.length, ultimos: MOCK.T1.seats - 2, completo: MOCK.T1.seats, cerradas: confirmed.length };
 
   const medal = (mmr) => {
     const m = MOCK.medal(mmr);
@@ -116,8 +155,24 @@ a.tab{text-decoration:none}
   };
   const roles = (list) => (list.length ? `<span class="roles">${list.map((r) => `<span class="role">${MOCK.ROLES[r][0]}</span>`).join('')}</span>` : '<span class="muted">—</span>');
 
+  // A tournament that takes no registrations, as the page shows it today.
+  const COLORS = { A: '#6dbf4b', B: '#d2452f', C: '#6fa8ff', D: '#c58cff', E: '#62d0e0', F: '#ff9a5c', G: '#c8aa6e' };
+  const emblem = (t) => `<span class="ph" style="--tc:${COLORS[t]}">${t}</span>`;
+  const side = (t, at) => `<div class="side ${at}"><div class="portrait">${emblem(t)}</div><div class="who"><strong class="fit" style="--n:6">Equipo ${t}</strong><small></small></div></div>`;
+  const rounds = [['Ronda 1', '14:00', '15:00', 'G', ['AB', 'CD', 'EF']], ['Ronda 2', '15:00', '16:00', 'A', ['BG', 'CF', 'DE']]];
+  let number = 0;
+  document.querySelector('[data-fixture]').innerHTML = `<div class="days"><div class="sec day-head"><h2>sábado, 03 de octubre</h2><span>Fase de grupos</span></div>${rounds.map(([name, from, to, rest, pairs]) => `<div class="round"><div class="round-head"><b>${name}</b><span class="when">${from} – ${to}</span><span class="rest">Descansa ${emblem(rest)} Equipo ${rest}</span></div><div class="matches">${pairs.map(([a, b]) => `<article class="match">${side(a, 'a')}<div class="mid"><span class="vs">VS</span><span class="time">${from}</span><small>Partido ${++number}</small></div>${side(b, 'b')}</article>`).join('')}</div></div>`).join('')}</div>`;
+
   document.addEventListener('mock:state', ({ detail }) => {
-    const list = confirmed.concat(rest).slice(0, sizes[detail]).sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
+    document.querySelector('.hero').classList.toggle('hero-min', detail === 'sintorneo');
+    // Somebody who already signed in sees their name and goes straight to their panel.
+    const panel = { dentro: 'sin', revision: 'revision', correccion: 'observado', inscrito: 'confirmado' }[detail];
+    document.getElementById('account-name').textContent = panel ? 'Nayra' : 'Mi cuenta';
+    document.getElementById('account').href = panel ? `05-mi-panel.html#${panel}` : `03-entrar.html${['abiertas', 'ultimos'].includes(detail) ? '' : '?sin=1'}`;
+    if (!(detail in sizes)) return;
+    // Once confirmed, the player who is looking is on the list too.
+    const next = detail === 'inscrito' ? [...rest].sort((a, b) => (b.name === 'Nayra') - (a.name === 'Nayra')) : rest;
+    const list = confirmed.concat(next).slice(0, sizes[detail]).sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
     const seats = MOCK.T1.seats;
     document.querySelector('[data-total]').textContent = `${list.length} de ${seats}`;
     document.querySelector('[data-taken]').textContent = `${list.length} de ${seats} cupos ocupados`;
