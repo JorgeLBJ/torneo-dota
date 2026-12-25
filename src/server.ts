@@ -6,6 +6,7 @@ import { ensureInitialAdmin } from './auth/bootstrap.js';
 import { resolveSetupToken } from './auth/setup-token.js';
 import { configFromEnv } from './config.js';
 import { openDatabase } from './db/open.js';
+import { mailerFromEnv } from './mail/from-env.js';
 import { imageStoreFromEnv } from './storage/from-env.js';
 import { createShutdown } from './shutdown.js';
 
@@ -17,8 +18,10 @@ try {
   const db = openDatabase(databasePath);
   const setup = resolveSetupToken(process.env.ADMIN_SETUP_TOKEN);
   const images = imageStoreFromEnv();
+  const mail = mailerFromEnv();
   console.log(images.message);
-  const { app, repo } = createApp({ db, config: { ...configFromEnv(), setupToken: setup.token, imageStore: images.store } });
+  console.log(mail.message);
+  const { app, repo } = createApp({ db, config: { ...configFromEnv(), setupToken: setup.token, imageStore: images.store, mailer: mail.mailer } });
   if ((await ensureInitialAdmin(repo, process.env.ADMIN_PASSWORD)) === 'setup-required') {
     // The generated code is printed once, here; an operator-chosen code is never echoed.
     console.log(

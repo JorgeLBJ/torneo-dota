@@ -20,11 +20,13 @@
     "aws4fetch": "^1.0.20",
     "better-sqlite3": "^13.0.3",
     "hono": "^4.13.10",
+    "nodemailer": "^11.1.0",
     "sharp": "^0.35.5"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^26.6.3",
+    "@types/nodemailer": "^8.0.2",
     "playwright-core": "^1.63.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

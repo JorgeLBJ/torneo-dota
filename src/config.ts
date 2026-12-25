@@ -19,6 +19,8 @@ export interface AppConfig {
   dotaSource?: import('./dota/source.js').DotaMatchSource;
   /** Where Dota player profiles come from (OpenDota by default; tests inject a stub). */
   playerSource?: import('./dota/players.js').PlayerSource;
+  /** How emails leave the app. Null/absent: switched off, so players cannot create or recover accounts. */
+  mailer?: import('./mail/mailer.js').Mailer | null;
   /** Clock override for tests. */
   now?: () => Date;
 }
