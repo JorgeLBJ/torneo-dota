@@ -42,9 +42,10 @@ import {
 } from '../../domain/seeding.js';
 import type { Tournament } from '../../db/repository.js';
 import { assignPositions } from '../../services/double-elimination.js';
-import { dropStaleKinds, removeFromPrevia } from '../../services/previa.js';
+import { dropStaleKinds, removeFromPrevia, reopenPrevia } from '../../services/previa.js';
 import type { AdminEnv, Deps } from '../context.js';
-import { readBody, str, strList } from '../form.js';
+import { publicOrigin } from '../../security.js';
+import { positiveInt, readBody, str } from '../form.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { fail, ok, type Checked } from '../validate.js';
@@ -93,48 +94,20 @@ export function previaRoutes(deps: Deps) {
     const tournament = c.get('tournament');
     const state = stateOf(deps, tournament.id);
     if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
-    const quitar = Number(c.req.query('quitar') ?? 0);
-    const removing = quitar ? state.participants.find((player) => player.id === quitar) : undefined;
-    const removingCaptain = removing ? state.captains.find((captain) => captain.playerId === removing.id) : undefined;
-    const removingPick = removing ? state.picks.find((pick) => pick.playerId === removing.id) : undefined;
-    const removingWhere = removingCaptain
-      ? 'capitán de su equipo'
-      : removingPick
-        ? `jugador del equipo de ${teamLabel(state, removingPick.slot)}`
-        : undefined;
-    const pool = repo.listPoolPlayers();
-    const inPrevia = new Set(state.participants.map((p) => p.id));
     return renderPage(
       c,
       deps,
-      { title: 'Previa', active: 'previa', tournament },
+      { title: 'Previa', active: 'previa', tournament, assets: ['previa.css'] },
       <PreviaView
         tournament={tournament}
         state={state}
-        available={pool
-          .filter((player) => player.mmr !== null && !inPrevia.has(player.id))
-          .map((player) => ({
-            id: player.id,
-            name: player.name,
-            mmr: player.mmr!,
-            region: player.region,
-            roles: player.roles,
-            dotaNick: player.dotaNick,
-            accountId: player.accountId,
-            status: player.status,
-          }))}
-        // Shown disabled in the add dialog, so the organizer sees who is missing an MMR instead of wondering.
-        withoutMmr={pool
-          .filter((player) => player.mmr === null && !inPrevia.has(player.id))
-          .map((player) => ({ id: player.id, name: player.name, region: player.region, dotaNick: player.dotaNick, accountId: player.accountId, status: player.status }))}
-        // The draft state carries no pool status; the participants list filters by it (S12), so it is read here.
-        participantStatus={Object.fromEntries(pool.filter((player) => inPrevia.has(player.id)).map((player) => [player.id, player.status]))}
         medalCuts={repo.listMedalCuts()}
         teams={draftTeams(state)}
-        missing={draftMissing(state)}
-        capDefault={DRAFT_CAP_DEFAULT}
-        removing={removing}
-        removingWhere={removingWhere}
+        confirmed={repo.listRegistrations({ tournamentId: tournament.id, state: 'confirmado' })}
+        unchecked={new Set(repo.listPoolPlayers().filter((player) => player.mmrDeclared).map((player) => player.id))}
+        review={repo.countRegistrations(tournament.id).revision}
+        link={`${publicOrigin(c, deps.config)}/t/${tournament.slug}`}
+        asking={positiveInt(c.req.query('quitar') ?? '') ?? undefined}
       />,
     );
   });
@@ -178,97 +151,29 @@ export function previaRoutes(deps: Deps) {
     return c.redirect(back(tournament.id), 303);
   });
 
+  // «Volver a incluir»: the only way back for somebody left out. Participants come from confirmed registrations.
   app.post('/previa/participantes', async (c) => {
     const tournament = c.get('tournament');
     const body = await readBody(c);
-    const playerId = Number(str(body, 'playerId'));
-    const player = repo.getPoolPlayer(playerId);
     const state = stateOf(deps, tournament.id);
-    const open = state ? checkDraftOpen(state) : ok(true as const);
-    if (!open.ok) {
-      if (c.req.query('json') === '1') return c.json({ ok: false, error: open.error }, 400);
-      setFlash(c, 'error', open.error);
-      return c.redirect(back(tournament.id), 303);
-    }
-    let addedName: string | null = null;
-    if (!player || !state) {
-      setFlash(c, 'error', 'Ese jugador no existe en la bolsa.');
-    } else if (state.participants.some((p) => p.id === player.id)) {
-      setFlash(c, 'error', `${player.name} ya es participante.`);
-    } else {
-      const checked = canJoinDraft(player);
-      if (!checked.ok) setFlash(c, 'error', checked.error);
-      else {
-        repo.addDraftParticipant(tournament.id, player.id);
-        addedName = player.name;
-        setFlash(c, 'ok', `${player.name} se añadió a la previa.`);
-      }
-    }
-    if (c.req.query('json') === '1') {
-      return addedName === null ? c.json({ ok: false, error: 'No se pudo añadir.' }, 400) : c.json({ ok: true, name: addedName });
-    }
-    return c.redirect(back(tournament.id), 303);
-  });
-
-  // Bulk add (S12): the form repeats `playerId` once per player. Every id gets the same checks as the single add,
-  // inside one transaction that skips the invalid ones instead of aborting; `?json=1` answers
-  // { ok, added: [{ id, name }], failed: [{ id, name?, error }] }, the form gets a flash summary.
-  app.post('/previa/participantes/lote', async (c) => {
-    const tournament = c.get('tournament');
-    const body = await readBody(c);
-    const json = c.req.query('json') === '1';
+    if (!state) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
     const refuse = (error: string) => {
-      if (json) return c.json({ ok: false, error }, 400);
       setFlash(c, 'error', error);
       return c.redirect(back(tournament.id), 303);
     };
-    // Repeated ids are one request for one player: the duplicate would only report «ya es participante».
-    const requested = [...new Set(strList(body, 'playerId').map((raw) => raw.trim()).filter((raw) => raw !== ''))];
-    if (requested.length === 0) return refuse('Elige al menos un jugador para añadir.');
-    type Failed = { id: number | null; name?: string; error: string };
-    const outcome = repo.transaction(() => {
-      const state = stateOf(deps, tournament.id);
-      if (!state) return null;
-      const open = checkDraftOpen(state);
-      if (!open.ok) return open;
-      const inPrevia = new Set(state.participants.map((p) => p.id));
-      const added: { id: number; name: string }[] = [];
-      const failed: Failed[] = [];
-      for (const raw of requested) {
-        const id = /^\d{1,9}$/.test(raw) ? Number(raw) : null;
-        const player = id === null ? undefined : repo.getPoolPlayer(id);
-        if (!player) {
-          failed.push({ id, error: 'Ese jugador no existe en la bolsa.' });
-          continue;
-        }
-        if (inPrevia.has(player.id)) {
-          failed.push({ id: player.id, name: player.name, error: `${player.name} ya es participante.` });
-          continue;
-        }
-        const checked = canJoinDraft(player);
-        if (!checked.ok) {
-          failed.push({ id: player.id, name: player.name, error: checked.error });
-          continue;
-        }
-        repo.addDraftParticipant(tournament.id, player.id);
-        inPrevia.add(player.id);
-        added.push({ id: player.id, name: player.name });
-      }
-      return ok({ added, failed });
-    });
-    if (outcome === null) return c.redirect(`/admin/t/${tournament.id}/config`, 303);
-    if (!outcome.ok) return refuse(outcome.error);
-    const { added, failed } = outcome.value;
-    if (json) return c.json({ ok: true, added, failed });
-    const parts: string[] = [];
-    if (added.length > 0) {
-      parts.push(added.length === 1 ? 'Se añadió 1 jugador a la previa.' : `Se añadieron ${added.length} jugadores a la previa.`);
+    const open = checkDraftOpen(state);
+    if (!open.ok) return refuse(open.error);
+    const id = positiveInt(str(body, 'playerId'));
+    const player = id === null ? undefined : repo.getPoolPlayer(id);
+    if (!player) return refuse('Ese jugador no existe.');
+    if (state.participants.some((p) => p.id === player.id)) return refuse(`${player.name} ya es participante.`);
+    if (repo.getLiveRegistration(tournament.id, player.id)?.state !== 'confirmado') {
+      return refuse(`${player.name} no tiene una inscripción confirmada en este torneo.`);
     }
-    if (failed.length > 0) {
-      const list = failed.map((item) => `${item.name ?? `#${item.id ?? '?'}`} (${item.error})`).join(' · ');
-      parts.push(`No se pudo añadir ${failed.length}: ${list}`);
-    }
-    setFlash(c, failed.length === 0 ? 'ok' : added.length === 0 ? 'error' : 'warn', parts.join(' '));
+    const checked = canJoinDraft(player);
+    if (!checked.ok) return refuse(checked.error);
+    repo.addDraftParticipant(tournament.id, player.id);
+    setFlash(c, 'ok', `${player.name} vuelve a la previa.`);
     return c.redirect(back(tournament.id), 303);
   });
 
@@ -629,15 +534,21 @@ export function previaRoutes(deps: Deps) {
       setFlash(c, 'error', 'Ya hay resultados cargados: no se puede reabrir sin borrarlos antes.');
       return c.redirect(back(tournament.id, '/ruleta'), 303);
     }
-    repo.transaction(() => {
+    const players = repo.transaction(() => {
       // Matches go first (a legacy draft tournament may have a league fixture); the seeds point at draft slots, so
       // they would describe teams that no longer exist.
       repo.replaceGroupMatches(tournament.id, [], { clearPlayoffs: true });
       repo.clearDraftSeeds(tournament.id);
       for (const team of repo.listTeams(tournament.id)) repo.deleteTeam(team.id);
-      repo.updateDraftSettings(tournament.id, { status: 'open', confirmedAt: null });
+      return reopenPrevia(repo, tournament.id);
     });
-    setFlash(c, 'warn', 'Previa reabierta: se quitaron los equipos y la siembra. Puedes corregir las elecciones.');
+    const list = (names: string[]) => new Intl.ListFormat('es', { type: 'conjunction' }).format(names);
+    const { left, entered } = players;
+    const changes = [
+      left.length > 0 ? ` ${left.length === 1 ? 'Salió' : 'Salieron'} por tener la inscripción anulada: ${list(left)}.` : '',
+      entered.length > 0 ? ` ${entered.length === 1 ? 'Entró' : 'Entraron'} con el pago confirmado: ${list(entered)}.` : '',
+    ];
+    setFlash(c, 'warn', `Previa reabierta: se quitaron los equipos y la siembra. Puedes corregir las elecciones.${changes.join('')}`);
     return c.redirect(back(tournament.id), 303);
   });
 
