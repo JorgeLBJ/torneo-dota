@@ -1,4 +1,7 @@
 /* Tournaments list, registrations of the configuration and Inscritos (mockups 17, 18 and 19). */
+/* A table wider than its card scrolls inside it, never the page. */
+main>*{min-width:0}
+.scroll-x{position:relative}
 .tours td,.tours th{padding-left:6px;padding-right:6px}
 .tours td{padding-top:12px;padding-bottom:12px}
 .tours td small{display:block;color:var(--muted);font-size:12px}
@@ -79,7 +82,7 @@
   .roster tr{grid-template-columns:1fr 1fr!important}
   .roster td{white-space:normal}
   .roster td.who,.roster td.missing,.roster td:last-child{grid-column:1 / -1}
-  .roster td.who{font-size:16px}
+  .roster td.who{font-size:16px;min-width:0;overflow-wrap:anywhere}
   .pend .missing{max-width:none}
   .roster td .actions{justify-content:flex-start}
   .empty-box{padding:32px 16px}

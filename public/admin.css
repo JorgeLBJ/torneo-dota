@@ -1542,14 +1542,14 @@ button.btn,summary.btn{cursor:pointer}
 @media (max-width:1100px){.inbox{grid-template-columns:1fr}}
 @media (max-width:760px){.review{grid-template-columns:1fr}.kv>div{grid-template-columns:110px minmax(0,1fr)}}
 
-/* Choice rows (reasons, methods, opening mode). Always inside .opts: the standings call their optional columns .opt too. */
+/* Choice rows (reasons, methods, opening mode). Only inside these lists: the standings call their optional columns .opt too. */
 .opts{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
 .opts legend{padding:0;margin-bottom:8px;font-size:12px;color:var(--muted)}
-:where(.opts) .opt{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);cursor:pointer}
-:where(.opts) .opt:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
-:where(.opts) .opt:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
-:where(.opts) .opt input{width:auto;height:auto;margin-top:3px;flex:none;accent-color:var(--gold)}
-:where(.opts) .opt span{display:grid;gap:2px}:where(.opts) .opt small{color:var(--muted)}
+:where(.opts,.tm-pick-list) .opt{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);cursor:pointer}
+:where(.opts,.tm-pick-list) .opt:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+:where(.opts,.tm-pick-list) .opt:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+:where(.opts,.tm-pick-list) .opt input{width:auto;height:auto;margin-top:3px;flex:none;accent-color:var(--gold)}
+:where(.opts,.tm-pick-list) .opt span{display:grid;gap:2px}:where(.opts,.tm-pick-list) .opt small{color:var(--muted)}
 .switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer}
 .switch input{appearance:none;flex:none;width:42px;height:24px;padding:0;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);position:relative;cursor:pointer}
 .switch input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s}

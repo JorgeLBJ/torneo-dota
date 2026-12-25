@@ -567,10 +567,12 @@ export const PreviaView: FC<{
             <EmptyParts tournamentId={tournament.id} link={link} review={review} />
           ) : (
             <>
-              <div class="feed">
-                {open ? <span>Cada pago que confirmas entra solo.</span> : null}
-                {review > 0 ? <a href={reviewPath(tournament.id)}>{reviewText(review)}</a> : null}
-              </div>
+              {open || review > 0 ? (
+                <div class="feed">
+                  {open ? <span>Cada pago que confirmas entra solo.</span> : null}
+                  {review > 0 ? <a href={reviewPath(tournament.id)}>{reviewText(review)}</a> : null}
+                </div>
+              ) : null}
               <div class="draft-tools">
                 <SearchBox placeholder="Buscar por nombre o alias" label="Buscar participante" />
                 <div class="draft-filters nowrap" role="group" aria-label="Filtrar por rol y región">

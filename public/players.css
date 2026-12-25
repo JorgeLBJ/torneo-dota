@@ -1,4 +1,8 @@
 /* «Jugadores»: the list, the record of a player and joining two records. */
+/* A table wider than its card scrolls inside it, never the page. */
+main>*{min-width:0}
+.scroll-x{position:relative}
+.dota-says{overflow-wrap:anywhere}
 /* Names start as the nickname in Dota: up to 40 characters, often without a space. */
 .head>div{min-width:0}
 .head h1{overflow-wrap:anywhere}
@@ -118,6 +122,12 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 
 @media (max-width:1100px){
   .ficha{grid-template-columns:1fr}
+}
+/* On a tablet a long nickname must not push the MMR out of sight. */
+@media (max-width:1280px){.pl-table td:first-child{overflow-wrap:anywhere;min-width:150px}}
+@media (max-width:900px){
+  .verify form{grid-template-columns:1fr 1fr}
+  .verify .roles-col{grid-column:1 / -1}
 }
 @media (max-width:760px){
   main p,.dup,.pool-who,.enrol td{overflow-wrap:anywhere}

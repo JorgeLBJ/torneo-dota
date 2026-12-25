@@ -24,6 +24,8 @@
 .out-dialog .actions form { margin: 0; }
 /* Opened by the server (no JavaScript): not modal, so it has to be placed over the page. */
 .out-dialog[open]:not(:modal) { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: calc(100vh - 32px); overflow: auto; z-index: 70; }
+main > * { min-width: 0; }
+.draft-ready li > div, .unchecked-note { min-width: 0; overflow-wrap: anywhere; }
 .draft-tcard.miss .top { flex-wrap: wrap; }
 .draft-tcard.miss .draft-tt { flex: 1 1 96px; }
 @media (max-width: 760px) {
@@ -31,6 +33,7 @@
   .draft-steps b, .draft-steps small { white-space: normal; }
 }
 @media (max-width: 1100px) {
+  .draft-lower { grid-template-columns: minmax(0, 1fr); }
   .draft-parts { max-height: none; min-height: 0; }
   .draft-plist { max-height: 420px; }
 }

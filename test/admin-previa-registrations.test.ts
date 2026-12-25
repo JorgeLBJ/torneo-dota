@@ -124,6 +124,7 @@ describe('previa: participants come from confirmed registrations', () => {
     // Nobody enters any more.
     expect(await page()).not.toContain('Cada pago que confirmas entra solo.');
     const html = await page();
+    expect(html).not.toContain('class="feed"');
     expect(leftOut(html)).toContain('Fuera');
     expect(html).not.toContain('Volver a incluir');
     expect(html).not.toContain('Dejar fuera');
