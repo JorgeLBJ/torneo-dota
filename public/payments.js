@@ -148,7 +148,8 @@
         var before = waitingIds(document);
         var fresh = doc.querySelector('[data-live="list"]');
         // Another payment must not take the place of the open one while the admin is about to press a button.
-        var hold = announce && !phone.matches && openIn(list) !== null && Boolean(fresh) && deciding(fresh) !== deciding(list);
+        // The one they asked for (`selected`) may.
+        var hold = announce && !phone.matches && openIn(list) !== null && selected === openIn(list) && Boolean(fresh) && deciding(fresh) !== deciding(list);
         if (hold) holdOpen();
         ['head', 'tabs', 'list', 'waiting'].forEach(function (name) {
           if (hold && name === 'list') return;

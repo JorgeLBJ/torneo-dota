@@ -19,6 +19,7 @@ function openInbox(address: string, phone = false) {
     return JSON.stringify({ queue: server.queue, open, proof: server.proof ?? '1' });
   };
   const on: Record<string, Listener> = {};
+  const filtersOn: Record<string, Listener> = {};
   const windowOn: Record<string, Listener> = {};
   const detail = { inert: false };
   let notice: { button: { click: Listener } } | null = null;
@@ -52,7 +53,7 @@ function openInbox(address: string, phone = false) {
     documentElement: { classList: { add: () => undefined } },
     addEventListener: () => undefined,
     querySelectorAll: () => [],
-    querySelector: (selector: string) => (selector === '[data-live="list"]' ? list : selector === '[data-filters]' ? { addEventListener: () => undefined } : null),
+    querySelector: (selector: string) => (selector === '[data-live="list"]' ? list : selector === '[data-filters]' ? { addEventListener: (type: string, run: Listener) => void (filtersOn[type] = run) } : null),
     getElementById: () => null,
     createElement: element,
   };
@@ -92,6 +93,12 @@ function openInbox(address: string, phone = false) {
     held: () => detail.inert && notice !== null,
     update: async () => (notice!.button.click(), settle()),
     change: async () => (sources.at(-1)!.on.change!(), settle()),
+    /** A click on a row of the queue, without waiting for its answer. */
+    open: (id: string) => {
+      const row = { getAttribute: () => id };
+      on.click!({ target: { closest: (selector: string) => (selector === '.req' ? row : null) }, button: 0, preventDefault: () => undefined });
+    },
+    filter: () => filtersOn.input!({ target: { type: 'select-one' } }),
     closeDialog: async () => ((dialog = false), on.close?.(), settle()),
     window: async (type: string, event: object) => (windowOn[type]?.(event), settle()),
     settle,
@@ -136,6 +143,18 @@ describe('the open payment while others change', () => {
     expect(page.held()).toBe(true);
     await page.update();
     expect([page.opened(), page.held()]).toEqual(['1', false]);
+  });
+
+  it('opens what the admin asked for even when news arrive meanwhile', async () => {
+    const page = openInbox('/admin/pagos');
+    page.open('3');
+    await page.change();
+    expect([page.opened(), page.held()]).toEqual(['3', false]);
+
+    page.filter();
+    server.queue = ['2'];
+    await page.change();
+    expect([page.opened(), page.held()]).toEqual(['2', false]);
   });
 
   it('follows the queue on the phone, where no payment is open beside it', async () => {
