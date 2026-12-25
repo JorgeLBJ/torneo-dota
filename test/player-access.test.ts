@@ -300,6 +300,18 @@ describe('the activation link', () => {
     expect((await t.post(url, form({ email: 'papu@correo.example', dota: '88' }))).status).toBe(303);
   });
 
+  it('keeps an ID the organizer corroborated while the code travelled', async () => {
+    const { id, url } = invite({ accountId: 88 });
+    const res = await t.post(url, form());
+    t.repo.setPlayerChecked(id, 'admin');
+    const late = await verify(cookiesOf(res), t.mail.codeFor('nayra@correo.example'));
+    expect(late.headers.get('location')).toBe('/cuenta/entrar');
+    expect(await (await t.get('/cuenta/entrar', cookiesOf(late))).text()).toContain('No es el ID que el organizador corroboró. Revísalo o escríbele.');
+    expect(t.repo.getPoolPlayer(id)).toMatchObject({ accountId: 88, checkedBy: 'admin' });
+    expect(t.repo.getPlayerAccount(id)).toBeUndefined();
+    expect((await t.post(url, form({ dota: '88' }))).status).toBe(303);
+  });
+
   it('stops working after 48 hours, even for a code already asked for', async () => {
     const { id, url } = invite();
     t.wait(48 * 60 * MINUTE - 5 * MINUTE);
@@ -407,6 +419,35 @@ describe('limits a stranger cannot turn against the players', () => {
     for (let i = 0; i < 8; i += 1) last = (await join('203.0.113.10', 700 + i)).status;
     expect(last).toBe(503);
     expect((await join('198.51.100.8', 800)).headers.get('location')).toBe('/cuenta/codigo');
+  });
+
+  it('keeps the code already received when another one could not be sent', async () => {
+    const cookie = await signUp();
+    const code = t.mail.codeFor('nayra@correo.example');
+    await verify(cookie, code === '000000' ? '111111' : '000000');
+    t.wait(2 * MINUTE);
+    t.mail.fail = true;
+    await t.post('/cuenta/codigo/reenviar', {}, cookie);
+    expect((await t.post('/cuenta/codigo/correo', { email: 'otra@correo.example' }, cookie)).status).toBe(400);
+    t.mail.fail = false;
+    const page = await (await t.get('/cuenta/codigo', cookie)).text();
+    expect(page).toContain('nayra@correo.example');
+    // The tries already spent stay spent.
+    expect(await (await verify(cookie, code === '000000' ? '111111' : '000000')).text()).toContain('Te quedan 3 intentos.');
+    expect((await verify(cookie, code)).headers.get('location')).toBe('/cuenta/lista');
+  });
+
+  it('counts the tries of a new password before the slow hash', async () => {
+    t.db.close();
+    t = await makePlayerApp({ trustProxy: true });
+    const { email } = await t.addPlayer();
+    const cookie = cookiesOf(await t.post('/cuenta/recuperar', { email }));
+    const code = t.mail.codeFor(email);
+    const save = (ip: string, typed: string) => t.send('POST', '/cuenta/restablecer', { form: { code: typed, pass: 'direwins2027' }, cookie, headers: { 'x-forwarded-for': ip } });
+    const guesses = await Promise.all(Array.from({ length: 8 }, () => save('203.0.113.9', code === '000000' ? '111111' : '000000')));
+    expect(guesses.map((res) => res.status).sort()).toEqual([400, 400, 400, 400, 400, 429, 429, 429]);
+    const refused = await save('203.0.113.9', code);
+    expect([refused.status, (await refused.text()).includes('Demasiados intentos. Espera unos minutos y vuelve a intentarlo.')]).toEqual([429, true]);
   });
 
   it('never lets one connection spend the codes of everybody', async () => {

@@ -1,5 +1,5 @@
 import { fail, ok, type Checked } from '../checked.js';
-import { issueCode, reissueCode, type CodeRequest } from '../auth/email-code.js';
+import { issueCode, reissueCode, type CodeRequest, undoReissue } from '../auth/email-code.js';
 import { codeMessage } from '../mail/messages.js';
 import { sendQuietly } from '../mail/send.js';
 import type { PlayerDeps } from './context.js';
@@ -47,7 +47,9 @@ export async function sendAnotherCode(deps: PlayerDeps, visitor: string, verific
   if (!deps.mailer) return fail(NO_MAIL);
   const issued = anotherCodeFor(deps, visitor, verification, email);
   if (!issued.ok) return issued;
-  return (await deliver(deps, issued.value.email, verification.pending.purpose, issued.value.code)) ? ok(issued.value.email) : fail(NOT_SENT);
+  if (await deliver(deps, issued.value.email, verification.pending.purpose, issued.value.code)) return ok(issued.value.email);
+  undoReissue(deps.repo, issued.value);
+  return fail(NOT_SENT);
 }
 
 /** False when it could not be sent. */

@@ -7,6 +7,7 @@ import { readBody, str, type Body } from '../../admin/form.js';
 import { clientKey } from '../../security.js';
 import {
   askDota,
+  DOTA_CORROBORATED,
   DOTA_TAKEN,
   EMAIL_TAKEN,
   finishWithCode,
@@ -276,10 +277,10 @@ export function accessRoutes(deps: PlayerDeps) {
     return c.redirect('/cuenta/restablecer', 303);
   });
 
-  const resetPage = (c: Context, errors: FieldErrors<'code' | 'pass'> = {}) => {
+  const resetPage = (c: Context, errors: FieldErrors<'code' | 'pass'> = {}, status: 400 | 429 = 400) => {
     const pending = verificationOf(c, deps)?.pending;
     if (pending?.purpose !== 'reset') return c.redirect('/cuenta/recuperar', 303);
-    return c.html(<ResetPage card={cardFor('')} flash={takeFlash(c)} pending={pending} wait={resendWait(pending.sentAt, now())} errors={errors} />, Object.keys(errors).length > 0 ? 400 : 200);
+    return c.html(<ResetPage card={cardFor('')} flash={takeFlash(c)} pending={pending} wait={resendWait(pending.sentAt, now())} errors={errors} />, Object.keys(errors).length > 0 ? status : 200);
   };
   app.get('/restablecer', (c) => resetPage(c));
 
@@ -290,11 +291,15 @@ export function accessRoutes(deps: PlayerDeps) {
     const code = parseCode(str(body, 'code'));
     const password = parseNewPassword(secret(body, 'pass'));
     if (!code.ok || !password.ok) return resetPage(c, { ...(code.ok ? {} : { code: code.error }), ...(password.ok ? {} : { pass: password.error }) });
+    // Counted before the slow hash, apart from the sign-ins: who ran out of those comes here next.
+    const tries = `reset ${address(c)}`;
+    if (!limits.login.consume(tries)) return resetPage(c, { code: TOO_MANY }, 429);
     const done = resetPassword(repo, token, code.value, await hashPassword(password.value), now());
     if (!done.ok) return resetPage(c, { code: done.error });
     forgetCode(c);
     endPlayerSession(c, deps);
     // Whoever was guessing the old password must not keep the owner of the new one out.
+    limits.login.reset(tries);
     limits.login.reset(address(c));
     limits.loginEmail.reset(pending.email);
     setFlash(c, 'ok', 'Contraseña guardada. Ya puedes entrar con ella.');
@@ -336,8 +341,7 @@ export function accessRoutes(deps: PlayerDeps) {
     else {
       const owner = playerWithDotaId(repo, dota.value);
       if (owner && owner.id !== player.id) errors.dota = DOTA_TAKEN;
-      // A corroborated ID is the organizer's: a different one would silently undo that check.
-      else if (player.checkedAt && player.accountId !== dota.value) errors.dota = 'No es el ID que el organizador corroboró. Revísalo o escríbele.';
+      else if (player.checkedAt && player.accountId !== dota.value) errors.dota = DOTA_CORROBORATED;
     }
     if (mmr && !mmr.ok) errors.mmr = mmr.error;
     if (!password.ok) errors.pass = password.error;

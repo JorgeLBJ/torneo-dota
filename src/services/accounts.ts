@@ -10,6 +10,8 @@ import { DEFAULT_REGION, parseAccountId, parseMmrInput } from '../domain/pool.js
 
 export const EMAIL_TAKEN = 'Ese correo ya tiene una cuenta.';
 export const DOTA_TAKEN = 'Ese ID de Dota ya está en otra cuenta. Revísalo o escribe al organizador.';
+/** A corroborated ID is the organizer's: a different one would silently undo that check. */
+export const DOTA_CORROBORATED = 'No es el ID que el organizador corroboró. Revísalo o escríbele.';
 
 interface DotaProfile {
   nick: string | null;
@@ -89,6 +91,7 @@ function finishActivation(repo: Repository, pending: EmailCode, now: Date): Chec
   if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
   const owner = playerWithDotaId(repo, accountId);
   if (owner && owner.id !== player.id) return fail(DOTA_TAKEN);
+  if (player.checkedAt && player.accountId !== accountId) return fail(DOTA_CORROBORATED);
   const { name, region, status, notes, roles } = player;
   if (player.accountId !== accountId || (player.mmr === null && mmr !== null)) {
     repo.updatePoolPlayer(player.id, { name, region, status, notes, roles, accountId, mmr: player.mmr ?? mmr }, { declared: true });

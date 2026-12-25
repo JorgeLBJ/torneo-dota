@@ -84,6 +84,10 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
     renewCode: db.prepare(
       'UPDATE email_codes SET email = @email, code_hash = @codeHash, attempts = 0, sent_at = @sentAt, expires_at = @expiresAt WHERE id = @id',
     ),
+    restoreCode: db.prepare(
+      `UPDATE email_codes SET email = @email, code_hash = @codeHash, attempts = @attempts, sent_at = @sentAt, expires_at = @expiresAt
+       WHERE id = @id AND code_hash = @replacedBy`,
+    ),
     countAttempt: db.prepare('UPDATE email_codes SET attempts = attempts + 1 WHERE id = ?'),
     deleteCode: db.prepare('DELETE FROM email_codes WHERE id = ?'),
     deleteCodesOf: db.prepare('DELETE FROM email_codes WHERE player_id = ?'),
@@ -172,6 +176,10 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
       getEmailCode: (id: string) => q.codeById.get(id) as EmailCode | undefined,
       renewEmailCode(input: Pick<EmailCode, 'id' | 'email' | 'codeHash' | 'sentAt' | 'expiresAt'>): void {
         q.renewCode.run(input);
+      },
+      /** Brings back a code as it was, unless the one that replaced it (`replacedBy`, its hash) was itself replaced since. */
+      restoreEmailCode({ id, email, codeHash, attempts, sentAt, expiresAt }: EmailCode, replacedBy: string): void {
+        q.restoreCode.run({ id, email, codeHash, attempts, sentAt, expiresAt, replacedBy });
       },
       countCodeAttempt(id: string): void {
         q.countAttempt.run(id);

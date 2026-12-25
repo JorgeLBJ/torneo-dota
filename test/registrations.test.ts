@@ -122,6 +122,11 @@ describe('what the player sends', () => {
     expect(submitRegistration(repo, tournament.id, player().id, payment({ method: 'iban' as PayMethod }), clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
   });
 
+  it('takes no payment in a currency without a price', () => {
+    const tournament = open({ payMethods: ['yape', 'bizum'], feePen: 3000, feeEur: 0 });
+    expect(submitRegistration(repo, tournament.id, player().id, payment({ method: 'bizum', amount: 800 }), clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
+  });
+
   it('asks nothing in a free tournament and never skips the payment of a paid one', () => {
     const paid = open();
     const who = player();

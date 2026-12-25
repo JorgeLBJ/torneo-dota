@@ -65,7 +65,7 @@ export function issueCode(repo: Repository, request: CodeRequest, now: Date): Ch
 }
 
 /** Another code for the same verification, or for a corrected address: the previous one stops working. */
-export function reissueCode(repo: Repository, token: string, now: Date, email?: string): Checked<IssuedCode & { email: string }> {
+export function reissueCode(repo: Repository, token: string, now: Date, email?: string): Checked<IssuedCode & { email: string; previous: EmailCode }> {
   return repo.transaction(() => {
     const pending = repo.getEmailCode(tokenHash(token));
     // One from the day before is about to be purged: renewing it would send a code that opens nothing.
@@ -78,9 +78,13 @@ export function reissueCode(repo: Repository, token: string, now: Date, email?: 
     if (!allowed.ok) return allowed;
     const code = newCode();
     repo.renewEmailCode({ id: pending.id, email: address, codeHash: hashCode(token, code), ...lifetime(now) });
-    return ok({ token, code, email: address });
+    return ok({ token, code, email: address, previous: pending });
   });
 }
+
+/** The new code could not be sent: the one the visitor may already have works again. */
+export const undoReissue = (repo: Repository, { token, code, previous }: IssuedCode & { previous: EmailCode }): void =>
+  repo.restoreEmailCode(previous, hashCode(token, code));
 
 export const pendingCode = (repo: Repository, token: string | undefined): EmailCode | undefined =>
   token ? repo.getEmailCode(tokenHash(token)) : undefined;
