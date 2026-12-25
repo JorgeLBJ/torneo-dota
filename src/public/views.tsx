@@ -19,6 +19,7 @@ import type {
   PublicSeries,
   PublicStandingRow,
 } from './model.js';
+import { Icon } from '../icons.js';
 import { InscritosPanel, JoinBlock, RegistrationStyles, type RegistrationView } from './registration.js';
 
 const FONTS =
@@ -159,6 +160,15 @@ export const PublicDocument: FC<PropsWithChildren<{ meta: PageMeta; links?: Page
         </noscript>
       </head>
       <body>
+        {/* Outside #app: a live refresh never touches it. The site is embedded in Google Sites and the player area refuses to be framed: a new tab. */}
+        <nav class="account-bar" aria-label="Tu cuenta">
+          <div class="wrap">
+            <a class="my-account" id="account" href="/cuenta" target="_blank" rel="noopener">
+              <Icon name="user" size={20} />
+              <span>Mi cuenta</span>
+            </a>
+          </div>
+        </nav>
         <div id="app" data-events={links?.events} data-partial={links?.partial}>
           {children}
         </div>
@@ -180,6 +190,7 @@ export const PublicDocument: FC<PropsWithChildren<{ meta: PageMeta; links?: Page
         {banner ? <PromoBanner banner={banner} /> : null}
         <script src={assetUrl('site-core.js')} defer></script>
         <script src={assetUrl('match-detail.js')} defer></script>
+        <script src={assetUrl('account.js')} defer></script>
         <script src={assetUrl('site.js')} defer></script>
       </body>
     </html>

@@ -29,7 +29,7 @@ a { color: var(--gold-hi); }
 .hero {
   position: relative; isolation: isolate; overflow: hidden;
   min-height: 440px; display: grid; align-content: end;
-  padding: 48px 16px 34px;
+  padding: 80px 16px 34px;
 }
 .hero-min { min-height: 340px; }
 .hero::before {
@@ -44,6 +44,16 @@ a { color: var(--gold-hi); }
     linear-gradient(180deg, rgba(7,8,10,.35) 0%, rgba(7,8,10,.55) 45%, var(--bg) 100%);
 }
 .wrap { width: min(1080px, 100%); margin: 0 auto; }
+/* «Mi cuenta» sits over the hero, in a row the hero leaves free, so it never covers the title nor the live notice. */
+.account-bar { position: absolute; z-index: 2; top: 16px; left: 0; right: 0; padding: 0 16px; pointer-events: none; }
+.account-bar .wrap { display: flex; justify-content: flex-end; }
+.my-account {
+  display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 0 18px; pointer-events: auto;
+  border: 1px solid var(--gold); background: rgba(7,8,10,.72); color: var(--gold-hi); font: 700 17px/1 var(--fl); letter-spacing: .03em; text-decoration: none;
+}
+.my-account span { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; }
+.my-account:hover { background: var(--gold); color: #171207; }
+.my-account:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
 .hero-inner { display: grid; gap: 16px; justify-items: center; text-align: center; }
 .kicker {
   font: 600 13px/1 var(--fl); letter-spacing: .38em; text-transform: uppercase; color: var(--gold);
@@ -625,8 +635,7 @@ dialog.promo[open]::backdrop { animation: promo-fade .28s ease-out; }
 .join p > .pay-tag { display: flex; margin-top: 8px; }
 .join .places { padding-left: 26px; border-left: 1px solid var(--line); }
 .join .places b { font-size: 22px; color: var(--fg); white-space: normal; }
-.join-go { grid-column: 3; display: grid; gap: 4px; justify-items: stretch; text-align: center; }
-.join-go a:not(.pt-btn) { padding: 6px 0; font: 600 15px/1.2 var(--fl); }
+.join-go { grid-column: 3; display: grid; }
 .join .wide { grid-column: 1 / 3; }
 .join .wide b { white-space: normal; }
 .places-meter { display: grid; gap: 10px; }

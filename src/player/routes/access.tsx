@@ -25,6 +25,7 @@ import {
 import { helpLink } from '../../services/help-contact.js';
 import { openTournaments, tournamentCard, type TournamentCard } from '../../services/tournament-card.js';
 import { tokenHash } from '../../auth/player-session.js';
+import { OwnJoinBlock } from '../../public/registration.js';
 import type { PlayerDeps, PlayerEnv } from '../context.js';
 import { setFlash, takeFlash } from '../flash.js';
 import { anotherCodeFor, deliver, newCodeFor, sendAnotherCode, sendNewCode } from '../mail.js';
@@ -222,6 +223,16 @@ export function accessRoutes(deps: PlayerDeps) {
   });
 
   // ---------- Sign in and out ----------
+  /** What the public page asks (account.js). Always an answer, and never a word about an admin's session. */
+  app.get('/yo', (c) => {
+    const player = currentPlayer(c, deps);
+    if (!player) return c.json({ name: null, join: null });
+    const tournament = repo.getTournamentBySlug(tournamentSlug(c.req.query('torneo')));
+    const registration = tournament && !tournament.archivedAt ? repo.getLiveRegistration(tournament.id, player.id) : undefined;
+    const join = tournament && registration ? String(<OwnJoinBlock registration={registration} dates={tournamentCard(repo, tournament, now()).dates} />) : null;
+    return c.json({ name: player.name, join });
+  });
+
   const halfDone = (c: Context): HalfDone => ({ code: verificationOf(c, deps)?.pending.purpose === 'signup', admin: currentAdmin(c, deps) !== undefined });
 
   /** Asked to whoever wants to register and has not signed in. Only for a tournament that takes registrations now. */

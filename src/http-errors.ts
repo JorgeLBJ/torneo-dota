@@ -88,6 +88,7 @@ export function errorPage({ status, area = 'public', detail, links }: ErrorPageO
     <div class="actions">
       <a class="btn pri" href="${home}">${homeLabel}</a>
       <a class="btn" href="${secondary}">${secondaryLabel}</a>
+      ${status === 404 ? '<a class="btn" href="/cuenta">Mi cuenta</a>' : ''}
     </div>
     <footer>${admin ? 'Torneos Admin' : 'Resultados oficiales del torneo · Dota 2 es una marca de Valve Corporation'}</footer>
   </main>

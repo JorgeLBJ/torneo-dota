@@ -112,8 +112,11 @@ El servidor lee estas variables de entorno:
 | `/admin` | Panel: abre los resultados del torneo activo |
 | `/admin/setup` | Configuración inicial (solo mientras no haya administradores; después, 404) |
 | `/admin/cuenta` | Cambiar tu propia contraseña |
-| `/cuenta` | Panel del jugador: torneos abiertos y sus inscripciones. Sin sesión lleva a `/cuenta/entrar` |
-| `/cuenta/crear`, `/cuenta/entrar`, `/cuenta/recuperar` | Crear cuenta, entrar y recuperar la contraseña |
+| `/cuenta` | «Mi cuenta». Con sesión de jugador, su panel: torneos abiertos y sus inscripciones. Solo con sesión de administrador, lleva a `/admin`. Sin sesión, a `/cuenta/entrar` |
+| `/cuenta/entrar` | Entrada única: el jugador escribe su correo y el administrador su usuario. `/admin/login` sigue funcionando |
+| `/cuenta/tienes-cuenta?torneo=:slug` | «¿Ya tienes cuenta?»: aparece al pulsar «Inscribirme» sin haber entrado |
+| `/cuenta/crear`, `/cuenta/recuperar` | Crear cuenta y recuperar la contraseña |
+| `/cuenta/yo?torneo=:slug` | JSON que usa la página pública para mostrar al jugador su nombre y el estado de su inscripción |
 | `/cuenta/activar/:codigo` | Enlace de activación que el organizador envía a quien ya está en el registro (48 horas, un uso) |
 | `/cuenta/torneos/:slug/inscribirme` | Elegir medio, pagar y subir la captura |
 | `/cuenta/inscripciones/:id`, `/cuenta/pagos`, `/cuenta/ficha` | Estado de una inscripción, todos sus pagos y sus datos |
@@ -129,7 +132,9 @@ El servidor lee estas variables de entorno:
 | `/admin/t/:id/{config,inscritos,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
 | `/assets/*` | CSS, JS, imágenes y retratos de héroes |
 
-Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que se muestran dentro de un iframe de Google Sites. El panel y el área de jugadores (`/cuenta`) envían `X-Frame-Options: DENY` y `frame-ancestors 'none'`: por eso «Inscribirme» se abre en una pestaña nueva.
+Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que se muestran dentro de un iframe de Google Sites. El panel y el área de jugadores (`/cuenta`) envían `X-Frame-Options: DENY` y `frame-ancestors 'none'`: por eso «Mi cuenta» e «Inscribirme» se abren en una pestaña nueva.
+
+**«Mi cuenta»** está arriba a la derecha en todas las páginas públicas, haya o no inscripciones. A quien ya entró como jugador, la página le muestra su nombre y su inscripción en lugar de «Inscribirme». Dentro de Google Sites eso no se ve, porque el navegador no envía ahí la sesión; el botón sí lo reconoce al abrir la pestaña nueva.
 
 ### Reglas
 
@@ -168,6 +173,8 @@ Un torneo puede crearse con el formato **Previa + Doble eliminación**. Nace en 
 7. **Pestaña «Previa» en el sitio público**: mientras el torneo con previa esté en vivo y no hayan empezado los playoffs, su página pública abre en la pestaña «Previa» (antes de «Partidos») con **Equipos** (capitán como título, «Team ?», total, promedio y cupos) y **Jugadores libres** (todos, sin paginar; buscador, chips de rol y orden por nombre o MMR). Se actualiza sola con cada cambio de la previa. El enlace antiguo `/t/:slug/libres` redirige a la pestaña.
 
 ### Cuentas, inscripciones y pagos
+
+Jugadores y administradores entran por el mismo sitio, **«Mi cuenta»**, y cada uno llega a su panel. Son cuentas distintas: quien organiza y además juega puede tener las dos abiertas en el mismo navegador, y entonces su panel de jugador muestra «Administración». Para entrar a la de jugador desde el panel de administración: **Cambiar contraseña › Abrir mi panel de jugador**. Cada «Salir» cierra solo su propia sesión.
 
 1. **El jugador crea su cuenta** en `/cuenta/crear` con correo, ID de Dota, MMR y contraseña. La cuenta existe recién cuando escribe el código que le llega al correo. Su nombre en el torneo es el apodo que Dota devuelve para su ID. No se piden nombres, apellidos ni teléfono.
 2. **Paga y sube su captura.** Ve las cuentas del organizador con el titular, y el precio en la moneda del medio que elija. No hay pasarela: la aplicación nunca cobra.

@@ -348,6 +348,7 @@
     var y = window.scrollY;
     if (!(window.SiteCore && patchRegions(html))) app.innerHTML = html;
     apply();
+    if (window.Account) window.Account.refresh();
     window.scrollTo(x, y);
     if (window.MatchDetail) window.MatchDetail.refresh();
   }

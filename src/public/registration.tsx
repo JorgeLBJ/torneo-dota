@@ -1,7 +1,7 @@
 import { raw } from 'hono/html';
 import type { FC } from 'hono/jsx';
 import { assetUrl } from '../assets.js';
-import type { Repository, Tournament } from '../db/repository.js';
+import type { RegistrationRow, Repository, Tournament } from '../db/repository.js';
 import { medalForMmr, type MedalCut } from '../domain/pool.js';
 import { METHOD_NAMES, formatMoney, seatsLeftText, type PayMethod } from '../domain/registrations.js';
 import { dayList, weekdayAndDay } from '../format/human.js';
@@ -95,7 +95,7 @@ export const JoinBlock: FC<{ view: RegistrationView }> = ({ view }) => {
   // What comes after closing is only news while nothing has been played.
   const next = !view.phases ? '' : tournament.format === 'draft_league' ? 'Lo que sigue es la previa.' : card.dates ? `El torneo se juega el ${card.dates}.` : '';
   return (
-    <div class="join" data-closes={open ? (tournament.registrationClosesAt ?? undefined) : undefined}>
+    <div class="join" data-join={tournament.slug} data-closes={open ? (tournament.registrationClosesAt ?? undefined) : undefined}>
       {status === 'cerrada' ? (
         <p class="wide">
           <b>Inscripciones cerradas</b>
@@ -116,15 +116,38 @@ export const JoinBlock: FC<{ view: RegistrationView }> = ({ view }) => {
           </p>
         </>
       ) : null}
-      <div class="join-go">
-        {/* The site is embedded in Google Sites and the player area refuses to be framed: a new tab. */}
-        {open ? (
-          <a class="pt-btn pri" href={`/cuenta/crear?torneo=${tournament.slug}`} target="_blank" rel="noopener">
+      {/* The site is embedded in Google Sites and the player area refuses to be framed: a new tab. */}
+      {open ? (
+        <div class="join-go">
+          <a class="pt-btn pri" href={`/cuenta/torneos/${tournament.slug}/inscribirme`} target="_blank" rel="noopener">
             Inscribirme
           </a>
-        ) : null}
-        <a href={`/cuenta/entrar?torneo=${tournament.slug}`} target="_blank" rel="noopener">
-          Ya tengo cuenta
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+/**
+ * What a signed-in player sees instead of that box: their own registration, whatever happens to the places. It travels
+ * from /cuenta/yo to account.js, never inside the public page.
+ */
+export const OwnJoinBlock: FC<{ registration: RegistrationRow; dates: string | null }> = ({ registration, dates }) => {
+  const { id, state, method } = registration;
+  const [title, text, action] =
+    state === 'confirmado'
+      ? ['Ya estás inscrito', `Tu cupo está confirmado.${dates ? ` El torneo se juega el ${dates}.` : ''}`, 'Ver mi inscripción']
+      : state === 'observado'
+        ? ['Tu inscripción necesita una corrección', 'Mira qué falta y envíalo para asegurar tu cupo.', 'Corregir mi inscripción']
+        : [`Tu ${method === 'gratis' ? 'solicitud' : 'pago'} está en revisión`, 'Tu cupo se asegura cuando el organizador lo confirme. Te avisamos por correo.', 'Ver mi inscripción'];
+  return (
+    <div class="join" data-own="">
+      <p class="wide">
+        <b>{title}</b> {text}
+      </p>
+      <div class="join-go">
+        <a class={state === 'observado' ? 'pt-btn pri' : 'pt-btn'} href={`/cuenta/inscripciones/${id}`} target="_blank" rel="noopener">
+          {action}
         </a>
       </div>
     </div>
@@ -159,7 +182,7 @@ export const InscritosPanel: FC<{ view: RegistrationView }> = ({ view }) => {
             {players.length} de {seats} cupos ocupados
           </strong>
           {card.status === 'abierta' ? (
-            <span>Tu cupo se asegura cuando el organizador confirma tu {card.price === 'Gratis' ? 'inscripción' : 'pago'}.</span>
+            <span data-before-joining="">Tu cupo se asegura cuando el organizador confirma tu {card.price === 'Gratis' ? 'inscripción' : 'pago'}.</span>
           ) : null}
         </p>
       </div>

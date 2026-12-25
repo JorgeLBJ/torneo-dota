@@ -50,8 +50,9 @@ describe('registration block', () => {
     expect(text(join)).toContain('S/ 30.00 o 8.00 € desde Europa');
     expect(text(join)).toContain('Quedan 4 cupos Cierra el domingo 10 de enero, 23:59');
     for (const name of ['Yape', 'BCP', 'Bizum', 'IBAN']) expect(join).toContain(`aria-label="${name}"`);
-    expect(join).toContain('href="/cuenta/crear?torneo=relampago-enero" target="_blank" rel="noopener">Inscribirme</a>');
-    expect(join).toContain('href="/cuenta/entrar?torneo=relampago-enero" target="_blank" rel="noopener">Ya tengo cuenta</a>');
+    // One way in: whoever has no session is asked there whether they have an account.
+    expect(join.match(/<a /g)).toHaveLength(1);
+    expect(join).toContain('href="/cuenta/torneos/relampago-enero/inscribirme" target="_blank" rel="noopener">Inscribirme</a>');
     // Never the accounts themselves.
     expect(html).not.toMatch(/900 ?000 ?001|19100000000001|ES91 ?2100|Marco Salas/);
     expect(html).toMatch(/href="\/assets\/portal\.css\?v=[0-9a-f]{10}"/);
@@ -82,13 +83,12 @@ describe('registration block', () => {
     expect(text(block(await page()))).toContain('Queda 1 cupo ');
   });
 
-  it('keeps only «Ya tengo cuenta» when the places are full', async () => {
+  it('has no button when the places are full', async () => {
     for (const name of ['Uno', 'Dos', 'Tres', 'Cuatro']) confirm(name);
     const join = block(await page());
     expect(text(join)).toContain('Cupos completos Si se anula una inscripción, vuelve a abrirse un cupo.');
-    expect(join).not.toContain('Inscribirme');
+    expect(join).not.toContain('<a ');
     expect(join).not.toContain('S/ 30.00');
-    expect(join).toContain('Ya tengo cuenta');
   });
 
   it.each([
@@ -99,8 +99,7 @@ describe('registration block', () => {
     const html = await page();
     const join = block(html);
     expect(text(join)).toContain('Inscripciones cerradas Lo que sigue es la previa.');
-    expect(join).not.toContain('Inscribirme');
-    expect(join).toContain('Ya tengo cuenta');
+    expect(join).not.toContain('<a ');
     expect(html).toContain('<small>Inscripciones</small><b>cerradas</b>');
     expect(html).toMatch(/<div class="cur"><small>Previa<\/small>/);
   });
@@ -171,7 +170,7 @@ describe('tournaments without registrations to show', () => {
     expect(html).not.toContain('inscritos');
     expect(html).not.toContain('portal.css');
     expect(html).not.toContain('Inscripciones');
-    expect(html).not.toContain('/cuenta');
+    expect(html).not.toContain('/cuenta/');
   };
 
   it('never took registrations', async () => {
