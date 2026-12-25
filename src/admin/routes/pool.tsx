@@ -147,7 +147,10 @@ export function poolRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
   const { repo } = deps;
 
-  app.get('/bolsa', (c) => {
+  // The registry used to be called Bolsa: old bookmarks keep working.
+  app.get('/bolsa/*', (c) => c.redirect(c.req.path.replace('/admin/bolsa', '/admin/jugadores'), 301));
+
+  app.get('/jugadores', (c) => {
     const filters = filtersFrom((key) => c.req.query(key));
     const cuts = repo.listMedalCuts();
     const all = repo.listPoolPlayers();
@@ -156,7 +159,7 @@ export function poolRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Bolsa de jugadores', active: 'bolsa' },
+      { title: 'Bolsa de jugadores', active: 'jugadores' },
       <PoolView
         players={shown}
         filters={filters}
@@ -173,7 +176,7 @@ export function poolRoutes(deps: Deps) {
     );
   });
 
-  app.get('/bolsa/nuevo', async (c) => {
+  app.get('/jugadores/nuevo', async (c) => {
     const values = valuesFromQuery(
       (key) => c.req.query(key),
       (key) => c.req.queries(key) ?? [],
@@ -183,7 +186,7 @@ export function poolRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Nuevo jugador', active: 'bolsa' },
+      { title: 'Nuevo jugador', active: 'jugadores' },
       <PlayerFormView
         values={values}
         regions={repo.listPoolRegions()}
@@ -194,23 +197,23 @@ export function poolRoutes(deps: Deps) {
     );
   });
 
-  app.post('/bolsa', async (c) => {
+  app.post('/jugadores', async (c) => {
     const regions = repo.listPoolRegions().map((region) => region.code);
     const parsed = parsePlayerInput(await readBody(c), regions, repo.listPoolPlayers());
     if (!parsed.ok) {
       setFlash(c, 'error', parsed.error);
-      return c.redirect('/admin/bolsa/nuevo', 303);
+      return c.redirect('/admin/jugadores/nuevo', 303);
     }
     repo.createPoolPlayer(parsed.value, { author: c.get('admin').username });
     setFlash(c, 'ok', `«${parsed.value.name}» se añadió a la bolsa.`);
-    return c.redirect('/admin/bolsa', 303);
+    return c.redirect('/admin/jugadores', 303);
   });
 
-  app.get('/bolsa/:id/editar', async (c) => {
+  app.get('/jugadores/:id/editar', async (c) => {
     const player = repo.getPoolPlayer(Number(c.req.param('id')));
     if (!player) {
       setFlash(c, 'error', 'Ese jugador no existe.');
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     const fromQuery = c.req.query('accion') === 'consultar';
     const values = fromQuery
@@ -224,7 +227,7 @@ export function poolRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: `Editar ${player.name}`, active: 'bolsa' },
+      { title: `Editar ${player.name}`, active: 'jugadores' },
       <PlayerFormView
         player={player}
         values={values}
@@ -236,7 +239,7 @@ export function poolRoutes(deps: Deps) {
     );
   });
 
-  app.post('/bolsa/actualizar', async (c) => {
+  app.post('/jugadores/actualizar', async (c) => {
     const ids = strList(await readBody(c), 'ids').slice(0, BULK_MAX);
     const players = ids.map((id) => repo.getPoolPlayer(Number(id))).filter((player): player is PoolPlayer => player !== undefined);
     let updated = 0;
@@ -253,10 +256,10 @@ export function poolRoutes(deps: Deps) {
     } else {
       setFlash(c, 'ok', `Actualizados ${updated} jugadores: apodo y medalla de referencia. OpenDota no publica el MMR, así que se mantiene el registrado.`);
     }
-    return c.redirect('/admin/bolsa', 303);
+    return c.redirect('/admin/jugadores', 303);
   });
 
-  app.get('/bolsa/medallas', (c) => {
+  app.get('/jugadores/medallas', (c) => {
     const cuts = repo.listMedalCuts();
     const probeText = (c.req.query('probar') ?? '').slice(0, 7);
     const parsed = probeText === '' ? null : parseMmrInput(probeText);
@@ -267,12 +270,12 @@ export function poolRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Medallas y regiones', active: 'bolsa' },
+      { title: 'Medallas y regiones', active: 'jugadores' },
       <MedalsView cuts={cuts} regions={repo.listPoolRegions()} players={repo.listPoolPlayers()} probe={probe} />,
     );
   });
 
-  app.post('/bolsa/medallas', async (c) => {
+  app.post('/jugadores/medallas', async (c) => {
     const body = await readBody(c);
     const submitted = repo.listMedalCuts().map((cut) => {
       const raw = str(body, `mmr:${cut.medal}:${cut.star}`);
@@ -281,41 +284,41 @@ export function poolRoutes(deps: Deps) {
     const checked = validateMedalCuts(submitted);
     if (!checked.ok) {
       setFlash(c, 'error', checked.error);
-      return c.redirect('/admin/bolsa/medallas', 303);
+      return c.redirect('/admin/jugadores/medallas', 303);
     }
     repo.saveMedalCuts(checked.value);
     setFlash(c, 'ok', 'Tabla de medallas guardada: los jugadores ya usan los nuevos cortes.');
-    return c.redirect('/admin/bolsa/medallas', 303);
+    return c.redirect('/admin/jugadores/medallas', 303);
   });
 
-  app.post('/bolsa/medallas/restaurar', (c) => {
+  app.post('/jugadores/medallas/restaurar', (c) => {
     repo.saveMedalCuts([...DEFAULT_MEDAL_CUTS]);
     setFlash(c, 'ok', 'Tabla de medallas restaurada a los valores por defecto.');
-    return c.redirect('/admin/bolsa/medallas', 303);
+    return c.redirect('/admin/jugadores/medallas', 303);
   });
 
-  app.post('/bolsa/regiones', async (c) => {
+  app.post('/jugadores/regiones', async (c) => {
     const body = await readBody(c);
     const code = str(body, 'code').toUpperCase();
     const label = str(body, 'label');
     if (!/^[A-Z]{2,6}$/.test(code)) {
       setFlash(c, 'error', 'El código de la región usa de 2 a 6 letras (por ejemplo PE o EU).');
-      return c.redirect('/admin/bolsa/medallas', 303);
+      return c.redirect('/admin/jugadores/medallas', 303);
     }
     if (label.length < 2 || label.length > 40) {
       setFlash(c, 'error', 'El nombre de la región debe tener entre 2 y 40 caracteres.');
-      return c.redirect('/admin/bolsa/medallas', 303);
+      return c.redirect('/admin/jugadores/medallas', 303);
     }
     if (repo.listPoolRegions().some((region) => region.code === code)) {
       setFlash(c, 'error', `La región ${code} ya existe.`);
-      return c.redirect('/admin/bolsa/medallas', 303);
+      return c.redirect('/admin/jugadores/medallas', 303);
     }
     repo.createPoolRegion(code, label);
     setFlash(c, 'ok', `Región ${code} agregada.`);
-    return c.redirect('/admin/bolsa/medallas', 303);
+    return c.redirect('/admin/jugadores/medallas', 303);
   });
 
-  app.post('/bolsa/regiones/:code/eliminar', (c) => {
+  app.post('/jugadores/regiones/:code/eliminar', (c) => {
     const code = c.req.param('code').toUpperCase();
     if (repo.poolRegionInUse(code)) {
       setFlash(c, 'error', `No se puede quitar ${code}: tiene jugadores asignados.`);
@@ -325,14 +328,14 @@ export function poolRoutes(deps: Deps) {
     } else {
       setFlash(c, 'error', 'Esa región no existe.');
     }
-    return c.redirect('/admin/bolsa/medallas', 303);
+    return c.redirect('/admin/jugadores/medallas', 303);
   });
 
-  app.post('/bolsa/:id/traer', async (c) => {
+  app.post('/jugadores/:id/traer', async (c) => {
     const player = repo.getPoolPlayer(Number(c.req.param('id')));
     if (!player) {
       setFlash(c, 'error', 'Ese jugador no existe.');
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     const result = await syncOne(deps, player);
     if (!result.ok) {
@@ -342,53 +345,53 @@ export function poolRoutes(deps: Deps) {
       const leader = result.leaderboardRank === null ? '' : `, líder #${result.leaderboardRank}`;
       setFlash(c, 'ok', `${player.name}: apodo «${result.nick ?? 'sin apodo'}», ${reference}${leader}. OpenDota no publica el MMR: se mantiene el registrado.`);
     }
-    return c.redirect('/admin/bolsa', 303);
+    return c.redirect('/admin/jugadores', 303);
   });
 
-  app.post('/bolsa/:id', async (c) => {
+  app.post('/jugadores/:id', async (c) => {
     const id = Number(c.req.param('id'));
     const player = Number.isInteger(id) ? repo.getPoolPlayer(id) : undefined;
     if (!player) {
       setFlash(c, 'error', 'Ese jugador no existe.');
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     const regions = repo.listPoolRegions().map((region) => region.code);
     const parsed = parsePlayerInput(await readBody(c), regions, repo.listPoolPlayers(), id);
     if (!parsed.ok) {
       setFlash(c, 'error', parsed.error);
-      return c.redirect(`/admin/bolsa/${id}/editar`, 303);
+      return c.redirect(`/admin/jugadores/${id}/editar`, 303);
     }
     repo.updatePoolPlayer(id, parsed.value, { author: c.get('admin').username });
     setFlash(c, 'ok', `«${parsed.value.name}» se guardó.`);
-    return c.redirect('/admin/bolsa', 303);
+    return c.redirect('/admin/jugadores', 303);
   });
 
-  app.post('/bolsa/:id/eliminar', (c) => {
+  app.post('/jugadores/:id/eliminar', (c) => {
     const id = Number(c.req.param('id'));
     const player = Number.isInteger(id) ? repo.getPoolPlayer(id) : undefined;
     if (!player) {
       setFlash(c, 'error', 'Ese jugador no existe.');
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     // The previa tables cascade from the pool: deleting would silently change a roster, even a confirmed one.
     const previas = repo.listDraftTournamentsOfPlayer(player.id);
     if (previas.length > 0) {
       setFlash(c, 'error', `No se puede borrar: participa en la previa de ${previas.map((name) => `«${name}»`).join(', ')}. Quítalo de la previa primero.`);
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     const teams = repo.listTeamTournamentsOfPlayer(player.id);
     if (teams.length > 0) {
       setFlash(c, 'error', `No se puede borrar: tiene equipo en ${teams.map((name) => `«${name}»`).join(', ')}. Quítalo del equipo primero.`);
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     // Payments are the organizer's record: they outlive the player's wish to leave.
     if (repo.listRegistrations({ playerId: player.id }).length > 0) {
       setFlash(c, 'error', `No se puede borrar: «${player.name}» tiene inscripciones o pagos registrados.`);
-      return c.redirect('/admin/bolsa', 303);
+      return c.redirect('/admin/jugadores', 303);
     }
     repo.deletePoolPlayer(player.id);
     setFlash(c, 'ok', `«${player.name}» se quitó de la bolsa.`);
-    return c.redirect('/admin/bolsa', 303);
+    return c.redirect('/admin/jugadores', 303);
   });
 
   return app;

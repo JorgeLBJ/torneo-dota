@@ -1089,7 +1089,7 @@ const AddParticipantsDialog: FC<{
                   {player.status ? <StatusPill status={player.status} /> : null}
                 </span>
                 <span class="nommr">
-                  Sin MMR: no puede participar. <a href={`/admin/bolsa/${player.id}/editar`}>Cargar MMR en la Bolsa</a>
+                  Sin MMR: no puede participar. <a href={`/admin/jugadores/${player.id}/editar`}>Cargar MMR en la Bolsa</a>
                 </span>
               </div>
             ))}

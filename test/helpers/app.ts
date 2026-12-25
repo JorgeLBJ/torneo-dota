@@ -22,6 +22,8 @@ export interface TestApp {
   send(method: string, path: string, opts?: SendOptions): Promise<Response>;
   get(path: string, cookie?: string): Promise<Response>;
   post(path: string, form?: FormInput, cookie?: string): Promise<Response>;
+  /** POST of a multipart form, for the ones that carry a picture. */
+  upload(path: string, form: FormData, cookie?: string): Promise<Response>;
   /** Logs in and returns the Cookie header value. */
   login(username?: string, password?: string): Promise<string>;
 }
@@ -54,6 +56,7 @@ export async function makeApp(config: Partial<AppConfig> = {}, options: { withAd
     send,
     get: (path, cookie) => send('GET', path, { cookie }),
     post: (path, form = {}, cookie) => send('POST', path, { form, cookie }),
+    upload: async (path, form, cookie) => created.app.request(path, { method: 'POST', body: form, headers: { origin: 'http://localhost', ...(cookie ? { cookie } : {}) } }),
     async login(username = 'admin', password = PASSWORD) {
       const res = await send('POST', '/admin/login', { form: { username, password } });
       const raw = res.headers.getSetCookie().find((c) => c.startsWith('sid='));

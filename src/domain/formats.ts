@@ -23,7 +23,7 @@ export const FORMAT_INFO: Record<TournamentFormat, FormatInfo> = {
   draft_league: {
     key: 'draft_league',
     name: 'Previa + Doble eliminación',
-    description: 'Antes del playoff se arman los equipos: participantes de la bolsa, capitanes, tope de MMR y ruleta por rondas. Después la ruleta siembra la llave y se juega en doble eliminación.',
+    description: 'Antes del playoff se arman los equipos: inscritos, capitanes, tope de MMR y ruleta por rondas. Después la ruleta siembra la llave y se juega en doble eliminación.',
   },
 };
 

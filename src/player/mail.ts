@@ -1,7 +1,7 @@
 import { fail, ok, type Checked } from '../checked.js';
 import { issueCode, reissueCode, type CodeRequest } from '../auth/email-code.js';
 import { codeMessage } from '../mail/messages.js';
-import { maskEmail } from '../domain/accounts.js';
+import { sendQuietly } from '../mail/send.js';
 import type { PlayerDeps } from './context.js';
 
 const NOT_SENT = 'No pudimos enviar el correo. Revisa que esté bien escrito y vuelve a intentarlo en unos minutos.';
@@ -22,13 +22,6 @@ export async function sendAnotherCode(deps: PlayerDeps, token: string, purpose: 
   return (await deliver(deps, issued.value.email, purpose, issued.value.code)) ? ok(issued.value.email) : fail(NOT_SENT);
 }
 
-/** False when it could not be sent; the reason stays in the log, without the code or the whole address. */
-export async function deliver(deps: PlayerDeps, email: string, purpose: CodeRequest['purpose'], code: string): Promise<boolean> {
-  try {
-    await deps.mailer!.send(codeMessage(email, purpose, code));
-    return true;
-  } catch (error) {
-    console.error(`Could not send a ${purpose} code to ${maskEmail(email)}: ${(error as Error).message}`);
-    return false;
-  }
-}
+/** False when it could not be sent. */
+export const deliver = (deps: PlayerDeps, email: string, purpose: CodeRequest['purpose'], code: string): Promise<boolean> =>
+  sendQuietly(deps.mailer, codeMessage(email, purpose, code));

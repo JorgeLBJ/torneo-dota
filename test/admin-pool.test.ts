@@ -33,7 +33,7 @@ const add = (input: Partial<PoolPlayer> & { name: string }): PoolPlayer =>
     ...input,
   });
 
-const poolUrl = '/admin/bolsa';
+const poolUrl = '/admin/jugadores';
 
 describe('bolsa de jugadores: schema and seed', () => {
   it('creates the pool tables, PE and EU, and the default medal cuts', () => {
@@ -68,7 +68,7 @@ describe('bolsa de jugadores: the table screen', () => {
     const res = await t.get(poolUrl, cookie);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain('href="/admin/bolsa"');
+    expect(html).toContain('href="/admin/jugadores"');
     expect(html).toContain('Nuevo jugador');
   });
 

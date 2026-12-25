@@ -116,6 +116,21 @@ export function medalFromRankTier(rankTier: number | null | undefined): Medal | 
   return { medal, star, label: medalLabel(medal, star) };
 }
 
+/** From this many stars away, the medal Dota shows says the MMR is out of date or was mistyped. */
+export const MEDAL_GAP = 2;
+
+/**
+ * Stars between the medal Dota reports and the one an MMR falls in (positive: Dota's is higher). Dota never publishes
+ * the MMR itself. Null when either is unknown.
+ */
+export function starsApart(mmr: number | null, rankTier: number | null, cuts: readonly MedalCut[]): number | null {
+  const own = medalForMmr(mmr, cuts);
+  const dota = medalFromRankTier(rankTier);
+  if (!own || !dota) return null;
+  const rung = ({ medal, star }: Medal) => MEDAL_ORDER.indexOf(medal) * 5 + Math.max(star, 1);
+  return rung(dota) - rung(own);
+}
+
 /** Positions, numbered as Dota positions; the labels are what the organizer writes in the sheet. */
 export const POSITIONS: readonly { position: number; label: string; short: string }[] = [
   { position: 1, label: 'Hard Carry', short: 'HC' },

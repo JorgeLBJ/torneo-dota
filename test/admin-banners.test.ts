@@ -82,7 +82,7 @@ describe('access', () => {
 
   it('adds Banners to the tournament sidebar right after Reglas', async () => {
     const html = await (await t.get(base, cookie)).text();
-    const nav = html.slice(html.indexOf('aria-label="Secciones"'));
+    const nav = html.slice(html.indexOf('aria-label="Secciones del torneo"'));
     const reglas = nav.indexOf(`/admin/t/${tournament.id}/reglas`);
     const banners = nav.indexOf(`/admin/t/${tournament.id}/banners`);
     const equipos = nav.indexOf(`/admin/t/${tournament.id}/equipos`);

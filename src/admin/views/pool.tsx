@@ -9,14 +9,12 @@ import {
   medalForMmr,
   medalFromRankTier,
   medalLabel,
-  positionLabel,
-  positionShort,
   statusLabel,
   type Medal,
-  type MedalKey,
   type PoolStatus,
 } from '../../domain/pool.js';
 import { Select } from './parts.js';
+import { MedalBadge, RegionFlag, RoleTags } from './player-parts.js';
 
 export interface PoolFilters {
   q: string;
@@ -32,44 +30,6 @@ export interface PoolCounts {
   noMmr: number;
   noRegion: number;
 }
-
-const rankIcon = (medal: MedalKey): string => `/assets/ranks/rank-${MEDAL_ORDER.indexOf(medal) + 1}.png`;
-
-/**
- * A player's rank, drawn as in the game: the tier medal and, under it, the stars that tier has.
- * The game ships them as two assets, so the badge is the icon plus one star strip per star count.
- */
-export const MedalBadge: FC<{ medal: Medal | null }> = ({ medal }) => {
-  if (!medal) return <span class="pool-rank empty">Sin medalla</span>;
-  const high = medal.medal === 'divine' || medal.medal === 'immortal';
-  return (
-    <span class={`pool-rank${high ? ' hi' : ''}${medal.medal === 'immortal' ? ' top' : ''}`}>
-      <img class="pool-rank-medal" src={rankIcon(medal.medal)} alt="" width="34" height="34" loading="lazy" />
-      <span class="pool-rank-text">
-        <b>{medal.label}</b>
-        {medal.star > 0 ? (
-          <img class="pool-rank-stars" src={`/assets/ranks/stars-${medal.star}.png`} alt={`${medal.star} de 5 estrellas`} loading="lazy" />
-        ) : null}
-      </span>
-    </span>
-  );
-};
-
-const RegionFlag: FC<{ code: string | null }> = ({ code }) =>
-  code ? <span class="pool-flag">{code}</span> : <span class="pool-flag none">—</span>;
-
-const RoleTags: FC<{ roles: number[] }> = ({ roles }) =>
-  roles.length === 0 ? (
-    <span class="muted">—</span>
-  ) : (
-    <span class="tag-row">
-      {roles.map((position) => (
-        <span class="pool-role" title={positionLabel(position)}>
-          {positionShort(position)}
-        </span>
-      ))}
-    </span>
-  );
 
 const StatusPill: FC<{ status: PoolStatus }> = ({ status }) => (
   <span class={`pill ${status === 'confirmado' ? 'ok' : status === 'en_duda' ? 'next' : status === 'descartado' ? 'off' : ''}`}>
@@ -121,13 +81,13 @@ const PoolRow: FC<{ player: PoolPlayer; cuts: MedalCutRow[] }> = ({ player, cuts
       <td data-label="Acciones">
         <div class="pool-actions">
           {player.accountId === null ? null : (
-            <form method="post" action={`/admin/bolsa/${player.id}/traer`} data-busy-on-submit>
+            <form method="post" action={`/admin/jugadores/${player.id}/traer`} data-busy-on-submit>
               <button class="btn sm" type="submit">
                 Traer
               </button>
             </form>
           )}
-          <a class="btn sm ghost" href={`/admin/bolsa/${player.id}/editar`}>
+          <a class="btn sm ghost" href={`/admin/jugadores/${player.id}/editar`}>
             Editar
           </a>
         </div>
@@ -144,7 +104,7 @@ const filtersQuery = (filters: PoolFilters, patch: Partial<PoolFilters>): string
   if (next.role) params.set('role', next.role);
   if (next.status) params.set('status', next.status);
   const query = params.toString();
-  return query === '' ? '/admin/bolsa' : `/admin/bolsa?${query}`;
+  return query === '' ? '/admin/jugadores' : `/admin/jugadores?${query}`;
 };
 
 export const PoolView: FC<{
@@ -168,7 +128,7 @@ export const PoolView: FC<{
         {withAccount.length > 0 ? (
           <details class="pool-confirm">
             <summary class="btn">Actualizar desde Dota</summary>
-            <form method="post" action="/admin/bolsa/actualizar" data-busy-on-submit>
+            <form method="post" action="/admin/jugadores/actualizar" data-busy-on-submit>
               {withAccount.map((p) => (
                 <input type="hidden" name="ids" value={String(p.id)} />
               ))}
@@ -182,17 +142,17 @@ export const PoolView: FC<{
             </form>
           </details>
         ) : null}
-        <a class="btn" href="/admin/bolsa/medallas">
+        <a class="btn" href="/admin/jugadores/medallas">
           Medallas
         </a>
-        <a class="btn pri" href="/admin/bolsa/nuevo">
+        <a class="btn pri" href="/admin/jugadores/nuevo">
           Nuevo jugador
         </a>
       </div>
     </div>
 
     <section class="card" style="padding:14px 18px">
-      <form method="get" action="/admin/bolsa" class="pool-filters">
+      <form method="get" action="/admin/jugadores" class="pool-filters">
         <label class="f grow">
           Buscar
           <input name="q" value={filters.q} placeholder="Nombre, apodo de Dota o ID" maxlength="60" />
@@ -296,7 +256,7 @@ export const PoolView: FC<{
         <span>
           La medalla se calcula desde el MMR con la tabla de <b>Medallas</b>; el apodo de Dota se guarda como alias y nunca cambia el nombre.
         </span>{' '}
-        <a href="/admin/bolsa/medallas">Ver tabla de medallas</a>
+        <a href="/admin/jugadores/medallas">Ver tabla de medallas</a>
       </div>
     </div>
   </>
@@ -328,7 +288,7 @@ export const PlayerFormView: FC<{
   lookupError?: string;
 }> = ({ player, values, regions, cuts, lookup, lookupError }) => {
   const editing = player !== undefined;
-  const action = editing ? `/admin/bolsa/${player.id}` : '/admin/bolsa';
+  const action = editing ? `/admin/jugadores/${player.id}` : '/admin/jugadores';
   const previewMedal = medalForMmr(Number(values.mmr.replace(/[.\s]/g, '')) || null, cuts);
   const reference = lookup ? medalFromRankTier(lookup.rankTier) : null;
   return (
@@ -341,7 +301,7 @@ export const PlayerFormView: FC<{
           </p>
         </div>
         <div class="actions">
-          <a class="btn" href="/admin/bolsa">
+          <a class="btn" href="/admin/jugadores">
             Volver a la bolsa
           </a>
         </div>
@@ -370,7 +330,7 @@ export const PlayerFormView: FC<{
           ID de Dota (amigo)
           <span class="row-inline">
             <input name="accountId" value={values.accountId} inputmode="numeric" data-digits pattern="[0-9]{1,10}" title="Solo números: el ID de amigo, por ejemplo 86745912" placeholder="86745912" maxlength="10" />
-            <button class="btn sm" type="submit" name="accion" value="consultar" formmethod="get" formnovalidate formaction={editing ? `/admin/bolsa/${player.id}/editar` : '/admin/bolsa/nuevo'}>
+            <button class="btn sm" type="submit" name="accion" value="consultar" formmethod="get" formnovalidate formaction={editing ? `/admin/jugadores/${player.id}/editar` : '/admin/jugadores/nuevo'}>
               Consultar
             </button>
           </span>
@@ -434,7 +394,7 @@ export const PlayerFormView: FC<{
           <h2>Quitar de la bolsa</h2>
           <details>
             <summary class="btn danger">Eliminar a {player.name}</summary>
-            <form method="post" action={`/admin/bolsa/${player.id}/eliminar`}>
+            <form method="post" action={`/admin/jugadores/${player.id}/eliminar`}>
               <p class="err-text">Se borran sus datos y sus roles. No se puede deshacer.</p>
               <button class="btn danger" type="submit">
                 Sí, eliminar del todo
@@ -484,14 +444,14 @@ export const MedalsView: FC<{
           </p>
         </div>
         <div class="actions">
-          <a class="btn" href="/admin/bolsa">
+          <a class="btn" href="/admin/jugadores">
             Volver a la bolsa
           </a>
         </div>
       </div>
 
       <div class="pool-settings">
-        <form method="post" action="/admin/bolsa/medallas" class="card stack" data-medals-form>
+        <form method="post" action="/admin/jugadores/medallas" class="card stack" data-medals-form>
           <h2>Tabla de medallas</h2>
           <p class="muted">
             Escribe solo el inicio de cada estrella. El final se calcula: si Heraldo II empieza en 120, Heraldo I llega
@@ -558,7 +518,7 @@ export const MedalsView: FC<{
         </form>
 
         <div class="stack" style="min-width:0">
-          <form method="get" action="/admin/bolsa/medallas" class="card stack">
+          <form method="get" action="/admin/jugadores/medallas" class="card stack">
             <h2>Probar un MMR</h2>
             <p class="muted">Escribe un MMR y mira qué medalla le toca. Sin JavaScript pulsa Probar; con JavaScript responde mientras escribes.</p>
             <label class="f">
@@ -594,7 +554,7 @@ export const MedalsView: FC<{
             </p>
             <details class="pool-delete">
               <summary class="btn danger">Restaurar valores por defecto</summary>
-              <form method="post" action="/admin/bolsa/medallas/restaurar">
+              <form method="post" action="/admin/jugadores/medallas/restaurar">
                 <p class="err-text">Se sobrescribe la tabla actual y todos los jugadores se recalculan.</p>
                 <button class="btn danger" type="submit">
                   Sí, restaurar
@@ -627,7 +587,7 @@ export const MedalsView: FC<{
                       <td>{inUse}</td>
                       <td>
                         {inUse === 0 ? (
-                          <form method="post" action={`/admin/bolsa/regiones/${region.code}/eliminar`}>
+                          <form method="post" action={`/admin/jugadores/regiones/${region.code}/eliminar`}>
                             <button class="btn sm ghost danger" type="submit">
                               Quitar
                             </button>
@@ -639,7 +599,7 @@ export const MedalsView: FC<{
                 })}
               </tbody>
             </table>
-            <form method="post" action="/admin/bolsa/regiones" class="row-form">
+            <form method="post" action="/admin/jugadores/regiones" class="row-form">
               <label class="f">
                 Código
                 <input name="code" maxlength="6" placeholder="BR" />

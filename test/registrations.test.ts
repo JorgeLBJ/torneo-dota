@@ -284,7 +284,7 @@ describe('what stays when things are deleted', () => {
     send(tournament, paid);
     const team = repo.createTeam(tournament.id, { code: 'A', name: 'Team A' });
     repo.setTeamPlayers(team.id, tournament.id, [mate.id], null);
-    const remove = async (id: number) => flashText(t, await t.post(`/admin/bolsa/${id}/eliminar`, {}, cookie), cookie);
+    const remove = async (id: number) => flashText(t, await t.post(`/admin/jugadores/${id}/eliminar`, {}, cookie), cookie);
     expect(await remove(paid.id)).toContain('No se puede borrar: «Nayra» tiene inscripciones o pagos registrados.');
     expect(await remove(mate.id)).toContain('No se puede borrar: tiene equipo en «Relámpago». Quítalo del equipo primero.');
     expect(await remove(loose.id)).toContain('se quitó');

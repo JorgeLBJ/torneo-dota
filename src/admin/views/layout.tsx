@@ -38,8 +38,12 @@ export interface NavInfo {
   publicUrl?: string;
   /** Final GSI captures no saved game uses yet (badge of "Capturas GSI"). */
   unlinkedCaptures?: number;
-  /** Players in the pool (badge of "Bolsa de jugadores"). */
+  /** Players in the registry (badge of «Jugadores»). */
   poolCount?: number;
+  /** Payments waiting for a decision, in every tournament (badge of «Pagos»). */
+  pendingPayments?: number;
+  /** Places taken in the current tournament (badge of «Inscritos»). */
+  confirmed?: number;
   /** A draft_league tournament whose previa is still open. */
   draftOpen?: boolean;
 }
@@ -56,7 +60,10 @@ export type Section =
   | 'usuarios'
   | 'observadores'
   | 'capturas'
-  | 'bolsa'
+  | 'jugadores'
+  | 'pagos'
+  | 'medios'
+  | 'inscritos'
   | 'previa'
   | 'cuenta';
 
@@ -66,12 +73,15 @@ interface LayoutProps {
   admin: Admin;
   nav: NavInfo;
   flash?: Flash;
+  /** Stylesheets and scripts under ./public that only this page needs. */
+  assets?: string[];
 }
 
-type TournamentSection = { key: Exclude<Section, 'torneos' | 'usuarios' | 'observadores' | 'capturas' | 'cuenta'>; path: string; label: string };
+type TournamentSection = { key: Exclude<Section, 'torneos' | 'usuarios' | 'observadores' | 'capturas' | 'cuenta' | 'jugadores' | 'pagos' | 'medios'>; path: string; label: string };
 
 const SECTIONS: TournamentSection[] = [
   { key: 'config', path: 'config', label: 'Configuración' },
+  { key: 'inscritos', path: 'inscritos', label: 'Inscritos' },
   { key: 'reglas', path: 'reglas', label: 'Reglas' },
   { key: 'banners', path: 'banners', label: 'Banners' },
   { key: 'equipos', path: 'equipos', label: 'Equipos' },
@@ -94,7 +104,7 @@ export function tournamentHomePath(tournament: Pick<Tournament, 'id' | 'format'>
 export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined, draftOpen = false, seeding = false): TournamentSection[] {
   if (tournament?.format === 'draft_league') {
     // The previa owns the team building: until it is confirmed there are no teams, fixture or results to show.
-    const base = draftOpen || seeding ? SECTIONS.filter((s) => s.key === 'config' || s.key === 'reglas' || s.key === 'banners') : SECTIONS;
+    const base = draftOpen || seeding ? SECTIONS.filter((s) => s.key === 'config' || s.key === 'inscritos' || s.key === 'reglas' || s.key === 'banners') : SECTIONS;
     return [...base, { key: 'previa', path: seeding ? 'previa/siembra' : 'previa', label: 'Previa' }];
   }
   if (tournament?.format !== 'double_elimination') return SECTIONS;
@@ -103,7 +113,7 @@ export function sectionsFor(tournament: Pick<Tournament, 'format'> | undefined, 
   );
 }
 
-const Document: FC<PropsWithChildren<{ title: string }>> = ({ title, children }) => (
+const Document: FC<PropsWithChildren<{ title: string; assets?: string[] }>> = ({ title, assets = [], children }) => (
   <>
     {raw('<!doctype html>')}
     <html lang="es">
@@ -117,32 +127,59 @@ const Document: FC<PropsWithChildren<{ title: string }>> = ({ title, children })
         <link rel="stylesheet" href={RULEBOOK_FONTS} />
         <link rel="stylesheet" href={assetUrl('rulebook.css')} />
         <link rel="stylesheet" href={assetUrl('admin.css')} />
+        {assets.filter((file) => file.endsWith('.css')).map((file) => (
+          <link rel="stylesheet" href={assetUrl(file)} />
+        ))}
       </head>
       <body>
         {children}
         <script src={assetUrl('admin-live-core.js')} defer></script>
         <script src={assetUrl('admin.js')} defer></script>
         <script src={assetUrl('rulebook-editor.js')} defer></script>
+        {assets.filter((file) => file.endsWith('.js')).map((file) => (
+          <script src={assetUrl(file)} defer></script>
+        ))}
       </body>
     </html>
   </>
 );
 
-export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admin, nav, flash, children }) => {
+interface NavLinkProps {
+  section: Section;
+  active: Section;
+  href: string;
+  label: string;
+  badge?: string | number | undefined;
+  /** Something waits for the admin: the badge stands out. */
+  hot?: boolean;
+  /** The badge is refreshed by the live pages. */
+  live?: boolean;
+}
+
+const NavLink: FC<NavLinkProps> = ({ section, active, href, label, badge, hot, live }) => (
+  <a href={href} class={active === section ? 'on' : ''} aria-current={active === section ? 'page' : undefined} data-live-nav={live ? section : undefined}>
+    {label}
+    {badge === undefined ? null : <span class={hot ? 'hot' : undefined}>{badge}</span>}
+  </a>
+);
+
+export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admin, nav, flash, assets, children }) => {
   const { current } = nav;
   const section = SECTIONS.find((s) => s.key === active)?.path ?? 'config';
   // Confirmed (not open) draft tournament with no league fixture: it is waiting for its seeding. A draft tournament
   // confirmed before S13 has group matches and keeps every section.
   const seeding = current?.format === 'draft_league' && !nav.draftOpen && nav.total === 0;
   const sections = sectionsFor(current, nav.draftOpen, seeding);
-  const badge = (value: string | number) => <span>{value}</span>;
   return (
-    <Document title={title}>
+    <Document title={title} assets={assets}>
       <div class="shell">
         <aside>
           <div class="brand">
             Torneos <em>Admin</em>
           </div>
+          <nav class="side nav-top" aria-label="Pendientes">
+            <NavLink section="pagos" active={active} href="/admin/pagos" label="Pagos" badge={nav.pendingPayments || undefined} hot live />
+          </nav>
           <div class="tsel">
             <small>
               Torneo
@@ -166,34 +203,27 @@ export const Layout: FC<PropsWithChildren<LayoutProps>> = ({ title, active, admi
               </Select>
             )}
           </div>
-          <nav class="side" aria-label="Secciones">
-            <span class="navlbl">Gestión</span>
-            <a href="/admin/torneos" class={active === 'torneos' ? 'on' : ''}>
-              Torneos
-            </a>
-            {current
-              ? sections.map((s) => (
-                  <a href={`/admin/t/${current.id}/${s.path}`} class={active === s.key ? 'on' : ''}>
-                    {s.label}
-                    {s.key === 'equipos' ? badge(nav.teamCount) : null}
-                    {s.key === 'resultados' ? badge(`${nav.played}/${nav.total}`) : null}
-                  </a>
-                ))
-              : null}
-            <a href="/admin/observadores" class={active === 'observadores' ? 'on' : ''}>
-              Observadores
-            </a>
-            <a href="/admin/capturas" class={active === 'capturas' ? 'on' : ''} data-live-nav="capturas">
-              Capturas GSI
-              {nav.unlinkedCaptures ? badge(`${nav.unlinkedCaptures} sin vincular`) : null}
-            </a>
-            <a href="/admin/bolsa" class={active === 'bolsa' ? 'on' : ''}>
-              Bolsa de jugadores
-              {nav.poolCount ? badge(nav.poolCount) : null}
-            </a>
-            <a href="/admin/usuarios" class={active === 'usuarios' ? 'on' : ''}>
-              Usuarios
-            </a>
+          {current ? (
+            <nav class="side" aria-label="Secciones del torneo">
+              {sections.map((item) => (
+                <NavLink
+                  section={item.key}
+                  active={active}
+                  href={`/admin/t/${current.id}/${item.path}`}
+                  label={item.label}
+                  badge={{ equipos: nav.teamCount, resultados: `${nav.played}/${nav.total}`, inscritos: `${nav.confirmed ?? 0}/${current.seats}` }[item.key as string]}
+                />
+              ))}
+            </nav>
+          ) : null}
+          <nav class="side" aria-label="General">
+            <span class="navlbl">General</span>
+            <NavLink section="jugadores" active={active} href="/admin/jugadores" label="Jugadores" badge={nav.poolCount || undefined} />
+            <NavLink section="torneos" active={active} href="/admin/torneos" label="Torneos" />
+            <NavLink section="medios" active={active} href="/admin/medios-de-pago" label="Medios de pago" />
+            <NavLink section="observadores" active={active} href="/admin/observadores" label="Observadores" />
+            <NavLink section="capturas" active={active} href="/admin/capturas" label="Capturas GSI" badge={nav.unlinkedCaptures ? `${nav.unlinkedCaptures} sin vincular` : undefined} live />
+            <NavLink section="usuarios" active={active} href="/admin/usuarios" label="Administradores" />
           </nav>
           {nav.publicUrl ? (
             <a class="btn sm" href={nav.publicUrl} target="_blank" rel="noopener">

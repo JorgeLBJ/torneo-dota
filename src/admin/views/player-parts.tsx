@@ -1,0 +1,82 @@
+import type { FC } from 'hono/jsx';
+import type { PoolPlayer } from '../../db/repository.js';
+import type { AccountState } from '../../domain/accounts.js';
+import { MEDAL_GAP, MEDAL_ORDER, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
+import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
+import { Icon } from '../../icons.js';
+
+// Pieces about a player that several admin screens draw the same way.
+
+const rankIcon = (medal: MedalKey): string => `/assets/ranks/rank-${MEDAL_ORDER.indexOf(medal) + 1}.png`;
+
+/**
+ * A player's rank, drawn as in the game: the tier medal and, under it, the stars that tier has.
+ * The game ships them as two assets, so the badge is the icon plus one star strip per star count.
+ */
+export const MedalBadge: FC<{ medal: Medal | null }> = ({ medal }) => {
+  if (!medal) return <span class="pool-rank empty">Sin medalla</span>;
+  const high = medal.medal === 'divine' || medal.medal === 'immortal';
+  return (
+    <span class={`pool-rank${high ? ' hi' : ''}${medal.medal === 'immortal' ? ' top' : ''}`}>
+      <img class="pool-rank-medal" src={rankIcon(medal.medal)} alt="" width="34" height="34" loading="lazy" />
+      <span class="pool-rank-text">
+        <b>{medal.label}</b>
+        {medal.star > 0 ? (
+          <img class="pool-rank-stars" src={`/assets/ranks/stars-${medal.star}.png`} alt={`${medal.star} de 5 estrellas`} loading="lazy" />
+        ) : null}
+      </span>
+    </span>
+  );
+};
+
+/** Region code of a player; a dash while it is not set. */
+export const RegionFlag: FC<{ code: string | null }> = ({ code }) =>
+  code ? <span class="pool-flag">{code}</span> : <span class="pool-flag none">—</span>;
+
+export const RoleTags: FC<{ roles: number[] }> = ({ roles }) =>
+  roles.length === 0 ? (
+    <span class="muted">—</span>
+  ) : (
+    <span class="tag-row">
+      {roles.map((position) => (
+        <span class="pool-role" title={positionLabel(position)}>
+          {positionShort(position)}
+        </span>
+      ))}
+    </span>
+  );
+
+/** Numbers as the organizer writes them: 4,310. */
+export const num = (value: number | null): string => (value === null ? '—' : value.toLocaleString('es-PE'));
+
+const STATE_PILL: Record<RegistrationState, string> = { revision: 'next', observado: 'off', confirmado: 'ok', anulado: '' };
+export const StatePill: FC<{ state: RegistrationState }> = ({ state }) => <span class={`pill ${STATE_PILL[state]}`}>{STATE_LABELS[state]}</span>;
+
+const ACCOUNT: Record<AccountState, { label: string; kind: string }> = {
+  con: { label: 'Con cuenta', kind: 'on' },
+  invitado: { label: 'Invitado', kind: 'wait' },
+  sin: { label: 'Sin cuenta', kind: 'none' },
+};
+export const AccountTag: FC<{ account: AccountState }> = ({ account }) => <span class={`acct ${ACCOUNT[account].kind}`}>{ACCOUNT[account].label}</span>;
+
+/** Whether an admin checked the Dota ID and the MMR; only asked of players with an account. */
+export const CheckTag: FC<{ player: Pick<PoolPlayer, 'checkedAt' | 'account'> }> = ({ player }) =>
+  player.checkedAt ? <span class="pill ok">Corroborado</span> : player.account === 'con' ? <span class="pill next">Por corroborar</span> : <span class="muted">—</span>;
+
+/** The mark an MMR carries until an admin corroborates it. Always these words, right by the number. */
+export const OwnMmr: FC<{ declared: boolean }> = ({ declared }) => (declared ? <small class="mmr-own">Indicado al crear la cuenta</small> : null);
+
+/** Does the medal Dota shows belong to this MMR? Nothing when either is unknown. */
+export const MatchNote: FC<{ mmr: number | null; rankTier: number | null; cuts: readonly MedalCut[] }> = ({ mmr, rankTier, cuts }) => {
+  const apart = starsApart(mmr, rankTier, cuts);
+  if (apart === null) return null;
+  return Math.abs(apart) >= MEDAL_GAP ? (
+    <span class="match warn">
+      <Icon name="alert" size={15} /> No coincide: con {num(mmr)} MMR sería {medalForMmr(mmr, cuts)!.label}.
+    </span>
+  ) : (
+    <span class="match ok">
+      <Icon name="check" size={15} /> {apart === 0 ? 'Coincide' : 'Casi coincide'} con {num(mmr)} MMR.
+    </span>
+  );
+};

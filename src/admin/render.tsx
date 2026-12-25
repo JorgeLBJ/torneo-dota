@@ -18,8 +18,9 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
   const tournaments = repo.listTournaments().filter((t) => !t.archivedAt || t.id === current?.id);
   const unlinkedCaptures = repo.countUnlinkedFinalGsiCaptures();
   const poolCount = repo.listPoolPlayers().length;
+  const pendingPayments = repo.countRegistrations(null).revision;
   const draftOpen = current?.format === 'draft_league' ? repo.getDraftSettings(current.id)?.status === 'open' : false;
-  if (!current) return { tournaments, teamCount: 0, played: 0, total: 0, unlinkedCaptures, poolCount };
+  if (!current) return { tournaments, teamCount: 0, played: 0, total: 0, unlinkedCaptures, poolCount, pendingPayments };
   const group = repo.listMatches(current.id, 'group');
   return {
     tournaments,
@@ -30,6 +31,8 @@ export function navFor(deps: Deps, current?: Tournament): NavInfo {
     publicUrl: publicUrlFor(current),
     unlinkedCaptures,
     poolCount,
+    pendingPayments,
+    confirmed: repo.countRegistrations(current.id).confirmado,
     draftOpen,
   };
 }
@@ -45,6 +48,8 @@ export interface PageOptions {
   active: Section;
   tournament?: Tournament;
   status?: 200 | 400 | 404 | 409;
+  /** Stylesheets and scripts under ./public that only this page needs, such as `payments.css`. */
+  assets?: string[];
 }
 
 export const WORKING_TOURNAMENT_COOKIE = 'admin_tid';
@@ -68,6 +73,7 @@ export function renderPage(c: Context<AdminEnv>, deps: Deps, opts: PageOptions, 
       admin={c.get('admin')}
       nav={navFor(deps, opts.tournament ?? workingTournament(c, deps))}
       flash={takeFlash(c)}
+      assets={opts.assets}
     >
       <EmblemSourcesContext.Provider value={emblemSourcesFor(deps.images)}>{body}</EmblemSourcesContext.Provider>
     </Layout>

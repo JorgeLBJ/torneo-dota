@@ -155,3 +155,7 @@ main.pt-main.slim{width:min(640px,100%)}
 .known .pt-kv>div{align-items:center}
 .pt-auth .known p{margin:0;padding-top:10px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
 .pt-out{border:0;background:none;cursor:pointer;font:inherit}
+
+/* A payment method: its icon and its name */
+.pay-ico{flex:none;display:block;border-radius:22%}
+.pay-tag{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}

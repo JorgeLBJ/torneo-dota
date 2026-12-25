@@ -22,6 +22,9 @@ import { streamRoutes } from './routes/stream.js';
 import { teamRoutes } from './routes/teams.js';
 import { tournamentListRoutes } from './routes/tournaments.js';
 import { userRoutes } from './routes/users.js';
+import { paymentRoutes } from './routes/payments.js';
+import { paymentMethodRoutes } from './routes/payment-methods.js';
+import { registrationRoutes } from './routes/registrations.js';
 
 /** Everything mounted under /admin. */
 export function adminApp(deps: Deps) {
@@ -67,10 +70,12 @@ export function adminApp(deps: Deps) {
   app.route('/', userRoutes(deps));
   app.route('/', observerRoutes(deps));
   app.route('/', poolRoutes(deps));
+  app.route('/', paymentRoutes(deps));
+  app.route('/', paymentMethodRoutes(deps));
   app.route('/', captureRoutes(deps));
   app.route('/', accountRoutes(deps));
   app.route('/', tournamentListRoutes(deps));
-  for (const routes of [configRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes, previaRoutes]) app.route('/t/:tid', routes(deps));
+  for (const routes of [configRoutes, registrationRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes, previaRoutes]) app.route('/t/:tid', routes(deps));
   app.notFound((c) => c.html(errorPage({ status: 404, area: 'admin' }), 404));
   return app;
 }

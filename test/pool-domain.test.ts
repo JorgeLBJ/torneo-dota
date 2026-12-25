@@ -17,6 +17,7 @@ import {
   parsePlayerName,
   positionLabel,
   roleFromText,
+  starsApart,
   statusLabel,
   type MedalCut,
 } from '../src/domain/pool.js';
@@ -204,5 +205,19 @@ describe('player input', () => {
     expect(parsePlayerName(' Vonn ')).toEqual({ ok: true, value: 'Vonn' });
     expect(parsePlayerName('').ok).toBe(false);
     expect(parsePlayerName('x'.repeat(61)).ok).toBe(false);
+  });
+});
+
+describe('the medal of Dota against the MMR', () => {
+  it('counts the stars between them, across tiers', () => {
+    // Ancestral IV starts at 4301; 63 is Ancestral III, 71 Divino I, 80 Inmortal.
+    expect([63, 64, 65, 71].map((rank) => starsApart(4310, rank, DEFAULT_MEDAL_CUTS))).toEqual([-1, 0, 1, 2]);
+    expect(starsApart(5700, 80, DEFAULT_MEDAL_CUTS)).toBe(0);
+    expect(starsApart(5300, 80, DEFAULT_MEDAL_CUTS)).toBe(1);
+  });
+
+  it('says nothing when one of them is unknown', () => {
+    expect(starsApart(null, 63, DEFAULT_MEDAL_CUTS)).toBeNull();
+    expect(starsApart(4310, null, DEFAULT_MEDAL_CUTS)).toBeNull();
   });
 });
