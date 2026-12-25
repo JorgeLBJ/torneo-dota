@@ -94,7 +94,7 @@ export function poolRoutes(deps: Deps) {
   const { repo } = deps;
 
   // The registry used to be called Bolsa: old bookmarks keep working.
-  app.get('/bolsa/*', (c) => c.redirect(c.req.path.replace('/admin/bolsa', '/admin/jugadores'), 301));
+  app.get('/bolsa/*', (c) => c.redirect(c.req.path.replace('/admin/bolsa', '/admin/jugadores') + new URL(c.req.url).search, 301));
 
   app.get('/jugadores', async (c) => {
     const view = VIEWS.find((item) => item === c.req.query('ver')) ?? (c.req.query('consultar') ? 'porcorroborar' : 'todos');

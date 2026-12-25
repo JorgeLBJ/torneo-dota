@@ -43,5 +43,6 @@ describe('the menu of the panel', () => {
     const res = await t.get('/admin/bolsa/medallas', cookie);
     expect([res.status, res.headers.get('location')]).toEqual([301, '/admin/jugadores/medallas']);
     expect((await t.get('/admin/bolsa', cookie)).headers.get('location')).toBe('/admin/jugadores');
+    expect((await t.get('/admin/bolsa?q=nay%20ra&region=PE', cookie)).headers.get('location')).toBe('/admin/jugadores?q=nay%20ra&region=PE');
   });
 });
