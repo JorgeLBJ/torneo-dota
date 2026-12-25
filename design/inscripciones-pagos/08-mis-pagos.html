@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mis pagos · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* Room for the accents of the gradient-clipped titles. */
+.pt-head h1{line-height:1.2}
+.pays{list-style:none;margin:0;padding:0;border:1px solid var(--line);background:var(--panel)}
+.pays li+li{border-top:1px solid var(--line)}
+.pays a{display:grid;grid-template-columns:minmax(0,1fr) 110px 120px 18px;gap:6px 18px;align-items:center;padding:18px 20px;color:var(--fg);text-decoration:none}
+.pays a:hover{background:var(--panel-2)}
+.pays a:focus-visible{outline:2px solid var(--gold-hi);outline-offset:-2px}
+.pays b{display:block;font:700 17px/1.3 var(--fd)}
+.pays small{display:block;color:var(--muted);font-size:14px}
+.pays .amt{font:700 20px/1 var(--fl);text-align:right;font-variant-numeric:tabular-nums}
+.pays .pt-tag{justify-self:end}
+.pays .mi{color:var(--muted)}
+.empty-pay{display:grid;gap:12px;justify-items:center;padding:56px 20px;text-align:center;border:1px dashed var(--line-2)}
+.empty-pay h2{margin:0;font:700 22px/1.25 var(--fd)}
+.empty-pay p{margin:0 0 6px;color:var(--muted);max-width:44ch}
+@media (max-width:620px){
+  .pays a{grid-template-columns:minmax(0,1fr) auto;padding:16px}
+  .pays a>span:first-child{grid-column:1/-1;margin-bottom:6px}
+  .pays .amt{text-align:left}
+  .pays .mi{display:none}
+}
+.pays small.pay-tag{display:flex}
+</style>
+</head>
+<body data-surface="player" data-active="pagos" data-mock="08">
+<main class="slim">
+<div class="pt-head">
+  <h1>Mis pagos</h1>
+  <p data-state="lista">Cada torneo se paga por separado. Abre un pago para ver su estado y la captura que enviaste.</p>
+</div>
+
+<ul class="pays" data-state="lista">
+  <li><a href="07-mi-inscripcion.html#revision">
+    <span><b id="t1"></b><small class="pay-tag"><img class="pay-ico" src="assets/yape.webp" alt="" width="18" height="18">Yape, 24 dic 2026</small></span>
+    <span class="amt">S/ 30.00</span>
+    <span class="pt-tag wait">En revisión</span>
+    <span data-icon="right"></span>
+  </a></li>
+  <li><a href="07-mi-inscripcion.html?t=copa#confirmado">
+    <span><b>Copa Noviembre 2026</b><small class="pay-tag"><img class="pay-ico" src="assets/yape.webp" alt="" width="18" height="18">Yape, 5 nov 2026</small></span>
+    <span class="amt">S/ 25.00</span>
+    <span class="pt-tag ok">Inscrito</span>
+    <span data-icon="right"></span>
+  </a></li>
+</ul>
+
+<section class="empty-pay" data-state="vacio">
+  <h2>Todavía no tienes pagos</h2>
+  <p>Cuando te inscribas en un torneo, aquí quedará cada pago con su estado.</p>
+  <a class="pt-btn pri" href="05-mi-panel.html#sin">Ver torneos abiertos</a>
+</section>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+document.getElementById('t1').textContent = MOCK.T1.name;
+</script>
+</body>
+</html>

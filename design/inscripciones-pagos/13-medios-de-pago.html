@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Medios de pago · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+.accounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:stretch}
+.account{display:flex;flex-direction:column;gap:14px;margin:0}
+.account header{display:flex;gap:12px;align-items:center}
+.account header div{flex:1;min-width:0}
+.account h2,.account p{margin:0}
+.account .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.account .fields .f input{width:100%;min-width:0}
+.qr-field{grid-column:1 / -1;display:grid;gap:6px}
+.qr-field>span:first-child{font-size:12px;color:var(--muted)}
+.qr-line{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.qr-line img{flex:none;width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px}
+.qr-line div{display:grid;gap:8px;min-width:0}
+.qr-line b{font-weight:600;overflow-wrap:anywhere}
+.qr-line span{display:flex;gap:8px;flex-wrap:wrap}
+.account header p{color:var(--muted);font-size:13px}
+.account .hint{font-size:12px;color:var(--muted)}
+.account .f input[aria-invalid="true"]{border-color:var(--loss,#e5735f)}
+.account .switch{font-size:14px}
+.account .foot{margin-top:auto;display:grid;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.account .foot .btn{justify-self:start}
+.account .last{font-size:12px;color:var(--muted)}
+.account .last a{display:block;width:max-content;margin-top:4px}
+.account .switch input{margin:0}
+.account [role=status]{color:var(--win);font-size:13px}
+.log{display:grid;gap:12px}
+.log h2,.log p{margin:0}
+.log .lead{color:var(--muted);font-size:13px}
+.log td{vertical-align:top}
+.log td:first-child,.log td:last-child{white-space:nowrap}
+.log ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.log li{overflow-wrap:anywhere}
+.log del{color:var(--muted);text-decoration-thickness:1px}
+.log ins{text-decoration:none;font-weight:600}
+.log tr.fresh td{background:var(--gold-soft)}
+.contact{max-width:560px;display:grid;gap:12px}
+.contact h2,.contact p{margin:0}
+.contact p{color:var(--muted);font-size:13px}
+.contact .copyline{flex-wrap:wrap;align-items:end}
+.contact .f{flex:1 1 220px}
+.contact [role=status]{color:var(--win)}
+@media (max-width:1180px){.account .fields{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){.accounts{grid-template-columns:minmax(0,1fr)}.log td:first-child,.log td:last-child{white-space:normal}
+  .log table.cards tr{grid-template-columns:1fr 1fr}.log td:nth-child(2){grid-column:1 / -1;grid-row:1}.log td:nth-child(3){grid-column:1 / -1;grid-row:3}}
+</style>
+</head>
+<body data-surface="admin" data-active="medios" data-tournament="previa" data-mock="13">
+<main>
+  <div class="head">
+    <div><h1>Medios de pago</h1><p class="sub">Las cuentas donde pagan los jugadores. Sirven para todos los torneos.</p></div>
+    <a class="btn" href="06-inscribirme.html">Ver como jugador</a>
+  </div>
+  <div class="flash warn" data-state="falta" role="status">Los jugadores no ven Bizum hasta que guardes su número y su titular.</div>
+
+  <div class="accounts" id="accounts"></div>
+
+  <section class="card log" id="historial" aria-labelledby="log-title">
+    <div><h2 id="log-title">Historial de cambios</h2><p class="lead">Cada cambio se registra solo. Nadie puede editarlo ni borrarlo.</p></div>
+    <nav class="qtabs" aria-label="Filtrar el historial" id="log-tabs"></nav>
+    <div class="scroll-x"><table class="cards">
+      <thead><tr><th>Fecha</th><th>Medio</th><th>Qué cambió</th><th>Quién</th></tr></thead>
+      <tbody id="log-rows"></tbody>
+    </table></div>
+  </section>
+
+  <form class="card contact" id="contact" novalidate>
+    <h2>WhatsApp de ayuda</h2>
+    <p>Se abre desde «Escribir por WhatsApp» cuando un jugador necesita ayuda. Si lo dejas vacío, ese botón no se muestra.</p>
+    <div class="copyline">
+      <label class="f">Número (opcional)<input id="org-phone" type="tel" autocomplete="off"></label>
+      <button class="btn" type="submit">Guardar número</button>
+    </div>
+    <p role="status" id="org-status" hidden></p>
+  </form>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK;
+  const $ = (s) => document.querySelector(s);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const digits = (s) => s.replace(/[ -]/g, '');
+  const NOW = '24 dic 2026, 13:00';
+  // Hints and checks per field. A BCP account number only has to be digits: its length depends on the kind of account.
+  const FIELD = {
+    'yape.numero': { hint: '9 dígitos, sin el +51.', ok: (v) => /^9\d{8}$/.test(v), bad: 'El número de Yape tiene 9 dígitos y empieza en 9.' },
+    'bizum.numero': { hint: '9 dígitos, sin el +34.', ok: (v) => /^[67]\d{8}$/.test(v), bad: 'El número de Bizum tiene 9 dígitos y empieza en 6 o 7.' },
+    'bcp.cuenta': { hint: 'Para quien paga desde BCP.', ok: (v) => /^\d+$/.test(v), bad: 'El número de cuenta solo lleva dígitos y guiones.' },
+    'bcp.cci': { hint: 'Para quien transfiere desde otro banco. 20 dígitos.', ok: (v) => /^\d{20}$/.test(v), bad: 'El CCI tiene 20 dígitos.' },
+  };
+  /** Country, length and check digits (remainder 1 of 97), as banks do. */
+  const LENGTH = { ES: 24, IT: 27, DE: 22 };
+  function ibanOk(v) {
+    const s = v.toUpperCase();
+    if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s) || (LENGTH[s.slice(0, 2)] || s.length) !== s.length) return false;
+    const n = (s.slice(4) + s.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55);
+    return [...n].reduce((r, d) => (r * 10 + Number(d)) % 97, 0) === 1;
+  }
+  FIELD['iban.iban'] = { hint: 'Empieza con dos letras de país. El de España tiene 24 caracteres.', ok: ibanOk, bad: 'Ese IBAN no es válido. Revisa que esté completo y sin errores.' };
+  const holderHint = (m) => (m.key === 'iban' ? 'El titular de la cuenta. El banco del jugador compara este nombre con el IBAN.' : `El nombre que sale al pagar con ${m.name}. El jugador lo ve antes de pagar.`);
+  const holderBad = (m) => (m.key === 'iban' ? 'Escribe el nombre del titular de la cuenta.' : `Escribe el nombre que sale al pagar con ${m.name}.`);
+  const SHORT = { iban: 'IBAN', numero: 'Número', cuenta: 'Cuenta', cci: 'CCI', holder: 'Titular', qr: 'QR' };
+  let methods, log, filter = '', errors = {}, saved = {};
+  // Yape image chosen but not saved yet; undefined means untouched, null means removed.
+  let qrDraft;
+
+  const first = (key, date, by) => ({ key, date, by, first: true, items: [] });
+  function reset(state) {
+    methods = M.METHODS.map((m) => ({ key: m.key, name: m.name, place: m.place, on: true, holder: m.holder, qr: m.qr, fields: m.fields.map((f) => ({ ...f })) }));
+    qrDraft = undefined;
+    const yape = methods[0], bcp = methods[1], bizum = methods[2], iban = methods[3];
+    const start = (m, date, by, holder = m.holder) => ({ ...first(m.key, date, by), items: [...m.fields.map((f) => [SHORT[f.id], '', f.value]), ['Titular', '', holder], ...(m.qr ? [[SHORT.qr, '', m.qr.file]] : [])] });
+    log = [
+      { key: 'bcp', date: '23 dic 2026, 20:41', by: 'organizador', items: [['Para los jugadores', 'Oculto', 'Visible']] },
+      { key: 'bcp', date: '23 dic 2026, 09:15', by: 'organizador', items: [['Para los jugadores', 'Visible', 'Oculto']] },
+      start(iban, '13 dic 2026, 10:05', 'organizador'),
+      { key: 'bizum', date: '12 dic 2026, 21:30', by: 'organizador', items: [['Titular', 'Lucía Ferrer', bizum.holder]] },
+      start(bizum, '12 dic 2026, 18:22', 'admin', 'Lucía Ferrer'),
+      start(bcp, '12 dic 2026, 18:17', 'admin'),
+      start(yape, '12 dic 2026, 18:10', 'admin'),
+    ];
+    if (state === 'falta') {
+      bizum.fields[0].value = ''; bizum.holder = ''; bizum.on = false;
+      log = log.filter((e) => e.key !== 'bizum');
+    }
+    errors = {}; saved = {}; filter = '';
+  }
+  const complete = (m) => Boolean(m.holder && m.fields.some((f) => f.value));
+
+  /** What is written in every card right now, so repainting one never loses the others. */
+  const written = () => Object.fromEntries([...document.querySelectorAll('.account')].map((f) => [f.dataset.key, Object.fromEntries([...f.querySelectorAll('[data-id]')].map((i) => [i.dataset.id, i.value]))]));
+  /** Only Yape gives a person a QR to share; Bizum keeps it for shops. */
+  function qrField(m) {
+    if (m.key !== 'yape') return '';
+    const qr = qrDraft === undefined ? m.qr : qrDraft;
+    const bad = (errors.yape || {}).qr;
+    return `<div class="qr-field" role="group" aria-labelledby="yape-qr-l"><span id="yape-qr-l">QR de Yape (opcional)</span>
+      <div class="qr-line">${qr ? `<img src="${qr.src}" alt="QR que verán los jugadores"><div><b>${esc(qr.file)}</b><span><button class="btn sm" type="button" data-qr="pick">Cambiar QR</button><button class="btn sm ghost" type="button" data-qr="clear">Quitar QR</button></span></div>` : '<button class="btn sm" type="button" data-qr="pick">Subir QR</button>'}</div>
+      ${bad ? `<span class="err-text" role="alert">${bad}</span>` : ''}
+      <span class="hint">${qrDraft === undefined ? 'En tu app de Yape: menú, «Mi QR», «Comparte y descarga tu QR» y «Descargar».' : 'Falta guardar: pulsa «Guardar Yape».'}</span>
+      <input type="file" id="yape-qr-file" accept="image/png,image/jpeg,image/webp" aria-label="Imagen del QR de Yape" hidden></div>`;
+  }
+  function renderAccounts(typed = {}) {
+    $('#accounts').innerHTML = methods.map((m) => {
+      const e = errors[m.key] || {};
+      const last = log.find((x) => x.key === m.key);
+      const input = (id, label, value, hint, mode) => `<label class="f">${label}<input id="${m.key}-${id}" data-id="${id}" autocomplete="off"${mode} value="${esc((typed[m.key] || {})[id] ?? value)}"${e[id] ? ` aria-invalid="true" aria-describedby="${m.key}-${id}-e"` : ''}>${e[id] ? `<span class="err-text" id="${m.key}-${id}-e">${e[id]}</span>` : `<span class="hint">${hint}</span>`}</label>`;
+      return `<form class="card account" data-key="${m.key}" novalidate>
+        <header>${M.methodIcon(m.key, 52)}<div><h2>${m.name}</h2><p>${m.place}</p></div></header>
+        <div class="fields">${m.fields.map((f) => input(f.id, f.label, f.value, FIELD[`${m.key}.${f.id}`].hint, m.key === 'iban' ? ' autocapitalize="characters" spellcheck="false"' : ' inputmode="numeric"')).join('')}
+        ${input('holder', 'Titular', m.holder, holderHint(m), '')}${qrField(m)}</div>
+        <div class="foot">
+          <label class="switch"><input type="checkbox" role="switch" data-on${m.on ? ' checked' : ''}${complete(m) ? '' : ' disabled'} aria-label="Mostrar ${m.name} a los jugadores"><span>${m.on ? 'Visible para los jugadores' : 'Oculto para los jugadores'}</span></label>
+          <button class="btn pri" type="submit">Guardar ${m.name}</button>
+          ${saved[m.key] ? `<p role="status">${saved[m.key]}</p>` : ''}
+          <p class="last">${last ? `Último cambio: ${last.date}, por ${last.by} <a href="#historial" data-see="${m.key}">Ver historial</a>` : 'Todavía sin configurar.<br>&nbsp;'}</p>
+        </div>
+      </form>`;
+    }).join('');
+  }
+  function renderLog(fresh) {
+    const count = (key) => log.filter((e) => !key || e.key === key).length;
+    $('#log-tabs').innerHTML = [['', 'Todos'], ...methods.map((m) => [m.key, m.name])].map(([key, name]) => `<button type="button" data-filter="${key}" aria-pressed="${filter === key}">${name} <b>${count(key)}</b></button>`).join('');
+    const list = log.filter((e) => !filter || e.key === filter);
+    const change = ([label, from, to]) => `<li>${label}: ${from ? `<del>${esc(from)}</del> <span class="sr-only">cambió a</span><span aria-hidden="true">→</span> ` : ''}<ins>${esc(to || 'vacío')}</ins></li>`;
+    $('#log-rows').innerHTML = list.length ? list.map((e, i) => `<tr${fresh && i === 0 ? ' class="fresh"' : ''}>
+      <td data-label="Fecha" class="num">${e.date}</td><td data-label="Medio">${M.methodTag(e.key)}</td>
+      <td data-label="Qué cambió"><ul class="num">${e.first ? '<li class="muted">Primera configuración</li>' : ''}${e.items.map(change).join('')}</ul></td>
+      <td data-label="Quién">${e.by}</td></tr>`).join('') : `<tr><td colspan="4" class="muted">Todavía no hay cambios de ${M.methodName(filter)}.</td></tr>`;
+  }
+  function record(m, items, isFirst) {
+    log.unshift({ key: m.key, date: NOW, by: 'admin', first: isFirst, items });
+    filter = '';
+    renderLog(true);
+  }
+
+  $('#accounts').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const form = ev.target; const m = methods.find((x) => x.key === form.dataset.key);
+    const typed = Object.fromEntries([...form.querySelectorAll('[data-id]')].map((i) => [i.dataset.id, i.value.trim().replace(/\s+/g, ' ')]));
+    // Shown in groups of four, as banks print it.
+    if (typed.iban) typed.iban = digits(typed.iban).toUpperCase().replace(/(.{4})(?=.)/g, '$1 ');
+    const e = {};
+    m.fields.forEach((f) => { const rule = FIELD[`${m.key}.${f.id}`]; if (typed[f.id] && !rule.ok(digits(typed[f.id]))) e[f.id] = rule.bad; });
+    if (!m.fields.some((f) => typed[f.id])) e[m.fields[0].id] = m.key === 'bcp' ? 'Escribe el número de cuenta, el CCI o los dos.' : FIELD[`${m.key}.${m.fields[0].id}`].bad;
+    if (!typed.holder) e.holder = holderBad(m);
+    errors = { ...errors, [m.key]: e }; saved = {};
+    const keep = written();
+    if (Object.keys(e).length) { renderAccounts(keep); $(`#${m.key}-${Object.keys(e)[0]}`).focus(); return; }
+    const isFirst = !complete(m);
+    const items = [];
+    m.fields.forEach((f) => { if (digits(typed[f.id]) === digits(f.value)) return; items.push([SHORT[f.id], f.value, typed[f.id]]); f.value = typed[f.id]; });
+    if (typed.holder !== m.holder) items.push(['Titular', m.holder, typed.holder]);
+    m.holder = typed.holder;
+    if (m.key === 'yape' && qrDraft !== undefined) {
+      const from = m.qr ? m.qr.file : '', to = qrDraft ? qrDraft.file : 'sin QR';
+      if (m.qr || qrDraft) items.push([SHORT.qr, from, from === to ? `${to} (otra imagen)` : to]);
+      m.qr = qrDraft; qrDraft = undefined;
+    }
+    if (isFirst) { m.on = true; document.querySelector('.flash.warn').hidden = true; }
+    if (items.length) record(m, items, isFirst);
+    saved = { [m.key]: items.length ? `${m.name} guardado. Los jugadores ya ven estos datos.` : 'No hay cambios que guardar.' };
+    if (items.length && !m.on) saved[m.key] = `${m.name} guardado. Sigue oculto para los jugadores.`;
+    delete keep[m.key];
+    renderAccounts(keep);
+    $(`[data-key="${m.key}"] [type=submit]`).focus();
+  });
+  $('#accounts').addEventListener('change', (ev) => {
+    if (!ev.target.matches('[data-on]')) return;
+    const m = methods.find((x) => x.key === ev.target.closest('form').dataset.key);
+    m.on = ev.target.checked;
+    record(m, [['Para los jugadores', m.on ? 'Oculto' : 'Visible', m.on ? 'Visible' : 'Oculto']]);
+    saved = { [m.key]: m.on ? `Los jugadores ya ven ${m.name}.` : `Los jugadores ya no ven ${m.name}.` };
+    renderAccounts(written());
+    $(`[data-key="${m.key}"] [data-on]`).focus();
+  });
+  $('#accounts').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-qr]');
+    if (!b) return;
+    if (b.dataset.qr === 'pick') { $('#yape-qr-file').click(); return; }
+    // Removing an image that was never saved leaves nothing to save.
+    qrDraft = methods[0].qr ? null : undefined;
+    errors.yape = { ...errors.yape, qr: '' }; saved = {};
+    renderAccounts(written());
+    $('[data-qr="pick"]').focus();
+  });
+  $('#accounts').addEventListener('change', (ev) => {
+    if (ev.target.id !== 'yape-qr-file' || !ev.target.files[0]) return;
+    const file = ev.target.files[0];
+    const ok = /^image\/(png|jpeg|webp)$/.test(file.type) && file.size <= 8 * 1024 * 1024;
+    if (ok) qrDraft = { src: URL.createObjectURL(file), file: file.name };
+    errors.yape = { ...errors.yape, qr: ok ? '' : 'Ese archivo no sirve. Sube una imagen JPG, PNG o WebP de hasta 8 MB.' }; saved = {};
+    renderAccounts(written());
+    $('[data-qr="pick"]').focus();
+  });
+  const showLog = () => $('#historial').scrollIntoView({ block: 'start' });
+  $('#accounts').addEventListener('click', (ev) => {
+    const see = ev.target.closest('[data-see]');
+    if (!see) return;
+    ev.preventDefault();
+    filter = see.dataset.see; renderLog(); showLog();
+  });
+  $('#log-tabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-filter]');
+    if (b) { filter = b.dataset.filter; renderLog(); $(`[data-filter="${filter}"]`).focus(); }
+  });
+
+  $('#org-phone').value = M.ORG.phone;
+  $('#org-phone').addEventListener('input', () => { $('#org-status').hidden = true; });
+  $('#contact').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const phone = $('#org-phone').value.trim();
+    const digits = phone.replace(/\D/g, '').length;
+    if (phone && (!/^\+?[\d\s()-]+$/.test(phone) || digits < 8 || digits > 15)) {
+      $('#org-status').textContent = 'Escribe un número válido, con el código del país. Por ejemplo: +51 900 000 001.';
+      $('#org-status').hidden = false;
+      $('#org-phone').focus();
+      return;
+    }
+    $('#org-status').textContent = $('#org-phone').value.trim() ? 'Número guardado.' : 'Guardado sin número. El botón «Escribir por WhatsApp» no se mostrará.';
+    $('#org-status').hidden = false;
+  });
+
+  document.addEventListener('mock:state', (ev) => {
+    const state = ev.detail;
+    reset(state);
+    if (state === 'error') errors = { yape: { numero: FIELD['yape.numero'].bad }, bcp: { cci: FIELD['bcp.cci'].bad }, bizum: { holder: 'Escribe el nombre que sale al pagar con Bizum.' }, iban: { iban: FIELD['iban.iban'].bad } };
+    renderAccounts(state === 'error' ? { yape: { numero: '900 000 01' }, bcp: { cci: '002 000 0000000' }, bizum: { holder: '' }, iban: { iban: 'ES82 0000 0000 0000 00' } } : {});
+    renderLog();
+    if (state === 'historial') setTimeout(showLog, 60);
+  });
+  reset('lista'); renderAccounts(); renderLog();
+})();
+</script>
+</body>
+</html>

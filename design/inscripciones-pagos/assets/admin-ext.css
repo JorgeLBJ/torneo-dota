@@ -1,0 +1,118 @@
+/* New admin components of the payments feature. Everything else comes from ../../../public/admin.css. */
+.mi{flex:none;display:block}
+[hidden]{display:none!important}
+aside{gap:14px;padding-bottom:60px}
+html.clean aside{padding-bottom:18px}
+aside>*{flex:none}
+@media (max-width:760px){aside,html.clean aside{padding-bottom:14px}}
+.note .btn{color:var(--fg);border-color:rgba(230,182,95,.55)}
+nav.side a{padding:7px 10px}
+nav.side a span.hot{background:var(--gold);color:#1a1405;font-weight:700}
+.nav-top a{border:1px solid var(--line);background:var(--panel-2);color:var(--fg);font-weight:600}
+.nav-top a.on{border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}
+button.btn,summary.btn{cursor:pointer}
+.num{font-variant-numeric:tabular-nums}
+.small{font-size:12px}
+.crumb{display:flex;gap:6px;align-items:center;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.crumb a{color:var(--muted)}
+table{width:100%;border-collapse:collapse}
+
+/* Tabs with a count: the inbox queues, the player filters */
+.qtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.qtabs a,.qtabs button{flex:none;display:inline-flex;align-items:center;gap:8px;padding:10px 14px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font:600 14px/1.2 var(--fb);text-decoration:none;cursor:pointer;white-space:nowrap}
+.qtabs [aria-current],.qtabs [aria-pressed="true"]{color:var(--fg);border-bottom-color:var(--gold)}
+.qtabs b{min-width:22px;padding:3px 7px;border-radius:99px;background:var(--panel-2);font-size:11px;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
+.qtabs .hot b{background:var(--gold);color:#1a1405}
+
+/* Account state of a player: a dot, so it never competes with the registration pill */
+.acct{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
+.acct::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid var(--muted)}
+.acct.on::before{background:var(--win);border-color:var(--win)}
+.acct.wait::before{border-color:var(--gold)}
+.acct.none{color:var(--muted)}
+
+/* Figures strip: one line of facts, not a wall of cards */
+.facts{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.facts>div{flex:1 1 150px;padding:14px 18px;display:grid;gap:3px;align-content:start}
+.facts>div+div{border-left:1px solid var(--line)}
+.facts b{font:800 26px/1 var(--fd);font-variant-numeric:tabular-nums}
+.facts span{font-size:12px;color:var(--muted)}
+.facts .act b{color:var(--gold)}
+@media (max-width:760px){.facts>div{flex-basis:45%}.facts>div+div{border-left:0;border-top:1px solid var(--line)}}
+
+/* Places meter: confirmed solid, under review hatched, the rest empty */
+.seats{display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--panel-2);border:1px solid var(--line)}
+.seats .c{background:var(--win)}
+.seats .r{background:repeating-linear-gradient(135deg,var(--gold) 0 4px,transparent 4px 8px)}
+.seats-key{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px;font-size:12px;color:var(--muted)}
+.seats-key span{display:inline-flex;align-items:center;gap:6px}
+.seats-key i{width:10px;height:10px;border-radius:3px;border:1px solid var(--line);background:var(--panel-2)}
+.seats-key .c i{background:var(--win);border-color:var(--win)}.seats-key .r i{background:repeating-linear-gradient(135deg,var(--gold) 0 3px,transparent 3px 6px)}
+
+/* Inbox: queue on the left, the open request on the right */
+.inbox{display:grid;grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:14px;align-items:start}
+.queue{list-style:none;margin:0;padding:0;display:grid;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
+.queue li+li{border-top:1px solid var(--line)}
+.req{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;padding:12px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;text-decoration:none;cursor:pointer}
+.req:hover{background:var(--panel-2)}
+.req[aria-current="true"]{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--gold)}
+.req .thumbbox{grid-row:span 2}
+.req b{font-weight:600}
+.req .amt{font-weight:700;font-variant-numeric:tabular-nums;text-align:right}
+.req small{color:var(--muted);font-size:12px}
+.req small.warn{color:var(--gold);display:inline-flex;gap:5px;align-items:center}
+.req time{color:var(--muted);font-size:12px;text-align:right}
+
+/* A request open for review */
+.review{display:grid;grid-template-columns:auto minmax(0,1fr);gap:24px;align-items:start}
+.proofbox{display:grid;gap:10px;justify-items:center;padding:16px;border-radius:12px;background:#090b13;border:1px solid var(--line)}
+.kv{margin:0;display:grid}
+.kv>div{display:grid;grid-template-columns:minmax(110px,150px) minmax(0,1fr);gap:12px;padding:9px 0;border-bottom:1px solid var(--line);align-items:center}
+.kv>div:last-child{border-bottom:0}
+.kv dt{color:var(--muted);font-size:13px}
+.kv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.checks li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:10px;align-items:start;font-size:13px}
+.checks li>span:first-child{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--win) 14%,transparent);color:var(--win)}
+.checks li.warn>span:first-child{background:var(--gold-soft);color:var(--gold)}
+.checks li.bad>span:first-child{background:color-mix(in srgb,var(--loss) 14%,transparent);color:var(--loss)}
+.checks small{display:block;color:var(--muted);font-size:12px}
+.decide{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding-top:16px;border-top:1px solid var(--line)}
+.btn.okay{background:var(--win);border-color:var(--win);color:#06231a}
+.btn.okay:hover{filter:brightness(1.08);color:#06231a}
+@media (max-width:1100px){.inbox{grid-template-columns:1fr}}
+@media (max-width:760px){.review{grid-template-columns:1fr}.kv>div{grid-template-columns:110px minmax(0,1fr)}}
+
+/* Choice rows (reasons, methods, opening mode) */
+.opts{display:grid;gap:8px;margin:0;padding:0;border:0;min-width:0}
+.opts legend{padding:0;margin-bottom:8px;font-size:12px;color:var(--muted)}
+.opt{display:flex;gap:12px;align-items:flex-start;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);cursor:pointer}
+.opt:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
+.opt:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.opt input{width:auto;height:auto;margin-top:3px;flex:none;accent-color:var(--gold)}
+.opt span{display:grid;gap:2px}.opt small{color:var(--muted)}
+.switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer}
+.switch input{appearance:none;flex:none;width:42px;height:24px;padding:0;border-radius:99px;border:1px solid var(--line);background:var(--panel-2);position:relative;cursor:pointer}
+.switch input::after{content:"";position:absolute;left:3px;top:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.switch input:checked{background:var(--win);border-color:var(--win)}
+.switch input:checked::after{transform:translateX(18px);background:#06231a}
+textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel-2);color:inherit;font:inherit;resize:vertical}
+label.f,.f{display:grid;gap:5px;font-size:12px;color:var(--muted)}
+label.f>input,label.f>select,label.f>textarea{font-size:14px;color:var(--fg)}
+.copyline{display:flex;gap:8px}
+.copyline input[readonly]{font:12.5px ui-monospace,"Cascadia Mono",Consolas,monospace}
+.confirm-modal.wide{width:min(620px,calc(100vw - 32px))}
+.confirm-modal p{margin-bottom:14px}
+.empty-box{display:grid;gap:8px;justify-items:center;padding:56px 20px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+.empty-box h2{margin:0}.empty-box p{margin:0;max-width:52ch;color:var(--muted)}
+.toast{position:fixed;right:24px;bottom:68px;z-index:80;display:flex;gap:14px;align-items:center;max-width:420px;padding:14px 16px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 55%,var(--line));background:var(--panel-2);box-shadow:0 14px 40px rgba(0,0,0,.55)}
+@media (prefers-reduced-motion:reduce){.switch input::after{transition:none}}
+
+/* Dota's medal against the MMR of the record. */
+.match{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.match .mi{flex:none}
+.match.ok{color:var(--win)}
+.match.warn{color:var(--gold)}
+/* An MMR given by the player and not corroborated yet: it sits right by the number. */
+.mmr-own{display:block;color:var(--gold);font:600 12px/1.35 var(--fb,inherit);letter-spacing:0;text-transform:none;white-space:normal}
+input+.mmr-own{margin-top:6px}

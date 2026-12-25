@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuración del torneo · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.pay-card{display:grid;gap:16px}
+.pay-head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.pay-head h2{margin:0}
+.pay-head .switch{font-weight:600}
+.pay-card .flash,.pay-card .note{margin:0}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr);gap:14px;align-items:start}
+.fields .hint{display:block;font-size:12px}
+.pair-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.pair-in input{color:var(--fg);font:14px var(--fb)}
+.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.methods .opt{font-size:14px;color:var(--fg)}
+.share{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.share .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+.copyline input{min-width:0}
+.fields.free{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){.fields,.fields.free,.methods{grid-template-columns:repeat(2,minmax(0,1fr))}.share{grid-template-columns:1fr}}
+@media (max-width:760px){.fields,.fields.free,.methods{grid-template-columns:1fr}.copyline{flex-direction:column}}
+</style>
+</head>
+<body data-surface="admin" data-active="config" data-tournament="previa" data-mock="18">
+<main>
+  <form class="stack" style="gap:18px">
+    <div class="head">
+      <div><h1>Configuración</h1><p class="sub">Datos del torneo, inscripciones y calendario.</p></div>
+      <button class="btn pri" type="button">Guardar</button>
+    </div>
+
+    <div class="card general-card">
+      <h2>General</h2>
+      <div class="format-ro" style="grid-column:1 / -1">
+        <span class="muted small">Formato</span>
+        <b data-t="format">Previa + Doble eliminación</b>
+        <span class="muted small">Se elige al crear el torneo y no se puede cambiar.</span>
+      </div>
+      <label class="f">Nombre <input value="Relámpago Enero 2027"></label>
+      <label class="f">URL pública (slug) <input value="relampago-enero-2027"></label>
+      <label class="f">Juego <input value="Dota 2"></label>
+      <label class="f">Zona horaria <select><option>America/Lima</option></select></label>
+      <p class="muted small" style="margin:0">Partidas por serie y reglamento se editan en <a href="#">Reglas</a>.</p>
+    </div>
+
+    <section class="card pay-card" data-new="Nuevo" aria-labelledby="payTitle">
+      <div class="pay-head">
+        <h2 id="payTitle">Inscripciones y pago</h2>
+        <label class="switch"><input type="checkbox" role="switch" checked data-open-switch> <span data-switch-text>Inscripciones abiertas</span></label>
+      </div>
+      <div class="flash warn" data-state="cerradas" role="status">Las cerraste a mano: nadie nuevo puede inscribirse. <span data-review>Los 5 pagos ya enviados se pueden revisar en <a href="10-pagos.html">Pagos</a>.</span></div>
+      <div class="note" data-state="gratis">Sin costo: los jugadores se inscriben sin captura y tú confirmas a cada uno.</div>
+
+      <div class="fields" data-fields>
+        <label class="f">Costo en soles (S/) <input inputmode="decimal" value="30.00" data-fee><span class="hint">Con 0 la inscripción es gratis.</span></label>
+        <label class="f" data-state="abiertas cerradas">Costo en euros (€) <input data-eur inputmode="decimal" value="8.00"><span class="hint">Para quien paga con Bizum o IBAN.</span></label>
+        <label class="f">Cupos <input type="number" value="30"><span class="hint" data-t="taken">22 ya inscritos.</span></label>
+        <div class="f">
+          <span id="closesLbl">Cierre de inscripciones</span>
+          <span class="pair-in"><input type="date" value="2027-01-10" aria-label="Fecha de cierre"><input type="time" value="23:59" aria-label="Hora de cierre"></span>
+          <span class="hint">Hora de Lima.</span>
+        </div>
+      </div>
+
+      <fieldset class="opts" data-state="abiertas cerradas">
+        <legend>Medios de pago que aceptas. Sus datos se editan en <a href="13-medios-de-pago.html">Medios de pago</a>.</legend>
+        <div class="methods" data-methods></div>
+      </fieldset>
+
+      <div class="share">
+        <label class="f" data-state="abiertas cerradas">Mensaje para los jugadores
+          <textarea rows="3" maxlength="200" data-message></textarea>
+          <span>Lo ven al momento de pagar. Máximo 200 caracteres.</span>
+        </label>
+        <div class="f">
+          <label class="f" for="link">Enlace de inscripción</label>
+          <div class="copyline"><input id="link" readonly value="https://torneos.example/t/relampago-enero-2027"><button class="btn" type="button" data-copy>Copiar enlace</button></div>
+          <span data-state="abiertas gratis">Compártelo en el grupo de WhatsApp. <a href="01-publico-inscripciones.html">Ver la página pública</a></span>
+          <span data-state="cerradas">Quien lo abra verá que las inscripciones están cerradas. <a href="01-publico-inscripciones.html#cerradas">Ver la página pública</a></span>
+        </div>
+      </div>
+    </section>
+
+    <div class="card stack cal-card">
+      <h2>Calendario</h2>
+      <div class="scroll-x">
+        <table class="cal cards">
+          <thead><tr><th>Fase</th><th>Fecha</th><th>Horarios</th><th>Min. c/u</th><th></th></tr></thead>
+          <tbody data-days></tbody>
+        </table>
+      </div>
+      <button class="btn sm" type="button" style="justify-self:start">+ Agregar día</button>
+    </div>
+  </form>
+
+  <form class="card stack">
+    <h2>Transmisión en vivo</h2>
+    <p class="muted small" style="margin:0">Un enlace por torneo, que se muestra en la pestaña "En vivo" de la web. Acepta Kick, Twitch y YouTube.</p>
+    <div class="stream-row">
+      <label class="f">Enlace de la transmisión <input type="text" placeholder="https://kick.com/tu-canal"></label>
+      <div class="actions"><button class="btn" type="button">Guardar</button></div>
+    </div>
+  </form>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { METHODS, T } = MOCK;
+  const fee = T.fee.toFixed(2);
+  document.querySelector('[data-message]').value = MOCK.MESSAGE;
+  // The markup holds the default tournament; any other one (?t=) overwrites it.
+  const OTHER = {
+    liga: { closes: '2027-01-31', phases: ['Liga', 'Playoffs'], days: [['2027-02-06', 0], ['2027-02-13', 0], ['2027-02-20', 0], ['2027-02-28', 1]] },
+    doble: { closes: '2027-02-28', phases: ['Llaves', 'Gran final'], days: [['2027-03-06', 0], ['2027-03-07', 1]] },
+  }[T.key];
+  document.querySelector('[data-methods]').innerHTML = METHODS.map((m) => `<label class="opt"><input type="checkbox" checked>${MOCK.methodIcon(m.key, 34)}<span><b>${m.name}</b><small data-charge="${m.key}"></small></span></label>`).join('');
+  // What each method charges follows the two cost fields above.
+  const charge = () => document.querySelectorAll('[data-charge]').forEach((el) => { el.textContent = `Cobra ${MOCK.money(el.dataset.charge, Number(document.querySelector(MOCK.isEuro(el.dataset.charge) ? '[data-eur]' : '[data-fee]').value.replace(',', '.')) || 0)}`; });
+  document.querySelectorAll('[data-fee],[data-eur]').forEach((el) => el.addEventListener('input', charge));
+  const phases = OTHER ? OTHER.phases : ['Llaves', 'Gran final'];
+  const days = OTHER ? OTHER.days.map(([date, phase]) => [date, '14:00, 15:00, 16:00', phase])
+    : [['2027-01-16', '14:00, 15:00, 16:00, 17:00', 0], ['2027-01-17', '14:00, 15:00, 16:00', 0]];
+  document.querySelector('[data-days]').innerHTML = days.map(([date, times, phase]) => `<tr>
+    <td data-label="Fase"><select aria-label="Fase">${phases.map((name, i) => `<option${i === phase ? ' selected' : ''}>${name}</option>`).join('')}</select></td>
+    <td data-label="Fecha"><input type="date" value="${date}" aria-label="Fecha"></td>
+    <td data-label="Horarios"><input value="${times}" aria-label="Horarios"></td>
+    <td data-label="Min. c/u"><input value="60" inputmode="numeric" aria-label="Minutos por partido"></td>
+    <td><button class="btn sm danger" type="button">Quitar</button></td></tr>`).join('');
+
+  if (OTHER) {
+    const set = (selector, value) => { document.querySelector(selector).value = value; };
+    const [name, slug] = document.querySelectorAll('.general-card input');
+    name.value = T.name;
+    slug.value = T.slug;
+    document.querySelector('[data-t="format"]').textContent = T.format;
+    document.querySelector('[data-t="taken"]').textContent = `${T.confirmed} ya inscritos.`;
+    set('[data-fields] [data-state="abiertas cerradas"] input', T.feeEur.toFixed(2));
+    set('[data-fields] input[type="number"]', T.seats);
+    set('[data-fields] input[type="date"]', OTHER.closes);
+    set('#link', `https://torneos.example/t/${T.slug}`);
+    document.querySelector('[data-review]').textContent = 'No hay pagos por revisar.';
+    // There is no public page mocked for these tournaments.
+    document.querySelectorAll('.share a').forEach((a) => { a.href = '#'; });
+  }
+
+  const toggle = document.querySelector('[data-open-switch]');
+  const label = document.querySelector('[data-switch-text]');
+  const sync = () => { label.textContent = toggle.checked ? 'Inscripciones abiertas' : 'Inscripciones cerradas'; };
+  toggle.addEventListener('change', () => { history.replaceState(null, '', toggle.checked ? '#abiertas' : '#cerradas'); dispatchEvent(new HashChangeEvent('hashchange')); });
+  document.addEventListener('mock:state', (e) => {
+    toggle.checked = e.detail !== 'cerradas';
+    document.querySelector('[data-fee]').value = e.detail === 'gratis' ? '0' : fee;
+    charge();
+    document.querySelector('[data-fields]').classList.toggle('free', e.detail === 'gratis');
+    sync();
+  });
+  const copy = document.querySelector('[data-copy]');
+  copy.addEventListener('click', () => { copy.textContent = 'Enlace copiado'; setTimeout(() => { copy.textContent = 'Copiar enlace'; }, 2000); });
+})();
+</script>
+</body>
+</html>

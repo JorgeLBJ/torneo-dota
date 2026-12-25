@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi panel · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* Room for the accents of the gradient-clipped titles. */
+.pt-head h1{line-height:1.2}
+.pase-stub .stub-title{font:700 22px/1.2 var(--fl);color:var(--fg)}
+.pase-stub .pt-btn{width:100%}
+.pase-stub blockquote{margin:0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--dire) 55%,transparent);background:color-mix(in srgb,var(--dire) 12%,transparent);font-size:15px;line-height:1.45;text-align:left}
+.quiet{display:grid;gap:12px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 24px;align-items:center;padding:16px 20px;border:1px solid var(--line);background:var(--panel)}
+.row h3{margin:0;font:700 17px/1.25 var(--fd);letter-spacing:.02em}
+.row p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.row .val{font:700 20px/1 var(--fl);font-variant-numeric:tabular-nums}
+.ficha{grid-template-columns:auto minmax(0,1fr) auto}
+.ficha img{display:block;width:52px;height:52px}
+.empty-pass{display:grid;gap:12px;justify-items:center;padding:56px 20px;text-align:center;border:1px dashed var(--line-2)}
+.empty-pass h2{margin:0;font:700 22px/1.25 var(--fd);text-wrap:balance}
+.empty-pass p{margin:0 0 6px;color:var(--muted);max-width:48ch}
+@media (max-width:760px){
+  .row{grid-template-columns:minmax(0,1fr) auto;padding:16px}
+  .row>div:first-of-type{grid-column:1/-1}
+  .row .pt-btn{min-height:44px;padding:0 18px}
+  .ficha{grid-template-columns:auto minmax(0,1fr)}
+  .ficha>img{grid-row:1}
+  .ficha>div:first-of-type{grid-column:auto}
+  .ficha>.pt-btn{grid-column:1/-1;justify-self:end;margin-top:8px}
+  .pase-main{min-height:0;padding-top:64px}
+  .pase-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pase-facts div{align-content:start}
+}
+</style>
+</head>
+<body data-surface="player" data-active="panel" data-mock="05">
+<main>
+<div class="pt-head">
+  <h1>Hola, Nayra</h1>
+  <p data-state="sin" id="none-lead">Hay dos torneos con inscripciones abiertas y todavía no estás inscrito.</p>
+  <p data-state="revision" id="review-lead">Recibimos tu captura. El organizador la está revisando; la respuesta te llegará por correo y quedará aquí.</p>
+  <p data-state="observado">Tu inscripción necesita una corrección para confirmarse.</p>
+  <p data-state="rechazado">El organizador rechazó tu pago, así que no estás inscrito.</p>
+  <p data-state="anulado">Tu inscripción se anuló, así que no estás inscrito.</p>
+  <p data-state="confirmado">Tu cupo está confirmado. Nos vemos en la previa.</p>
+  <p data-state="porcorroborar">Tu cupo está confirmado.</p>
+</div>
+
+<article class="pase" data-state="sin" aria-label="Torneo activo"></article>
+<article class="pase wait" data-state="revision" aria-label="Torneo activo"></article>
+<article class="pase bad" data-state="observado" aria-label="Torneo activo"></article>
+<article class="pase bad" data-state="rechazado" aria-label="Torneo activo"></article>
+<article class="pase bad" data-state="anulado" aria-label="Torneo activo"></article>
+<article class="pase ok" data-state="confirmado porcorroborar" aria-label="Torneo activo"></article>
+
+<section class="empty-pass" data-state="vacio">
+  <h2>No hay torneos con inscripciones abiertas</h2>
+  <p>Cuando el organizador abra el próximo, aparecerá aquí con su precio, sus fechas y el botón para inscribirte.</p>
+  <a class="pt-btn" href="08-mis-pagos.html">Ver mis pagos</a>
+</section>
+
+<section class="quiet" data-state="sin revision observado confirmado porcorroborar rechazado anulado">
+  <h2 class="pt-h2">También con inscripciones abiertas</h2>
+  <div class="row">
+    <div><h3 id="t2-name"></h3><p id="t2-info"></p></div>
+    <span class="val" id="t2-fee"></span>
+    <a class="pt-btn" id="t2-go" href="06-inscribirme.html?t=liga">Inscribirme</a>
+  </div>
+</section>
+
+<section class="quiet">
+  <h2 class="pt-h2">Tu ficha</h2>
+  <div class="row ficha">
+    <img src="../../public/ranks/rank-6.png" alt="">
+    <div><h3 id="mmr"></h3><p id="medal-name"></p><p data-state="sin revision observado porcorroborar rechazado anulado vacio" data-unchecked style="margin-top:8px;line-height:1.7"><span class="pt-tag wait">Por corroborar</span> Es el que indicaste al crear tu cuenta. El organizador lo revisa y puede corregirlo.</p></div>
+    <a class="pt-btn" href="09-mi-ficha.html#completa">Ver mi ficha</a>
+  </div>
+</section>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { T1, T2, num, medal } = MOCK;
+  const left = T1.seats - T1.confirmed;
+  // ?gratis=1: the request was sent to a free tournament, so there is no payment to mention.
+  const free = new URLSearchParams(location.search).has('gratis');
+  if (free) document.getElementById('review-lead').textContent = 'Recibimos tu solicitud. El organizador la está revisando; la respuesta te llegará por correo y quedará aquí.';
+  const main = `<div class="pase-main">
+    <div><h2>${T1.name}</h2></div>
+    <dl class="pase-facts">
+      <div><dt>Se juega</dt><dd>${T1.playsShort}</dd></div>
+      <div><dt>Previa</dt><dd>jue 14 ene, 20:00</dd></div>
+      <div><dt>Cierre de inscripciones</dt><dd>${T1.closesShort}</dd></div>
+      <div><dt>Formato</dt><dd>${T1.format}</dd></div>
+    </dl></div>`;
+  const stubs = {
+    sin: `<div class="pase-price">S/ ${T1.fee.toFixed(2)}</div>
+      <p>o ${MOCK.money('bizum', T1.feeEur)} desde Europa</p>
+      <span class="pay-tag"><img class="pay-ico" src="assets/yape.webp" alt="Yape" width="26" height="26"><img class="pay-ico" src="assets/bcp.webp" alt="BCP" width="26" height="26"><img class="pay-ico" src="assets/bizum.webp" alt="Bizum" width="26" height="26"><img class="pay-ico" src="assets/iban.svg" alt="IBAN" width="26" height="26"></span>
+      <p class="stub-title">Quedan ${left} cupos</p>
+      <a class="pt-btn pri" href="06-inscribirme.html">Inscribirme</a>`,
+    revision: `<div class="seal">En revisión</div>
+      <p>${free ? 'Solicitud enviada el 24 dic a las 10:30' : 'Enviada el 24 dic a las 10:30 con Yape'}. Tu cupo se reserva cuando el organizador confirme.</p>
+      ${free ? '' : '<a class="pt-btn" href="07-mi-inscripcion.html#revision">Ver mi inscripción</a>'}`,
+    rechazado: `<div class="seal">Rechazado</div>
+      <blockquote>«No encuentro el abono en la cuenta.»</blockquote>
+      <a class="pt-btn pri" href="06-inscribirme.html">Volver a inscribirme</a>
+      <a class="pt-btn" href="07-mi-inscripcion.html#rechazado">Ver mi inscripción</a>`,
+    observado: `<div class="seal">Falta corregir</div>
+      <blockquote>«La captura está cortada: no se ve el número de operación completo.»</blockquote>
+      <a class="pt-btn pri" href="07-mi-inscripcion.html#observado">Enviar otra captura</a>`,
+    anulado: `<div class="seal">Anulada</div>
+      <blockquote>«No podrás jugar en esas fechas.»</blockquote>
+      <p>Devuelto S/ ${T1.fee.toFixed(2)} el 24 dic</p>
+      <a class="pt-btn pri" href="06-inscribirme.html">Volver a inscribirme</a>
+      <a class="pt-btn" href="07-mi-inscripcion.html#anulado">Ver mi inscripción</a>`,
+    confirmado: `<div class="seal">Inscrito</div>
+      <p class="stub-title">Previa: jueves 14 de enero, 20:00</p>
+      <p>Después, los partidos del ${T1.plays}.</p>
+      <a class="pt-btn" href="07-mi-inscripcion.html#confirmado">Ver mi inscripción</a>`,
+  };
+  document.querySelectorAll('.pase').forEach((el) => { el.innerHTML = `${main}<div class="pase-stub">${stubs[el.dataset.state.split(' ')[0]]}</div>`; });
+  document.getElementById('t2-name').textContent = T2.name;
+  document.getElementById('t2-info').textContent = `Cierra el ${T2.closesShort}. Se juega del 6 al 28 de febrero.`;
+  document.getElementById('t2-fee').textContent = `S/ ${T2.fee.toFixed(2)}`;
+  // ?liga=revision (or observado, confirmado): the player already sent something for the other open tournament.
+  const league = {
+    revision: ['wait', 'En revisión', `Tu inscripción a ${T2.name} está en revisión. La respuesta te llegará por correo.`],
+    observado: ['bad', 'Necesita corrección', `Tu inscripción a ${T2.name} necesita una corrección para confirmarse.`],
+    confirmado: ['ok', 'Inscrito', `Tu cupo en ${T2.name} está confirmado.`],
+  };
+  const sentTo = new URLSearchParams(location.search).get('liga');
+  if (Object.hasOwn(league, sentTo)) {
+    const [tone, label, lead] = league[sentTo];
+    document.getElementById('none-lead').textContent = lead;
+    document.getElementById('t2-fee').innerHTML = `<span class="pt-tag ${tone}">${label}</span>`;
+    const go = document.getElementById('t2-go');
+    go.textContent = 'Ver mi inscripción';
+    go.href = `07-mi-inscripcion.html?t=liga#${sentTo}`;
+  }
+  // ?j=papuchini: an invited player who just activated the account; the organizer had already set the MMR.
+  const invited = new URLSearchParams(location.search).get('j') === 'papuchini' ? MOCK.byName('Papuchini') : null;
+  const mmr = (invited || MOCK.byName('Nayra')).mmr;
+  document.getElementById('mmr').textContent = `MMR ${num(mmr)}`;
+  document.getElementById('medal-name').textContent = medal(mmr).label;
+  if (invited) {
+    document.querySelector('.pt-head h1').textContent = `Hola, ${invited.name}`;
+    document.querySelector('.pt-me span').textContent = invited.name;
+    document.querySelector('[data-unchecked]').remove();
+    const ficha = document.querySelector('.ficha');
+    ficha.querySelector('img').src = `../../public/ranks/rank-${medal(mmr).tier}.png`;
+    document.querySelectorAll('a[href="05-mi-panel.html"]').forEach((a) => { a.setAttribute('href', '05-mi-panel.html?j=papuchini'); });
+    document.querySelectorAll('a[href^="09-mi-ficha.html"]').forEach((a) => { a.setAttribute('href', '09-mi-ficha.html?j=papuchini'); });
+  }
+  // Only the confirmed state is already checked: every other link to the profile, top bar included, opens it as pending.
+  document.addEventListener('mock:state', (e) => {
+    if (invited) return;
+    const hash = e.detail === 'confirmado' ? 'completa' : 'pendiente';
+    document.querySelectorAll('a[href^="09-mi-ficha.html"]').forEach((a) => { a.setAttribute('href', `09-mi-ficha.html#${hash}`); });
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisar un pago · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+.title{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.title .pill{margin:0}
+#tags{display:inline-flex;gap:10px;align-items:center}
+.pager{display:flex;gap:10px;align-items:center}
+.pager span{min-width:52px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.pager [aria-disabled]{opacity:.4;pointer-events:none}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:14px;align-items:start}
+.viewer{position:sticky;top:14px;display:grid;gap:10px;min-width:0;padding:10px;border-radius:14px;background:#090b13;border:1px solid var(--line)}
+.tools{display:flex;gap:8px;justify-content:center;align-items:center}
+.tools .btn{min-width:40px}
+.tools output{min-width:52px;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stage{display:flex;gap:16px;height:calc(100vh - 250px);min-height:460px;overflow:auto;padding:4px}
+.shot{margin:auto;display:grid;gap:8px;justify-items:center}
+.shot figcaption{font-size:12px;color:var(--muted);text-align:center;max-width:270px}
+.shot figcaption b{display:block;color:var(--fg);font-size:13px}
+.turn{position:relative}
+.turn .proof{position:absolute;left:50%;top:50%}
+.no-shot{margin:auto;color:var(--muted);text-align:center}
+.panel{display:grid;gap:18px;min-width:0}
+.panel .note,.panel .flash{margin:0}
+.mmr-box{display:grid;gap:12px;padding:14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));background:var(--panel-2)}
+.mmr-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;align-items:end}
+.mmr-box .f input{background:var(--panel)}
+.mmr-box h3{margin:0;font-size:15px}
+.mmr-box .copyline input{flex:1;min-width:0}
+.mmr-box .said{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--fg)}
+.mmr-box .btn[data-act="check"]{justify-self:start}
+.mmr-box .err-text{color:var(--loss)}
+.mmr-row output{min-height:var(--control-h);display:flex;align-items:center}
+.mmr-box fieldset{border:0;margin:0;padding:0;min-width:0}
+.mmr-box legend{padding:0;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.mmr-box p{margin:0;font-size:13px;color:var(--muted)}
+.decide{background:var(--panel)}
+.btn.quiet{background:none;border-color:transparent;color:var(--muted)}
+.btn.quiet:hover{color:var(--loss)}
+.work.solo{grid-template-columns:minmax(0,560px)}
+.message{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2)}
+.message figcaption,.message small{display:block;font-size:12px;color:var(--muted)}
+.message blockquote{margin:4px 0}
+#d-rechazar .f{margin-bottom:14px}
+/* Content arrives after the dialog opens, so the dialog itself takes focus. */
+dialog.confirm-modal:focus-visible{outline:none}
+.consequences{margin:0;padding-left:18px;color:var(--muted)}
+#d-observar .opts{margin-bottom:14px}
+#d-observar .opt{padding:8px 12px}
+#d-observar .f,#d-anular .f{margin-bottom:14px}
+.tick{display:flex;gap:10px;align-items:center;margin-bottom:14px;cursor:pointer}
+.tick input{width:auto;accent-color:var(--gold)}
+.tick[hidden]{display:none}
+#d-rechazar .opts{margin-bottom:14px}
+#d-rechazar .opt{padding:8px 12px}
+@media (max-width:1100px){.work{grid-template-columns:1fr}.viewer{position:static}.stage{height:62vh}}
+@media (max-width:760px){
+  .head .pager{width:100%;justify-content:space-between}
+  .stage{gap:8px;height:56vh;min-height:380px}
+  .decide{position:sticky;bottom:44px;z-index:5;margin:0 -18px -18px;padding:12px 18px;border-radius:0 0 14px 14px}
+  html.clean .decide{bottom:0}
+  .decide .btn{flex:1 1 140px}
+  .decide .btn.quiet{flex-basis:100%;min-height:0;padding-top:4px;padding-bottom:4px}
+  .toast{left:12px;right:12px;bottom:56px;justify-content:space-between}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="pagos" data-tournament="previa" data-mock="11">
+<main>
+  <div class="head">
+    <div>
+      <p class="crumb"><a href="10-pagos.html">Pagos</a> <span aria-hidden="true">/</span> <span id="crumb"></span></p>
+      <div class="title"><h1 id="name"></h1><span id="tags"></span></div>
+      <p class="sub" id="sub"></p>
+    </div>
+    <nav class="pager" id="pager" aria-label="Cola de pagos por revisar"></nav>
+  </div>
+
+  <div class="work" id="work">
+    <section class="viewer" id="viewer" aria-label="Captura del pago">
+      <div class="tools">
+        <button class="btn sm" type="button" data-tool="out" aria-label="Alejar">−</button>
+        <output id="level" aria-live="polite">100 %</output>
+        <button class="btn sm" type="button" data-tool="in" aria-label="Acercar">+</button>
+        <button class="btn sm" type="button" data-tool="rotate">Girar</button>
+      </div>
+      <div class="stage" id="stage" tabindex="0"></div>
+    </section>
+    <section class="card panel" id="panel"></section>
+  </div>
+
+  <div class="toast" data-state="confirmar" role="status" id="toast"></div>
+
+  <dialog class="confirm-modal wide" id="d-observar" data-open-on="observar" aria-labelledby="t-observar"></dialog>
+  <dialog class="confirm-modal wide" id="d-anular" data-open-on="anular" aria-labelledby="t-anular"></dialog>
+  <dialog class="confirm-modal wide" id="d-rechazar" aria-labelledby="t-rechazar"></dialog>
+  <dialog class="confirm-modal" id="d-warn" aria-labelledby="t-warn"></dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK, T = M.T1;
+  const $ = (s) => document.querySelector(s);
+  const params = new URLSearchParams(location.search);
+  // A confirmed registration in a league or bracket tournament, same dates as its Inscritos list.
+  const registration = (t, name) => {
+    const b = M.byName(name);
+    const method = b.method === 'exonerado' ? 'efectivo' : b.method;
+    const day = 15 + (b.id % 5);
+    const time = `1${b.id % 9}:${String((b.id * 7) % 60).padStart(2, '0')}`;
+    return { ...b, t: t.key, state: 'confirmado', method, amount: M.feeOf(t, method),
+      op: method === 'efectivo' ? null : `0${1100000 + b.id * 731}`, sent: method === 'efectivo' ? null : `${day - 1} dic, ${time}`, decided: `${day} dic, ${time}`, note: null };
+  };
+  const rosterNames = (t) => [...t.teamsList.flatMap((x) => x.players), ...t.free];
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  // ?anulado=NAME&dev=hecha|pendiente|no&motivo=…; ?pendiente=NAME is the short form of a refund still owed.
+  const annulled = params.get('anulado') || params.get('pendiente');
+  const annul = (p) => {
+    const reason = params.has('anulado') ? (params.get('motivo') || '').trim() || 'Sin motivo' : 'No podrá jugar este torneo.';
+    return Object.assign(p, { state: 'anulado', decided: '24 dic 2026, 13:00', reason, note: esc(reason), refund: params.has('anulado') ? params.get('dev') || 'pendiente' : 'pendiente', viaUrl: true });
+  };
+  // Liga and doble (?t=) only have confirmed registrations, opened from their Inscritos list.
+  const other = M.T.key !== 'previa';
+  // Nayra is the confirmed player still to be checked: she is not part of the loaded roster.
+  const asking = params.get('j');
+  const otherName = other && (rosterNames(M.T).includes(asking) || asking === 'Nayra') ? asking : 'Hunter';
+  const late = other && otherName === 'Nayra';
+  const otherList = other ? `19-inscritos.html?t=${M.T.key}${late ? '#porcorroborar' : ''}` : '';
+  // Opened from the cancelled list, or back from it: that registration is already cancelled.
+  // ?confirmado=1: opened from the Inscritos example where this player has just been confirmed.
+  const fresh = !other && params.has('confirmado') && M.byName(asking) && M.byName(asking).state !== 'confirmado' ? 1 : 0;
+  if (!other && params.has('confirmado') && M.byName(asking)) Object.assign(M.byName(asking), { state: 'confirmado', decided: '24 dic 2026, 10:45' });
+  const wasConfirmed = !other && M.byName(annulled)?.state === 'confirmado';
+  if (!other && M.byName(annulled)) annul(M.byName(annulled));
+  const stamp = (d) => { const [day, time] = d.split(', '); return parseInt(day, 10) * 10000 + Number(time.replace(':', '')); };
+  const queue = M.inState('revision').sort((a, b) => stamp(a.sent) - stamp(b.sent));
+  const short = (d) => d.replace(' 2026', '');
+  const enc = encodeURIComponent;
+  const fee = (p) => M.feeOf(T, p.method);
+  const money = (p, n) => M.money(p.method, n);
+  const reused = (p) => (p.op ? M.players.find((o) => o !== p && o.op === p.op && o.state === 'confirmado') : null);
+  const link = (p) => `11-revisar-pago.html?j=${enc(p.name)}`;
+  const doneLink = (p) => `11-revisar-pago.html?done=${enc(p.name)}${state === 'sincupo' ? '&lleno=1' : ''}${!p.checked && checked ? '&corroborado=1' : ''}#confirmar`;
+  const taken = () => (state === 'sincupo' || (done && params.has('lleno')) ? T.seats : T.confirmed + fresh);
+  // Cancelling depends on the tournament in the sidebar; the payments of this mockup belong to the active one.
+  const tournament = () => M.T;
+  const hasShot = (p) => !['efectivo', 'exonerado'].includes(p.method);
+
+  let p, state, done;
+  // What the admin has corroborated so far; typing alone changes nothing.
+  let mmr, checked, dotaId, region;
+  let zoom = 1, turn = 0;
+  let asksReject = params.get('accion') === 'rechazar';
+
+  const issues = () => ({ reused: reused(p), low: p.state === 'revision' && !p.free && p.amount < fee(p), unchecked: !checked, full: state === 'sincupo', stale: p.state === 'observado' });
+  // Corroborating is the organizer's duty, but it never stops a registration: only the payment asks twice.
+  const hasWarnings = () => { const i = issues(); return Boolean(i.reused || i.low || i.stale); };
+
+  function pick() {
+    done = null;
+    if (other) {
+      const reg = registration(M.T, otherName);
+      return annulled === otherName ? annul(reg) : reg;
+    }
+    const asked = M.byName(params.get('j'));
+    if (state === 'repetida') return M.byName('Lokito');
+    if (state === 'porcorroborar') return M.byName('Rexo');
+    if (state === 'anular') return !asked || asked.state === 'sin' ? M.byName('Hunter') : asked.state === 'confirmado' ? asked : Object.assign(asked, { state: 'confirmado', decided: '24 dic 2026, 10:45' });
+    if (state === 'observado') return asked && asked.state === 'observado' ? asked : M.byName('Shanks');
+    if (state === 'sincupo') return M.byName('Kairos');
+    // A free tournament: the request arrives without payment or screenshot.
+    if (state === 'gratis') return { ...M.byName('Toby Q'), state: 'revision', sent: '24 dic 2026, 11:15', amount: null, free: true };
+    if (state === 'confirmar') {
+      done = M.byName(params.get('done')) || M.byName('Zippo');
+      const at = Math.max(queue.indexOf(done), 0);
+      const rest = queue.filter((q) => q !== done);
+      return rest[at % rest.length];
+    }
+    return asked && asked.state !== 'sin' ? asked : M.byName('Zippo');
+  }
+
+  function renderHead() {
+    const list = done ? queue.filter((q) => q !== done) : queue;
+    const at = list.indexOf(p);
+    const queued = !other && at >= 0 && state !== 'anular';
+    if (other) { $('.crumb a').textContent = 'Inscritos'; $('.crumb a').href = otherList; }
+    $('#crumb').textContent = queued ? 'Por revisar' : { revision: 'Por revisar', observado: 'Observados', confirmado: 'Confirmados', anulado: 'Anulados' }[p.state];
+    $('#name').textContent = p.name;
+    $('#tags').innerHTML = `${M.pill(p.state)} ${M.accountTag(p)}`;
+    $('#sub').textContent = `${tournament().name}. ${p.free ? 'Torneo sin costo. ' : ''}${p.sent ? `Enviado el ${short(p.sent)}` : `Registrado el ${short(p.decided)}`}.`;
+    const step = (q, label, ic) => `<a class="btn sm" ${q ? `href="${link(q)}"` : 'aria-disabled="true"'}>${ic === 'left' ? M.icon('left', 15) : ''}${label}${ic === 'right' ? M.icon('right', 15) : ''}</a>`;
+    $('#pager').innerHTML = queued
+      ? `${step(list[at - 1], 'Anterior', 'left')}<span>${at + 1} de ${list.length}</span>${step(list[at + 1], 'Siguiente', 'right')}`
+      : other ? `<a class="btn sm" href="${otherList}">Volver a Inscritos</a>`
+        : `<a class="btn sm" href="10-pagos.html${p.viaUrl ? location.search.replace(/"/g, '%22') : ''}#${{ revision: 'revisar', observado: 'observados', anulado: 'anulados' }[p.state] || 'confirmados'}">Volver a Pagos</a>`;
+  }
+
+  // ---------- Screenshot viewer ----------
+  function renderStage() {
+    $('#viewer').hidden = Boolean(p.free);
+    $('#work').classList.toggle('solo', Boolean(p.free));
+    if (p.free) { $('#stage').innerHTML = ''; return; }
+    const other = p.state === 'revision' ? reused(p) : null;
+    const people = other ? [p, other] : [p];
+    $('#stage').innerHTML = hasShot(p)
+      ? people.map((q) => `<figure class="shot" style="margin:auto">
+          ${other ? `<figcaption><b>${q.name}</b>${q === p ? `Por revisar, enviado el ${short(q.sent)}` : `Ya confirmado el ${short(q.decided)}`}</figcaption>` : ''}
+          <div class="turn">${M.proofFor(q)}</div></figure>`).join('')
+      : `<p class="no-shot">Sin captura: ${p.method === 'exonerado' ? 'está exonerado' : 'pagó en efectivo'}.</p>`;
+    document.querySelectorAll('[data-tool]').forEach((b) => { b.disabled = !hasShot(p); });
+    layoutStage();
+  }
+  function layoutStage() {
+    const stage = $('#stage');
+    const boxes = [...stage.querySelectorAll('.turn')];
+    if (!boxes.length) return;
+    const sideways = turn % 180 !== 0;
+    const gap = (boxes.length - 1) * (stage.clientWidth < 500 ? 8 : 16) + 12;
+    const caption = stage.querySelector('figcaption') ? 56 : 8;
+    const unitW = sideways ? 510 : 270;
+    const unitH = sideways ? 270 : 510;
+    const fit = Math.min(1.3, (stage.clientWidth - gap) / (unitW * boxes.length), (stage.clientHeight - caption) / unitH);
+    const u = fit * zoom;
+    boxes.forEach((box) => {
+      box.style.width = `${unitW * u}px`;
+      box.style.height = `${unitH * u}px`;
+      const proof = box.firstElementChild;
+      proof.style.setProperty('--u', u);
+      proof.style.transform = `translate(-50%,-50%) rotate(${turn}deg)`;
+      const cap = box.parentElement.querySelector('figcaption');
+      if (cap) cap.style.maxWidth = `${unitW * u}px`;
+    });
+    $('#level').textContent = `${Math.round(zoom * 100)} %`;
+  }
+
+  // ---------- Decision panel ----------
+  function row(kind, title, detail) {
+    return `<li class="${kind}"><span>${M.icon(kind === 'bad' ? 'x' : kind === 'warn' ? 'alert' : 'check', 14)}</span><span>${title}<small>${detail}</small></span></li>`;
+  }
+  function checks() {
+    const i = issues();
+    const used = taken() + (done ? 1 : 0);
+    const mmrRow = checked ? row('', 'MMR corroborado', `${M.num(mmr)} MMR.`) : row('warn', 'MMR por corroborar', `Indicó ${M.num(mmr)} MMR al crear su cuenta.`);
+    const idRow = checked ? row('', 'ID de Dota corroborado', `Es el ${dotaId}.`) : row('warn', 'ID de Dota por corroborar', `Es el ${dotaId}. Puedes confirmar y consultarlo después.`);
+    const seatsRow = used >= T.seats ? row('bad', 'No quedan cupos', `${used} de ${T.seats} ocupados.`) : row('', `Quedan ${T.seats - used} cupos`, `${used} de ${T.seats} ocupados.`);
+    if (p.free) return idRow + mmrRow + seatsRow;
+    return [
+      i.low ? row('bad', 'El monto no alcanza', `Pagó ${M.amountText(p)} de ${money(p, fee(p))}. Faltan ${money(p, fee(p) - p.amount)}.`) : row('', 'El monto coincide', `${M.amountText(p)}, igual que la inscripción.`),
+      i.stale ? row('warn', 'Sin captura nueva', `Pediste la corrección el ${short(p.decided)} y todavía no llega otra.`) : i.reused ? row('bad', 'La operación ya fue usada', `${p.op} está confirmada para ${i.reused.name} desde el ${short(i.reused.decided)}.`) : !p.op ? row('warn', 'Sin número de operación', `Compara la fecha, el monto y el nombre con ${M.accountOf(p.method)}.`) : row('', 'Operación sin usar', 'Ningún otro pago confirmado tiene este número.'),
+      row('', 'Enviado antes del cierre', `Las inscripciones cierran el ${T.closes}.`),
+      idRow,
+      mmrRow,
+      seatsRow,
+    ].join('');
+  }
+
+  function renderPanel() {
+    const pending = p.state === 'revision';
+    const account = `${M.accountOf(p.method)}${M.methodOf(p.method) ? ` (${M.methodOf(p.method).holder})` : ''}`;
+    const confirmBtn = (label, cls) => (hasWarnings() ? `<button class="btn ${cls}" type="button" data-act="warn">${label}</button>` : `<a class="btn ${cls}" href="${doneLink(p)}">${label}</a>`);
+    const reject = (label, cls) => `<button class="btn ${cls}" type="button" data-open="d-rechazar">${label}</button>`;
+    let actions = '';
+    if (p.free) actions = `${confirmBtn('Confirmar inscripción', 'okay')}${reject('Rechazar solicitud', 'quiet')}`;
+    else if (state === 'sincupo') actions = `${reject('Rechazar pago', 'pri')}<button class="btn" type="button" data-act="over">Confirmar de todas formas</button>`;
+    else if (pending && issues().reused) actions = `<button class="btn pri" type="button" data-open="d-observar">Pedir corrección</button>${confirmBtn('Confirmar de todas formas', '')}${reject('Rechazar pago', 'quiet')}`;
+    else if (pending) actions = `${confirmBtn('Confirmar inscripción', 'okay')}<button class="btn" type="button" data-open="d-observar">Pedir corrección</button>${reject('Rechazar pago', 'quiet')}`;
+    else if (p.state === 'confirmado') actions = '<button class="btn danger" type="button" data-open="d-anular">Anular inscripción</button>';
+    else if (p.state === 'observado') actions = `${confirmBtn('Confirmar inscripción', 'okay')}<button class="btn" type="button" data-act="remind">Enviar recordatorio</button>${reject('Rechazar pago', 'quiet')}`;
+
+    if (other) actions += `<a class="btn" href="${otherList}">Ver inscritos</a>`;
+
+    const needsCheck = !p.checked && pending;
+    $('#panel').innerHTML = `
+      ${p.state === 'observado' ? `<figure class="message"><figcaption>Mensaje que recibió ${p.name}</figcaption><blockquote>${p.note}</blockquote><small>Enviado el ${short(p.decided)}. Esperando una captura nueva.</small></figure>` : ''}
+      ${state === 'sincupo' ? `<p class="flash warn">Ya no quedan cupos. Si rechazas el pago, devuélvele ${M.amountText(p)}.</p>` : ''}
+      ${p.state === 'anulado' ? `<p class="flash">Anulado el ${short(p.decided)}. ${p.note}${p.viaUrl ? `${/[.!?]$/.test(p.reason) ? '' : '.'} ${{ hecha: 'Devuelto.', pendiente: 'Devolución pendiente.', no: 'Sin devolución.' }[p.refund] || ''}` : ''}</p>` : ''}
+      ${p.state === 'confirmado' ? `<p class="flash ok">Inscripción confirmada el ${short(p.decided)}.</p>` : ''}
+      ${pending && issues().reused ? `<p class="flash error">Este número de operación ya confirmó la inscripción de ${issues().reused.name}. Compara las dos capturas.</p>` : ''}
+      <dl class="kv">
+        <div><dt>Correo</dt><dd>${p.email ? `<a href="mailto:${p.email}">${p.email}</a>` : '<span class="muted">Sin correo</span>'}</dd></div>
+        ${p.free ? '<div><dt>Inscripción</dt><dd>Sin costo</dd></div>' : `<div><dt>Medio</dt><dd>${M.methodTag(p.method)}</dd></div>
+        <div><dt>Monto</dt><dd class="num"><b>${M.amountText(p)}</b></dd></div>
+        <div><dt>N.º de operación</dt><dd class="num">${p.op || '—'}</dd></div>`}
+        <div><dt>Ficha</dt><dd><a href="15-jugador-ficha.html?jugador=${enc(p.name)}${p.account !== 'con' ? '#sincuenta' : p.checked ? '#completa' : '#nueva'}">Ver ficha del jugador</a></dd></div>
+      </dl>
+      ${needsCheck && checked ? `<p class="flash ok" role="status">Corroboraste a ${p.name}: ID de Dota ${dotaId}, ${M.num(mmr)} MMR${mmr !== p.mmr ? ` (al crear su cuenta indicó ${M.num(p.mmr)})` : ''}.</p>` : ''}
+      ${needsCheck && !checked ? `<div class="mmr-box">
+          <h3>Corroborar su ID de Dota y su MMR</h3>
+          <p>Los indicó al crear su cuenta. Consulta el ID y corrige lo que haga falta.</p>
+          <label class="f" for="dota">ID de Dota</label>
+          <div class="copyline"><input id="dota" inputmode="numeric" maxlength="12" placeholder="Ej. 100000000" value="${dotaId || ''}"><button class="btn" type="button" data-act="lookup">Consultar</button></div>
+          <p class="said" id="said" role="status" hidden></p>
+          <div class="mmr-row"><label class="f">MMR<input id="mmr" inputmode="numeric" maxlength="5" placeholder="Ej. 3200" value="${mmr ?? ''}"></label><output id="medal" for="mmr">${M.medalBadge(mmr)}</output></div>
+          ${M.ownMmr(p, `Indicado al crear la cuenta: ${M.num(p.mmr)}`)}
+          <label class="f">Región<select id="region"><option value="">Sin región</option>${[['PE', 'Perú'], ['EU', 'Europa'], ['US', 'Estados Unidos']].map(([code, label]) => `<option value="${code}"${code === region ? ' selected' : ''}>${code} · ${label}</option>`).join('')}</select></label>
+          <fieldset><legend>Roles</legend><div class="pool-checks">${Object.entries(M.ROLES).map(([, r]) => `<label class="pool-check"><input type="checkbox">${r[1]}</label>`).join('')}</div></fieldset>
+          <button class="btn pri" type="button" data-act="check">Corroborar</button>
+          <p>Puedes confirmar a ${p.name} sin corroborar, y entra a la previa con ese MMR, marcado como «Indicado al crear la cuenta».</p>
+        </div>` : ''}
+      ${pending || p.state === 'observado' ? `<ul class="checks" id="checks">${checks()}</ul>` : ''}
+      ${(pending || p.state === 'observado') && !p.free ? `<p class="note">Solo tú puedes comprobar que el dinero llegó. Revisa ${account} antes de confirmar.${p.method === 'iban' ? ' Una transferencia puede tardar un día hábil en llegar.' : ''}</p>` : ''}
+      ${actions ? `<div class="decide">${actions}</div>` : ''}`;
+    $('#mmr')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); const n = e.target.value === '' ? null : Number(e.target.value); $('#medal').innerHTML = M.medalBadge(n); if ($('#match')) $('#match').innerHTML = M.matchNote(n, M.lookup(p).rank); });
+    $('#dota')?.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); $('#said').hidden = true; });
+  }
+
+  const fail = (text, field) => { M.markField($(field === '#mmr' ? '#dota' : '#mmr'), ''); M.markField($(field), text); };
+  function lookUp() {
+    if (!$('#dota').value.trim()) return fail('Falta el ID de Dota. Es el número de «amigo» del juego.', '#dota');
+    const { nick, rank } = M.lookup(p);
+    $('#said').innerHTML = `<span>Dota dice: <b>${nick}</b></span>${M.medalBadge(rank)}<span id="match">${M.matchNote($('#mmr').value, rank)}</span>`;
+    $('#said').hidden = false;
+  }
+  function corroborate() {
+    const id = $('#dota').value.trim();
+    const value = $('#mmr').value;
+    if (!id) return fail('Falta el ID de Dota. Es obligatorio para corroborar.', '#dota');
+    const owner = M.ownerOf(id, p);
+    if (owner) return fail(`Ese ID de Dota ya es de ${owner.name}.`, '#dota');
+    if (M.RULES.mmr(value)) return fail(M.RULES.mmr(value), '#mmr');
+    dotaId = id; mmr = Number(value); region = $('#region').value; checked = true;
+    renderPanel();
+  }
+
+  // ---------- Dialogs ----------
+  const told = () => (p.email ? `${p.name} recibirá el aviso por correo.` : `${p.name} no tiene correo: avísale tú.`);
+  function renderWarn() {
+    const i = issues();
+    const list = [i.reused && `La operación ${p.op} ya está confirmada para ${i.reused.name}.`, i.low && `Pagó ${M.amountText(p)} de ${money(p, fee(p))}.`, i.unchecked && 'Falta corroborar su ID de Dota y su MMR. Puedes hacerlo después.', i.stale && `Le pediste una corrección el ${short(p.decided)} y no ha enviado otra captura.`].filter(Boolean);
+    $('#d-warn').innerHTML = `<h2 id="t-warn">¿Confirmar a ${p.name} con avisos?</h2><ul>${list.map((t) => `<li>${t}</li>`).join('')}</ul>
+      <p>${told()}</p>
+      <div class="actions"><button class="btn" type="button" data-close>Volver a revisar</button><a class="btn okay" href="${doneLink(p)}">Confirmar inscripción</a></div>`;
+  }
+  function renderObserve() {
+    const i = issues();
+    const reasons = [
+      ['La captura no se lee', 'No podemos leer tu captura. Envía una imagen completa donde se vean el monto, la fecha y el número de operación.'],
+      ['El monto no coincide', i.low ? `Tu pago es de ${M.amountText(p)} y la inscripción cuesta ${money(p, fee(p))}. Paga los ${money(p, fee(p) - p.amount)} que faltan y envía la captura.` : `El monto de tu captura no coincide con la inscripción de ${money(p, fee(p))}. Revisa el pago y envía la captura correcta.`],
+      ['No encuentro el abono', 'No encontramos tu pago en la cuenta. Revisa que el envío se haya completado y vuelve a enviar la captura.'],
+      ['La operación ya fue usada', `${p.op ? `El número de operación ${p.op}` : 'Ese pago'} ya se usó en otra inscripción. Envía la captura de tu propio pago.`],
+      ['Otro motivo', ''],
+    ];
+    const chosen = i.reused ? 3 : i.low ? 1 : 0;
+    $('#d-observar').innerHTML = `<h2 id="t-observar">Pedir corrección a ${p.name}</h2>
+      <fieldset class="opts"><legend>Motivo</legend>${reasons.map(([label], n) => `<label class="opt"><input type="radio" name="reason" value="${n}"${n === chosen ? ' checked' : ''}><span>${label}</span></label>`).join('')}</fieldset>
+      <label class="f">Mensaje que leerá ${p.name}<textarea id="msg" rows="3" placeholder="Explica qué debe corregir">${reasons[chosen][1]}</textarea></label>
+      <p class="err-text" id="msg-error" role="alert" hidden>El mensaje está vacío. Escribe qué debe corregir ${p.name}.</p>
+      <p class="muted">El mensaje le llega por correo y queda en su panel.</p>
+      <div class="actions"><button class="btn" type="button" data-close>Cancelar</button><a class="btn pri" data-send href="10-pagos.html#observados">Pedir corrección</a></div>`;
+    $('#d-observar').querySelectorAll('[name=reason]').forEach((r) => r.addEventListener('change', () => { $('#msg').value = reasons[r.value][1]; $('#msg-error').hidden = true; }));
+    $('#d-observar').querySelectorAll('[data-send]').forEach((a) => a.addEventListener('click', (e) => {
+      if ($('#msg').value.trim()) return;
+      e.preventDefault(); $('#msg-error').hidden = false; $('#msg').focus();
+    }));
+  }
+  function renderOver() {
+    $('#d-warn').innerHTML = `<h2 id="t-warn">¿Confirmar a ${p.name} sin cupos libres?</h2><p>Quedarán ${T.seats + 1} inscritos de ${T.seats} cupos. ${told()}</p>
+      <div class="actions"><button class="btn" type="button" data-close>Volver a revisar</button><a class="btn okay" href="${doneLink(p)}">Confirmar de todas formas</a></div>`;
+  }
+  // Rejecting and cancelling end in the cancelled list, which gets the player, the reason and the refund.
+  function wireEnd(dialog) {
+    const go = dialog.querySelector('[data-end]');
+    const reason = dialog.querySelector('textarea');
+    const tick = dialog.querySelector('.tick input');
+    const sync = () => {
+      const missed = dialog.querySelector('[name=arrived]:checked')?.value === 'no';
+      if (tick) tick.parentElement.hidden = missed;
+      const dev = !tick || missed ? 'no' : tick.checked ? 'hecha' : 'pendiente';
+      const query = new URLSearchParams({ ...(other ? { t: M.T.key } : {}), anulado: p.name, dev, motivo: reason.value.trim() });
+      go.href = `10-pagos.html?${query}#anulados`;
+    };
+    dialog.oninput = sync;
+    dialog.onchange = sync;
+    sync();
+  }
+  function renderReject() {
+    const word = p.free ? 'Rechazar solicitud' : 'Rechazar pago';
+    $('#d-rechazar').innerHTML = `<h2 id="t-rechazar">${p.free ? 'Rechazar la solicitud' : 'Rechazar el pago'} de ${p.name}</h2>
+      <label class="f">Motivo que leerá ${p.name}<textarea id="why" rows="3" placeholder="${p.free ? 'Ej. Este torneo es solo para jugadores invitados' : 'Ej. No encontramos tu pago en la cuenta'}">${state === 'sincupo' ? `Ya no quedan cupos en ${T.name}.` : ''}</textarea></label>
+      <p class="err-text" id="why-error" role="alert" hidden>Falta el motivo. Escribe por qué lo rechazas.</p>
+      ${p.amount > 0 ? `<fieldset class="opts"><legend>¿Llegó el dinero?</legend>
+        <label class="opt"><input type="radio" name="arrived" value="no"><span>No recibí el dinero</span></label>
+        <label class="opt"><input type="radio" name="arrived" value="si"><span>Sí llegó</span></label></fieldset>
+      <label class="tick"><input type="checkbox">Ya devolví ${M.amountText(p)}</label>` : ''}
+      <p class="muted">${p.name} recibirá el motivo por correo y podrá inscribirse otra vez.</p>
+      <div class="actions"><button class="btn" type="button" data-close>Cancelar</button><a class="btn danger" data-end>${word}</a></div>`;
+    // "No recibí el dinero" comes marked when the reason is that the payment cannot be found, until the admin chooses.
+    const radios = [...$('#d-rechazar').querySelectorAll('[name=arrived]')];
+    let chose = false;
+    const suggest = () => {
+      if (chose || !radios.length) return;
+      const missed = /no (encuentro|encontramos|recibí|recibimos|llegó)/i.test($('#why').value || (p.state === 'observado' ? p.note : ''));
+      radios[missed ? 0 : 1].checked = true;
+    };
+    suggest();
+    radios.forEach((r) => r.addEventListener('change', () => { chose = true; }));
+    $('#why').addEventListener('input', suggest);
+    wireEnd($('#d-rechazar'));
+    $('#d-rechazar [data-end]').addEventListener('click', (e) => {
+      if ($('#why').value.trim()) return;
+      e.preventDefault(); $('#why-error').hidden = false; $('#why').focus();
+    });
+  }
+  function renderCancel() {
+    const paid = p.amount > 0;
+    const t = tournament();
+    const team = t.teamsList?.find((x) => x.players.includes(p.name));
+    const place = team ? `Sale del ${team.name} y, si es su capitán, deja la capitanía. El equipo queda con un lugar vacío.`
+      : t.key === 'previa' ? 'La previa aún no se sorteó: sale de sus participantes.' : `Sale de los jugadores disponibles de ${t.name}.`;
+    $('#d-anular').innerHTML = `<h2 id="t-anular">Anular la inscripción de ${p.name}</h2>
+      <p>Al anularla:</p>
+      <ul class="consequences"><li>Se libera su cupo: quedarán ${t.confirmed - (late || fresh ? 0 : 1)} de ${t.seats} ocupados.</li><li>${place}</li>${paid ? '<li>Si no marcas la devolución, queda como «Devolución pendiente» en Anulados.</li>' : ''}<li>Podrá inscribirse otra vez.</li></ul>
+      <p>${told()}</p>
+      <label class="f">Motivo<textarea rows="3" placeholder="Ej. No podrá jugar en esas fechas"></textarea></label>
+      ${paid ? `<label class="tick"><input type="checkbox">Ya devolví ${M.amountText(p)}</label>` : ''}
+      <div class="actions"><button class="btn" type="button" data-close>Cancelar</button><a class="btn danger" data-end>Anular inscripción</a></div>`;
+    wireEnd($('#d-anular'));
+  }
+
+  document.addEventListener('click', (e) => {
+    const tool = e.target.closest('[data-tool]');
+    if (tool) {
+      if (tool.dataset.tool === 'in') zoom = Math.min(3, zoom + 0.25);
+      if (tool.dataset.tool === 'out') zoom = Math.max(0.5, zoom - 0.25);
+      if (tool.dataset.tool === 'rotate') turn = (turn + 90) % 360;
+      layoutStage();
+    }
+    if (e.target.closest('[data-act="warn"]')) { renderWarn(); M.openDialog('d-warn'); }
+    if (e.target.closest('[data-act="over"]')) { renderOver(); M.openDialog('d-warn'); }
+    if (e.target.closest('[data-act="lookup"]')) lookUp();
+    if (e.target.closest('[data-act="check"]')) corroborate();
+    const remind = e.target.closest('[data-act="remind"]');
+    if (remind) { remind.textContent = 'Recordatorio enviado'; remind.disabled = true; }
+  });
+  addEventListener('resize', layoutStage);
+
+  document.addEventListener('mock:state', (e) => {
+    state = e.detail;
+    p = pick();
+    mmr = p.mmr; checked = p.checked; dotaId = p.dotaId; region = p.region || 'PE';
+    zoom = 1; turn = 0;
+    renderHead();
+    renderPanel();
+    renderStage();
+    if (p.state === 'revision' && !p.free) renderObserve();
+    if (p.state === 'revision' || p.state === 'observado') renderReject();
+    if (p.state === 'confirmado') renderCancel();
+    if (done) {
+      $('#toast').innerHTML = `${M.icon('check')}<span><b>${done.name}</b> quedó inscrito. Van ${taken() + 1} de ${T.seats}. Le avisamos por correo.${done.checked || params.has('corroborado') ? '' : ` Todavía falta <a href="15-jugador-ficha.html?jugador=${enc(done.name)}#nueva">corroborar su ID de Dota y su MMR</a>.`}</span><a class="btn sm" href="${done.name === 'Toby Q' ? '11-revisar-pago.html#gratis' : link(done)}">Deshacer</a>`;
+    }
+    const badge = document.querySelector('.nav-top .hot');
+    if (badge) badge.textContent = T.review - fresh - (done && done.state === 'revision' ? 1 : 0);
+    const places = document.querySelector('nav.side a[href^="19-"] span');
+    if (places) {
+      const count = other ? M.T.confirmed + (late ? 1 : 0) - (p.viaUrl && !late ? 1 : 0) : taken() + (done ? 1 : 0) - (wasConfirmed ? 1 : 0);
+      places.textContent = `${count}/${M.T.seats}`;
+    }
+    if (asksReject && (p.state === 'revision' || p.state === 'observado')) M.openDialog('d-rechazar');
+    asksReject = false;
+  });
+})();
+</script>
+</body>
+</html>

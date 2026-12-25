@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inscribirme y pagar · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* Room for the accents of the gradient-clipped titles. */
+.pt-head h1{line-height:1.2}
+.pay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.pay-steps{display:grid;gap:20px}
+.pay-steps .pt-card{display:grid;gap:18px}
+.pay-steps h2{display:flex;gap:12px;align-items:center}
+.pay-steps h2 i{flex:none;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--gold);border-radius:50%;color:var(--gold-hi);font:700 16px/1 var(--fl);font-style:normal}
+.pt-methods{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pt-method{grid-template-columns:auto minmax(0,1fr);place-items:center start;gap:12px;padding:12px 14px;text-align:left}
+.pt-method span{display:grid;gap:3px}
+.pt-method small{color:var(--muted);font:400 14px/1.2 var(--fb,inherit)}
+.pay-holder{display:grid;gap:2px;margin:0 0 6px;padding:14px 16px;border:1px solid var(--gold);background:rgba(200,170,110,.09)}
+.pay-holder small{color:var(--muted);font-size:14px}
+.pay-holder b{font-size:20px}
+.pay-qr{display:grid;grid-template-columns:176px minmax(0,1fr);gap:18px;align-items:center;margin:14px 0 4px}
+.pay-qr img{display:block;width:176px;height:176px;object-fit:contain;background:#fff}
+.pay-qr div{display:grid;gap:8px;justify-items:start}
+.pay-qr b{font-size:18px}
+.pay-qr p{margin:0;color:var(--muted);font-size:15px}
+.pay-or{margin:14px 0 0;color:var(--muted);font-size:15px}
+@media (max-width:480px){.pay-qr{grid-template-columns:minmax(0,1fr);gap:14px}.pay-qr img{width:200px;height:200px;justify-self:center}.pay-qr .pt-btn{width:100%}}
+.slow{margin:12px 0 0;color:var(--muted);font-size:14px}
+.summary{position:sticky;top:84px;display:grid;gap:12px}
+.summary h2{margin:0;font:700 19px/1.25 var(--fd)}
+.summary p{margin:0;color:var(--muted);font-size:14px}
+.sm-line{display:none}
+.pt-drop{width:100%;color:var(--fg)}
+.file{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:14px;border:1px solid var(--line-2);background:#0b0d10}
+.file b{display:block;overflow-wrap:anywhere}
+.file small{display:block;color:var(--muted);font-size:14px;margin-bottom:10px}
+.file .pt-btn{min-height:40px;padding:0 16px;font-size:15px}
+.send{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.send p{margin:0;color:var(--muted);font-size:14px}
+.closed{display:grid;gap:20px;width:min(640px,100%);margin:0 auto}
+.closed .pt-card{display:grid;gap:14px}
+.closed h2,.closed p{margin:0}
+.free p{margin:0;color:var(--muted)}
+.done{display:grid;gap:18px;width:min(640px,100%);margin:0 auto}
+@media (max-width:760px){
+  .pay{grid-template-columns:minmax(0,1fr);gap:16px}
+  .summary{position:static;order:-1;gap:4px;padding:14px 16px}
+  .summary h2{font-size:17px}
+  .summary .pt-kv,.summary>p{display:none}
+  .summary .sm-line{display:block}
+  .pt-methods{grid-template-columns:minmax(0,1fr)}
+  .send .pt-btn{width:100%}
+}
+</style>
+</head>
+<body data-surface="player" data-active="panel" data-mock="06">
+<main>
+<a class="pt-back" href="05-mi-panel.html" data-state="pagar adjunta error gratis"><span data-icon="left"></span> Inicio</a>
+<div class="pt-head" data-state="pagar adjunta error">
+  <h1>Inscribirme</h1>
+  <p>Paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.</p>
+</div>
+<div class="pt-head" data-state="gratis">
+  <h1>Inscribirme</h1>
+  <p>Este torneo no tiene costo. Envía tu solicitud y el organizador la confirma.</p>
+</div>
+
+<div class="pay" data-state="pagar adjunta error gratis">
+  <form class="pay-steps" novalidate>
+    <section class="pt-card free" data-state="gratis">
+      <h2 class="pt-h2">Sin costo</h2>
+      <p>No tienes que pagar ni adjuntar ninguna captura.</p>
+      <div class="send"><button type="button" class="pt-btn pri" data-goto="enviado">Inscribirme</button></div>
+    </section>
+
+    <section class="pt-card" data-state="pagar adjunta error">
+      <h2 class="pt-h2"><i>1</i> <span id="pay-title">Paga S/ 30.00</span></h2>
+      <fieldset class="pt-methods" id="methods" aria-label="Medio de pago"></fieldset>
+      <div class="pay-data" id="pay-data"></div>
+    </section>
+
+    <section class="pt-card" data-state="pagar adjunta error">
+      <h2 class="pt-h2"><i>2</i> Adjunta la captura</h2>
+      <div class="pt-alert">
+        <span data-icon="alert" data-size="20"></span>
+        <p><b>Mensaje del organizador</b><span id="org-message"></span></p>
+      </div>
+      <button type="button" class="pt-drop" data-state="pagar" data-attach>
+        <span data-icon="upload" data-size="28"></span>
+        <b>Elige la captura o arrástrala aquí</b>
+        <small>JPG, PNG o WebP de hasta 8 MB</small>
+      </button>
+      <div data-state="error" class="pt-form">
+        <div class="pt-alert bad" role="alert">
+          <span data-icon="alert" data-size="20"></span>
+          <p><b>comprobante.pdf no se puede adjuntar</b>Es un PDF de 12 MB. Sube una imagen JPG, PNG o WebP de hasta 8 MB, por ejemplo una captura de pantalla del comprobante.</p>
+        </div>
+        <button type="button" class="pt-drop bad" data-attach>
+          <span data-icon="upload" data-size="28"></span>
+          <b>Elegir otro archivo</b>
+          <small>JPG, PNG o WebP de hasta 8 MB</small>
+        </button>
+      </div>
+      <div class="file" data-state="adjunta">
+        <div id="thumb"></div>
+        <div>
+          <b>captura-pago.jpg</b><small>240 KB</small>
+          <div class="pt-actions"><button type="button" class="pt-btn" data-attach>Cambiar</button><button type="button" class="pt-btn" id="remove">Quitar</button></div>
+        </div>
+      </div>
+      <div class="pt-two">
+        <label class="pt-field"><span id="op-label">N.º de operación</span><input id="op" inputmode="numeric" autocomplete="off" placeholder="Está en tu comprobante"></label>
+        <label class="pt-field"><span id="amount-label">Monto que pagaste (S/)</span><input id="amount" inputmode="decimal" value="30.00"></label>
+      </div>
+      <div class="send" data-state="pagar error">
+        <button type="button" class="pt-btn pri" disabled aria-describedby="why">Enviar para revisión</button>
+        <p id="why">Adjunta la captura para poder enviarla.</p>
+      </div>
+      <div class="send" data-state="adjunta">
+        <button type="button" class="pt-btn pri" id="send">Enviar para revisión</button>
+      </div>
+    </section>
+  </form>
+
+  <aside class="pt-card summary" aria-label="Resumen">
+    <h2 id="sum-name"></h2>
+    <p class="sm-line" id="sum-line"></p>
+    <dl class="pt-kv">
+      <div><dt>Inscripción</dt><dd class="num" id="sum-fee"></dd></div>
+      <div><dt>Cupos libres</dt><dd class="num" id="sum-left"></dd></div>
+      <div><dt>Cierra</dt><dd id="sum-closes"></dd></div>
+    </dl>
+    <p data-state="pagar adjunta error">Tu cupo queda reservado cuando el organizador confirme el pago, no al enviar la captura.</p>
+    <p data-state="gratis">Tu cupo queda reservado cuando el organizador confirme tu inscripción.</p>
+  </aside>
+</div>
+
+<div class="closed" data-state="completo cerradas">
+  <a class="pt-back" href="05-mi-panel.html"><span data-icon="left"></span> Inicio</a>
+  <div class="pt-head" data-state="completo">
+    <h1>Cupos completos</h1>
+    <p><span data-tname></span> ya tiene <span data-seats></span> inscritos confirmados, así que no puedes pagar ahora.</p>
+  </div>
+  <div class="pt-head" data-state="cerradas">
+    <h1>Inscripciones cerradas</h1>
+    <p id="closed-when"></p>
+  </div>
+  <div class="pt-alert" data-state="completo">
+    <span data-icon="user" data-size="20"></span>
+    <p><b>Si se anula una inscripción, el cupo vuelve a abrirse</b>Cuando eso pase, podrás inscribirte desde aquí hasta que cierren las inscripciones.</p>
+  </div>
+  <div class="pt-alert" data-state="cerradas">
+    <span data-icon="clock" data-size="20"></span>
+    <p><b id="next-title"></b><span id="next-info"></span></p>
+  </div>
+  <section class="pt-card">
+    <h2 class="pt-h2">También con inscripciones abiertas</h2>
+    <div><h2 id="other-name"></h2><p id="other-info"></p></div>
+    <div class="pt-actions"><a class="pt-btn pri" id="other-go" href="06-inscribirme.html?t=liga">Inscribirme</a></div>
+  </section>
+</div>
+
+<div class="done" data-state="enviado">
+  <div class="pt-head">
+    <h1 id="done-title">Captura enviada</h1>
+    <p>Tu inscripción a <span id="done-name"></span> está en revisión.</p>
+  </div>
+  <section class="pt-card">
+    <ol class="pt-steps">
+      <li class="done"><span data-icon="check" data-size="15"></span><b id="done-first">Enviaste tu captura</b><small id="done-sent">24 dic 2026, 10:30</small></li>
+      <li class="now"><span data-icon="clock" data-size="15"></span><b id="done-review">El organizador revisa el pago</b><small id="done-hint">La respuesta te llegará por correo y quedará en tu panel. Si falta algo, podrás enviar otra captura.</small></li>
+      <li class="todo"><span data-icon="user" data-size="15"></span><b>Cupo confirmado</b><small>Recién entonces queda reservado tu lugar.</small></li>
+    </ol>
+  </section>
+  <div class="pt-actions">
+    <a class="pt-btn pri" href="07-mi-inscripcion.html#revision">Ver mi inscripción</a>
+    <a class="pt-btn" href="05-mi-panel.html#revision">Volver al inicio</a>
+  </div>
+</div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { T1: previa, T2: liga, METHODS: base, icon, proof } = MOCK;
+  // ?t=liga is the other open tournament: same steps, its own price, places and closing date.
+  const isLiga = new URLSearchParams(location.search).get('t') === 'liga';
+  const T1 = isLiga ? liga : previa;
+  const sampleOp = isLiga ? '01289391' : '01289044';
+  const METHODS = base.map((m) => ({ ...m, amount: MOCK.money(m.key, MOCK.feeOf(T1, m.key)) }));
+  const price = (t) => `${MOCK.money('yape', t.fee)} o ${MOCK.money('bizum', t.feeEur)}`;
+  const $ = (id) => document.getElementById(id);
+  const left = T1.seats - T1.confirmed;
+  let picked = false;
+  // What the player typed wins over the sample values when the screen changes state.
+  let typedOp = '', typedAmount = '';
+  let free = false;
+  let method = METHODS[0];
+  $('sum-name').textContent = T1.name;
+  $('org-message').textContent = MOCK.MESSAGE;
+  $('done-name').textContent = T1.name;
+  $('sum-fee').textContent = price(T1);
+  if (isLiga) {
+    document.querySelector('.done .pri').href = '07-mi-inscripcion.html?t=liga#revision';
+  }
+  $('sum-left').textContent = `${left} de ${T1.seats}`;
+  $('sum-closes').textContent = T1.closesShort;
+  $('sum-line').textContent = `${price(T1)}. Quedan ${left} cupos y cierra el ${T1.closesShort}.`;
+  // Full or closed: nothing to pay here, so offer the other open tournament.
+  const other = isLiga ? previa : liga;
+  document.querySelector('[data-tname]').textContent = T1.name;
+  document.querySelector('[data-seats]').textContent = `${T1.seats} de ${T1.seats}`;
+  $('closed-when').textContent = `Las inscripciones de ${T1.name} cerraron el ${isLiga ? 'domingo 31 de enero' : 'domingo 10 de enero'} a las 23:59, así que ya no puedes pagar.`;
+  $('next-title').textContent = isLiga ? `Ahora se juega, ${T1.plays}` : 'Lo siguiente es la previa, el jueves 14 de enero';
+  $('next-info').textContent = isLiga ? '' : `Empieza a las 20:00. Los partidos son el ${T1.plays}.`;
+  $('other-name').textContent = other.name;
+  $('other-info').textContent = `${price(other)}. Quedan ${other.seats - other.confirmed} cupos y cierra el ${other.closesShort}.`;
+  if (isLiga) $('other-go').href = '06-inscribirme.html';
+  $('methods').innerHTML = METHODS.filter((m) => m.on).map((m) => `<label class="pt-method"><input type="radio" name="method" value="${m.key}">${MOCK.methodIcon(m.key, 40)}<span>${m.name}<small>${m.amount}</small></span></label>`).join('');
+
+  const copyRow = (label, value, copy = value) => `<div class="pt-copy"><span><small>${label}</small><b>${value}</b></span><button type="button" data-copy="${copy}" aria-label="Copiar ${label.toLowerCase()}">${icon('copy', 16)} <em style="font-style:normal">Copiar</em></button></div>`;
+  function render() {
+    const m = method;
+    const value = MOCK.feeOf(T1, m.key).toFixed(2);
+    document.querySelector(`input[value="${m.key}"]`).checked = true;
+    $('pay-title').textContent = m.key === 'iban' ? `Paga ${m.amount} por transferencia` : `Paga ${m.amount} con ${m.name}`;
+    // The holder goes first: it is what the player compares with the name their app shows.
+    $('pay-data').innerHTML = `<p class="pay-holder"><small>Tiene que salir a nombre de</small><b>${m.holder}</b><small>Si tu app muestra otro nombre, no pagues y avisa al organizador.</small></p>`
+      // A Yape QR has no amount: the player types it. On the same phone the image is uploaded from the gallery.
+      + (m.qr ? `<div class="pay-qr"><img src="${m.qr.src}" width="176" height="176" alt="QR de Yape de ${m.holder}"><div><b>Escanéalo con Yape</b><p>Toca «Escanear QR» y escribe el monto: ${m.amount}.</p><p>¿Estás en el mismo celular? Guarda el QR y súbelo desde «Escanear QR».</p><a class="pt-btn" href="${m.qr.src}" download="qr-yape.png">Guardar QR</a></div></div><p class="pay-or">O yapea al número:</p>` : '')
+      // A transfer asks for the holder's name, and European banks compare it with the account.
+      + (m.key === 'iban' ? copyRow('Titular', m.holder) : '')
+      + m.fields.map((f) => copyRow(f.when ? `${f.label}. ${f.when}` : f.label, f.value, f.value.replace(/[ -]/g, ''))).join('')
+      + copyRow('Monto a pagar', m.amount, value)
+      + (m.key === 'iban' ? '<p class="slow">Una transferencia puede tardar un día hábil en llegar. El organizador confirma cuando la recibe.</p>' : '');
+    $('amount').value = typedAmount || value;
+    $('amount-label').textContent = `Monto que pagaste (${MOCK.coin(m.key)})`;
+    // Not every bank shows a number for a payment in euros.
+    $('op-label').textContent = MOCK.isEuro(m.key) ? 'N.º de operación (si aparece)' : 'N.º de operación';
+    $('thumb').innerHTML = proof({ amount: m.amount, method: m.name, to: m.holder, date: '24 dic 2026, 10:30', op: sampleOp, scale: '.42' });
+  }
+  $('methods').addEventListener('change', (e) => { picked = true; typedAmount = ''; method = METHODS.find((m) => m.key === e.target.value); render(); ['op', 'amount'].forEach((id) => MOCK.fieldError(id, '')); });
+
+  function copyText(text) {
+    const fallback = () => { const t = document.createElement('textarea'); t.value = text; document.body.append(t); t.select(); document.execCommand('copy'); t.remove(); };
+    if (navigator.clipboard) navigator.clipboard.writeText(text).catch(fallback); else fallback();
+  }
+  $('pay-data').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-copy]');
+    if (!b) return;
+    copyText(b.dataset.copy);
+    const label = b.querySelector('em');
+    label.textContent = 'Copiado';
+    setTimeout(() => { label.textContent = 'Copiar'; }, 1600);
+  });
+  // Hash changes keep the scroll position, unlike data-goto.
+  document.querySelectorAll('[data-attach]').forEach((b) => b.addEventListener('click', () => { location.hash = 'adjunta'; }));
+  $('op').addEventListener('input', (e) => { typedOp = e.target.value; });
+  $('amount').addEventListener('input', (e) => { typedAmount = e.target.value; });
+  document.querySelector('.file [data-attach]').addEventListener('click', () => { document.querySelector('.file b').textContent = 'captura-nueva.jpg'; });
+  // Not every bank shows an operation number for a payment in euros; Yape and BCP always do.
+  $('send').addEventListener('click', () => {
+    if (!MOCK.require({ op: (v) => (MOCK.isEuro(method.key) ? MOCK.RULES.opEuro(v) : MOCK.RULES.op(v)), amount: MOCK.RULES.amount })) return;
+    location.hash = 'enviado';
+    scrollTo(0, 0);
+  });
+  $('remove').addEventListener('click', () => { location.hash = 'pagar'; });
+  document.querySelectorAll('.pt-drop').forEach((d) => {
+    d.addEventListener('dragover', (e) => e.preventDefault());
+    d.addEventListener('drop', (e) => {
+      e.preventDefault();
+      const f = e.dataTransfer.files[0];
+      location.hash = f && /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 8 * 1024 * 1024 ? 'adjunta' : 'error';
+    });
+  });
+  document.addEventListener('mock:state', (e) => {
+    if (!picked) method = METHODS[0];
+    render();
+    // A free tournament reuses the sent screen without any mention of a payment.
+    if (e.detail !== 'enviado') free = e.detail === 'gratis';
+    $('sum-fee').textContent = free ? 'Sin costo' : price(T1);
+    $('sum-line').textContent = `${free ? 'Sin costo' : price(T1)}. Quedan ${left} cupos y cierra el ${T1.closesShort}.`;
+    $('done-title').textContent = free ? 'Solicitud enviada' : 'Captura enviada';
+    $('done-first').textContent = free ? 'Enviaste tu solicitud' : 'Enviaste tu captura';
+    $('done-review').textContent = free ? 'El organizador revisa tu solicitud' : 'El organizador revisa el pago';
+    $('done-hint').textContent = free ? 'La respuesta te llegará por correo y quedará en tu panel.' : 'La respuesta te llegará por correo y quedará en tu panel. Si falta algo, podrás enviar otra captura.';
+    document.querySelector('.done .pri').hidden = free;
+    // The home link lands on the panel as it looks after this request.
+    document.querySelector('.done .pri + a').href = isLiga ? '05-mi-panel.html?liga=revision#sin' : `05-mi-panel.html${free ? '?gratis=1' : ''}#revision`;
+    $('op').value = typedOp || (e.detail === 'adjunta' ? sampleOp : '');
+    // The other tournament closes earlier, so it is not open any more by then.
+    $('other-name').closest('section').hidden = isLiga && e.detail === 'cerradas';
+  });
+  render();
+})();
+</script>
+</body>
+</html>

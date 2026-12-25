@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi inscripción · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* Room for the accents of the gradient-clipped titles. */
+.pt-head h1{line-height:1.2}
+.reg-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.reg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:start}
+.col-a,.col-b{display:grid;gap:20px}
+.pt-card{display:grid;gap:18px;align-content:start}
+.place{font:900 34px/1.1 var(--fd);color:var(--gold-hi);margin:0}
+.place+p{margin:0;color:var(--muted)}
+.shot{display:grid;justify-items:center;padding:16px;background:#0b0d10;border:1px solid var(--line)}
+.pt-drop{width:100%;color:var(--fg)}
+.file{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:14px;border:1px solid var(--line-2);background:#0b0d10}
+.file b{display:block}.file small{display:block;color:var(--muted);font-size:14px;margin-bottom:10px}
+.file .pt-btn{min-height:40px;padding:0 16px;font-size:15px}
+.why{margin:0;color:var(--muted);font-size:14px}
+.prev{margin:0 0 -8px;font:600 15px/1.3 var(--fl);color:var(--muted)}
+/* In review, replacing the screenshot is a secondary action: it goes after the history. */
+.swap{justify-self:start;order:1;padding:8px 0;border:0;background:none;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer;min-height:44px}
+body[data-current="revision"] #fix{order:2}
+@media (max-width:860px){.reg{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body data-surface="player" data-active="panel" data-mock="07">
+<main>
+<a class="pt-back" id="back" href="05-mi-panel.html"><span data-icon="left"></span> Inicio</a>
+<div class="pt-head">
+  <div class="reg-head">
+    <h1>Mi inscripción</h1>
+    <span class="pt-tag wait" data-state="revision"><span data-icon="clock" data-size="15"></span> En revisión</span>
+    <span class="pt-tag bad" data-state="observado"><span data-icon="alert" data-size="15"></span> Necesita corrección</span>
+    <span class="pt-tag ok" data-state="confirmado"><span data-icon="check" data-size="15"></span> Inscrito</span>
+    <span class="pt-tag bad" data-state="rechazado"><span data-icon="x" data-size="15"></span> Rechazado</span>
+    <span class="pt-tag" data-state="anulado"><span data-icon="x" data-size="15"></span> Anulada</span>
+  </div>
+  <p id="tname"></p>
+</div>
+
+<div class="pt-alert ok" id="resent" role="status" hidden><span data-icon="check" data-size="20"></span><p><b>Captura enviada</b>El organizador la revisará. La respuesta te llegará por correo y quedará aquí.</p></div>
+
+<div class="reg">
+  <div class="col-a">
+    <div class="pt-alert bad" data-state="observado">
+      <span data-icon="alert" data-size="20"></span>
+      <p><b>El organizador pidió una corrección</b>«La captura está cortada: no se ve el número de operación completo.»</p>
+    </div>
+
+    <section class="pt-card" data-state="rechazado">
+      <div class="pt-alert bad">
+        <span data-icon="alert" data-size="20"></span>
+        <p><b>El organizador rechazó tu pago</b>«No encuentro el abono en la cuenta.»</p>
+      </div>
+      <p class="why">Puedes inscribirte otra vez mientras queden cupos.</p>
+      <div class="pt-actions"><a class="pt-btn pri" href="06-inscribirme.html">Volver a inscribirme</a></div>
+    </section>
+
+    <button type="button" class="swap" id="swap" data-state="revision" aria-expanded="false" aria-controls="fix">Reemplazar captura</button>
+
+    <section class="pt-card" id="fix" data-state="observado revision">
+      <h2 class="pt-h2" data-state="observado">Envía una nueva captura</h2>
+      <p class="why" data-state="observado">Que se vea la pantalla completa del comprobante, con el número de operación entero.</p>
+      <p class="why" data-state="revision">Si subiste una captura equivocada, envía la correcta. Tu inscripción sigue en revisión.</p>
+      <form class="pt-form" novalidate>
+        <button type="button" class="pt-drop" id="drop">
+          <span data-icon="upload" data-size="28"></span>
+          <b>Elige la captura o arrástrala aquí</b>
+          <small>JPG, PNG o WebP de hasta 8 MB</small>
+        </button>
+        <div class="file" id="file" hidden>
+          <div id="thumb"></div>
+          <div><b>captura-completa.jpg</b><small>265 KB</small><button type="button" class="pt-btn" id="remove">Quitar</button></div>
+        </div>
+        <div class="pt-two">
+          <label class="pt-field">Medio<select id="method"></select></label>
+          <label class="pt-field"><span id="amount-label">Monto que pagaste (S/)</span><input id="amount" inputmode="decimal"></label>
+        </div>
+        <label class="pt-field"><span id="op-label">N.º de operación</span><input id="op" inputmode="numeric" autocomplete="off"></label>
+        <div class="pt-actions">
+          <button type="button" class="pt-btn pri" id="send" disabled aria-describedby="why">Enviar otra captura</button>
+          <p class="why" id="why">Adjunta la captura para poder enviarla.</p>
+        </div>
+      </form>
+    </section>
+
+    <section class="pt-card" data-state="confirmado">
+      <div><p class="place" id="place"></p><p id="place-note">Tu cupo está asegurado.</p></div>
+      <dl class="pt-kv" id="dates">
+        <div><dt>Previa</dt><dd>jueves 14 de enero, 20:00</dd></div>
+        <div><dt>Partidos</dt><dd>sábado 16 y domingo 17 de enero</dd></div>
+      </dl>
+    </section>
+
+    <section class="pt-card" data-state="anulado">
+      <h2 class="pt-h2">Tu inscripción se anuló</h2>
+      <dl class="pt-kv">
+        <div><dt>Motivo</dt><dd>No podrás jugar en esas fechas</dd></div>
+      </dl>
+      <div class="pt-alert" id="refund"><span></span><p><b></b></p></div>
+      <p class="why">Si cambian tus planes, puedes inscribirte otra vez mientras queden cupos.</p>
+      <div class="pt-actions"><a class="pt-btn pri" href="06-inscribirme.html">Volver a inscribirme</a></div>
+    </section>
+
+    <section class="pt-card">
+      <h2 class="pt-h2">Lo que pasó</h2>
+      <ol class="pt-steps" data-state="revision">
+        <li class="done"><span data-icon="check" data-size="15"></span><b id="sent-step">Enviaste tu captura</b><small id="sent-when">24 dic 2026, 10:30</small></li>
+        <li class="now"><span data-icon="clock" data-size="15"></span><b>El organizador revisa el pago</b><small>La respuesta te llegará por correo y quedará aquí.</small></li>
+        <li class="todo"><span data-icon="user" data-size="15"></span><b>Cupo confirmado</b><small>Recién entonces queda reservado tu lugar.</small></li>
+      </ol>
+      <ol class="pt-steps" data-state="observado">
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Enviaste tu captura</b><small>24 dic 2026, 10:30</small></li>
+        <li class="bad"><span data-icon="alert" data-size="15"></span><b>El organizador pidió una corrección</b><small>24 dic 2026</small></li>
+        <li class="now"><span data-icon="upload" data-size="15"></span><b>Envía una nueva captura</b><small>Volverá a revisión.</small></li>
+        <li class="todo"><span data-icon="user" data-size="15"></span><b>Cupo confirmado</b></li>
+      </ol>
+      <ol class="pt-steps" data-state="confirmado">
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Enviaste tu captura</b><small>24 dic 2026, 10:30</small></li>
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Pago confirmado</b><small>24 dic 2026</small></li>
+        <li class="now"><span data-icon="clock" data-size="15"></span><b>Previa</b><small>jueves 14 de enero, 20:00</small></li>
+        <li class="todo"><span data-icon="user" data-size="15"></span><b>Partidos</b><small>sábado 16 y domingo 17 de enero</small></li>
+      </ol>
+      <ol class="pt-steps" data-state="rechazado">
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Enviaste tu captura</b><small>24 dic 2026, 10:30</small></li>
+        <li class="done"><span data-icon="check" data-size="15"></span><b>El organizador revisó el pago</b><small>24 dic 2026</small></li>
+        <li class="bad"><span data-icon="x" data-size="15"></span><b>Pago rechazado</b><small>24 dic 2026</small></li>
+      </ol>
+      <ol class="pt-steps" data-state="anulado">
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Enviaste tu captura</b><small>24 dic 2026, 10:30</small></li>
+        <li class="done"><span data-icon="check" data-size="15"></span><b>Pago confirmado</b><small>24 dic 2026</small></li>
+        <li class="bad"><span data-icon="x" data-size="15"></span><b>Inscripción anulada</b><small>24 dic 2026</small></li>
+        <li class="done" id="refund-step"><span data-icon="check" data-size="15"></span><b>Devolución de <span data-paid>S/ 30.00</span></b><small>24 dic 2026</small></li>
+      </ol>
+    </section>
+  </div>
+
+  <div class="col-b">
+    <section class="pt-card">
+      <h2 class="pt-h2">Lo que enviaste</h2>
+      <dl class="pt-kv" id="sent"></dl>
+      <h3 class="prev" data-state="observado">Captura anterior</h3>
+      <div class="shot" id="shot"></div>
+    </section>
+  </div>
+</div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { T1, METHODS, byName, proofFor, amountText, icon } = MOCK;
+  const $ = (id) => document.getElementById(id);
+  const me = byName('Nayra');
+  $('tname').textContent = T1.name;
+  $('place').textContent = `Eres el jugador ${T1.confirmed + 1} de ${T1.seats}`;
+  // The operation number is typed by the player, so it goes in as text.
+  const renderSent = (r) => {
+    $('sent').innerHTML = [['Medio', MOCK.methodTag(r.method)], ['Monto', amountText(r)], ['N.º de operación', ''], ['Enviada', r.sent]]
+      .map(([k, v]) => `<div><dt>${k}</dt><dd class="num">${v}</dd></div>`).join('');
+    $('sent').querySelectorAll('dd')[2].textContent = r.op || 'No aparece';
+  };
+  renderSent(me);
+  $('thumb').innerHTML = proofFor(me, { scale: '.42' });
+  const WHY = $('why').textContent;
+  function attach(on) {
+    $('why').textContent = WHY;
+    $('file').hidden = !on;
+    $('drop').hidden = on;
+    $('send').disabled = !on;
+    $('why').hidden = on;
+  }
+  $('drop').addEventListener('click', () => attach(true));
+  $('drop').addEventListener('dragover', (e) => e.preventDefault());
+  $('drop').addEventListener('drop', (e) => {
+    e.preventDefault();
+    const f = e.dataTransfer.files[0];
+    const ok = Boolean(f && /^image\/(jpeg|png|webp)$/.test(f.type) && f.size <= 8 * 1024 * 1024);
+    attach(ok);
+    $('why').textContent = ok ? WHY : 'Ese archivo no se puede adjuntar. Sube una imagen JPG, PNG o WebP de hasta 8 MB.';
+  });
+  $('remove').addEventListener('click', () => attach(false));
+  // Other registrations of the same player: ?t=copa (already played, from Mis pagos) and ?t=liga.
+  const other = new URLSearchParams(location.search).get('t');
+  let shown = me;
+  if (other === 'copa' || other === 'liga') {
+    const copa = other === 'copa';
+    const t = copa ? { name: 'Copa Noviembre 2026', fee: 25 } : MOCK.T2;
+    shown = { ...me, method: 'yape', amount: t.fee, op: copa ? '01190452' : '01289391', sent: copa ? '5 nov 2026, 18:20' : me.sent };
+    $('tname').textContent = t.name;
+    renderSent(shown);
+    $('thumb').innerHTML = proofFor(shown, { scale: '.42' });
+    document.querySelectorAll('.pt-steps small').forEach((s) => {
+      if (s.textContent.startsWith('24 dic')) s.textContent = copa ? s.textContent.replace('24 dic 2026, 10:30', shown.sent).replace('24 dic 2026', '5 nov 2026') : s.textContent;
+    });
+    document.querySelectorAll('.pt-steps[data-state="confirmado"] li').forEach((li, i) => { if (i > 1) li.remove(); });
+    $('dates').remove();
+    $('place').textContent = copa ? 'Jugaste este torneo' : `Eres el jugador ${t.confirmed + 1} de ${t.seats}`;
+    $('place-note').textContent = copa ? 'Tu pago quedó confirmado.' : `Tu cupo está asegurado. Se juega ${t.plays}.`;
+    if (other === 'liga') document.querySelectorAll('[href="06-inscribirme.html"]').forEach((a) => { a.href = '06-inscribirme.html?t=liga'; });
+  }
+  // The correction form starts from what was sent; the organizer may be asking for the missing amount.
+  const fee = other === 'liga' ? MOCK.T2 : other === 'copa' ? { fee: 25, feeEur: 7 } : T1;
+  $('method').innerHTML = METHODS.filter((m) => m.on).map((m) => `<option value="${m.key}">${m.name}</option>`).join('');
+  const currency = () => { $('amount-label').textContent = `Monto que pagaste (${MOCK.coin($('method').value)})`;
+    // Not every bank shows a number for a payment in euros. The sample capture follows the chosen method.
+    $('op-label').textContent = MOCK.isEuro($('method').value) ? 'N.º de operación (si aparece)' : 'N.º de operación';
+    $('thumb').innerHTML = proofFor({ ...shown, method: $('method').value, amount: Number($('amount').value) }, { scale: '.42' });
+  };
+  $('method').addEventListener('change', () => {
+    $('amount').value = MOCK.feeOf(fee, $('method').value).toFixed(2);
+    currency();
+    ['op', 'amount'].forEach((id) => MOCK.fieldError(id, ''));
+  });
+  const prefill = () => {
+    $('method').value = shown.method;
+    $('amount').value = shown.amount.toFixed(2);
+    $('op').value = shown.op || '';
+    currency();
+  };
+  // What the player corrects replaces what was sent before. The mockup bar goes back to the sample.
+  const first = shown;
+  let justSent = false;
+  document.addEventListener('click', (e) => { if (e.target.closest('.mk-states button')) shown = first; }, true);
+  $('send').addEventListener('click', () => {
+    const euro = MOCK.isEuro($('method').value);
+    if (!MOCK.require({ amount: MOCK.RULES.amount, op: (v) => (euro ? MOCK.RULES.opEuro(v) : MOCK.RULES.op(v)) })) return;
+    shown = { ...shown, method: $('method').value, amount: parseFloat($('amount').value.replace(',', '.')), op: $('op').value.trim(), sent: '24 dic 2026, 11:05' };
+    justSent = true;
+    history.replaceState(null, '', '#revision');
+    dispatchEvent(new HashChangeEvent('hashchange'));
+    scrollTo(0, 0);
+  });
+  $('swap').addEventListener('click', () => {
+    $('fix').hidden = !$('fix').hidden;
+    $('swap').setAttribute('aria-expanded', String(!$('fix').hidden));
+  });
+  // ?dev=pendiente: the organizer cancelled but has not sent the money back yet.
+  const pending = new URLSearchParams(location.search).get('dev') === 'pendiente';
+  const paid = amountText(shown);
+  $('refund').className = `pt-alert${pending ? '' : ' ok'}`;
+  $('refund').querySelector('span').innerHTML = icon(pending ? 'clock' : 'check', 20);
+  $('refund').querySelector('b').textContent = pending ? `Devolución pendiente: el organizador te devolverá ${paid}` : `Devuelto ${paid} el 24 dic`;
+  document.querySelector('[data-paid]').textContent = paid;
+  if (pending) {
+    $('refund-step').className = 'now';
+    $('refund-step').innerHTML = `<span>${icon('clock', 15)}</span><b>Devolución de ${paid} pendiente</b><small>La hace el organizador.</small>`;
+  }
+  document.addEventListener('mock:state', (e) => {
+    attach(false);
+    prefill();
+    renderSent(shown);
+    $('resent').hidden = !(justSent && e.detail === 'revision');
+    justSent = false;
+    $('sent-step').textContent = shown === first ? 'Enviaste tu captura' : 'Enviaste otra captura';
+    $('sent-when').textContent = shown.sent;
+    if (e.detail === 'revision') $('fix').hidden = true;
+    $('swap').setAttribute('aria-expanded', 'false');
+    // The observed screenshot is the unreadable one.
+    $('shot').innerHTML = proofFor(shown, { scale: matchMedia('(max-width:760px)').matches ? '.65' : '.85', blur: e.detail === 'observado' });
+    $('back').href = other === 'copa' ? '08-mis-pagos.html' : other === 'liga' ? `05-mi-panel.html${['revision', 'observado', 'confirmado'].includes(e.detail) ? `?liga=${e.detail}` : ''}#sin` : `05-mi-panel.html#${e.detail === 'anulado' ? 'sin' : e.detail}`;
+    if (other === 'copa') $('back').lastChild.textContent = ' Mis pagos';
+  });
+})();
+</script>
+</body>
+</html>

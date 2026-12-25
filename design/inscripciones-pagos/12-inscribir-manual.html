@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inscribir a mano · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+.layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:14px;align-items:start;max-width:1100px}
+.forms{display:grid;gap:14px;min-width:0}
+.forms h2{margin-bottom:12px}
+.copyline{flex-wrap:wrap}
+.copyline input{font:inherit;flex:1 1 220px}
+.results{list-style:none;margin:10px 0 0;padding:0;display:grid;max-height:420px;border:1px solid var(--line);border-radius:12px;overflow-y:auto}
+.hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.tags{display:grid;gap:4px;justify-items:end}
+.tags .pill{margin:0;white-space:nowrap}
+.results li+li{border-top:1px solid var(--line)}
+.results label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;cursor:pointer}
+.results label:has(input:checked){background:var(--gold-soft)}
+.results label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:-2px}
+.results input{accent-color:var(--gold)}
+.results small{display:block;color:var(--muted);font-size:12px}
+.results p{margin:0;padding:12px 14px;color:var(--muted)}
+.newp{margin-top:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:end}
+.newp .copyline{flex-wrap:nowrap}
+.newp .copyline input{flex:1;min-width:0;font-size:14px;color:var(--fg)}
+.said{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0;font-size:13px}
+.pair-opts{grid-template-columns:1fr 1fr;margin-bottom:16px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.fields .all{grid-column:1 / -1}
+.money{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.money input{color:var(--fg);font-size:14px}
+.money span{white-space:nowrap}
+input[type=file]{padding:8px 12px;font-size:13px}
+.sum{position:sticky;top:14px;display:grid;gap:14px}
+.sum h2{margin:0}
+.sum p{margin:0}
+.sum .result{font-weight:600;font-size:16px}
+.sum .btn{width:100%}
+@media (max-width:1000px){.layout{grid-template-columns:1fr}.sum{position:static}}
+@media (max-width:760px){.pair-opts,.newp{grid-template-columns:1fr}.fields{grid-template-columns:1fr 1fr}}
+#submit[aria-disabled="true"]{opacity:1;background:none;border:1px solid var(--line,#2a2f45);color:#9aa0b8;cursor:not-allowed}
+</style>
+</head>
+<body data-surface="admin" data-active="inscritos" data-tournament="previa" data-mock="12">
+<main>
+  <div class="head">
+    <div>
+      <p class="crumb"><a href="19-inscritos.html">Inscritos</a> <span aria-hidden="true">/</span> <span>Inscribir a mano</span></p>
+      <h1>Inscribir a mano</h1>
+      <p class="sub">Para quien pagó fuera de la web o no tiene que pagar.</p>
+    </div>
+  </div>
+
+  <form class="layout" novalidate>
+    <div class="forms">
+      <section class="card">
+        <h2>Jugador</h2>
+        <div class="copyline">
+          <label class="sr-only" for="search">Buscar en el registro de jugadores</label>
+          <input id="search" type="search" placeholder="Buscar por nombre, correo o ID de Dota" autocomplete="off">
+          <button class="btn" type="button" id="new-player" aria-expanded="false">Nuevo jugador</button>
+        </div>
+        <ul class="results" id="results"></ul>
+        <p class="hint">También puedes elegir a quien tiene un pago por revisar u observado, por si te pagó en efectivo. Ese pago pendiente se reemplaza por este.</p>
+        <div class="newp" id="newp" hidden>
+          <div class="f"><label for="new-dota">ID de Dota</label><div class="copyline"><input id="new-dota" inputmode="numeric" maxlength="12" autocomplete="off"><button class="btn" type="button" id="lookup">Consultar</button></div></div>
+          <label class="f">Nombre en el torneo<input id="new-name" autocomplete="off"></label>
+          <div><label class="f">MMR<input id="new-mmr" inputmode="numeric" maxlength="5" placeholder="Ej. 3200" aria-describedby="new-mmr-hint"></label><p class="small muted" id="new-mmr-hint" style="margin:5px 0 0">Si no tiene, pon 0.</p></div>
+          <p class="said" id="said" role="status" hidden></p>
+          <p class="err-text" id="new-error" role="alert" hidden></p>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Inscripción</h2>
+        <fieldset class="opts pair-opts">
+          <legend class="sr-only">Tipo de inscripción</legend>
+          <label class="opt"><input type="radio" name="kind" value="efectivo" checked><span><b>Pagó fuera de la web</b><small>En efectivo o directo a una de tus cuentas.</small></span></label>
+          <label class="opt"><input type="radio" name="kind" value="exonerado"><span><b>Exonerado</b><small>Juega sin pagar.</small></span></label>
+        </fieldset>
+
+        <div class="fields" data-state="efectivo">
+          <label class="f">Medio<select id="method"><option value="efectivo">Efectivo</option></select></label>
+          <label class="f">Monto recibido<span class="money"><span id="currency">S/</span><input id="amount" inputmode="decimal" value="30.00"></span></label>
+          <label class="f">Fecha del pago<input type="date" value="2026-12-24" max="2026-12-24"></label>
+          <p class="err-text all" id="amount-error" role="alert" style="margin:0" hidden>Escribe el monto que recibiste, en números.</p>
+          <label class="f all">Captura (opcional)<input type="file" accept="image/*"></label>
+          <label class="f all">Nota (opcional)<textarea rows="2" placeholder="Ej. Me pagó en persona"></textarea></label>
+        </div>
+
+        <div data-state="exonerado">
+          <label class="f">Motivo de la exoneración<textarea id="reason" rows="3" required aria-describedby="reason-error" placeholder="Ej. Ganador del torneo anterior"></textarea></label>
+          <p class="err-text" id="reason-error" role="alert" hidden>Falta el motivo. Escribe por qué no paga.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="card sum" aria-live="polite">
+      <h2 id="who"></h2>
+      <div id="who-data"></div>
+      <p class="muted" id="where"></p>
+      <p class="result" id="result"></p>
+      <p class="note" id="warn" hidden></p>
+      <a class="btn pri" id="submit" href="19-inscritos.html"></a>
+      <p class="small muted" id="pick-first" role="status" hidden>Elige un jugador de la lista.</p>
+    </section>
+  </form>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK, T = M.T;
+  const other = T.key !== 'previa';
+  const enrolled = other ? [...T.teamsList.flatMap((t) => t.players), ...T.free] : [];
+  const $ = (s) => document.querySelector(s);
+  const free = other ? M.players.filter((p) => !enrolled.includes(p.name))
+    : [...M.inState('sin'), ...M.inState('anulado'), ...M.inState('revision'), ...M.inState('observado')];
+  // Payments waiting for review belong to the active tournament only.
+  const pending = (p) => !other && (p.state === 'revision' || p.state === 'observado');
+  const full = new URLSearchParams(location.search).get('lleno') === '1';
+  const taken = full ? T.seats : T.confirmed;
+  let chosen = free.find((p) => p.name === 'Papuchini') || null;
+  const already = (p) => (other ? enrolled.includes(p.name) : p.state === 'confirmado');
+  let creating = false;
+
+  const detail = (p) => [p.region || 'Sin región', `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ' indicado al crear la cuenta' : ''}`].join(', ') + (!other && p.state === 'anulado' ? '. Inscripción anulada' : '');
+
+  function renderResults() {
+    const q = $('#search').value.trim().toLowerCase();
+    const match = (p) => [p.name, p.email, p.dotaId].some((v) => v && String(v).toLowerCase().includes(q));
+    const list = free.filter(match);
+    // Whoever is out of sight is not the one being registered.
+    if (!creating && !list.includes(chosen)) chosen = null;
+    const inside = M.players.filter((p) => already(p) && match(p));
+    $('#results').innerHTML = list.length
+      ? list.map((p) => `<li><label><input type="radio" name="player" value="${p.id}"${!creating && p === chosen ? ' checked' : ''}><span><b>${p.name}</b><small>${p.email ? `${p.email}. ` : ''}${detail(p)}</small></span><span class="tags">${pending(p) ? M.pill(p.state) : ''}${M.accountTag(p)}</span></label></li>`).join('')
+      : `<li><p>${inside.length ? `${inside.slice(0, 3).map((p) => p.name).join(', ')}${inside.length > 3 ? ` y ${inside.length - 3} más` : ''} ya ${inside.length > 1 ? 'están inscritos' : 'está inscrito'} en ${T.name}.` : 'Ningún jugador coincide con esa búsqueda. Créalo con «Nuevo jugador».'}</p></li>`;
+  }
+
+  function renderSummary() {
+    const none = !creating && !chosen;
+    $('#submit').setAttribute('aria-disabled', String(none));
+    $('#pick-first').hidden = !none;
+    if (none) {
+      $('#who').textContent = 'Elige un jugador';
+      $('#who-data').innerHTML = ''; $('#warn').hidden = true;
+      $('#where').textContent = `${T.name}, inscripción de ${M.money('yape', T.fee)} o ${M.money('bizum', T.feeEur)}.`;
+      $('#result').textContent = '';
+      $('#submit').textContent = 'Inscribir jugador';
+      return;
+    }
+    const name = creating ? $('#new-name').value.trim() : chosen.name;
+    $('#who').textContent = name || 'Nuevo jugador';
+    const mmr = creating ? ($('#new-mmr').value === '' ? null : Number($('#new-mmr').value)) : chosen.mmr;
+    $('#who-data').innerHTML = mmr === null ? '<span class="muted">Falta el MMR</span>' : `${M.medalBadge(mmr)} <span class="num">${M.num(mmr)} MMR</span>${creating ? '' : M.ownMmr(chosen)}`;
+    $('#where').textContent = `${T.name}, inscripción de ${M.money('yape', T.fee)} o ${M.money('bizum', T.feeEur)}.`;
+    $('#result').textContent = full ? `Entra directo como inscrito, por encima de los cupos: quedarán ${taken + 1} de ${T.seats}.` : `Entra directo como inscrito y ocupa el cupo ${taken + 1} de ${T.seats}.`;
+    const warnings = [
+      full && `Los cupos están completos (${taken} de ${T.seats}). Puedes inscribir de todas formas.`,
+      !creating && pending(chosen) && `Su pago ${chosen.state === 'revision' ? 'por revisar' : 'observado'} de ${M.amountText(chosen)} (${M.methodName(chosen.method)}) se reemplaza por este. Si ese dinero llegó, devuélvelo.`,
+    ].filter(Boolean);
+    $('#warn').hidden = !warnings.length;
+    $('#warn').innerHTML = warnings.join('<br><br>');
+    $('#submit').textContent = name ? `Inscribir a ${name}` : 'Inscribir jugador';
+  }
+
+  if (other) {
+    const list = `19-inscritos.html?t=${T.key}`;
+    $('.crumb a').href = list;
+    $('#submit').href = list;
+    $('#amount').value = T.fee.toFixed(2);
+    $('.hint').hidden = true;
+  }
+
+  M.METHODS.forEach((m) => $('#method').add(new Option(m.name, m.key)));
+  $('#method').addEventListener('change', (e) => {
+    $('#currency').textContent = M.coin(e.target.value);
+    $('#amount').value = M.feeOf(T, e.target.value).toFixed(2);
+  });
+  $('#search').addEventListener('input', () => { renderResults(); renderSummary(); });
+  $('#results').addEventListener('change', (e) => {
+    chosen = M.players.find((p) => p.id === Number(e.target.value));
+    creating = false;
+    $('#newp').hidden = true;
+    $('#new-player').setAttribute('aria-expanded', 'false');
+    renderSummary();
+  });
+  $('#new-player').addEventListener('click', () => {
+    creating = !creating;
+    $('#newp').hidden = !creating;
+    $('#new-player').setAttribute('aria-expanded', String(creating));
+    renderResults(); renderSummary();
+    if (creating) $('#new-dota').focus();
+  });
+  $('#new-name').addEventListener('input', renderSummary);
+  $('#new-mmr').addEventListener('input', renderSummary);
+  $('#new-dota').addEventListener('input', () => { $('#said').hidden = true; });
+  const repeated = () => { const owner = M.ownerOf($('#new-dota').value); return owner ? `Ese ID de Dota ya es de ${owner.name}${already(owner) ? `, que ya está inscrito en ${T.name}.` : '. Búscalo en la lista.'}` : ''; };
+  $('#lookup').addEventListener('click', () => {
+    if (repeated()) { $('#said').innerHTML = `<span>${repeated()}</span>`; $('#said').hidden = false; return; }
+    // The nickname fills the name in; one already typed stays.
+    if ($('#new-dota').value.trim() && !$('#new-name').value.trim()) { $('#new-name').value = 'MoonRaider'; renderSummary(); }
+    // Invented answer: Dota gives a nickname and a medal, never the MMR.
+    $('#said').innerHTML = $('#new-dota').value.trim()
+      ? `<span>Dota dice: <b>MoonRaider</b></span>${M.medalBadge(3231)}<span class="muted">No publica el MMR, escríbelo tú.</span>`
+      : '<span>Escribe el ID de Dota para consultarlo: es el número de «amigo» del juego.</span>';
+    $('#said').hidden = false;
+  });
+  document.querySelectorAll('[name=kind]').forEach((r) => r.addEventListener('change', () => { location.hash = r.value; }));
+  ['#amount', '#method'].forEach((id) => $(id).addEventListener('input', () => { $('#amount-error').hidden = true; }));
+  $('#reason').addEventListener('input', () => { $('#reason-error').hidden = true; });
+  $('#newp').addEventListener('input', (e) => {
+    if (e.target.matches('#new-dota, #new-mmr')) e.target.value = e.target.value.replace(/\D/g, '');
+    $('#new-error').hidden = true; });
+  $('#submit').addEventListener('click', (e) => {
+    if (!creating && !chosen) { e.preventDefault(); $('#search').focus(); return; }
+    const missing = creating && (repeated() ? ['#new-dota', repeated()] : [['#new-dota', 'Falta el ID de Dota. Es obligatorio para registrar a un jugador.'], ['#new-name', 'Falta el nombre en el torneo.'], ['#new-mmr', 'Falta el MMR. Es obligatorio; si no tiene, pon 0.']].find(([id]) => !$(id).value.trim()) || (M.RULES.mmr($('#new-mmr').value) && ['#new-mmr', M.RULES.mmr($('#new-mmr').value)]));
+    if (missing) {
+      e.preventDefault();
+      $('#new-error').textContent = missing[1];
+      $('#new-error').hidden = false;
+      $(missing[0]).focus();
+      return;
+    }
+    if (document.body.dataset.current !== 'exonerado') {
+      const free = T.fee === 0 && Number($('#amount').value) === 0;
+      if (free || !M.RULES.amount($('#amount').value)) return;
+      e.preventDefault();
+      $('#amount-error').hidden = false;
+      $('#amount').focus();
+      return;
+    }
+    if ($('#reason').value.trim()) return;
+    e.preventDefault();
+    $('#reason-error').hidden = false;
+    $('#reason').focus();
+  });
+  document.addEventListener('mock:state', (e) => {
+    document.querySelector(`[name=kind][value="${e.detail}"]`).checked = true;
+    $('#reason-error').hidden = true;
+    $('#amount-error').hidden = true;
+    const places = document.querySelector('nav.side a[href^="19-"] span');
+    if (places && M.T === T) places.textContent = `${taken}/${T.seats}`;
+  });
+
+  renderResults();
+  renderSummary();
+})();
+</script>
+</body>
+</html>
