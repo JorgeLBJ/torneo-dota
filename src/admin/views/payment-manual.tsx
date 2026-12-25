@@ -3,6 +3,7 @@ import type { PoolPlayer, RegistrationRow, Tournament } from '../../db/repositor
 import { NOT_ARRIVED } from '../../domain/payment-review.js';
 import { medalForMmr, medalFromRankTier, type MedalCut } from '../../domain/pool.js';
 import { amountText, currencyOf, formatMoney, MESSAGE_MAX, METHOD_NAMES } from '../../domain/registrations.js';
+import { versionOf } from '../../services/registrations.js';
 import { FILTER_METHODS } from './payments.js';
 import { PageHead, Select } from './parts.js';
 import { AccountTag, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
@@ -56,6 +57,9 @@ const replaces = (live: RegistrationRow | undefined): string =>
     : '';
 
 /** The answer that comes marked when the replaced payment had money, or null when there is nothing to ask. */
+/** Carries what the admin saw waiting for each player, so a payment that arrives later is never replaced unseen. */
+export const seenField = (playerId: number): string => `seen_${playerId}`;
+
 const arrivedOf = (live: RegistrationRow | undefined): 'si' | 'no' | null =>
   live && live.state !== 'confirmado' && live.amount > 0 ? (live.state === 'observado' && NOT_ARRIVED.test(live.message ?? '') ? 'no' : 'si') : null;
 
@@ -84,6 +88,7 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
           data-replaces={replaces(live)}
           data-arrived={arrivedOf(live) ?? undefined}
         />
+        <input type="hidden" name={seenField(player.id)} value={live ? versionOf(live) : ''} />
         <span>
           <b>{player.name}</b>
           <small>

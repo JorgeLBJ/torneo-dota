@@ -143,6 +143,7 @@ export function createRegistrationStore(db: Database.Database, now: () => Date) 
        FROM registrations WHERE @tournamentId IS NULL OR tournament_id = @tournamentId`,
     ),
     insertProof: db.prepare('INSERT INTO registration_proofs (registration_id, image, created_at) VALUES (?, ?, ?)'),
+    proofs: db.prepare('SELECT id, created_at AS createdAt FROM registration_proofs WHERE registration_id = ? ORDER BY id'),
     proof: db.prepare('SELECT image FROM registration_proofs WHERE id = ? AND registration_id = ?').pluck(),
     insertEvent: db.prepare('INSERT INTO registration_events (registration_id, kind, message, author, created_at) VALUES (?, ?, ?, ?, ?)'),
     listEvents: db.prepare('SELECT kind, message, author, created_at AS createdAt FROM registration_events WHERE registration_id = ? ORDER BY id'),
@@ -211,6 +212,8 @@ export function createRegistrationStore(db: Database.Database, now: () => Date) 
     addRegistrationProof(registrationId: number, image: Uint8Array): number {
       return Number(q.insertProof.run(registrationId, image, now().toISOString()).lastInsertRowid);
     },
+    /** Every screenshot sent for it, the oldest first. */
+    listRegistrationProofs: (registrationId: number) => q.proofs.all(registrationId) as { id: number; createdAt: string }[],
     /** The bytes (WebP) of a screenshot, only when it belongs to that registration. */
     getRegistrationProof: (registrationId: number, proofId: number) => q.proof.get(proofId, registrationId) as Buffer | undefined,
 

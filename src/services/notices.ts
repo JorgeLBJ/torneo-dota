@@ -38,6 +38,8 @@ function refundLine(registration: RegistrationRow): string[] {
   return registration.refund === 'pendiente' ? [`Te devolveremos ${amount}.`] : [];
 }
 
+const AGAIN = 'Puedes inscribirte otra vez mientras queden cupos y las inscripciones sigan abiertas.';
+
 function write(notice: Notice, registration: RegistrationRow): { subject: string; lines: string[] } {
   const { tournamentName: tournament, message } = registration;
   const free = registration.method === 'gratis';
@@ -54,9 +56,9 @@ function write(notice: Notice, registration: RegistrationRow): { subject: string
     case 'recordatorio':
       return { subject: `Recordatorio: falta corregir tu pago de ${tournament}`, lines: ['Todavía esperamos tu captura nueva. Esto te pidió el organizador:', reason] };
     case 'rechazado':
-      return { subject: `No aceptamos tu ${what} de ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), 'Puedes inscribirte otra vez.'] };
+      return { subject: `No aceptamos tu ${what} de ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), AGAIN] };
     case 'anulado':
-      return { subject: `Anulamos tu inscripción en ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), 'Puedes inscribirte otra vez.'] };
+      return { subject: `Anulamos tu inscripción en ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), AGAIN] };
     case 'reabierto':
       return { subject: `Tu ${what} de ${tournament} volvió a revisión`, lines: ['Todavía no está confirmada tu inscripción. Te avisaremos cuando la revisemos.'] };
   }

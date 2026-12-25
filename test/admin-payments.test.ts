@@ -374,3 +374,45 @@ describe('corroborating from the review', () => {
     expect(t.repo.getPoolPlayer(nayra.id)!.checkedAt).toBeNull();
   });
 });
+
+describe('what the independent check found', () => {
+  it('asks for the total when part of the money is missing, and keeps every screenshot at hand', async () => {
+    const short = await player('Omi', { amount: 1000, operation: '111' });
+    const page = await html(`/admin/pagos/${short.id}`);
+    expect(page).toContain('Paga los S/ 20.00 que faltan y envía la captura. En «Monto que pagaste» escribe el total: S/ 30.00.');
+    expect(page).not.toContain('Captura anterior:');
+    await act('observar', { reason: '1', suggested: '1', message: 'Paga lo que falta.' }, short.id);
+    const again = resubmitRegistration(t.repo, short.id, { method: 'yape', amount: 3000, operation: '222', proof: new Uint8Array([1, 2, 3]) }, t.clock.now);
+    expect(again.ok).toBe(true);
+    const after = await html(`/admin/pagos/${short.id}`);
+    expect(after).toContain('Captura anterior:');
+    expect(after).toContain(`href="/admin/pagos/${short.id}/captura/${short.proofId}"`);
+    expect(after).toContain(`src="/admin/pagos/${short.id}/captura/${fresh(short.id).proofId}"`);
+  });
+
+  it('only shows what Dota says of an ID that is not the player’s', async () => {
+    t.dota.answers.set(222222, { nick: 'OtraPersona', rankTier: 80 });
+    t.dota.answers.set(111111, { nick: null, rankTier: 63 });
+    t.repo.updatePoolPlayer(nayra.id, { ...t.repo.getPoolPlayer(nayra.id)!, accountId: 111111 });
+    t.repo.syncPoolPlayer(nayra.id, { dotaNick: 'Nayra', apiRankTier: 53, apiLeaderboardRank: null, apiSyncedAt: '2026-12-01T00:00:00.000Z' });
+    expect(text(await html(`/admin/pagos/${reg.id}?consultar=1&dota=222222&mmr=4310`))).toContain('Dota dice: OtraPersona');
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ accountId: 111111, dotaNick: 'Nayra', apiRankTier: 53, apiSyncedAt: '2026-12-01T00:00:00.000Z' });
+    // Their own ID does refresh the medal, and keeps the nickname Dota no longer gives.
+    await html(`/admin/pagos/${reg.id}?consultar=1&dota=111111&mmr=4310`);
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ dotaNick: 'Nayra', apiRankTier: 63 });
+  });
+
+  it('says when an undone or rejected player stays in the team the previa drew', async () => {
+    const KEPT = 'Sigue en su equipo del sorteo: cámbialo en la previa.';
+    await act('confirmar');
+    t.repo.setDraftCaptain(tour.id, 1, nayra.id);
+    t.repo.updateDraftSettings(tour.id, { status: 'confirmed', confirmedAt: t.clock.now.toISOString() });
+    expect(await flashText(t, await act('deshacer'), sid)).toContain(KEPT);
+    expect(await flashText(t, await act('rechazar', { reason: 'No llegó.', arrived: 'no' }), sid)).toContain(KEPT);
+  });
+
+  it('offers registering again only as far as it is possible', async () => {
+    await act('rechazar', { reason: 'Ya no quedan cupos.', arrived: 'si' });
+    expect(t.mail.sent.at(-1)!.text).toContain('Puedes inscribirte otra vez mientras queden cupos y las inscripciones sigan abiertas.');
+  });
+});

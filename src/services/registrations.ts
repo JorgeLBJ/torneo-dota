@@ -236,6 +236,8 @@ export interface PaymentCase {
   player: PoolPlayer;
   /** Another confirmed payment with the same operation number. */
   reused: RegistrationRow | undefined;
+  /** Screenshots sent before the current one, the oldest first: a payment may have been completed in two parts. */
+  earlier: { id: number; createdAt: string }[];
   /** Places taken in the tournament. */
   confirmed: number;
   warnings: ReviewWarning[];
@@ -248,7 +250,8 @@ export function paymentCase(repo: Repository, registration: RegistrationRow): Pa
   const reused = isPending(registration.state) && registration.operation ? repo.findConfirmedOperation(registration.operation, registration.id) : undefined;
   const { confirmado } = repo.countRegistrations(tournament.id);
   const warnings = warningsOf(registration, { reused: reused !== undefined, confirmed: confirmado, seats: tournament.seats });
-  return { registration, tournament, player, reused, confirmed: confirmado, warnings };
+  const earlier = repo.listRegistrationProofs(registration.id).filter((proof) => proof.id !== registration.proofId);
+  return { registration, tournament, player, reused, earlier, confirmed: confirmado, warnings };
 }
 
 export interface ManualEntry {

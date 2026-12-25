@@ -140,9 +140,10 @@ export function paymentReviewRoutes(deps: Deps) {
       return show(c, registration, { corroborate: { values, error: { field: 'dota', text: id.ok ? 'Falta el ID de Dota. Es el número de «amigo» del juego.' : id.error } } });
     }
     const answer = await askDota(deps.player, id.value);
-    if (answer.ok) {
+    // Asking saves nothing about somebody else's ID: only the player's own is brought up to date.
+    if (answer.ok && id.value === player.accountId) {
       repo.syncPoolPlayer(player.id, {
-        dotaNick: answer.summary.nick,
+        dotaNick: answer.summary.nick ?? player.dotaNick,
         apiRankTier: answer.summary.rankTier,
         apiLeaderboardRank: answer.summary.leaderboardRank,
         apiSyncedAt: deps.now().toISOString(),
@@ -209,10 +210,12 @@ export function paymentReviewRoutes(deps: Deps) {
     return c.redirect(next ? `${reviewUrl(next.id)}?${done}` : `/admin/pagos?torneo=${registration.tournamentId}&${done}`, 303);
   });
 
+  const keptNote = (keptInTeam: boolean): string => (keptInTeam ? ' Sigue en su equipo del sorteo: cámbialo en la previa.' : '');
+
   decision('deshacer', (c, registration) => {
     const undone = undoConfirmation(repo, registration.id, adminName(c));
     if (!undone.ok) return refuse(c, registration.id, undone.error);
-    return tell(c, undone.value.registration, 'reabierto', `El pago de ${registration.playerName} volvió a revisión.`, reviewUrl(registration.id));
+    return tell(c, undone.value.registration, 'reabierto', `El pago de ${registration.playerName} volvió a revisión.${keptNote(undone.value.keptInTeam)}`, reviewUrl(registration.id));
   });
 
   decision('observar', (c, registration, body) => {
@@ -228,7 +231,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const refund = str(body, 'arrived') === 'no' ? 'no' : str(body, 'refunded') === '1' ? 'hecha' : 'pendiente';
     const ended = endRegistration(repo, registration.id, 'rechazar', { reason, refund }, adminName(c), deps.now());
     if (!ended.ok) return show(c, registration, { dialog: { open: 'rechazar', error: ended.error, typed: reason }, status: 400 });
-    return tell(c, ended.value.registration, 'rechazado', `Rechazaste el pago de ${registration.playerName}.`, listUrl(registration, 'anulado'));
+    return tell(c, ended.value.registration, 'rechazado', `Rechazaste el pago de ${registration.playerName}.${keptNote(ended.value.keptInTeam)}`, listUrl(registration, 'anulado'));
   });
 
   decision('anular', (c, registration, body) => {
@@ -236,8 +239,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const refund = str(body, 'refunded') === '1' ? 'hecha' : 'pendiente';
     const ended = endRegistration(repo, registration.id, 'anular', { reason, refund }, adminName(c), deps.now());
     if (!ended.ok) return show(c, registration, { dialog: { open: 'anular', error: ended.error, typed: reason }, status: 400 });
-    const kept = ended.value.keptInTeam ? ' Sigue en su equipo del sorteo: cámbialo en la previa.' : '';
-    return tell(c, ended.value.registration, 'anulado', `Anulaste la inscripción de ${registration.playerName}.${kept}`, listUrl(registration, 'anulado'));
+    return tell(c, ended.value.registration, 'anulado', `Anulaste la inscripción de ${registration.playerName}.${keptNote(ended.value.keptInTeam)}`, listUrl(registration, 'anulado'));
   });
 
   app.post('/pagos/:id{[0-9]+}/recordatorio', async (c) => {

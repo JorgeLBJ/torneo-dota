@@ -1,19 +1,19 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer, Tournament } from '../../db/repository.js';
-import { matchesSearch, parseAccountId, parseMmrInput, parsePlayerName } from '../../domain/pool.js';
+import { DEFAULT_REGION, matchesSearch, parseAccountId, parseMmrInput, parsePlayerName } from '../../domain/pool.js';
 import { isFree, MESSAGE_MAX, moneyInput, parsePaidAmount } from '../../domain/registrations.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { processProofImage } from '../../images/process.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify } from '../../services/notices.js';
-import { registerByHand, type ManualEntry } from '../../services/registrations.js';
+import { registerByHand, versionOf, type ManualEntry } from '../../services/registrations.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
 import { isDate, positiveInt, rawStr, readBody, str, type Body } from '../form.js';
 import { renderPage } from '../render.js';
 import { FILTER_METHODS } from '../views/payments.js';
-import { ManualView, type ManualErrors, type ManualProps, type ManualValues } from '../views/payment-manual.js';
+import { ManualView, seenField, type ManualErrors, type ManualProps, type ManualValues } from '../views/payment-manual.js';
 
 interface Show {
   values: ManualValues;
@@ -130,7 +130,7 @@ export function paymentManualRoutes(deps: Deps) {
     const mmr = parseMmrInput(values.mmr);
     if (!mmr.ok) errors.mmr = values.mmr === '' ? 'Falta el MMR. Es obligatorio; si no tiene, pon 0.' : mmr.error;
     if (errors.dota || !dota.ok || !name.ok || !mmr.ok) return null;
-    return { name: name.value, accountId: dota.value, mmr: mmr.value, region: 'PE', status: 'confirmado' as const, notes: null, roles: [] };
+    return { name: name.value, accountId: dota.value, mmr: mmr.value, region: DEFAULT_REGION, status: 'confirmado' as const, notes: null, roles: [] };
   }
 
   async function entryFrom(tournament: Tournament, body: Body, values: ManualValues, errors: ManualErrors): Promise<ManualEntry | null> {
@@ -171,6 +171,12 @@ export function paymentManualRoutes(deps: Deps) {
     const input = creating ? newPlayer(tournament, values, errors) : null;
     const existing = creating ? undefined : repo.getPoolPlayer(positiveInt(values.player) ?? 0);
     if (!creating && !existing) errors.player = 'Elige un jugador de la lista.';
+    const live = existing && repo.getLiveRegistration(tournament.id, existing.id);
+    if (existing && live?.state !== 'confirmado' && str(body, seenField(existing.id)) !== (live ? versionOf(live) : '')) {
+      errors.player = `El pago de ${existing.name} cambió mientras llenabas el formulario. Revisa y vuelve a inscribir.`;
+      // Whatever was answered about the money was about another payment, or about none.
+      values.arrived = '';
+    }
     const again = () => show(c, tournament, { values, errors, status: 400 });
     if (Object.keys(errors).length > 0 || !entry) return again();
 

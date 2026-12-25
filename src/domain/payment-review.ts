@@ -63,7 +63,7 @@ export function correctionReasons(payment: { amount: number; fee: number; curren
       label: 'El monto no coincide',
       message:
         amount < fee
-          ? `Tu pago es de ${money(amount)} y la inscripción cuesta ${money(fee)}. Paga los ${money(fee - amount)} que faltan y envía la captura.`
+          ? `Tu pago es de ${money(amount)} y la inscripción cuesta ${money(fee)}. Paga los ${money(fee - amount)} que faltan y envía la captura. En «Monto que pagaste» escribe el total: ${money(fee)}.`
           : `El monto de tu captura no coincide con la inscripción de ${money(fee)}. Revisa el pago y envía la captura correcta.`,
     },
     { label: 'No encuentro el abono', message: 'No encontramos tu pago en la cuenta. Revisa que el envío se haya completado y vuelve a enviar la captura.' },

@@ -248,7 +248,7 @@ const Shot: FC<{ registration: RegistrationRow; caption?: string }> = ({ registr
 );
 
 /** The screenshot, or both when another confirmed payment has the same operation number. */
-const Viewer: FC<{ review: PaymentCase; timeZone: string }> = ({ review: { registration: r, reused }, timeZone }) => (
+const Viewer: FC<{ review: PaymentCase; timeZone: string }> = ({ review: { registration: r, reused, earlier }, timeZone }) => (
   <section class="viewer" aria-label="Captura del pago">
     <div class="tools" data-tools hidden>
       <button class="btn sm" type="button" data-tool="out" aria-label="Alejar">
@@ -274,6 +274,16 @@ const Viewer: FC<{ review: PaymentCase; timeZone: string }> = ({ review: { regis
         <Shot registration={r} />
       )}
     </div>
+    {earlier.length > 0 ? (
+      <p class="earlier">
+        {earlier.length === 1 ? 'Captura anterior:' : 'Capturas anteriores:'}
+        {earlier.map((proof) => (
+          <a href={proofUrl(r.id, proof.id)} target="_blank" rel="noopener">
+            {when(proof.createdAt, timeZone)}
+          </a>
+        ))}
+      </p>
+    ) : null}
   </section>
 );
 
