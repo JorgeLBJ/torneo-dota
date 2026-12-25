@@ -107,15 +107,15 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 ### Build
 - [x] T19 Accounts in the data layer: players with account, sessions, email codes, invitations, MMR history, corroborated mark; MMR always required (S3, S5) — route: inline — Risk: items 1, 2 — commit 753a850
 - [x] T20 Registrations, screenshots and tournament settings in the data layer, with their state rules (S1, S6) — route: inline — Risk: item 1 — commit 38264bf
-- [x] T21 Payment methods, Yape QR and append-only history in the data layer (S8, S9) — route: inline
-- [ ] T22 Mail port and player area skeleton: session, guard, layout, styles, body limits (S5) — route: inline — Risk: items 2, 5
-- [ ] T23 Sign-up, code, sign-in, recovery and activation: 02, 03, 04 (S5) — route: delegated (parallel units) — Risk: item 2
+- [x] T21 Payment methods, Yape QR and append-only history in the data layer (S8, S9) — route: inline — commit 5e693c4
+- [x] T22 Mail port and player area skeleton: session, guard, layout, styles, body limits (S5) — route: inline — Risk: items 2, 5 — commits d7cd443, b1ff97f
+- [x] T23 Sign-up, code, sign-in, recovery and activation: 02, 03, 04 (S5) — route: inline — Risk: item 2 — commit b1ff97f
 - [ ] T24 Player panel, registration and payment, my payments, my record: 05–09 (S1, S5) — route: delegated (parallel units)
 - [ ] T25 Jugadores, record, corroborate, MMR history, invite, block, merge: 14–16 (S2, S3) — route: delegated (parallel units) — Risk: item 1 (merge)
 - [ ] T26 Payment inbox, review, notices, refund, manual registration, payment methods: 10–13 (S1, S4, S8, S9) — route: delegated (parallel units)
 - [ ] T27 Create and configure a tournament, Inscritos, public page: 01, 17–19 (S1, S6) — route: delegated (parallel units)
 - [ ] T28 Previa and Equipos load the confirmed players: 20, 21 (S6) — route: delegated (parallel units)
-- [ ] T29 Navigation, Administradores (22), README and deployment guide — route: inline
+- [ ] T29 Navigation (f26b620), Administradores (22), README and deployment guide — route: inline
 - [ ] T30 Whole journey in a real browser, independent verification of the high-risk items and fixes — route: delegated verifier
 
 ## Log
@@ -158,3 +158,5 @@ A place is taken when the payment is confirmed, not when it is sent. A manual en
 - L37 (user, 2026-12-25, verbatim): "Porque la contraseña al registrar no tiene dob le input de verificar password?". Answered: one field with «Mostrar» was the implementer's assumption to keep the sign-up short (L26), and a mistyped password is recovered with a code. The user has not asked for the second field; it stays as one until they do.
 - L38 (evidence, 2026-12-25): T19 and T20 done, tests written with each rule. Suite 1729/1729 after T20 and the typecheck clean. Teams of Liga and Doble eliminación got their own table (`team_players`): `teams.captain` stays as the name the public pages show. Native review of T19 (`753a850`, high: authentication) prepared in a detached worktree, waiting for the user's consent; T20 and later units pending assessment.
 - Next: T22.
+- **L39** (2026-12-25) T22 and T23 done inline, because both share the session, the layout and the code flow. 24 access tests; full suite 1769/1769; every screen looked at in Chrome at 1280 and 390 px. Deviations from the mockups: signing in with an unverified email sends the code at once and goes to the code screen (03 sinverificar asked for one more click); an activated player lands on the panel; a taken email is told in sign-up (needed to help the player), never in recovery.
+- **L40** (2026-12-25) Shared foundation of the panel in f26b620: menu, `/admin/jugadores` with a redirect from `/admin/bolsa`, player and payment pieces, `assets` per page, event `registrationsChanged`. T24 to T28 launched as seven parallel writers with disjoint files (reason: independent units of several files each) and two independent verifiers. Next: read their reports, run the seam check, fix, commit per module.

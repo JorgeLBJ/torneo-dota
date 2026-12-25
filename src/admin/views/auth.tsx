@@ -113,17 +113,21 @@ export const UsersView: FC<{ admins: Admin[]; currentId: number; timeZone: strin
   <>
     <div class="head">
       <div>
-        <h1>Usuarios</h1>
-        <p class="sub">Todos los administradores tienen el mismo rol y acceso completo.</p>
+        <h1>Administradores</h1>
+        <p class="sub">
+          Quienes gestionan los torneos, todos con el mismo rol y acceso completo. Las cuentas de quienes juegan están en <a href="/admin/jugadores">Jugadores</a>.
+        </p>
       </div>
     </div>
     <div class="card scroll-x">
       <table class="cards">
         <thead>
           <tr>
-            <th>Usuario</th>
-            <th>Creado</th>
-            <th></th>
+            <th scope="col">Usuario</th>
+            <th scope="col">Creado</th>
+            <th scope="col">
+              <span class="sr-only">Acciones</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -137,9 +141,21 @@ export const UsersView: FC<{ admins: Admin[]; currentId: number; timeZone: strin
               <td>
                 {a.id === currentId ? null : (
                   <form method="post" action={`/admin/usuarios/${a.id}/eliminar`}>
-                    <button class="btn sm danger" type="submit">
+                    <button class="btn sm danger" type="submit" data-confirm-open={`remove-${a.id}`} aria-label={`Eliminar a ${a.username}`}>
                       Eliminar
                     </button>
+                    <dialog class="confirm-modal" id={`remove-${a.id}`} aria-labelledby={`remove-title-${a.id}`}>
+                      <h2 id={`remove-title-${a.id}`}>Eliminar a {a.username}</h2>
+                      <p>Dejará de entrar al panel de administración. No se puede deshacer.</p>
+                      <div class="actions">
+                        <button class="btn" type="button" autofocus data-confirm-cancel>
+                          Cancelar
+                        </button>
+                        <button class="btn danger" type="submit">
+                          Eliminar administrador
+                        </button>
+                      </div>
+                    </dialog>
                   </form>
                 )}
               </td>
@@ -149,7 +165,7 @@ export const UsersView: FC<{ admins: Admin[]; currentId: number; timeZone: strin
       </table>
     </div>
     <form class="card row-form" method="post" action="/admin/usuarios">
-      <h2>Agregar usuario</h2>
+      <h2>Agregar administrador</h2>
       <label class="f">
         Usuario
         <input name="username" autocomplete="off" required minlength={3} maxlength={32} />
@@ -159,7 +175,7 @@ export const UsersView: FC<{ admins: Admin[]; currentId: number; timeZone: strin
         <input name="password" type="password" autocomplete="new-password" required minlength={8} />
       </label>
       <button class="btn pri" type="submit">
-        Agregar
+        Agregar administrador
       </button>
     </form>
   </>

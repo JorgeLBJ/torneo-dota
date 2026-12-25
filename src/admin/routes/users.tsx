@@ -15,7 +15,7 @@ export function userRoutes(deps: Deps) {
     renderPage(
       c,
       deps,
-      { title: 'Usuarios', active: 'usuarios' },
+      { title: 'Administradores', active: 'usuarios' },
       <UsersView admins={repo.listAdmins()} currentId={c.get('admin').id} timeZone={adminTimeZone(deps)} />,
     ),
   );
@@ -32,9 +32,9 @@ export function userRoutes(deps: Deps) {
     const username = checkedName.value;
     const checkedPassword = checkNewPassword(password);
     if (!checkedPassword.ok) return fail(checkedPassword.error);
-    if (repo.getAdminByUsername(username)) return fail(`Ya existe un usuario "${username}".`);
+    if (repo.getAdminByUsername(username)) return fail(`Ya existe un administrador «${username}».`);
     repo.createAdmin(username, await hashPassword(password));
-    setFlash(c, 'ok', `Usuario "${username}" agregado.`);
+    setFlash(c, 'ok', `Administrador «${username}» agregado.`);
     return c.redirect('/admin/usuarios', 303);
   });
 
@@ -45,11 +45,11 @@ export function userRoutes(deps: Deps) {
       setFlash(c, 'error', message);
       return c.redirect('/admin/usuarios', 303);
     };
-    if (!target) return fail('El usuario no existe.');
+    if (!target) return fail('Ese administrador ya no existe.');
     if (target.id === c.get('admin').id) return fail('No puedes eliminar tu propio usuario.');
     if (repo.countAdmins() <= 1) return fail('No se puede eliminar al último administrador.');
     repo.deleteAdmin(target.id);
-    setFlash(c, 'ok', `Usuario "${target.username}" eliminado.`);
+    setFlash(c, 'ok', `Administrador «${target.username}» eliminado.`);
     return c.redirect('/admin/usuarios', 303);
   });
 

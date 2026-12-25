@@ -22,7 +22,7 @@ export function tournamentScope(deps: Deps) {
       );
     }
     c.set('tournament', tournament);
-    // Remember the tournament being worked on, so global pages (Usuarios, Bolsa…) keep it in the selector
+    // Remember the tournament being worked on, so global pages (Jugadores, Pagos…) keep it in the selector
     // instead of jumping to the one the public site shows.
     setCookie(c, WORKING_TOURNAMENT_COOKIE, String(tournament.id), {
       path: '/admin',
