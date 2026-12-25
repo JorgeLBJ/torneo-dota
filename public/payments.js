@@ -93,8 +93,25 @@
   if (!list || !window.fetch || !window.DOMParser) return;
   var filters = document.querySelector('[data-filters]');
   var phone = window.matchMedia('(max-width:760px)');
-  var selected = null;
+  var selected = openIn(list);
   var asked = 0;
+  // Something changed while a dialog was open: asked for when it closes.
+  var late = false;
+
+  function openIn(region) {
+    var row = region.querySelector('.req[aria-current="true"]');
+    return row ? row.getAttribute('data-id') : null;
+  }
+
+  // What the admin is deciding about: which payment, and as it was sent.
+  function deciding(region) {
+    var seen = region.querySelector('#detail [name="seen"]');
+    return openIn(region) + ' ' + (seen ? seen.value : '');
+  }
+
+  function busy() {
+    return Boolean(list.querySelector('dialog[open]'));
+  }
 
   function address() {
     var params = new URLSearchParams(new FormData(filters));
@@ -110,7 +127,10 @@
 
   // The dialogs and confirm buttons drawn by admin.js only exist for the first page: wire the fresh ones here.
   function refresh(announce) {
-    if (list.querySelector('dialog[open]')) return;
+    if (busy()) {
+      late = true;
+      return;
+    }
     var turn = ++asked;
     var url = address();
     fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
@@ -120,9 +140,18 @@
       })
       .then(function (html) {
         if (!html || turn !== asked) return;
+        if (busy()) {
+          late = true;
+          return;
+        }
         var doc = new DOMParser().parseFromString(html, 'text/html');
         var before = waitingIds(document);
+        var fresh = doc.querySelector('[data-live="list"]');
+        // Another payment must not take the place of the open one while the admin is about to press a button.
+        var hold = announce && !phone.matches && openIn(list) !== null && Boolean(fresh) && deciding(fresh) !== deciding(list);
+        if (hold) holdOpen();
         ['head', 'tabs', 'list', 'waiting'].forEach(function (name) {
+          if (hold && name === 'list') return;
           var current = document.querySelector('[data-live="' + name + '"]');
           var next = doc.querySelector('[data-live="' + name + '"]');
           if (current && next) current.innerHTML = next.innerHTML;
@@ -130,7 +159,10 @@
         var badge = doc.querySelector('[data-live-nav="pagos"]');
         var nav = document.querySelector('[data-live-nav="pagos"]');
         if (badge && nav) nav.innerHTML = badge.innerHTML;
-        window.history.replaceState(null, '', url);
+        if (!hold) {
+          selected = openIn(list);
+          window.history.replaceState(null, '', url);
+        }
         if (announce) {
           waitingIds(document).forEach(function (id) {
             if (before.indexOf(id) === -1) arrived(id);
@@ -138,6 +170,24 @@
         }
       })
       .catch(function () {});
+  }
+
+  function holdOpen() {
+    var detail = list.querySelector('#detail');
+    if (detail.inert) return;
+    detail.inert = true;
+    var notice = document.createElement('p');
+    notice.className = 'note moved';
+    notice.setAttribute('role', 'status');
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn sm';
+    button.textContent = 'Actualizar';
+    button.addEventListener('click', function () {
+      refresh(false);
+    });
+    notice.append('Este pago cambió mientras lo mirabas. ', button);
+    list.prepend(notice);
   }
 
   function arrived(id) {
@@ -201,6 +251,17 @@
     open(row.getAttribute('data-id'));
   });
 
+  // `close` does not bubble.
+  list.addEventListener(
+    'close',
+    function () {
+      if (!late) return;
+      late = false;
+      refresh(true);
+    },
+    true,
+  );
+
   var typing;
   filters.addEventListener('input', function (event) {
     selected = null;
@@ -216,18 +277,34 @@
   });
 
   if (window.EventSource) {
-    var source = new EventSource('/admin/pagos/eventos');
+    var source;
+    var retry;
     var connected = false;
-    // `hello` arrives on every (re)connect; what changed while disconnected was missed.
-    source.addEventListener('hello', function () {
-      if (connected) refresh(true);
-      connected = true;
-    });
-    source.addEventListener('change', function () {
-      refresh(true);
-    });
+    var connect = function () {
+      source = new EventSource('/admin/pagos/eventos');
+      // `hello` arrives on every (re)connect; what changed while disconnected was missed.
+      source.addEventListener('hello', function () {
+        if (connected) refresh(true);
+        connected = true;
+      });
+      source.addEventListener('change', function () {
+        refresh(true);
+      });
+      // The browser retries a lost connection, but gives up on one refused with an error, as while the app restarts.
+      source.addEventListener('error', function () {
+        if (source.readyState === 2) retry = window.setTimeout(connect, 5000);
+      });
+    };
+    connect();
     window.addEventListener('pagehide', function () {
+      window.clearTimeout(retry);
       source.close();
+    });
+    // Brought back by the browser as it was left.
+    window.addEventListener('pageshow', function (event) {
+      if (!event.persisted) return;
+      connect();
+      refresh(false);
     });
   }
 })();

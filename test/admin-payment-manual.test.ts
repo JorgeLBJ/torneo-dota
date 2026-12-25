@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
 import { flashText } from './helpers/app.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
@@ -15,6 +15,8 @@ beforeEach(async () => {
   setUpMethods(t.repo);
   tour = openTournament(t.repo, { format: 'draft_league' });
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const html = async (path: string) => (await t.get(path, sid)).text();
 const text = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -167,6 +169,25 @@ describe('registering by hand', () => {
     expect(await say({ mmr: '' })).toContain('Falta el MMR. Es obligatorio; si no tiene, pon 0.');
     expect(await say({ amount: '' })).toContain('Escribe el monto que recibiste, en números.');
     expect(t.repo.listPoolPlayers().map((p) => p.name)).toEqual(['Otro']);
+  });
+
+  it('leaves no player behind when the registration is refused', async () => {
+    const real = t.repo.getTournamentById;
+    let asked = 0;
+    // Deleted by somebody else while the form was being read.
+    vi.spyOn(t.repo, 'getTournamentById').mockImplementation((id) => (t.repo.listPoolPlayers().length > 0 && ++asked > 0 ? undefined : real(id)));
+    const res = await send({ player: 'new', dota: '7', name: 'Nuevo', mmr: '0' });
+    expect([res.status, asked > 0]).toEqual([400, true]);
+    expect(text(await res.text())).toContain('Ese torneo ya no existe.');
+    expect(t.repo.listPoolPlayers()).toEqual([]);
+  });
+
+  it('registers with Enter instead of asking Dota', async () => {
+    const page = await html(`/admin/pagos/manual?torneo=${tour.id}`);
+    const form = page.slice(page.indexOf('<form class="manual"'));
+    // The browser presses the first submit button of the form.
+    const first = /<button(?![^>]*form="manual-find")[^>]*type="submit"[^>]*>/.exec(form)![0];
+    expect(first).not.toContain('formaction');
   });
 });
 

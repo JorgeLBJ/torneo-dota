@@ -185,7 +185,10 @@ export function paymentManualRoutes(deps: Deps) {
     // The new player and their registration are one step: never a player left behind without it.
     const done = repo.transaction(() => {
       const player = existing ?? repo.createPoolPlayer(input!, { author: admin });
-      return registerByHand(repo, tournament.id, player, { ...entry, replacedArrived: values.arrived !== 'no' }, admin, deps.now());
+      const result = registerByHand(repo, tournament.id, player, { ...entry, replacedArrived: values.arrived !== 'no' }, admin, deps.now());
+      // A refusal is an answer, not an exception, so it does not undo what was written before it.
+      if (!result.ok && !existing) repo.deletePoolPlayer(player.id);
+      return result;
     });
     if (!done.ok) {
       errors.player = done.error;

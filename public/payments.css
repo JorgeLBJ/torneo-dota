@@ -9,6 +9,8 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
 .detail{display:grid;gap:14px}
 .detail .kv>div{padding:6px 0}
 .detail .note{margin:0;padding:8px 12px}
+.note.moved{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.detail[inert]{opacity:.55}
 .detail .proofbox img{display:block;width:270px;max-width:100%;max-height:480px;object-fit:contain;border-radius:10px}
 .detail .review.solo{grid-template-columns:1fr}
 /* The decision stays in reach while the screenshot and the checks scroll. */

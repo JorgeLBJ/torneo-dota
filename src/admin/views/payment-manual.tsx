@@ -130,6 +130,8 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
       <form class="manual" method="post" action="/admin/pagos/manual" enctype="multipart/form-data" novalidate data-full={full ? '1' : undefined}>
         <input type="hidden" name="torneo" value={String(tournament.id)} />
         <input type="hidden" name="seen" value={String(seen)} />
+        {/* Enter presses the first submit button of a form: without this one, it would be «Consultar». */}
+        <button class="sr-only" type="submit" tabindex={-1} aria-hidden="true" />
         <div class="forms">
           <section class="card">
             <h2>Jugador</h2>
