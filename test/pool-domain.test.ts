@@ -181,7 +181,8 @@ describe('player input', () => {
     expect(parseMmrInput('5260')).toEqual({ ok: true, value: 5260 });
     expect(parseMmrInput('5 260')).toEqual({ ok: true, value: 5260 });
     expect(parseMmrInput('5.260')).toEqual({ ok: true, value: 5260 });
-    expect(parseMmrInput('')).toEqual({ ok: true, value: null });
+    expect(parseMmrInput('0')).toEqual({ ok: true, value: 0 });
+    expect(parseMmrInput(' ')).toEqual({ ok: false, error: 'Escribe el MMR. Si no tiene, pon 0.' });
     for (const bad of ['-5', 'abc', '20001', '10.5']) {
       const result = parseMmrInput(bad);
       expect(result.ok).toBe(false);

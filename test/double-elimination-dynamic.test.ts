@@ -14,6 +14,7 @@ import { buildShare } from '../src/public/share.js';
 import { assignPositions, ensureBracketMatches, recordBracketResult } from '../src/services/double-elimination.js';
 import { loadState } from '../src/services/state.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 const NOW = new Date('2026-11-07T16:00:00Z');
 const raw = (winner: number) => ({ winner: String(winner), t1Kills: '20', t1Deaths: '10', t2Kills: '10', t2Deaths: '20' });
@@ -39,7 +40,7 @@ describe('migration 026: bracket size and letters A–P', () => {
     `);
     db.close();
     db = openDatabase(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
     expect(db.prepare('SELECT id, bracket_teams FROM tournaments ORDER BY id').all()).toEqual([
       { id: 1, bracket_teams: 6 },
       { id: 2, bracket_teams: 6 },

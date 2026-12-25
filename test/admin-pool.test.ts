@@ -137,14 +137,27 @@ describe('bolsa de jugadores: create and edit', () => {
     ]);
   });
 
-  it('stores an empty MMR as null so the medal stays pending', async () => {
-    await t.post(poolUrl, { name: 'Gremory', region: 'PE', mmr: '', status: 'por_contactar' }, cookie);
-    expect(t.repo.listPoolPlayers()[0]).toMatchObject({ mmr: null, roles: [] });
+  it('asks for the MMR, and takes 0 from who has none (S5)', async () => {
+    const res = await t.post(poolUrl, { name: 'Gremory', region: 'PE', mmr: '', status: 'por_contactar' }, cookie);
+    expect(await flashText(t, res, cookie)).toContain('Escribe el MMR. Si no tiene, pon 0.');
+    expect(t.repo.listPoolPlayers()).toHaveLength(0);
+    await t.post(poolUrl, { name: 'Gremory', region: 'PE', mmr: '0', status: 'por_contactar' }, cookie);
+    expect(t.repo.listPoolPlayers()[0]).toMatchObject({ mmr: 0, roles: [] });
+  });
+
+  it('keeps who changed the MMR and when (S5)', async () => {
+    const player = add({ name: 'Vonn', mmr: 5100 });
+    await t.post(`${poolUrl}/${player.id}`, { name: 'Vonn', mmr: '5260', status: 'confirmado' }, cookie);
+    await t.post(`${poolUrl}/${player.id}`, { name: 'Vonn S', mmr: '5260', status: 'confirmado' }, cookie);
+    expect(t.repo.listMmrHistory(player.id).map(({ mmr, origin, author }) => [mmr, origin, author])).toEqual([
+      [5260, 'admin', 'admin'],
+      [5100, 'admin', null],
+    ]);
   });
 
   it('rejects a duplicated Dota id and leaves the existing row untouched', async () => {
     add({ name: 'Vonn', accountId: 86745912 });
-    const res = await t.post(poolUrl, { name: 'Otro', accountId: '86745912', status: 'por_contactar' }, cookie);
+    const res = await t.post(poolUrl, { name: 'Otro', mmr: '0', accountId: '86745912', status: 'por_contactar' }, cookie);
     expect(res.status).toBe(303);
     expect(await flashText(t, res, cookie)).toContain('ya está vinculado a «Vonn»');
     expect(t.repo.listPoolPlayers()).toHaveLength(1);
@@ -156,11 +169,12 @@ describe('bolsa de jugadores: create and edit', () => {
       [{ name: '' }, 'nombre del jugador'],
       [{ name: 'X', mmr: 'mucho' }, 'MMR'],
       [{ name: 'X', mmr: '20001' }, 'MMR'],
-      [{ name: 'X', status: 'inventado' }, 'estado'],
+      [{ name: 'X', mmr: '' }, 'Escribe el MMR'],
+      [{ name: 'X', mmr: '0', status: 'inventado' }, 'estado'],
       [{ name: 'X', region: 'US' }, 'región'],
-      [{ name: 'X', accountId: '76561197960265728' }, 'ID de Dota'],
-      [{ name: 'X', accountId: '123' }, 'ya está vinculado'],
-      [{ name: 'X', status: 'por_contactar', notes: 'x'.repeat(501) }, 'nota'],
+      [{ name: 'X', mmr: '0', accountId: '76561197960265728' }, 'ID de Dota'],
+      [{ name: 'X', mmr: '0', accountId: '123' }, 'ya está vinculado'],
+      [{ name: 'X', mmr: '0', status: 'por_contactar', notes: 'x'.repeat(501) }, 'nota'],
     ];
     for (const [form, message] of cases) {
       const res = await t.post(poolUrl, form, cookie);

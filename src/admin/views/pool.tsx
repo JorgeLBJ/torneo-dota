@@ -394,7 +394,7 @@ export const PlayerFormView: FC<{
         </label>
         <label class="f">
           MMR
-          <input name="mmr" value={values.mmr} inputmode="numeric" data-digits pattern="[0-9. ]{1,7}" title="Solo números: por ejemplo 5260" placeholder="5260" maxlength="7" />
+          <input name="mmr" value={values.mmr} inputmode="numeric" data-digits pattern="[0-9. ]{1,7}" title="Solo números: por ejemplo 5260" placeholder="5260" maxlength="7" required />
         </label>
         <label class="f">
           Estado
@@ -425,7 +425,7 @@ export const PlayerFormView: FC<{
           <button class="btn pri" type="submit">
             {editing ? 'Guardar cambios' : 'Añadir a la bolsa'}
           </button>
-          <span class="muted">{previewMedal ? `Con ese MMR la medalla es ${previewMedal.label}.` : 'Sin MMR la medalla queda pendiente.'}</span>
+          <span class="muted">{previewMedal ? `Con ese MMR la medalla es ${previewMedal.label}.` : 'Si no tiene MMR, pon 0.'}</span>
         </div>
       </form>
 

@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db/open.js';
 import { createRepository, type NewBanner, type Repository } from '../src/db/repository.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 let db: Database.Database;
 let repo: Repository;
@@ -31,7 +32,7 @@ const input = (over: Partial<NewBanner> = {}): NewBanner => ({
 
 describe('promo_banners schema', () => {
   it('migration 015 is applied (user_version at least 15)', () => {
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
   });
 
   it('rejects an unknown CTA tab and a window that ends before it starts', () => {

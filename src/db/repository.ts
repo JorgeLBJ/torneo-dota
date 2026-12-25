@@ -9,8 +9,12 @@ import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKin
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 import type { Position } from '../domain/double-elimination.js';
 import type { Seed } from '../domain/seeding.js';
+import type { AccountState } from '../domain/accounts.js';
+import { createAccountStore } from './accounts.js';
 
-// All SQL of the application lives in this module.
+export type { CodePurpose, EmailCode, MmrEntry, PlayerAccount, PlayerInvite } from './accounts.js';
+
+// All SQL of the application lives in src/db: here, and in accounts.ts for the player accounts.
 
 export type Phase = 'group' | 'semifinal' | 'final';
 export type TiebreakerKey = 'kd' | 'kills' | 'h2h' | 'extra';
@@ -174,8 +178,20 @@ export interface PoolPlayer {
   name: string;
   /** Region code from pool_regions, or null when it is not set yet. */
   region: string | null;
-  /** Nullable: without MMR the screen shows "Sin medalla" instead of guessing. */
+  /** Null only in records older than the player accounts: every form asks for it (0 when the player has none). */
   mmr: number | null;
+  /** True while the MMR is the one the player gave when creating the account («Indicado al crear la cuenta»). */
+  mmrDeclared: boolean;
+  /** When and who corroborated the Dota ID and the MMR; null: still «Por corroborar». */
+  checkedAt: string | null;
+  checkedBy: string | null;
+  account: AccountState;
+  /** The login address, null without an account. */
+  email: string | null;
+  /** False after an admin changed the address and until the player proves it. */
+  emailVerified: boolean;
+  /** An admin blocked the account: it cannot sign in. */
+  blocked: boolean;
   /** Dota friend id (32-bit); unique across the pool. */
   accountId: number | null;
   /** Nickname reported by Dota, kept as an alias: the admin's name is never overwritten. */
@@ -431,13 +447,26 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
   };
 }
 
-const POOL_COLS = `id, name, region, mmr, account_id AS accountId, dota_nick AS dotaNick, status, notes,
-  api_rank_tier AS apiRankTier, api_leaderboard_rank AS apiLeaderboardRank, api_synced_at AS apiSyncedAt,
-  created_at AS createdAt, updated_at AS updatedAt`;
+const POOL_SELECT = `SELECT p.id, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.checked_at AS checkedAt,
+  p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.status, p.notes,
+  p.api_rank_tier AS apiRankTier, p.api_leaderboard_rank AS apiLeaderboardRank, p.api_synced_at AS apiSyncedAt,
+  CASE WHEN a.player_id IS NOT NULL THEN 'con' WHEN i.player_id IS NOT NULL THEN 'invitado' ELSE 'sin' END AS account,
+  a.email, a.email_verified_at IS NOT NULL AS emailVerified, a.blocked_at IS NOT NULL AS blocked,
+  p.created_at AS createdAt, p.updated_at AS updatedAt
+  FROM pool_players p
+  LEFT JOIN player_accounts a ON a.player_id = p.id
+  LEFT JOIN player_invites i ON i.player_id = p.id`;
 
-interface PoolPlayerRow extends Omit<PoolPlayer, 'roles'> {}
+type PoolFlag = 'mmrDeclared' | 'emailVerified' | 'blocked';
+type PoolPlayerRow = Omit<PoolPlayer, 'roles' | PoolFlag> & Record<PoolFlag, 0 | 1>;
 
-const toPoolPlayer = (row: PoolPlayerRow, roles: number[]): PoolPlayer => ({ ...row, roles });
+const toPoolPlayer = (row: PoolPlayerRow, roles: number[]): PoolPlayer => ({
+  ...row,
+  mmrDeclared: row.mmrDeclared === 1,
+  emailVerified: row.emailVerified === 1,
+  blocked: row.blocked === 1,
+  roles,
+});
 
 export function createRepository(db: Database.Database, now: () => Date = () => new Date()) {
   const q = {
@@ -485,15 +514,20 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
 
     // Bolsa de jugadores
     insertPoolPlayer: db.prepare(
-      `INSERT INTO pool_players (name, region, mmr, account_id, dota_nick, status, notes, created_at, updated_at)
-       VALUES (@name, @region, @mmr, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
+      `INSERT INTO pool_players (name, region, mmr, mmr_declared, account_id, dota_nick, status, notes, created_at, updated_at)
+       VALUES (@name, @region, @mmr, @mmrDeclared, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
     ),
-    poolPlayerById: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE id = ?`),
-    poolPlayerByAccount: db.prepare(`SELECT ${POOL_COLS} FROM pool_players WHERE account_id = ?`),
-    listPoolPlayers: db.prepare(`SELECT ${POOL_COLS} FROM pool_players ORDER BY name COLLATE NOCASE, id`),
+    poolPlayerById: db.prepare(`${POOL_SELECT} WHERE p.id = ?`),
+    poolPlayerByAccount: db.prepare(`${POOL_SELECT} WHERE p.account_id = ?`),
+    listPoolPlayers: db.prepare(`${POOL_SELECT} ORDER BY p.name COLLATE NOCASE, p.id`),
     updatePoolPlayer: db.prepare(
-      `UPDATE pool_players SET name = @name, region = @region, mmr = @mmr, account_id = @accountId,
-         dota_nick = @dotaNick, status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
+      `UPDATE pool_players SET name = @name, region = @region, mmr = @mmr, mmr_declared = @mmrDeclared, account_id = @accountId,
+         dota_nick = @dotaNick, checked_at = @checkedAt, checked_by = @checkedBy,
+         status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
+    ),
+    setPoolCheck: db.prepare(
+      `UPDATE pool_players SET checked_at = @checkedAt, checked_by = @checkedBy,
+         mmr_declared = CASE WHEN @checkedAt IS NULL THEN mmr_declared ELSE 0 END, updated_at = @updatedAt WHERE id = @id`,
     ),
     setPoolSync: db.prepare(
       `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier,
@@ -880,6 +914,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
   });
 
   const inTransaction = <T>(work: () => T): T => db.transaction(work)();
+  const accounts = createAccountStore(db, now);
 
   const replaceScheduleDaysTx = db.transaction((tournamentId: number, days: ScheduleDay[]) => {
     q.deleteScheduleDays.run(tournamentId);
@@ -1022,7 +1057,9 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     },
     teamHasMatches: (teamId: number): boolean => q.teamHasMatches.get({ id: teamId }) === 1,
 
-    // Bolsa de jugadores (a global registry: it belongs to no tournament)
+    ...accounts.api,
+
+    // Jugadores (a global registry: it belongs to no tournament)
     listPoolPlayers(): PoolPlayer[] {
       const roles = new Map<number, number[]>();
       for (const row of q.listPoolRoles.all() as { player_id: number; position: number }[]) {
@@ -1037,22 +1074,46 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       const row = q.poolPlayerByAccount.get(accountId) as PoolPlayerRow | undefined;
       return row && toPoolPlayer(row, q.listRolesOfPlayer.all(row.id) as number[]);
     },
-    createPoolPlayer(input: PoolPlayerInput): PoolPlayer {
+    /** `by.declared`: the player gave the MMR when creating the account. `by.author`: the admin who writes the record. */
+    createPoolPlayer(input: PoolPlayerInput, by: { author?: string; declared?: boolean } = {}): PoolPlayer {
       const stamp = now().toISOString();
       return inTransaction(() => {
-        const info = q.insertPoolPlayer.run({ ...input, dotaNick: null, createdAt: stamp, updatedAt: stamp });
+        const info = q.insertPoolPlayer.run({ ...input, mmrDeclared: by.declared ? 1 : 0, dotaNick: null, createdAt: stamp, updatedAt: stamp });
         const id = Number(info.lastInsertRowid);
         saveRoles(id, input.roles);
+        if (input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: by.declared ? 'player' : 'admin', author: by.author ?? null });
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });
     },
-    updatePoolPlayer(id: number, input: PoolPlayerInput): PoolPlayer {
+    /**
+     * Full replace by an admin (`author`). A new MMR goes to the history and is no longer the player's own; a new
+     * Dota ID is another Dota account, so its nickname is unknown and it has to be corroborated again.
+     */
+    updatePoolPlayer(id: number, input: PoolPlayerInput, author?: string): PoolPlayer {
       return inTransaction(() => {
         const current = requireRow(poolPlayerById(id), 'PoolPlayer');
-        q.updatePoolPlayer.run({ ...input, dotaNick: current.dotaNick, id, updatedAt: now().toISOString() });
+        const sameAccount = current.accountId === input.accountId;
+        const sameMmr = current.mmr === input.mmr;
+        q.updatePoolPlayer.run({
+          ...input,
+          mmrDeclared: sameMmr && current.mmrDeclared ? 1 : 0,
+          dotaNick: sameAccount ? current.dotaNick : null,
+          checkedAt: sameAccount ? current.checkedAt : null,
+          checkedBy: sameAccount ? current.checkedBy : null,
+          id,
+          updatedAt: now().toISOString(),
+        });
         saveRoles(id, input.roles);
+        if (!sameMmr && input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: 'admin', author: author ?? null });
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });
+    },
+    /** Marks the Dota ID and the MMR as corroborated by an admin, or (null) as still to be corroborated. */
+    setPlayerChecked(id: number, admin: string | null): PoolPlayer {
+      const stamp = now().toISOString();
+      const info = q.setPoolCheck.run({ id, checkedAt: admin === null ? null : stamp, checkedBy: admin, updatedAt: stamp });
+      if (info.changes === 0) throw new Error('PoolPlayer not found');
+      return requireRow(poolPlayerById(id), 'PoolPlayer');
     },
     deletePoolPlayer(id: number): void {
       q.deletePoolPlayer.run(id);

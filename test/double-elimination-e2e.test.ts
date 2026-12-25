@@ -12,6 +12,7 @@ import { DE_SLOTS, type DeSlotKey } from '../src/domain/double-elimination.js';
 import { regenerateFixture } from '../src/services/fixture.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
 import { MemoryImageStore } from './helpers/memory-store.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 const NOW = new Date('2026-11-07T16:00:00Z');
 
@@ -44,14 +45,17 @@ describe('S1 migration 015 -> 017', () => {
       INSERT INTO promo_banners (tournament_id, name, alt_text, image_key, image_width, image_height, image_key_sm, image_width_sm, active)
         VALUES (1,'Final','Final','banners/1/x.webp',1920,1080,'banners/1/x-1280.webp',1280,1);
     `);
-    const before = dbHash(db, { skip: ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks'] });
+    // Later migrations only add tables and columns: compare exactly what existed before them.
+    const columnsOf = (table: string) => (db.pragma(`table_info(${table})`) as { name: string }[]).map((column) => column.name);
+    const tableNames = () => db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").pluck().all() as string[];
+    const had = new Map(tableNames().map((table) => [table, columnsOf(table)]));
+    const before = dbHash(db);
     db.close();
     db = openDatabase(file);
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
-    // The player pool (migration 018) adds new seeded tables; they hold no pre-existing row, so they are out of
-    // this comparison of the rows that were there before the migration.
-    const poolTables = ['pool_players', 'pool_roles', 'pool_regions', 'medal_thresholds', 'draft_settings', 'draft_participants', 'draft_captains', 'draft_picks', 'draft_round_skips', 'draft_round_kinds', 'draft_seeds'];
-    expect(dbHash(db, { skip: poolTables, dropCols: { tournaments: ['format', 'archived_at', 'bracket_teams'] } })).toBe(before);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
+    const skip = ['sessions', ...tableNames().filter((table) => !had.has(table))];
+    const dropCols = Object.fromEntries([...had].map(([table, columns]) => [table, columnsOf(table).filter((column) => !columns.includes(column))]));
+    expect(dbHash(db, { skip, dropCols })).toBe(before);
     expect(db.prepare('SELECT format, archived_at FROM tournaments').get()).toEqual({ format: 'league_playoffs', archived_at: null });
     db.close();
   });

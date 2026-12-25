@@ -263,10 +263,10 @@ export function parseNotes(raw: string): Checked<string | null> {
   return ok(value === '' ? null : value);
 }
 
-/** An empty MMR means "not known yet"; anything else must be a whole number in range. */
-export function parseMmrInput(raw: string): Checked<number | null> {
+/** The MMR is always asked for: a whole number in range, 0 for a player who has none yet. */
+export function parseMmrInput(raw: string): Checked<number> {
   const text = raw.trim().replace(/\s+/g, '');
-  if (text === '') return ok(null);
+  if (text === '') return fail('Escribe el MMR. Si no tiene, pon 0.');
   const normalized = /^\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text;
   if (!/^\d+$/.test(normalized)) return fail(`El MMR debe ser un número entero entre 0 y ${MMR_MAX}.`);
   const value = Number(normalized);

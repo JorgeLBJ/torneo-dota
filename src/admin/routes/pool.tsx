@@ -201,7 +201,7 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', parsed.error);
       return c.redirect('/admin/bolsa/nuevo', 303);
     }
-    repo.createPoolPlayer(parsed.value);
+    repo.createPoolPlayer(parsed.value, { author: c.get('admin').username });
     setFlash(c, 'ok', `«${parsed.value.name}» se añadió a la bolsa.`);
     return c.redirect('/admin/bolsa', 303);
   });
@@ -358,7 +358,7 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', parsed.error);
       return c.redirect(`/admin/bolsa/${id}/editar`, 303);
     }
-    repo.updatePoolPlayer(id, parsed.value);
+    repo.updatePoolPlayer(id, parsed.value, c.get('admin').username);
     setFlash(c, 'ok', `«${parsed.value.name}» se guardó.`);
     return c.redirect('/admin/bolsa', 303);
   });

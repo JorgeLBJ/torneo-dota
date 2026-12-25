@@ -1,0 +1,103 @@
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import type { CodePurpose, EmailCode, Repository } from '../db/repository.js';
+import { fail, ok, type Checked } from '../checked.js';
+import { CODES_PER_DAY, CODES_PER_EMAIL, CODE_TRIES, CODE_TTL_MS, resendWait } from '../domain/accounts.js';
+import { newToken, tokenHash } from './player-session.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Keyed with the visitor's own token, which is not stored: the six digits cannot be guessed from the database. */
+const hashCode = (token: string, code: string): string => createHmac('sha256', token).update(code).digest('hex');
+const newCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, '0');
+
+export interface CodeRequest {
+  purpose: CodePurpose;
+  email: string;
+  playerId: number | null;
+  /** What was typed so far; it comes back when the code is right. */
+  payload?: Record<string, unknown>;
+}
+
+export interface IssuedCode {
+  /** For the visitor's cookie. */
+  token: string;
+  /** For the email. */
+  code: string;
+}
+
+/** Counts one more code for this address, or refuses when it (or the whole mailbox) reached the day's limit. */
+function allowSend(repo: Repository, email: string, now: Date): Checked<true> {
+  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  if (repo.countCodeSends(since, email) >= CODES_PER_EMAIL) {
+    return fail('Ya se pidieron muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
+  }
+  if (repo.countCodeSends(since) >= CODES_PER_DAY) return fail('Hoy ya no podemos enviar más códigos. Vuelve a intentarlo mañana.');
+  repo.logCodeSend(email, since);
+  return ok(true);
+}
+
+const lifetime = (now: Date) => ({ sentAt: now.toISOString(), expiresAt: new Date(now.getTime() + CODE_TTL_MS).toISOString() });
+
+/** Starts a verification. The caller sends `code` to the address and keeps `token` in the visitor's cookie. */
+export function issueCode(repo: Repository, request: CodeRequest, now: Date): Checked<IssuedCode> {
+  return repo.transaction(() => {
+    const allowed = allowSend(repo, request.email, now);
+    if (!allowed.ok) return allowed;
+    const issued = { token: newToken(), code: newCode() };
+    repo.createEmailCode({
+      id: tokenHash(issued.token),
+      purpose: request.purpose,
+      email: request.email,
+      playerId: request.playerId,
+      payload: JSON.stringify(request.payload ?? {}),
+      codeHash: hashCode(issued.token, issued.code),
+      ...lifetime(now),
+    });
+    return ok(issued);
+  });
+}
+
+/** Another code for the same verification, or for a corrected address: the previous one stops working. */
+export function reissueCode(repo: Repository, token: string, now: Date, email?: string): Checked<IssuedCode & { email: string }> {
+  return repo.transaction(() => {
+    const pending = repo.getEmailCode(tokenHash(token));
+    if (!pending) return fail('Esta verificación ya no sirve. Empieza otra vez.');
+    const wait = resendWait(pending.sentAt, now);
+    if (wait > 0) return fail(`Podrás pedir otro código en ${wait} ${wait === 1 ? 'segundo' : 'segundos'}.`);
+    const address = email ?? pending.email;
+    const allowed = allowSend(repo, address, now);
+    if (!allowed.ok) return allowed;
+    const code = newCode();
+    repo.renewEmailCode({ id: pending.id, email: address, codeHash: hashCode(token, code), ...lifetime(now) });
+    return ok({ token, code, email: address });
+  });
+}
+
+export const pendingCode = (repo: Repository, token: string | undefined): EmailCode | undefined =>
+  token ? repo.getEmailCode(tokenHash(token)) : undefined;
+
+/** Triggered by a wrong, spent or expired code; `left` is how many tries this code still takes. */
+export type CodeCheck = { ok: true; pending: EmailCode } | { ok: false; error: string; left: number };
+
+/**
+ * Checks the code written back. A try is counted before comparing, so parallel guesses cannot share one. A right code
+ * is used up: the caller finishes what was pending inside the same transaction.
+ */
+export function redeemCode(repo: Repository, token: string, code: string, now: Date): CodeCheck {
+  return repo.transaction(() => {
+    const pending = repo.getEmailCode(tokenHash(token));
+    if (!pending) return { ok: false, error: 'Esta verificación ya no sirve. Empieza otra vez.', left: 0 };
+    if (pending.attempts >= CODE_TRIES || pending.expiresAt <= now.toISOString()) {
+      return { ok: false, error: 'Ese código ya venció. Pide otro.', left: 0 };
+    }
+    repo.countCodeAttempt(pending.id);
+    const right = timingSafeEqual(Buffer.from(hashCode(token, code), 'hex'), Buffer.from(pending.codeHash, 'hex'));
+    if (!right) {
+      const left = CODE_TRIES - pending.attempts - 1;
+      const tries = left === 0 ? 'Pide otro.' : left === 1 ? 'Te queda 1 intento.' : `Te quedan ${left} intentos.`;
+      return { ok: false, error: `Ese código no es correcto o ya venció. ${tries}`, left };
+    }
+    repo.deleteEmailCode(pending.id);
+    return { ok: true, pending };
+  });
+}
