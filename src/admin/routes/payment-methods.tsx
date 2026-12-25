@@ -1,11 +1,12 @@
 import { Hono, type Context } from 'hono';
 import { isConfigured, parseHelpWhatsapp, parsePaymentAccount, type PaymentAccount } from '../../domain/payment-methods.js';
 import { currencyOf, feeOf, isPayMethod, METHOD_NAMES, type PayMethod } from '../../domain/registrations.js';
+import { readPictureForm, type PictureForm } from '../../images/picture-form.js';
 import { processQrImage } from '../../images/process.js';
 import { accountVersion, savePaymentMethod, setPaymentVisible, type QrChange } from '../../services/payment-methods.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
-import { readBody, str, type Body } from '../form.js';
+import { readBody, str } from '../form.js';
 import { adminTimeZone, renderPage } from '../render.js';
 import { BASE, PaymentMethodsPage, type Rejected, type Screen } from '../views/payment-methods.js';
 
@@ -86,20 +87,23 @@ export function paymentMethodRoutes(deps: Deps) {
   });
 
   /** The picture of the Yape form: a new one, its removal, nothing, or why it cannot be used. */
-  const readQr = async (c: Context<AdminEnv>, body: Body): Promise<{ qr: QrChange; error?: string }> => {
-    const file = body.qr;
-    if (!(file instanceof File) || file.size === 0) return { qr: str(body, 'qr_remove') ? null : undefined };
-    if (!deps.uploadLimiter.consume(`admin:${c.get('admin').id}`)) return { qr: undefined, error: 'Demasiadas subidas seguidas: espera un minuto.' };
-    const image = await processQrImage(new Uint8Array(await file.arrayBuffer()));
-    return image.ok ? { qr: { image: image.value, fileName: file.name.slice(0, FILE_NAME_MAX) } } : { qr: undefined, error: image.error };
+  const qrChange = ({ body, picture }: PictureForm): { qr: QrChange; error?: string } => {
+    if (!picture) return { qr: str(body, 'qr_remove') ? null : undefined };
+    const { image, fileName } = picture;
+    if (image === 'refused') return { qr: undefined, error: 'Demasiadas subidas seguidas: espera un minuto.' };
+    return image.ok ? { qr: { image: image.value, fileName: fileName.slice(0, FILE_NAME_MAX) } } : { qr: undefined, error: image.error };
   };
 
   app.post('/medios-de-pago/:method', async (c) => {
     const method = c.req.param('method');
     if (!isPayMethod(method)) return c.notFound();
-    const body = await readBody(c);
+    const form: PictureForm =
+      method === 'yape'
+        ? await readPictureForm(c, 'qr', processQrImage, () => deps.uploadLimiter.consume(`admin:${c.get('admin').id}`))
+        : { body: await readBody(c), picture: null };
+    const { body } = form;
     const typed: PaymentAccount = { account: str(body, 'account'), cci: str(body, 'cci'), holder: str(body, 'holder') };
-    const picture: Awaited<ReturnType<typeof readQr>> = method === 'yape' ? await readQr(c, body) : { qr: undefined };
+    const picture = method === 'yape' ? qrChange(form) : { qr: undefined };
     if (str(body, 'seen') !== accountVersion(repo.getPaymentMethod(method))) return done(c, 'cambio', method);
 
     // A bad picture stops the whole save, so the fields are checked apart to show every error at once.

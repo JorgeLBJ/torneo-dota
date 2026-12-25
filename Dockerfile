@@ -25,6 +25,10 @@ ENV NODE_ENV=production \
     PORT=3000 \
     DATABASE_PATH=/data/torneos.db \
     IMAGES_DIR=/data/uploads
+# Pictures are big blocks that come and go. By default the C library keeps them once freed, spread over many pools, and
+# a few uploads fill the 256 MB of the container; this gives them back to the system at once.
+ENV MALLOC_ARENA_MAX=2 \
+    MALLOC_MMAP_THRESHOLD_=262144
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

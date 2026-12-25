@@ -16,6 +16,7 @@ import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
 import { GSI_MAX_BODY_BYTES, gsiRoutes } from './gsi/routes.js';
+import { MAX_PAYMENT_UPLOAD_BYTES } from './images/picture-form.js';
 import { playerApp } from './player/index.js';
 import { publicApp } from './public/routes.js';
 import { freeRoutes } from './public/free.js';
@@ -38,8 +39,6 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 /** One banner form: a picture of up to 10 MB plus the multipart envelope. */
 export const MAX_BANNER_UPLOAD_BYTES = 11 * 1024 * 1024;
-/** One payment picture of up to 8 MB (a screenshot or the organizer's QR) plus the multipart envelope. */
-export const MAX_PAYMENT_UPLOAD_BYTES = 9 * 1024 * 1024;
 const GSI_PATH = '/gsi'; // Game State Integration payloads from the observers' Dota clients
 const IMAGE_UPLOAD_PATH = /^\/admin\/t\/\d+\/equipos\/lote$/; // the Equipos batch save, which may carry cropped images
 const BANNER_UPLOAD_PATH = /^\/admin\/t\/\d+\/banners(\/\d+)?$/; // create/update of a banner, which carries its picture

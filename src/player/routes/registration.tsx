@@ -1,7 +1,6 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { rawStr, readBody, str, positiveInt, type Body } from '../../admin/form.js';
-import { fail } from '../../checked.js';
+import { rawStr, str, positiveInt, type Body } from '../../admin/form.js';
 import type { RegistrationRow, Tournament } from '../../db/repository.js';
 import {
   currencyOf,
@@ -15,6 +14,7 @@ import {
   type PayMethod,
   type RegistrationState,
 } from '../../domain/registrations.js';
+import { readPictureForm, type PictureForm } from '../../images/picture-form.js';
 import { processProofImage } from '../../images/process.js';
 import { helpLink } from '../../services/help-contact.js';
 import { methodsFor } from '../../services/payment-methods.js';
@@ -54,12 +54,13 @@ export function registrationRoutes(deps: PlayerDeps) {
     operation: rawStr(body, 'operation').trim().slice(0, 60),
   });
 
-  /** Checks what was sent and processes the screenshot; `accepted` are the methods this form may name. */
-  async function readPayment(body: Body, playerId: number, accepted: readonly PayMethod[]): Promise<Read> {
+  const readForm = (c: Context, playerId: number) => readPictureForm(c, 'proof', processProofImage, () => limits.uploads.consume(`player:${playerId}`));
+
+  /** Checks what was sent; `accepted` are the methods this form may name. */
+  function checkPayment({ body, picture }: PictureForm, accepted: readonly PayMethod[]): Read {
     const values = typed(body);
-    // Without a choice, browsers send a file with neither name nor content.
-    const file = body.proof instanceof File && (body.proof.size > 0 || body.proof.name !== '') ? body.proof : null;
-    if (file && !limits.uploads.consume(`player:${playerId}`)) return { kind: 'limited', values };
+    const proof = picture?.image;
+    if (proof === 'refused') return { kind: 'limited', values };
     const errors: PayErrors = {};
     const method = isPayMethod(values.method) && accepted.includes(values.method) ? values.method : null;
     if (!method) errors.method = 'Elige un medio de pago.';
@@ -67,9 +68,8 @@ export function registrationRoutes(deps: PlayerDeps) {
     if (!amount.ok) errors.amount = amount.error;
     const operation = method ? parseOperation(method, values.operation) : null;
     if (operation && !operation.ok) errors.operation = operation.error;
-    const proof = !file ? null : file.size > 0 ? await processProofImage(new Uint8Array(await file.arrayBuffer())) : fail('El archivo está vacío. Elige otra captura.');
-    if (!file) errors.proof = { title: 'Falta la captura', text: 'Adjunta la captura de tu pago.' };
-    else if (proof && !proof.ok) errors.proof = { title: `${file.name.slice(0, 80)} no se puede adjuntar`, text: proof.error };
+    if (!proof) errors.proof = { title: 'Falta la captura', text: 'Adjunta la captura de tu pago.' };
+    else if (!proof.ok) errors.proof = { title: `${picture!.fileName.slice(0, 80)} no se puede adjuntar`, text: proof.error };
     if (method && amount.ok && operation?.ok && proof?.ok) return { kind: 'ok', payment: { method, amount: amount.value, operation: operation.value, proof: proof.value } };
     // A browser never fills a file back in.
     return { kind: 'wrong', values, errors: { ...errors, proof: errors.proof ?? AGAIN } };
@@ -135,16 +135,16 @@ export function registrationRoutes(deps: PlayerDeps) {
     // Full or closed: the page says so.
     if (!checkCanRegister(repo, tournament, playerId, now()).ok) return c.redirect(back, 303);
 
-    const body = await readBody(c);
+    const form = await readForm(c, playerId);
     let payment: Payment | null = null;
     if (isFree(tournament)) {
       // Sent from a page opened while it still had a price: the payment must not vanish without a word.
-      if (body.method !== undefined) {
+      if (form.body.method !== undefined) {
         setFlash(c, 'error', 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
         return c.redirect(back, 303);
       }
     } else {
-      const read = await readPayment(body, playerId, methodsFor(repo, tournament).map((item) => item.method));
+      const read = checkPayment(form, methodsFor(repo, tournament).map((item) => item.method));
       if (read.kind === 'limited') return registerPage(c, tournament, { values: read.values, alert: TOO_MANY, status: 429 });
       if (read.kind === 'wrong') return registerPage(c, tournament, { values: read.values, errors: read.errors, status: 400 });
       payment = read.payment;
@@ -231,7 +231,7 @@ export function registrationRoutes(deps: PlayerDeps) {
       setFlash(c, 'error', 'Las inscripciones están cerradas.');
       return c.redirect(path, 303);
     }
-    const read = await readPayment(await readBody(c), registration.playerId, methodsOfCorrection(registration, tournament));
+    const read = checkPayment(await readForm(c, registration.playerId), methodsOfCorrection(registration, tournament));
     if (read.kind === 'limited') return registrationPage(c, registration, { values: read.values, alert: TOO_MANY, status: 429 });
     if (read.kind === 'wrong') return registrationPage(c, registration, { values: read.values, errors: read.errors, status: 400 });
     const sent = resubmitRegistration(repo, registration.id, read.payment, now());

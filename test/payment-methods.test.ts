@@ -142,7 +142,7 @@ describe('payment pictures', () => {
   it('refuses what is not a picture or is too heavy', async () => {
     const bad = { ok: false, error: 'Ese archivo no se puede adjuntar. Sube una imagen JPG, PNG o WebP de hasta 8 MB.' };
     expect(await processProofImage(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toEqual(bad);
-    expect(await processProofImage(new Uint8Array(0))).toEqual(bad);
+    expect(await processProofImage(new Uint8Array(0))).toEqual({ ok: false, error: 'El archivo está vacío. Elige otra captura.' });
     expect(await processProofImage(new Uint8Array(MAX_PAYMENT_IMAGE_BYTES + 1))).toEqual(bad);
   });
 });

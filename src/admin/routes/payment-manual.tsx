@@ -3,6 +3,7 @@ import type { PoolPlayer, Tournament } from '../../db/repository.js';
 import { DEFAULT_REGION, matchesSearch, parseAccountId, parseMmrInput, parsePlayerName } from '../../domain/pool.js';
 import { isFree, MESSAGE_MAX, moneyInput, parsePaidAmount } from '../../domain/registrations.js';
 import { utcToZoned } from '../../format/timezone.js';
+import { readPictureForm, type SentPicture } from '../../images/picture-form.js';
 import { processProofImage } from '../../images/process.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
@@ -10,7 +11,7 @@ import { deliveryText, notify } from '../../services/notices.js';
 import { registerByHand, type ManualEntry } from '../../services/registrations.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
-import { isDate, positiveInt, rawStr, readBody, str, type Body } from '../form.js';
+import { isDate, positiveInt, rawStr, str } from '../form.js';
 import { renderPage } from '../render.js';
 import { FILTER_METHODS } from '../views/payments.js';
 import { ManualView, type ManualErrors, type ManualProps, type ManualValues } from '../views/payment-manual.js';
@@ -134,7 +135,7 @@ export function paymentManualRoutes(deps: Deps) {
     return { name: name.value, accountId: dota.value, mmr: mmr.value, region: DEFAULT_REGION, status: 'confirmado' as const, notes: null, roles: [] };
   }
 
-  async function entryFrom(tournament: Tournament, body: Body, values: ManualValues, errors: ManualErrors): Promise<ManualEntry | null> {
+  function entryFrom(tournament: Tournament, picture: SentPicture | null, values: ManualValues, errors: ManualErrors): ManualEntry | null {
     if (values.kind === 'exonerado') {
       if (values.reason === '') errors.reason = 'Falta el motivo. Escribe por qué no paga.';
       else if (values.reason.length > MESSAGE_MAX) errors.reason = `El motivo admite hasta ${MESSAGE_MAX} caracteres.`;
@@ -148,18 +149,16 @@ export function paymentManualRoutes(deps: Deps) {
     if (!isDate(values.paidOn) || values.paidOn > today(tournament)) errors.paidOn = 'Escribe la fecha del pago; no puede ser futura.';
     if (values.note.length > MESSAGE_MAX) errors.note = `La nota admite hasta ${MESSAGE_MAX} caracteres.`;
     let proof: Uint8Array | null = null;
-    const file = body.proof;
-    if (file instanceof File && file.size > 0) {
-      const image = await processProofImage(new Uint8Array(await file.arrayBuffer()));
-      if (image.ok) proof = image.value;
-      else errors.proof = image.error;
+    if (picture && picture.image !== 'refused') {
+      if (picture.image.ok) proof = picture.image.value;
+      else errors.proof = picture.image.error;
     }
     if (!method || !amount.ok) return null;
     return { method, amount: amount.value, paidOn: values.paidOn, note: values.note || null, proof };
   }
 
   app.post('/pagos/manual', async (c) => {
-    const body = await readBody(c);
+    const { body, picture } = await readPictureForm(c, 'proof', processProofImage);
     const tournament = tournaments().find((t) => t.id === positiveInt(str(body, 'torneo')));
     if (!tournament) {
       setFlash(c, 'error', 'Ese torneo ya no existe.');
@@ -167,7 +166,7 @@ export function paymentManualRoutes(deps: Deps) {
     }
     const values = valuesFrom((key) => (key === 'note' || key === 'reason' ? rawStr(body, key).trim() : str(body, key)));
     const errors: ManualErrors = {};
-    const entry = await entryFrom(tournament, body, values, errors);
+    const entry = entryFrom(tournament, picture, values, errors);
     const creating = values.player === 'new';
     const input = creating ? newPlayer(tournament, values, errors) : null;
     const existing = creating ? undefined : repo.getPoolPlayer(positiveInt(values.player) ?? 0);

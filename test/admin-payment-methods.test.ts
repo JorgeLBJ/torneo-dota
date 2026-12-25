@@ -230,6 +230,13 @@ describe('the Yape QR', () => {
     expect(log()).toHaveLength(0);
   });
 
+  it('says that a chosen file is empty instead of saving without it', async () => {
+    const res = await yape({ fileName: 'mi-qr.png' });
+    expect(res.status).toBe(400);
+    expect(text(card(await res.text(), 'yape'))).toContain('El archivo está vacío. Elige otra imagen.');
+    expect(t.repo.getPaymentMethod('yape').account).toBe('');
+  });
+
   it('asks for the picture again when another field was wrong', async () => {
     const res = await yape({ qr: await screenshot(), account: '1' });
     expect(res.status).toBe(400);

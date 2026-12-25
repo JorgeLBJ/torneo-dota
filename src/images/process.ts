@@ -110,8 +110,9 @@ const PROOF_INVALID = 'Ese archivo no se puede adjuntar. Sube una imagen JPG, PN
 const QR_INVALID = 'Ese archivo no sirve. Sube una imagen JPG, PNG o WebP de hasta 8 MB.';
 
 /** Same safety as `processTeamImage`, whole picture and one file: nothing is cropped, transparency becomes white. */
-async function processPaymentImage(input: Uint8Array, side: number, lossless: boolean, invalid: string): Promise<Checked<Buffer>> {
-  if (input.byteLength === 0 || input.byteLength > MAX_PAYMENT_IMAGE_BYTES) return fail(invalid);
+async function processPaymentImage(input: Uint8Array, side: number, lossless: boolean, invalid: string, empty: string): Promise<Checked<Buffer>> {
+  if (input.byteLength === 0) return fail(empty);
+  if (input.byteLength > MAX_PAYMENT_IMAGE_BYTES) return fail(invalid);
   const open = () => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'error' });
   try {
     const meta = await open().metadata();
@@ -130,7 +131,7 @@ async function processPaymentImage(input: Uint8Array, side: number, lossless: bo
 }
 
 /** A payment screenshot, tall enough to read its operation number. */
-export const processProofImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 2000, false, PROOF_INVALID);
+export const processProofImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 2000, false, PROOF_INVALID, 'El archivo está vacío. Elige otra captura.');
 
 /** A QR keeps every module exact: lossless, and large enough to scan from another screen. */
-export const processQrImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 1200, true, QR_INVALID);
+export const processQrImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 1200, true, QR_INVALID, 'El archivo está vacío. Elige otra imagen.');

@@ -72,6 +72,14 @@ describe('the form', () => {
 });
 
 describe('registering by hand', () => {
+  it('says that a chosen file is empty instead of registering without it', async () => {
+    const player = addToRegistry(t.repo, 'Papuchini');
+    const res = await send({ player: String(player.id) }, { bytes: new Uint8Array(), type: 'image/png' });
+    expect(res.status).toBe(400);
+    expect(text(await res.text())).toContain('El archivo está vacío. Elige otra captura.');
+    expect(only()).toBeUndefined();
+  });
+
   it('confirms a cash payment with its date, note and screenshot, and tells the player', async () => {
     const nayra = await t.addPlayer();
     let changed = 0;
