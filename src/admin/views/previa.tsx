@@ -568,7 +568,7 @@ export const PreviaView: FC<{
           ) : (
             <>
               <div class="feed">
-                <span>Cada pago que confirmas entra solo.</span>
+                {open ? <span>Cada pago que confirmas entra solo.</span> : null}
                 {review > 0 ? <a href={reviewPath(tournament.id)}>{reviewText(review)}</a> : null}
               </div>
               <div class="draft-tools">

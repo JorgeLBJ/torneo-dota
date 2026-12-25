@@ -3,7 +3,6 @@ import type { PoolPlayer, RegistrationRow, Repository, Tournament } from '../db/
 import { canJoinDraft } from '../domain/draft.js';
 import { isPending, warningsOf, type ReviewWarning } from '../domain/payment-review.js';
 import {
-  availability,
   currencyOf,
   DECIDES_FROM,
   feeOf,
@@ -14,6 +13,7 @@ import {
   type RegistrationState,
 } from '../domain/registrations.js';
 import { removeFromPrevia } from './previa.js';
+import { signupStatus } from './state.js';
 
 // Everything that changes a registration. Each function is one transaction that reads the current state first, so two
 // admins (or a player and an admin) acting at once cannot both succeed on the same step.
@@ -80,7 +80,7 @@ function leaveTournament(repo: Repository, tournamentId: number, playerId: numbe
 
 /** Why the player cannot register now, or ok. A tournament without cost takes no payment, and one with cost needs it. */
 export function checkCanRegister(repo: Repository, tournament: Tournament, playerId: number, now: Date): Checked<true> {
-  const status = availability(tournament, repo.countRegistrations(tournament.id).confirmado, now);
+  const status = signupStatus(repo, tournament, now);
   if (status === 'completa') return fail('Los cupos están completos: no puedes inscribirte ahora.');
   if (status !== 'abierta') return fail('Las inscripciones están cerradas.');
   return repo.getLiveRegistration(tournament.id, playerId) ? fail('Ya tienes una inscripción en este torneo.') : ok(true);

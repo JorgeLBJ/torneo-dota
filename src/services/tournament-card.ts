@@ -2,11 +2,14 @@ import type { Repository, Tournament } from '../db/repository.js';
 import { availability, formatMoney, isFree, type Availability } from '../domain/registrations.js';
 import { dayAndMonth, dayList } from '../format/human.js';
 import { utcToZoned } from '../format/timezone.js';
+import { signupStatus } from './state.js';
 
 /** What every screen tells about registering in a tournament. */
 export interface TournamentCard {
   tournament: Tournament;
   status: Availability;
+  /** Closed because it already has a champion, though its registrations were left open. */
+  over: boolean;
   /** Confirmed registrations: the places taken. */
   confirmed: number;
   /** `16 y 17 de enero`, or null while the dates are not set. */
@@ -30,9 +33,11 @@ function lastDay(closesAt: string, timeZone: string): string {
 export function tournamentCard(repo: Repository, tournament: Tournament, now: Date): TournamentCard {
   const { confirmado } = repo.countRegistrations(tournament.id);
   const days = repo.listScheduleDays(tournament.id).map((day) => day.date);
+  const status = signupStatus(repo, tournament, now);
   return {
     tournament,
-    status: availability(tournament, confirmado, now),
+    status,
+    over: status === 'cerrada' && availability(tournament, confirmado, now) !== 'cerrada',
     confirmed: confirmado,
     dates: days.length > 0 ? dayList(days) : null,
     price: priceText(tournament),

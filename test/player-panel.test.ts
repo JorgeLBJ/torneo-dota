@@ -4,7 +4,7 @@ import { savePaymentMethod, setPaymentVisible } from '../src/services/payment-me
 import { askCorrection, confirmRegistration, endRegistration, submitRegistration } from '../src/services/registrations.js';
 import { flashCookie } from './helpers/app.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
-import { openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
+import { finish, openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
 let me: { id: number; email: string };
@@ -211,6 +211,15 @@ describe('registering and paying', () => {
     expect(html).toContain('vacia.png no se puede adjuntar');
     expect(html).toContain('El archivo está vacío. Elige otra captura.');
     expect(html).not.toContain('Falta la captura');
+    expect(registrations()).toEqual([]);
+  });
+
+  it('takes no registration for a tournament that already has a champion', async () => {
+    const played = open();
+    finish(t.repo, played);
+    expect(await page('/cuenta')).not.toContain(PAY);
+    expect(await page(PAY)).toContain('Relámpago Enero ya terminó, así que ya no puedes pagar.');
+    expect((await pay(PAY)).status).toBe(303);
     expect(registrations()).toEqual([]);
   });
 

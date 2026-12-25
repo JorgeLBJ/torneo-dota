@@ -121,6 +121,8 @@ describe('previa: participants come from confirmed registrations', () => {
     byHand('Dentro');
     await drop(out);
     t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
+    // Nobody enters any more.
+    expect(await page()).not.toContain('Cada pago que confirmas entra solo.');
     const html = await page();
     expect(leftOut(html)).toContain('Fuera');
     expect(html).not.toContain('Volver a incluir');

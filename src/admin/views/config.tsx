@@ -1,12 +1,13 @@
 import type { FC } from 'hono/jsx';
 import type { PaymentMethod, RegistrationCounts, ScheduleDay, Tournament } from '../../db/repository.js';
 import { FORMAT_INFO } from '../../domain/formats.js';
-import { availability, currencyOf, feeOf, isFree, METHOD_NAMES, moneyInput, PAY_MESSAGE_MAX, SEATS_MAX } from '../../domain/registrations.js';
+import { currencyOf, feeOf, isFree, METHOD_NAMES, moneyInput, PAY_MESSAGE_MAX, SEATS_MAX } from '../../domain/registrations.js';
 import { MAX_STREAM_URL, type StreamView } from '../../domain/stream.js';
 import { TIMEZONE_CHOICES, utcToZoned } from '../../format/timezone.js';
 import { MethodIcon } from '../../icons.js';
 import { chargeText, methodProblem, noPrice } from '../../services/registration-settings.js';
 import { PageHead, Select } from './parts.js';
+import type { TournamentCard } from '../../services/tournament-card.js';
 
 export const PHASE_LABELS: Record<ScheduleDay['phase'], string> = {
   group: 'Grupos',
@@ -69,7 +70,7 @@ export interface SignupInfo {
   counts: RegistrationCounts;
   /** The public page, where players start. */
   link: string;
-  now: Date;
+  card: Pick<TournamentCard, 'status' | 'over'>;
   /** Open, with a price nobody can pay. */
   broken: boolean;
   /** The last save was refused for that reason. */
@@ -77,8 +78,8 @@ export interface SignupInfo {
 }
 
 const SignupState: FC<{ tournament: Tournament; signup: SignupInfo }> = ({ tournament, signup }) => {
-  const { confirmado, revision } = signup.counts;
-  const status = availability(tournament, confirmado, signup.now);
+  const { revision } = signup.counts;
+  const { status, over } = signup.card;
   return (
     <>
       {signup.refused ? <MethodsMissing text="Falta un medio de pago listo para cobrar." /> : null}
@@ -98,7 +99,7 @@ const SignupState: FC<{ tournament: Tournament; signup: SignupInfo }> = ({ tourn
       ) : null}
       {tournament.registration === 'abierta' && status !== 'abierta' ? (
         <div class="flash warn" role="status">
-          {status === 'completa' ? 'Los cupos están completos: nadie más puede inscribirse.' : 'La fecha de cierre ya pasó: nadie nuevo puede inscribirse.'}
+          {status === 'completa' ? 'Los cupos están completos: nadie más puede inscribirse.' : over ? 'El torneo ya terminó: nadie nuevo puede inscribirse.' : 'La fecha de cierre ya pasó: nadie nuevo puede inscribirse.'}
         </div>
       ) : null}
     </>

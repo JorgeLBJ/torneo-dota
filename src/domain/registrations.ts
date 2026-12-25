@@ -106,7 +106,10 @@ export const isFree = (terms: Pick<RegistrationTerms, 'feePen' | 'feeEur'>): boo
 /** `sin`: it never took registrations, so the public pages do not mention them. */
 export type Availability = 'sin' | 'abierta' | 'completa' | 'cerrada';
 
-/** What a player can do right now. Closed wins over full: a free place would not reopen it. */
+/**
+ * What the settings let a player do right now. Closed wins over full: a free place would not reopen it. Screens ask
+ * `signupStatus`, which also knows whether the tournament is over.
+ */
 export function availability(terms: RegistrationTerms, confirmed: number, now: Date): Availability {
   if (terms.registration !== 'abierta') return terms.registration;
   if (terms.registrationClosesAt !== null && terms.registrationClosesAt <= now.toISOString()) return 'cerrada';

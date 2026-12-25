@@ -364,19 +364,22 @@ export const UnavailablePage: FC<RegisterData & { other: TournamentCard | undefi
   // Closed by the admin before its date: there is no closing moment to tell.
   const moment = closing(tournament);
   const past = moment && tournament.registration === 'abierta' ? moment : null;
+  const title = full ? 'Cupos completos' : card.over ? 'Torneo terminado' : 'Inscripciones cerradas';
   return (
-    <PanelPage title={full ? 'Cupos completos' : 'Inscripciones cerradas'} active="panel" player={player} flash={flash} slim>
+    <PanelPage title={title} active="panel" player={player} flash={flash} slim>
       <Back />
-      <Head title={full ? 'Cupos completos' : 'Inscripciones cerradas'}>
+      <Head title={title}>
         {full
           ? `${tournament.name} ya tiene ${card.confirmed} de ${tournament.seats} inscritos confirmados, así que no puedes ${free ? 'inscribirte' : 'pagar'} ahora.`
-          : `Las inscripciones de ${tournament.name} ${past ? `cerraron el ${weekdayAndDay(past.date)} a las ${past.time}` : 'están cerradas'}, así que ya no puedes ${free ? 'inscribirte' : 'pagar'}.`}
+          : card.over
+            ? `${tournament.name} ya terminó, así que ya no puedes ${free ? 'inscribirte' : 'pagar'}.`
+            : `Las inscripciones de ${tournament.name} ${past ? `cerraron el ${weekdayAndDay(past.date)} a las ${past.time}` : 'están cerradas'}, así que ya no puedes ${free ? 'inscribirte' : 'pagar'}.`}
       </Head>
       {full ? (
         <Alert kind="warn" icon="user" title="Si se anula una inscripción, el cupo vuelve a abrirse">
           Cuando eso pase, podrás inscribirte desde aquí hasta que cierren las inscripciones.
         </Alert>
-      ) : dates ? (
+      ) : dates && !card.over ? (
         <Alert kind="warn" icon="clock" title={`Se juega el ${dates}`}>
           {''}
         </Alert>

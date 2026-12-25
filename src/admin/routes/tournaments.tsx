@@ -5,11 +5,11 @@ import { setFlash } from '../flash.js';
 import { adminTimeZone, DEFAULT_ADMIN_TIME_ZONE, renderPage } from '../render.js';
 import { checkDeleteConfirmation, checkFormat, checkName, checkSlug, registrationForm } from '../validate.js';
 import { DRAFT_CAP_DEFAULT, parseDraftSettings } from '../../domain/draft.js';
-import { availability, PAY_METHODS } from '../../domain/registrations.js';
+import { PAY_METHODS } from '../../domain/registrations.js';
 import { methodsFor } from '../../services/payment-methods.js';
 import { NO_USABLE_METHOD, readRegistrationSettings, settingsWarning } from '../../services/registration-settings.js';
 import type { Repository } from '../../db/repository.js';
-import { describeStatus, loadState } from '../../services/state.js';
+import { describeStatus, loadState, signupStatus } from '../../services/state.js';
 import { imageKeys } from '../../services/team-image.js';
 import { discardImages } from '../../storage/banner-images.js';
 import { tournamentHomePath } from '../views/layout.js';
@@ -36,7 +36,7 @@ export function tournamentListRoutes(deps: Deps) {
       const state = loadState(repo, tournament);
       const { label, cls } = describeStatus(state);
       const counts = repo.countRegistrations(tournament.id);
-      return { tournament, teamCount: state.teams.length, status: label, statusClass: cls, counts, signup: availability(tournament, counts.confirmado, deps.now()) };
+      return { tournament, teamCount: state.teams.length, status: label, statusClass: cls, counts, signup: signupStatus(repo, tournament, deps.now()) };
     });
     return renderPage(
       c,

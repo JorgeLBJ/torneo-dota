@@ -11,6 +11,7 @@ import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { checkName, checkSlug, fail, ok, registrationForm, type Checked } from '../validate.js';
 import { ConfigView } from '../views/config.js';
+import { tournamentCard } from '../../services/tournament-card.js';
 
 const PHASES: Phase[] = ['group', 'semifinal', 'final'];
 
@@ -72,7 +73,7 @@ export function configRoutes(deps: Deps) {
           accounts: repo.listPaymentMethods(),
           counts: repo.countRegistrations(tournament.id),
           link: `${publicOrigin(c, deps.config)}/t/${tournament.slug}`,
-          now: deps.now(),
+          card: tournamentCard(repo, tournament, deps.now()),
           broken: tournament.registration === 'abierta' && nobodyCanPay(repo, tournament),
           refused: c.req.query('falta') === 'medios',
         }}

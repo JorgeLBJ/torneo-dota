@@ -4,7 +4,7 @@ import type { Tournament } from '../src/db/repository.js';
 import { setPaymentVisible } from '../src/services/payment-methods.js';
 import { confirmRegistration } from '../src/services/registrations.js';
 import { makeApp, type TestApp } from './helpers/app.js';
-import { addToRegistry, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
+import { addToRegistry, finish, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 // The public page of a tournament that takes registrations (mockup 01).
 
@@ -185,16 +185,7 @@ describe('tournaments without registrations to show', () => {
   });
 
   it('is finished', async () => {
-    const league = openTournament(t.repo, { name: 'Liga', slug: 'liga', finalGames: 1, semifinalGames: 1 });
-    const [a, b, c, d] = ['A', 'B', 'C', 'D'].map((code) => t.repo.createTeam(league.id, { code, name: code }).id);
-    const play = (phase: 'semifinal' | 'final', matchNumber: number, team1Id: number, team2Id: number) => {
-      t.repo.insertMatches([{ tournamentId: league.id, phase, round: 1, matchNumber, team1Id, team2Id }]);
-      const match = t.repo.listMatches(league.id, phase).find((m) => m.matchNumber === matchNumber)!;
-      t.repo.recordResult(match.id, { winnerId: team1Id, team1Kills: 1, team1Deaths: 0, team2Kills: 0, team2Deaths: 1 });
-    };
-    play('semifinal', 1, a!, d!);
-    play('semifinal', 2, b!, c!);
-    play('final', 1, a!, b!);
+    finish(t.repo, openTournament(t.repo, { name: 'Liga', slug: 'liga' }));
     const html = await page('/t/liga');
     expect(html).not.toContain('class="join"');
     expect(html).not.toContain('p-inscritos');

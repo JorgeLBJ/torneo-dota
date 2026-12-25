@@ -9,6 +9,7 @@ import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { RegistrationsView, type PendingEntry, type RosterEntry } from '../views/registrations.js';
+import { tournamentCard } from '../../services/tournament-card.js';
 
 /** A cell of the downloaded list: a text that looks like a formula is written so Excel does not run it. */
 function csvCell(value: string): string {
@@ -57,6 +58,7 @@ export function registrationRoutes(deps: Deps) {
         tab={c.req.query('ver') === 'pendientes' ? 'pendientes' : 'inscritos'}
         link={`${publicOrigin(c, deps.config)}/t/${tournament.slug}`}
         now={deps.now()}
+        card={tournamentCard(repo, tournament, deps.now())}
         refused={c.req.query('falta') === 'medios'}
       />,
     );

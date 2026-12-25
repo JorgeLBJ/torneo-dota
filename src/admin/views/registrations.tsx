@@ -1,13 +1,14 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, RegistrationCounts, RegistrationRow, Tournament } from '../../db/repository.js';
 import { medalForMmr, type MedalCut } from '../../domain/pool.js';
-import { availability, formatMoney, isFree } from '../../domain/registrations.js';
+import { formatMoney, isFree } from '../../domain/registrations.js';
 import { listText, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodTag } from '../../icons.js';
 import { MethodsMissing } from './config.js';
 import { PageHead } from './parts.js';
 import { MedalBadge, num, OwnMmr, RegionFlag, RoleTags, StatePill } from './player-parts.js';
+import type { TournamentCard } from '../../services/tournament-card.js';
 
 /** `10 ene, 23:59` on the tournament's clock. */
 export function dayTime(iso: string, timeZone: string): string {
@@ -48,13 +49,15 @@ export interface RosterProps {
   tab: 'inscritos' | 'pendientes';
   link: string;
   now: Date;
+  card: Pick<TournamentCard, 'status' | 'over'>;
   /** Reopening was refused because nobody could pay. */
   refused: boolean;
 }
 
-function subtitle({ registration, registrationClosesAt, timezone }: Tournament, now: Date): string {
+function subtitle({ registration, registrationClosesAt, timezone }: Tournament, over: boolean, now: Date): string {
   if (registration === 'sin') return 'Este torneo no toma inscripciones desde la web.';
   if (registration === 'cerrada') return 'Las inscripciones están cerradas.';
+  if (over) return 'El torneo ya terminó: nadie nuevo puede inscribirse.';
   if (!registrationClosesAt) return 'Las inscripciones están abiertas, sin fecha de cierre.';
   const { date, time } = utcToZoned(registrationClosesAt, timezone);
   const verb = registrationClosesAt <= now.toISOString() ? 'cerraron' : 'cierran';
@@ -184,7 +187,7 @@ const Figures: FC<Pick<RosterProps, 'tournament' | 'counts'>> = ({ tournament, c
           </span>
           <span>
             <i></i>
-            {over > 0 ? `${over} sobre el cupo` : `${free} libres`}
+            {over > 0 ? `${over} sobre el cupo` : `${free} ${free === 1 ? 'libre' : 'libres'}`}
           </span>
           {revision > 0 ? (
             <span class="r">
@@ -369,13 +372,12 @@ const Empty: FC<Pick<RosterProps, 'tournament' | 'link'>> = ({ tournament, link 
 );
 
 export const RegistrationsView: FC<RosterProps> = (props) => {
-  const { tournament, counts, confirmed, pending, tab, link, now } = props;
+  const { tournament, counts, confirmed, pending, tab, link, now, card } = props;
   const base = `/admin/t/${tournament.id}/inscritos`;
   const nobody = confirmed.length === 0 && pending.length === 0;
-  const full = availability(tournament, counts.confirmado, now) === 'completa';
   return (
     <>
-      <PageHead title="Inscritos" sub={`${subtitle(tournament, now)}${full ? ' Los cupos están completos.' : ''}`}>
+      <PageHead title="Inscritos" sub={`${subtitle(tournament, card.over, now)}${card.status === 'completa' ? ' Los cupos están completos.' : ''}`}>
         <a class="btn pri" href={`/admin/pagos/manual?torneo=${tournament.id}`}>
           Inscribir a mano
         </a>

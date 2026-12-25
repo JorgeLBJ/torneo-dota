@@ -36,6 +36,14 @@ const waiting = (name: string, payment: Parameters<typeof sendPayment>[3] = {}) 
 };
 
 describe('inscritos screen', () => {
+  it('counts one free place in singular', async () => {
+    t.repo.updateTournament(tournament.id, { seats: 2 });
+    inscribed('Ana');
+    expect(await page()).toContain('1 libre<');
+    t.repo.updateTournament(tournament.id, { seats: 3 });
+    expect(await page()).toContain('2 libres<');
+  });
+
   it('shows the figures, the places meter and the confirmed players with their links', async () => {
     const ana = inscribed('Ana', { mmr: 3000 });
     const beto = inscribed('Beto', { mmr: 5000 }, { method: 'bizum', amount: 800 });
