@@ -10,6 +10,7 @@ import { availability, formatMoney, parseOperation, parsePaidAmount, parsePrice,
 import {
   askCorrection,
   checkCanRegister,
+  checkCanRemind,
   confirmRegistration,
   endRegistration,
   registerByHand,
@@ -311,5 +312,20 @@ describe('what stays when things are deleted', () => {
     expect(after.listRegistrations()).toMatchObject([{ tournamentId: 1, playerId: 1, state: 'confirmado', source: 'manual', method: 'exonerado', amount: 0, refund: 'no' }]);
     expect(upgraded.pragma('foreign_key_check')).toEqual([]);
     upgraded.close();
+  });
+});
+
+describe('reminding an observed player', () => {
+  it('is allowed once every 24 hours, and only while observed', () => {
+    const tournament = open();
+    const registration = send(tournament, player());
+    expect(checkCanRemind(repo, registration.id, clock)).toEqual({ ok: false, error: MOVED });
+    askCorrection(repo, registration.id, 'No se lee.', 'admin', clock);
+    expect(checkCanRemind(repo, registration.id, clock).ok).toBe(true);
+    repo.logRegistrationEvent(registration.id, 'recordatorio', { author: 'admin' });
+    clock = new Date(clock.getTime() + 23 * 3_600_000);
+    expect(checkCanRemind(repo, registration.id, clock)).toEqual({ ok: false, error: 'Ya le enviaste un recordatorio en las últimas 24 horas.' });
+    clock = new Date(clock.getTime() + 3_600_000);
+    expect(checkCanRemind(repo, registration.id, clock).ok).toBe(true);
   });
 });

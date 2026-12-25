@@ -1,6 +1,7 @@
 import { fail, ok, type Checked } from '../checked.js';
 import type { PoolPlayer, RegistrationRow, Repository, Tournament } from '../db/repository.js';
 import { canJoinDraft } from '../domain/draft.js';
+import { isPending, warningsOf, type ReviewWarning } from '../domain/payment-review.js';
 import {
   availability,
   currencyOf,
@@ -18,6 +19,7 @@ import { removeFromPrevia } from './previa.js';
 // admins (or a player and an admin) acting at once cannot both succeed on the same step.
 
 const MOVED = 'Este pago ya cambió de estado. Mira cómo quedó antes de seguir.';
+const DAY_MS = 24 * 60 * 60_000;
 
 /** What a player sends from the web. */
 export interface Payment {
@@ -205,12 +207,58 @@ export function setRefund(repo: Repository, id: number, done: boolean, admin: st
   });
 }
 
+/** A reminder goes to a payment that is still observed, and at most once a day. */
+export function checkCanRemind(repo: Repository, id: number, now: Date): Checked<RegistrationRow> {
+  const registration = repo.getRegistration(id);
+  if (registration?.state !== 'observado') return fail(MOVED);
+  return remindedSince(repo, id, now) ? fail('Ya le enviaste un recordatorio en las últimas 24 horas.') : ok(registration);
+}
+
+export const remindedSince = (repo: Repository, id: number, now: Date): boolean =>
+  repo
+    .listRegistrationEvents(id)
+    .some((event) => event.kind === 'recordatorio' && Date.parse(event.createdAt) > now.getTime() - DAY_MS);
+
+/**
+ * What a decision was taken on: the state and the screenshot. A form that carries another one was filled in before the
+ * payment changed, and must not apply.
+ */
+export const versionOf = (registration: RegistrationRow): string => `${registration.state}.${registration.proofId ?? 0}`;
+
+export function checkSeen(repo: Repository, id: number, seen: string): Checked<RegistrationRow> {
+  const registration = repo.getRegistration(id);
+  return registration && versionOf(registration) === seen ? ok(registration) : fail(MOVED);
+}
+
+export interface PaymentCase {
+  registration: RegistrationRow;
+  tournament: Tournament;
+  player: PoolPlayer;
+  /** Another confirmed payment with the same operation number. */
+  reused: RegistrationRow | undefined;
+  /** Places taken in the tournament. */
+  confirmed: number;
+  warnings: ReviewWarning[];
+}
+
+/** Everything the screens say about one payment. */
+export function paymentCase(repo: Repository, registration: RegistrationRow): PaymentCase {
+  const tournament = repo.getTournamentById(registration.tournamentId)!;
+  const player = repo.getPoolPlayer(registration.playerId)!;
+  const reused = isPending(registration.state) && registration.operation ? repo.findConfirmedOperation(registration.operation, registration.id) : undefined;
+  const { confirmado } = repo.countRegistrations(tournament.id);
+  const warnings = warningsOf(registration, { reused: reused !== undefined, confirmed: confirmado, seats: tournament.seats });
+  return { registration, tournament, player, reused, confirmed: confirmado, warnings };
+}
+
 export interface ManualEntry {
   method: PayMethod | 'efectivo' | 'exonerado';
   amount: number;
   paidOn: string | null;
   note: string | null;
   proof: Uint8Array | null;
+  /** `false` when the payment this one replaces never arrived. Otherwise its money is still to be returned. */
+  replacedArrived?: boolean;
 }
 
 /** An admin registers somebody who paid outside the web, or plays without paying: it is born confirmed. */
@@ -224,10 +272,11 @@ export function registerByHand(repo: Repository, tournamentId: number, player: P
     if (live) {
       // The payment that was waiting is replaced by this one.
       const reason = 'El organizador te inscribió a mano.';
-      repo.updateRegistration(live.id, { state: 'anulado', outcome: 'anulado', message: reason, decidedAt: now.toISOString(), decidedBy: admin });
+      const refund = live.amount > 0 && entry.replacedArrived !== false ? 'pendiente' : 'no';
+      repo.updateRegistration(live.id, { state: 'anulado', outcome: 'anulado', message: reason, refund, decidedAt: now.toISOString(), decidedBy: admin });
       repo.logRegistrationEvent(live.id, 'anulado', { author: admin, message: reason });
     }
-    const { proof, method, ...rest } = entry;
+    const { proof, method, replacedArrived: _, ...rest } = entry;
     const currency = currencyOf(method);
     const amount = method === 'exonerado' ? 0 : entry.amount;
     const created = repo.createRegistration({ ...rest, tournamentId, playerId: player.id, state: 'confirmado', source: 'manual', method, currency, amount, fee: feeOf(tournament, currency), admin });

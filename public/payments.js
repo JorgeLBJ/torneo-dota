@@ -1,0 +1,301 @@
+// Progressive enhancements of the payment screens (/admin/pagos). Every one of them works without this file.
+(function () {
+  document.documentElement.classList.add('js');
+
+  // A dialog the server sent open becomes a real modal; the links that close one stay on the page.
+  document.querySelectorAll('dialog.confirm-modal[open]').forEach(function (dialog) {
+    if (typeof dialog.showModal !== 'function') return;
+    dialog.close();
+    dialog.showModal();
+  });
+  document.addEventListener('click', function (event) {
+    if (event.target.closest('a[data-confirm-cancel]')) event.preventDefault();
+  });
+
+  // «Rechazar»: a reason that says the money never arrived answers the question, until the admin answers it.
+  document.addEventListener('change', function (event) {
+    if (event.target.name === 'arrived') event.target.closest('fieldset').setAttribute('data-answered', '');
+  });
+  document.addEventListener('input', function (event) {
+    if (event.target.name !== 'reason' || !event.target.form) return;
+    var question = event.target.form.querySelector('[data-not-arrived]:not([data-answered])');
+    if (!question) return;
+    var missed = new RegExp(question.getAttribute('data-not-arrived'), 'i').test(event.target.value);
+    question.querySelectorAll('input').forEach(function (radio) {
+      radio.checked = missed ? radio.value === 'no' : radio.defaultChecked;
+    });
+  });
+
+  // «Pedir corrección»: each reason writes its message.
+  document.querySelectorAll('input[data-message]').forEach(function (radio) {
+    radio.addEventListener('change', function () {
+      var box = radio.form.querySelector('textarea');
+      box.value = radio.getAttribute('data-message');
+      box.removeAttribute('aria-invalid');
+    });
+  });
+})();
+
+// The screenshot viewer: zoom and rotate.
+(function () {
+  var stage = document.querySelector('.viewer .stage');
+  var tools = document.querySelector('[data-tools]');
+  if (!stage || !tools) return;
+  var boxes = Array.prototype.slice.call(stage.querySelectorAll('.turn'));
+  if (!boxes.length) return;
+  var zoom = 1;
+  var turn = 0;
+
+  function layout() {
+    var sideways = turn % 180 !== 0;
+    boxes.forEach(function (box) {
+      var img = box.querySelector('img');
+      var width = img.naturalWidth;
+      var height = img.naturalHeight;
+      if (!width) return;
+      var caption = box.parentElement.querySelector('figcaption');
+      var around = (caption ? caption.offsetHeight + 8 : 0) + 48;
+      var room = (stage.clientWidth - 8 - (boxes.length - 1) * 16) / boxes.length;
+      // The names over two screenshots must not make either wider than its picture.
+      if (caption) caption.style.maxWidth = Math.min(270, room) + 'px';
+      var scale = Math.min(1.3, room / (sideways ? height : width), (stage.clientHeight - around) / (sideways ? width : height)) * zoom;
+      box.classList.add('sized');
+      box.style.width = (sideways ? height : width) * scale + 'px';
+      box.style.height = (sideways ? width : height) * scale + 'px';
+      img.style.width = width * scale + 'px';
+      img.style.height = height * scale + 'px';
+      img.style.transform = 'translate(-50%,-50%) rotate(' + turn + 'deg)';
+    });
+    tools.querySelector('output').textContent = Math.round(zoom * 100) + ' %';
+  }
+
+  tools.hidden = false;
+  tools.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-tool]');
+    if (!button) return;
+    var tool = button.getAttribute('data-tool');
+    if (tool === 'in') zoom = Math.min(3, zoom + 0.25);
+    if (tool === 'out') zoom = Math.max(0.5, zoom - 0.25);
+    if (tool === 'rotate') turn = (turn + 90) % 360;
+    layout();
+  });
+  boxes.forEach(function (box) {
+    var img = box.querySelector('img');
+    if (img.complete) layout();
+    else img.addEventListener('load', layout);
+  });
+  window.addEventListener('resize', layout);
+})();
+
+// The inbox: filters apply at once, a click opens the request beside the queue, and new payments arrive on their own.
+(function () {
+  var list = document.querySelector('[data-live="list"]');
+  if (!list || !window.fetch || !window.DOMParser) return;
+  var filters = document.querySelector('[data-filters]');
+  var phone = window.matchMedia('(max-width:760px)');
+  var selected = null;
+  var asked = 0;
+
+  function address() {
+    var params = new URLSearchParams(new FormData(filters));
+    if (selected) params.set('ver', selected);
+    return '/admin/pagos?' + params.toString();
+  }
+
+  function waitingIds(root) {
+    return Array.prototype.map.call(root.querySelectorAll('[data-waiting]'), function (item) {
+      return item.getAttribute('data-waiting');
+    });
+  }
+
+  // The dialogs and confirm buttons drawn by admin.js only exist for the first page: wire the fresh ones here.
+  function refresh(announce) {
+    if (list.querySelector('dialog[open]')) return;
+    var turn = ++asked;
+    var url = address();
+    fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'text/html' } })
+      .then(function (res) {
+        if (res.redirected && res.url.indexOf('/admin/login') !== -1) window.location.reload();
+        return res.ok ? res.text() : null;
+      })
+      .then(function (html) {
+        if (!html || turn !== asked) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var before = waitingIds(document);
+        ['head', 'tabs', 'list', 'waiting'].forEach(function (name) {
+          var current = document.querySelector('[data-live="' + name + '"]');
+          var next = doc.querySelector('[data-live="' + name + '"]');
+          if (current && next) current.innerHTML = next.innerHTML;
+        });
+        var badge = doc.querySelector('[data-live-nav="pagos"]');
+        var nav = document.querySelector('[data-live-nav="pagos"]');
+        if (badge && nav) nav.innerHTML = badge.innerHTML;
+        window.history.replaceState(null, '', url);
+        if (announce) {
+          waitingIds(document).forEach(function (id) {
+            if (before.indexOf(id) === -1) arrived(id);
+          });
+        }
+      })
+      .catch(function () {});
+  }
+
+  function arrived(id) {
+    var item = document.querySelector('[data-waiting="' + id + '"]');
+    var row = list.querySelector('.req[data-id="' + id + '"]');
+    if (row) {
+      row.parentElement.classList.add('fresh');
+      var tag = document.createElement('span');
+      tag.className = 'pill next';
+      tag.textContent = 'Nuevo';
+      row.querySelector('b').after(tag);
+    }
+    var old = document.querySelector('.toast.arrived');
+    if (old) old.remove();
+    var toast = document.createElement('div');
+    toast.className = 'toast arrived';
+    toast.setAttribute('role', 'status');
+    var text = document.createElement('span');
+    var name = document.createElement('b');
+    name.textContent = item.getAttribute('data-name');
+    text.append(name, ' envió su pago');
+    var see = document.createElement('a');
+    see.className = 'btn sm pri';
+    see.href = '/admin/pagos/' + id;
+    see.textContent = 'Ver';
+    toast.append(text, see);
+    document.querySelector('main').append(toast);
+    see.addEventListener('click', function (event) {
+      var target = list.querySelector('.req[data-id="' + id + '"]');
+      if (phone.matches || !target) return;
+      event.preventDefault();
+      toast.remove();
+      open(id);
+    });
+  }
+
+  function open(id) {
+    selected = id;
+    refresh(false);
+  }
+
+  list.addEventListener('click', function (event) {
+    var trigger = event.target.closest('[data-confirm-open]');
+    if (trigger) {
+      var dialog = document.getElementById(trigger.getAttribute('data-confirm-open'));
+      if (dialog && typeof dialog.showModal === 'function') {
+        event.preventDefault();
+        if (!dialog.open) dialog.showModal();
+      }
+      return;
+    }
+    var cancel = event.target.closest('[data-confirm-cancel]');
+    if (cancel) {
+      cancel.closest('dialog').close();
+      return;
+    }
+    var row = event.target.closest('.req');
+    // On the phone the request opens in its own page, as does a click meant for a new tab.
+    if (!row || phone.matches || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
+    event.preventDefault();
+    open(row.getAttribute('data-id'));
+  });
+
+  var typing;
+  filters.addEventListener('input', function (event) {
+    selected = null;
+    window.clearTimeout(typing);
+    typing = window.setTimeout(function () {
+      // Another tournament changes the whole page, head and counts included.
+      refresh(false);
+    }, event.target.type === 'search' ? 250 : 0);
+  });
+  filters.addEventListener('submit', function (event) {
+    event.preventDefault();
+    refresh(false);
+  });
+
+  if (window.EventSource) {
+    var source = new EventSource('/admin/pagos/eventos');
+    var connected = false;
+    // `hello` arrives on every (re)connect; what changed while disconnected was missed.
+    source.addEventListener('hello', function () {
+      if (connected) refresh(true);
+      connected = true;
+    });
+    source.addEventListener('change', function () {
+      refresh(true);
+    });
+    window.addEventListener('pagehide', function () {
+      source.close();
+    });
+  }
+})();
+
+// Registering by hand: the list filters as you type and the summary follows the choices.
+(function () {
+  var form = document.querySelector('form.manual');
+  if (!form) return;
+  var search = document.getElementById('search');
+  var rows = Array.prototype.slice.call(form.querySelectorAll('.results li[data-search]'));
+  var none = form.querySelector('.results .none');
+  var who = form.querySelector('[data-sum="who"]');
+  var data = form.querySelector('[data-sum="data"]');
+  var replaces = form.querySelector('[data-sum="replaces"]');
+  var question = form.querySelector('[data-sum="arrived"]');
+  var asked = question.hidden ? null : question.querySelector('input:checked').value;
+  var submit = form.querySelector('.sum button[type="submit"]');
+  var fresh = document.getElementById('p-new');
+  var plain = function (text) {
+    return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  };
+
+  function summary() {
+    var chosen = form.querySelector('.results input:checked');
+    var name = fresh.checked ? form.elements.name.value.trim() : chosen ? chosen.getAttribute('data-name') : '';
+    who.textContent = name || (fresh.checked ? 'Nuevo jugador' : 'Elige un jugador');
+    submit.textContent = name ? 'Inscribir a ' + name : 'Inscribir jugador';
+    var mmr = fresh.checked ? form.elements.mmr.value : '';
+    if (chosen) data.innerHTML = chosen.closest('li').querySelector('.row-mmr').innerHTML;
+    else data.textContent = fresh.checked ? (mmr === '' ? 'Falta el MMR' : Number(mmr).toLocaleString('es-PE') + ' MMR') : '';
+    var text = chosen ? chosen.getAttribute('data-replaces') : '';
+    replaces.textContent = text;
+    replaces.hidden = !text;
+    var asks = chosen ? chosen.getAttribute('data-arrived') : null;
+    if (asks !== asked) {
+      question.querySelectorAll('input').forEach(function (radio) {
+        radio.checked = radio.value === (asks || 'si');
+      });
+    }
+    asked = asks;
+    question.hidden = !asks;
+  }
+
+  search.addEventListener('input', function () {
+    var words = plain(search.value).trim().split(/\s+/);
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = plain(row.getAttribute('data-search'));
+      var match = words.every(function (word) {
+        return text.indexOf(word) !== -1;
+      });
+      row.hidden = !match;
+      // Whoever is out of sight is not the one being registered.
+      if (!match) row.querySelector('input').checked = false;
+      else shown += 1;
+    });
+    none.hidden = shown > 0;
+    summary();
+  });
+  // Enter in the search box only filters.
+  search.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') event.preventDefault();
+  });
+  form.addEventListener('input', summary);
+  form.addEventListener('change', function (event) {
+    if (event.target.name !== 'method') return;
+    var option = event.target.selectedOptions[0];
+    form.querySelector('[data-currency-mark]').textContent = option.getAttribute('data-currency');
+    form.elements.amount.value = option.getAttribute('data-fee');
+  });
+})();
