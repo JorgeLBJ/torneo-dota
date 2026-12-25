@@ -243,7 +243,9 @@
   var data = form.querySelector('[data-sum="data"]');
   var replaces = form.querySelector('[data-sum="replaces"]');
   var question = form.querySelector('[data-sum="arrived"]');
-  var asked = question.hidden ? null : question.querySelector('input:checked').value;
+  // Whose payment the answer is about: only another player starts the question over.
+  var first = form.querySelector('.results input:checked');
+  var about = first ? first.value : null;
   var submit = form.querySelector('.sum button[type="submit"]');
   var fresh = document.getElementById('p-new');
   var plain = function (text) {
@@ -262,12 +264,12 @@
     replaces.textContent = text;
     replaces.hidden = !text;
     var asks = chosen ? chosen.getAttribute('data-arrived') : null;
-    if (asks !== asked) {
+    if (chosen && chosen.value !== about) {
+      about = chosen.value;
       question.querySelectorAll('input').forEach(function (radio) {
         radio.checked = radio.value === (asks || 'si');
       });
     }
-    asked = asks;
     question.hidden = !asks;
   }
 
