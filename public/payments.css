@@ -171,6 +171,7 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
   .obs li{grid-template-columns:auto minmax(0,1fr)}
   .obs .actions{grid-column:1 / -1;justify-content:flex-start}
   .list-card{padding:0;border:0;background:none}
+  main p,.list-card td{overflow-wrap:anywhere}
   .scroll-x table.cards tr{grid-template-columns:1fr 1fr}
   .list-card td:first-child,.list-card td:last-child{grid-column:1 / -1}
   .right{text-align:left}

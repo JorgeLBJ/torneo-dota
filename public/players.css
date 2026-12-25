@@ -120,6 +120,7 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
   .ficha{grid-template-columns:1fr}
 }
 @media (max-width:760px){
+  main p,.dup,.pool-who,.enrol td{overflow-wrap:anywhere}
   table.cards.pl-table tr{grid-template-columns:1fr 1fr}
   table.cards.pl-table td{padding:0;text-align:left}
   table.cards.pl-table td:first-child,table.cards.pl-table td[data-label="Acciones"]{grid-column:1 / -1}
