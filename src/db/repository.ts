@@ -13,10 +13,12 @@ import type { AccountState } from '../domain/accounts.js';
 import { isPayMethod, type PayMethod, type RegistrationMode } from '../domain/registrations.js';
 import { createAccountStore } from './accounts.js';
 import { captainRenamer } from './captain-names.js';
+import { createMergeStore } from './player-merge.js';
 import { createPaymentMethodStore } from './payment-methods.js';
 import { createRegistrationStore } from './registrations.js';
 
 export type { CodePurpose, EmailCode, MmrEntry, PlayerAccount, PlayerInvite } from './accounts.js';
+export type { MergeConflicts, MergedPlayer } from './player-merge.js';
 export type { PaymentChange, PaymentLogEntry, PaymentMethod } from './payment-methods.js';
 export type {
   NewRegistration,
@@ -1099,6 +1101,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     ...accounts.api,
     ...registrations,
     ...createPaymentMethodStore(db, now),
+    ...createMergeStore(db, now),
 
     // Jugadores (a global registry: it belongs to no tournament)
     listPoolPlayers(): PoolPlayer[] {
