@@ -147,6 +147,23 @@ describe('Entrar, for whoever left something half done', () => {
     }
   });
 
+  it('keeps saying it after a wrong try, which is when it explains the most', async () => {
+    t.dota.answers.set(123456789, { nick: 'Nayra' });
+    const form = { email: 'nayra@correo.example', dota: '123456789', nick: '', mmr: '4310', pass: 'radiant2027' };
+    const waiting = (await t.post('/cuenta/crear', form)).headers.getSetCookie().map((raw) => raw.split(';')[0]).join('; ');
+    for (const pass of ['radiant2027', '']) expect(text(await (await enter(form.email, pass, {}, waiting)).text())).toContain('Te falta escribir tu código');
+    const admin = await t.login();
+    expect(text(await (await enter(form.email, 'mala', {}, admin)).text())).toContain('Estás dentro como administrador');
+  });
+
+  it('forgets a sign-up that was finished in another browser', async () => {
+    t.dota.answers.set(123456789, { nick: 'Nayra' });
+    const form = { email: 'nayra@correo.example', dota: '123456789', nick: '', mmr: '4310', pass: 'radiant2027' };
+    const waiting = (await t.post('/cuenta/crear', form)).headers.getSetCookie().map((raw) => raw.split(';')[0]).join('; ');
+    await t.addPlayer({ email: form.email });
+    expect(text(await (await t.get('/cuenta/entrar', waiting)).text())).not.toContain('Te falta escribir tu código');
+  });
+
   it('tells an admin that this is the players\' door, and how to go back', async () => {
     const page = await (await t.get('/cuenta/entrar', await t.login())).text();
     expect(text(page)).toContain('Estás dentro como administrador');

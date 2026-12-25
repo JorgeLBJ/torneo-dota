@@ -77,7 +77,7 @@ export function accessRoutes(deps: PlayerDeps) {
   };
   const emailTaken = (torneo: string) => (
     <>
-      {EMAIL_TAKEN} <a href={torneo ? `/cuenta/entrar?torneo=${torneo}` : '/cuenta/entrar'}>Entra</a> o <a href="/cuenta/recuperar">recupera tu contraseña</a>.
+      {EMAIL_TAKEN} <a href={torneo ? `/cuenta/entrar?torneo=${torneo}` : '/cuenta/entrar'}>Entra</a> o <a href={torneo ? `/cuenta/recuperar?torneo=${torneo}` : '/cuenta/recuperar'}>recupera tu contraseña</a>.
     </>
   );
 
@@ -233,7 +233,11 @@ export function accessRoutes(deps: PlayerDeps) {
     return c.json({ name: player.name, join });
   });
 
-  const halfDone = (c: Context): HalfDone => ({ code: verificationOf(c, deps)?.pending.purpose === 'signup', admin: currentAdmin(c, deps) !== undefined });
+  const halfDone = (c: Context): HalfDone => {
+    const pending = verificationOf(c, deps)?.pending;
+    // It may have been finished in another browser.
+    return { code: pending?.purpose === 'signup' && !repo.getPlayerAccountByEmail(pending.email), admin: currentAdmin(c, deps) !== undefined };
+  };
 
   /** Asked to whoever wants to register and has not signed in. Only for a tournament that takes registrations now. */
   app.get('/tienes-cuenta', (c) => {
@@ -258,7 +262,7 @@ export function accessRoutes(deps: PlayerDeps) {
     const inscripcion = registrationId(str(body, 'inscripcion'));
     const typed = str(body, 'email');
     const password = secret(body, 'pass');
-    const page = { card: cardFor(torneo), torneo, inscripcion, email: typed };
+    const page = { card: cardFor(torneo), torneo, inscripcion, email: typed, halfDone: halfDone(c) };
     // An admin's username never holds «@» (checkUsername) and an email always does: what was typed tells whose account it is.
     const isAdmin = !typed.includes('@') && checkUsername(typed).ok;
     const email = parseEmail(typed);

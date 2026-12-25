@@ -37,7 +37,8 @@ describe('the button', () => {
 
   it('is also a way out of an address that does not exist', async () => {
     const page = await (await t.get('/nada')).text();
-    expect(page).toContain('<a class="btn" href="/cuenta">Mi cuenta</a>');
+    // Framed by Google Sites, the same tab would be the frame, which the player area refuses.
+    expect(page).toContain('<a class="btn" href="/cuenta" target="_blank" rel="noopener">Mi cuenta</a>');
     expect(await (await t.get('/admin/nada', await t.login())).text()).not.toContain('href="/cuenta"');
   });
 });

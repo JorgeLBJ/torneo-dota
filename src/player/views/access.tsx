@@ -153,7 +153,7 @@ export const AlreadyRegisteredPage: FC<Common & { values: SignupValues; message:
       <a class="pt-btn pri block" href={withTournament('/cuenta/entrar', torneo)}>
         Entrar
       </a>
-      <a class="pt-btn block" href="/cuenta/recuperar">
+      <a class="pt-btn block" href={withTournament('/cuenta/recuperar', torneo)}>
         Recuperar mi contraseña
       </a>
     </div>

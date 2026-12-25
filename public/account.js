@@ -7,8 +7,10 @@
   if (!link || !app || !window.fetch) return;
   var label = link.querySelector('span');
   var general = label.textContent;
-  /** The last answer and the tournament it was about. */
-  var known = { name: null, join: null, slug: '' };
+  /** The last answer and the tournament it was about; null until one arrives. */
+  var known = null;
+  /** What the own box on the page was built from. */
+  var placed = null;
   var asked = 0;
 
   function generalBox() {
@@ -20,18 +22,26 @@
   }
 
   function show() {
-    label.textContent = known.name || general;
-    if (known.name) link.setAttribute('aria-label', general + ', ' + known.name);
+    var name = known && known.name;
+    label.textContent = name || general;
+    if (name) link.setAttribute('aria-label', general + ', ' + name);
     else link.removeAttribute('aria-label');
 
-    var own = app.querySelector('[data-own]');
-    if (own) own.remove();
     var box = generalBox();
-    var mine = !!box && !!known.join && known.slug === shownTournament();
+    var mine = !!box && !!known && !!known.join && known.slug === shownTournament();
+    var own = app.querySelector('[data-own]');
+    // An answer that changes nothing leaves the box, and the keyboard focus it may hold, where they are.
+    if (own && !(mine && placed === known.join)) {
+      own.remove();
+      own = null;
+    }
     // The general box is only hidden: it still tells site.js when registrations close, and comes back when needed.
     if (box) {
       box.hidden = mine;
-      if (mine) box.insertAdjacentHTML('afterend', known.join);
+      if (mine && !own) {
+        box.insertAdjacentHTML('afterend', known.join);
+        placed = known.join;
+      }
     }
     Array.prototype.forEach.call(app.querySelectorAll('[data-before-joining]'), function (note) {
       note.hidden = mine;
@@ -68,8 +78,8 @@
   window.Account = {
     refresh: function () {
       show();
-      // A decided payment is one of the reasons for a refresh. Visitors without a session have nothing to ask.
-      if (known.name) ask();
+      // A decided payment is one of the reasons for a refresh. Only a visitor known to have no session has nothing to ask.
+      if (!known || known.name) ask();
     },
   };
   ask();

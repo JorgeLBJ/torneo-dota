@@ -18,6 +18,7 @@ function openPage(slug: string | null = 'relampago') {
   const attributes: Record<string, string> = {};
   let boxes: Box[] = [];
   let notes: { hidden: boolean }[] = [];
+  let placed = 0;
   const render = (next: string | null) => {
     boxes = next === null ? [] : [{ own: false, slug: next, html: 'general', hidden: false }];
     notes = [{ hidden: false }];
@@ -28,7 +29,10 @@ function openPage(slug: string | null = 'relampago') {
     set hidden(value: boolean) {
       box.hidden = value;
     },
-    insertAdjacentHTML: (_where: string, html: string) => void boxes.push({ own: true, slug: '', html, hidden: false }),
+    insertAdjacentHTML: (_where: string, html: string) => {
+      placed += 1;
+      boxes.push({ own: true, slug: '', html, hidden: false });
+    },
     remove: () => void (boxes = boxes.filter((item) => item !== box)),
   });
   const app = {
@@ -68,6 +72,8 @@ function openPage(slug: string | null = 'relampago') {
     attributes,
     /** The box the visitor sees. */
     seen: () => boxes.filter((box) => !box.hidden).map((box) => box.html).join('+'),
+    /** How many times the own box was built: building it again would drop the keyboard focus. */
+    placed: () => placed,
     note: () => notes.every((item) => !item.hidden),
     liveRefresh: (next: string | null = slug) => {
       render(next);
@@ -124,6 +130,30 @@ describe('the public page of whoever is signed in', () => {
     page.liveRefresh();
     expect(page.asked).toHaveLength(1);
     expect(page.seen()).toBe('general');
+  });
+
+  it('asks again on a live refresh while it has no answer: the first one failed, or is late', async () => {
+    const page = openPage();
+    await page.asked[0]!.reply('fails');
+    page.liveRefresh();
+    expect(page.asked).toHaveLength(2);
+    // The tournament changes before that answer arrives.
+    page.liveRefresh('otro');
+    await page.asked[1]!.reply(nayra);
+    expect(page.asked[2]!.url).toBe('/cuenta/yo?torneo=otro');
+    await page.asked[2]!.reply({ name: 'Nayra', join: 'inscrito' });
+    expect([page.label.textContent, page.seen()]).toEqual(['Nayra', 'inscrito']);
+  });
+
+  it('leaves the box alone when nothing changed', async () => {
+    const page = openPage();
+    await page.asked[0]!.reply(nayra);
+    page.comeBack();
+    await page.asked[1]!.reply({ ...nayra });
+    expect([page.seen(), page.placed()]).toEqual(['en revisión', 1]);
+    page.comeBack();
+    await page.asked[2]!.reply({ name: 'Nayra', join: 'inscrito' });
+    expect([page.seen(), page.placed()]).toEqual(['inscrito', 2]);
   });
 
   it('never shows the registration of one tournament in another', async () => {
