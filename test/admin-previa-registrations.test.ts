@@ -13,7 +13,8 @@ let tournament: Tournament;
 let url: string;
 
 beforeEach(async () => {
-  t = await makeApp();
+  // The app lives at NOW too: with the real clock this file only passed until that moment.
+  t = await makeApp({ now: () => NOW });
   cookie = await t.login();
   setUpMethods(t.repo);
   tournament = openTournament(t.repo, { format: 'draft_league' });

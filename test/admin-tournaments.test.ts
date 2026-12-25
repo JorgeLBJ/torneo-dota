@@ -228,7 +228,7 @@ describe('registrations when creating a tournament', () => {
 
   it('shows the registrations of each tournament in the list', async () => {
     setUpMethods(t.repo);
-    const open = openTournament(t.repo, { seats: 10, registrationClosesAt: '2027-01-11T04:59:00Z' });
+    const open = openTournament(t.repo, { seats: 10, registrationClosesAt: '2099-01-11T04:59:00Z' });
     const ana = addToRegistry(t.repo, 'Ana');
     const beto = addToRegistry(t.repo, 'Beto');
     confirmRegistration(t.repo, sendPayment(t.repo, open.id, ana.id).id, 'admin', new Date());
