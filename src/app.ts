@@ -14,6 +14,7 @@ import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
 import { GSI_MAX_BODY_BYTES, gsiRoutes } from './gsi/routes.js';
+import { playerApp } from './player/index.js';
 import { publicApp } from './public/routes.js';
 import { freeRoutes } from './public/free.js';
 import { CapturedDotaSource } from './dota/captured.js';
@@ -35,9 +36,13 @@ export const MAX_BODY_BYTES = 64 * 1024;
 export const MAX_UPLOAD_BYTES = 30 * 1024 * 1024;
 /** One banner form: a picture of up to 10 MB plus the multipart envelope. */
 export const MAX_BANNER_UPLOAD_BYTES = 11 * 1024 * 1024;
+/** One payment picture of up to 8 MB (a screenshot or the organizer's QR) plus the multipart envelope. */
+export const MAX_PAYMENT_UPLOAD_BYTES = 9 * 1024 * 1024;
 const GSI_PATH = '/gsi'; // Game State Integration payloads from the observers' Dota clients
 const IMAGE_UPLOAD_PATH = /^\/admin\/t\/\d+\/equipos\/lote$/; // the Equipos batch save, which may carry cropped images
 const BANNER_UPLOAD_PATH = /^\/admin\/t\/\d+\/banners(\/\d+)?$/; // create/update of a banner, which carries its picture
+const PAYMENT_UPLOAD_PATH =
+  /^\/(cuenta\/torneos\/[^/]+\/inscribirme|cuenta\/inscripciones\/\d+|admin\/medios-de-pago\/yape|admin\/pagos\/manual)$/; // the forms that carry a payment picture
 
 export function createApp({ db, config }: CreateAppOptions) {
   const now = clockOf(config);
@@ -46,6 +51,15 @@ export function createApp({ db, config }: CreateAppOptions) {
   const limiter = new LoginRateLimiter();
   const accountLimiter = new LoginRateLimiter();
   const uploadLimiter = new LoginRateLimiter({ maxFailures: 30, windowMs: 60_000 });
+  const minute = 60_000;
+  const limits = {
+    login: new LoginRateLimiter(),
+    loginEmail: new LoginRateLimiter({ maxFailures: 10, windowMs: 15 * minute }),
+    codes: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
+    lookup: new LoginRateLimiter({ maxFailures: 20, windowMs: minute }),
+    uploads: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
+  };
+  const mailer = config.mailer ?? null;
   const images = config.imageStore ?? null;
   // Matches our observers captured win; anything else goes to the configured source (cached OpenDota by default).
   const dota = new CapturedDotaSource(repo, config.dotaSource ?? new CachedDotaSource(new OpenDotaSource()));
@@ -61,11 +75,16 @@ export function createApp({ db, config }: CreateAppOptions) {
     maxSize: MAX_BANNER_UPLOAD_BYTES,
     onError: (c) => c.text('La imagen es demasiado grande: el máximo es 10 MB.', 413),
   });
+  const paymentBodies = bodyLimit({
+    maxSize: MAX_PAYMENT_UPLOAD_BYTES,
+    onError: (c) => c.text('La imagen es demasiado grande: el máximo es 8 MB.', 413),
+  });
   const gsiBodies = bodyLimit({ maxSize: GSI_MAX_BODY_BYTES, onError: (c) => c.json({ error: 'too_large' }, 413) });
-  // Only the image upload and GSI routes may carry a large body; everything else keeps the small cap.
+  // Only the image upload, payment and GSI routes may carry a large body; everything else keeps the small cap.
   app.use('*', (c, next) => {
     if (c.req.path === GSI_PATH) return gsiBodies(c, next);
     if (BANNER_UPLOAD_PATH.test(c.req.path)) return bannerBodies(c, next);
+    if (PAYMENT_UPLOAD_PATH.test(c.req.path)) return paymentBodies(c, next);
     return IMAGE_UPLOAD_PATH.test(c.req.path) ? imageBodies(c, next) : smallBodies(c, next);
   });
 
@@ -104,7 +123,8 @@ export function createApp({ db, config }: CreateAppOptions) {
   }
   app.get('/favicon.svg', (c) => c.body(FAVICON_SVG, 200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'public, max-age=86400' }));
   app.get('/favicon.ico', (c) => c.body(null, 204));
-  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota, player }));
+  app.route('/admin', adminApp({ repo, events, config, limiter, accountLimiter, now, images, uploadLimiter, dota, player, mailer }));
+  app.route('/cuenta', playerApp({ repo, events, config, now, dota: player, mailer, limits }));
   app.route('/', gsiRoutes({ repo, events }));
   app.route('/', freeRoutes({ repo }));
   app.route('/', publicApp({ repo, events, config, now, images }));

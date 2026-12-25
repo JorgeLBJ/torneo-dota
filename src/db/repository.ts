@@ -1122,17 +1122,17 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       });
     },
     /**
-     * Full replace by an admin (`author`). A new MMR goes to the history and is no longer the player's own; a new
-     * Dota ID is another Dota account, so its nickname is unknown and it has to be corroborated again.
+     * Full replace, by an admin (`author`) or with what the player `declared`. A new MMR goes to the history with its
+     * origin; a new Dota ID is another Dota account, so its nickname is unknown and it has to be corroborated again.
      */
-    updatePoolPlayer(id: number, input: PoolPlayerInput, author?: string): PoolPlayer {
+    updatePoolPlayer(id: number, input: PoolPlayerInput, by: { author?: string; declared?: boolean } = {}): PoolPlayer {
       return inTransaction(() => {
         const current = requireRow(poolPlayerById(id), 'PoolPlayer');
         const sameAccount = current.accountId === input.accountId;
         const sameMmr = current.mmr === input.mmr;
         q.updatePoolPlayer.run({
           ...input,
-          mmrDeclared: sameMmr && current.mmrDeclared ? 1 : 0,
+          mmrDeclared: (sameMmr ? current.mmrDeclared : by.declared) ? 1 : 0,
           dotaNick: sameAccount ? current.dotaNick : null,
           checkedAt: sameAccount ? current.checkedAt : null,
           checkedBy: sameAccount ? current.checkedBy : null,
@@ -1140,7 +1140,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
           updatedAt: now().toISOString(),
         });
         saveRoles(id, input.roles);
-        if (!sameMmr && input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: 'admin', author: author ?? null });
+        if (!sameMmr && input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: by.declared ? 'player' : 'admin', author: by.author ?? null });
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });
     },

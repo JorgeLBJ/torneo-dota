@@ -105,7 +105,7 @@ export function submitRegistration(
       return ok(registration);
     }
     if (isFree(tournament)) return fail('Este torneo ahora es gratis: no tienes que pagar.');
-    if (!tournament.payMethods.includes(payment.method)) return fail('Este torneo ya no acepta ese medio de pago. Elige otro.');
+    if (!tournament.payMethods.includes(payment.method) || feeOf(tournament, currencyOf(payment.method)) === 0) return fail('Este torneo ya no acepta ese medio de pago. Elige otro.');
     const { proof, ...paid } = payment;
     const currency = currencyOf(paid.method);
     const registration = repo.createRegistration({ tournamentId, playerId, state: 'revision', source: 'web', ...paid, currency, fee: feeOf(tournament, currency) });

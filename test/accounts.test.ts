@@ -125,10 +125,10 @@ describe('MMR history and corroborating', () => {
   it('marks the MMR given at sign-up until an admin changes it', () => {
     const { id } = repo.createPoolPlayer(input(), { declared: true });
     expect(repo.getPoolPlayer(id)).toMatchObject({ mmrDeclared: true, checkedAt: null });
-    repo.updatePoolPlayer(id, input({ name: 'Nayra Q' }), 'admin');
+    repo.updatePoolPlayer(id, input({ name: 'Nayra Q' }), { author: 'admin' });
     expect(repo.getPoolPlayer(id)!.mmrDeclared).toBe(true);
     wait(60_000);
-    repo.updatePoolPlayer(id, input({ mmr: 4500 }), 'organizador');
+    repo.updatePoolPlayer(id, input({ mmr: 4500 }), { author: 'organizador' });
     expect(repo.getPoolPlayer(id)!.mmrDeclared).toBe(false);
     expect(repo.listMmrHistory(id)).toEqual([
       { mmr: 4500, origin: 'admin', author: 'organizador', createdAt: '2026-12-25T15:01:00.000Z' },
@@ -140,9 +140,9 @@ describe('MMR history and corroborating', () => {
     const { id } = repo.createPoolPlayer(input(), { declared: true });
     repo.setPlayerChecked(id, 'admin');
     expect(repo.getPoolPlayer(id)).toMatchObject({ checkedAt: '2026-12-25T15:00:00.000Z', checkedBy: 'admin', mmrDeclared: false });
-    repo.updatePoolPlayer(id, input({ mmr: 4400 }), 'admin');
+    repo.updatePoolPlayer(id, input({ mmr: 4400 }), { author: 'admin' });
     expect(repo.getPoolPlayer(id)!.checkedBy).toBe('admin');
-    repo.updatePoolPlayer(id, input({ mmr: 4400, accountId: 7 }), 'admin');
+    repo.updatePoolPlayer(id, input({ mmr: 4400, accountId: 7 }), { author: 'admin' });
     expect(repo.getPoolPlayer(id)).toMatchObject({ checkedAt: null, checkedBy: null, dotaNick: null });
   });
 });

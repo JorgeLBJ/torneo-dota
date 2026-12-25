@@ -358,7 +358,7 @@ export function poolRoutes(deps: Deps) {
       setFlash(c, 'error', parsed.error);
       return c.redirect(`/admin/bolsa/${id}/editar`, 303);
     }
-    repo.updatePoolPlayer(id, parsed.value, c.get('admin').username);
+    repo.updatePoolPlayer(id, parsed.value, { author: c.get('admin').username });
     setFlash(c, 'ok', `«${parsed.value.name}» se guardó.`);
     return c.redirect('/admin/bolsa', 303);
   });

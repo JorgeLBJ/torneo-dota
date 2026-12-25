@@ -1,0 +1,50 @@
+import type { Context } from 'hono';
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
+import { createMiddleware } from 'hono/factory';
+import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession } from '../auth/player-session.js';
+import type { PoolPlayer } from '../db/repository.js';
+import type { PlayerDeps, PlayerEnv } from './context.js';
+
+export const PLAYER_COOKIE = 'psid';
+/** Holds the secret of the verification in progress (see auth/email-code.ts). */
+export const CODE_COOKIE = 'pcode';
+const CODE_COOKIE_SECONDS = 2 * 60 * 60;
+
+const options = (deps: PlayerDeps) => ({ path: '/cuenta', httpOnly: true, sameSite: 'Lax', secure: deps.config.secureCookies }) as const;
+
+export function startPlayerSession(c: Context, deps: PlayerDeps, playerId: number): void {
+  setCookie(c, PLAYER_COOKIE, createPlayerSession(deps.repo, playerId, deps.now()), { ...options(deps), maxAge: PLAYER_SESSION_TTL_MS / 1000 });
+}
+
+export function endPlayerSession(c: Context, deps: PlayerDeps): void {
+  const token = getCookie(c, PLAYER_COOKIE);
+  if (token) destroyPlayerSession(deps.repo, token);
+  deleteCookie(c, PLAYER_COOKIE, { path: '/cuenta' });
+}
+
+export function currentPlayer(c: Context, deps: PlayerDeps): PoolPlayer | undefined {
+  const token = getCookie(c, PLAYER_COOKIE);
+  return token ? resolvePlayerSession(deps.repo, token) : undefined;
+}
+
+export const codeToken = (c: Context): string | undefined => getCookie(c, CODE_COOKIE);
+export function rememberCode(c: Context, deps: PlayerDeps, token: string): void {
+  setCookie(c, CODE_COOKIE, token, { ...options(deps), maxAge: CODE_COOKIE_SECONDS });
+}
+export const forgetCode = (c: Context): void => void deleteCookie(c, CODE_COOKIE, { path: '/cuenta' });
+
+/** Slug of a tournament, as it travels in `?torneo=` and hidden fields; anything else is dropped. */
+export const tournamentSlug = (raw: string | undefined): string => (raw && /^[a-z0-9-]{1,80}$/.test(raw) ? raw : '');
+
+/** Only signed-in players go on; the rest sign in first and come back to the tournament they had chosen. */
+export function requirePlayer(deps: PlayerDeps) {
+  return createMiddleware<PlayerEnv>(async (c, next) => {
+    const player = currentPlayer(c, deps);
+    if (!player) {
+      const slug = tournamentSlug(/^\/cuenta\/torneos\/([^/]+)/.exec(c.req.path)?.[1]);
+      return c.redirect(slug ? `/cuenta/entrar?torneo=${slug}` : '/cuenta/entrar', 303);
+    }
+    c.set('player', player);
+    return next();
+  });
+}

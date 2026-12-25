@@ -115,7 +115,11 @@ describe('saving an account', () => {
     savePaymentMethod(repo, 'bizum', form({ account: '600000000' }), undefined, 'admin');
     savePaymentMethod(repo, 'bcp', form({ account: '123' }), undefined, 'admin');
     setPaymentVisible(repo, 'bcp', false, 'admin');
-    expect(methodsFor(repo, { payMethods: ['yape', 'bcp', 'iban'] }).map((m) => m.method)).toEqual(['yape']);
+    const offered = (over = {}) => methodsFor(repo, { payMethods: ['yape', 'bcp', 'iban'], feePen: 3000, feeEur: 800, ...over }).map((m) => m.method);
+    expect(offered()).toEqual(['yape']);
+    expect(offered({ payMethods: ['yape', 'bizum'] })).toEqual(['yape', 'bizum']);
+    // Without a price in euros nobody can pay with Bizum.
+    expect(offered({ payMethods: ['yape', 'bizum'], feeEur: 0 })).toEqual(['yape']);
   });
 });
 

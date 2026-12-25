@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import type { PaymentChange, PaymentMethod, Repository, Tournament } from '../db/repository.js';
 import { bare, isConfigured, METHOD_INFO, parsePaymentAccount, type AccountField, type PaymentAccount } from '../domain/payment-methods.js';
-import type { PayMethod } from '../domain/registrations.js';
+import { currencyOf, feeOf, type PayMethod } from '../domain/registrations.js';
 
 export type SavedMethod =
   | { ok: true; changed: boolean; method: PaymentMethod }
@@ -52,6 +52,8 @@ export function setPaymentVisible(repo: Repository, method: PayMethod, visible: 
   });
 }
 
-/** The accounts a player can pay this tournament to: accepted by it, visible and complete. */
-export const methodsFor = (repo: Repository, tournament: Pick<Tournament, 'payMethods'>): PaymentMethod[] =>
-  repo.listPaymentMethods().filter((entry) => entry.visible && isConfigured(entry) && tournament.payMethods.includes(entry.method));
+/** The accounts a player can pay this tournament to: accepted by it, with a price in their currency, visible and complete. */
+export const methodsFor = (repo: Repository, tournament: Pick<Tournament, 'payMethods' | 'feePen' | 'feeEur'>): PaymentMethod[] =>
+  repo
+    .listPaymentMethods()
+    .filter(({ method, visible, ...account }) => visible && isConfigured(account) && tournament.payMethods.includes(method) && feeOf(tournament, currencyOf(method)) > 0);

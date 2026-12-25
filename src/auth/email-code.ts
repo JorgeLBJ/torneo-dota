@@ -62,7 +62,8 @@ export function reissueCode(repo: Repository, token: string, now: Date, email?: 
   return repo.transaction(() => {
     const pending = repo.getEmailCode(tokenHash(token));
     if (!pending) return fail('Esta verificación ya no sirve. Empieza otra vez.');
-    const wait = resendWait(pending.sentAt, now);
+    // Correcting a mistyped address does not wait: nothing reached its owner yet.
+    const wait = email === undefined || email === pending.email ? resendWait(pending.sentAt, now) : 0;
     if (wait > 0) return fail(`Podrás pedir otro código en ${wait} ${wait === 1 ? 'segundo' : 'segundos'}.`);
     const address = email ?? pending.email;
     const allowed = allowSend(repo, address, now);

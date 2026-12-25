@@ -1,0 +1,353 @@
+import type { Context } from 'hono';
+import { Hono } from 'hono';
+import { hashPassword, verifyPassword } from '../../auth/password.js';
+import { issueCode, pendingCode, reissueCode } from '../../auth/email-code.js';
+import { maskEmail, parseCode, parseEmail, parseNewPassword, resendWait } from '../../domain/accounts.js';
+import { parseAccountId } from '../../domain/pool.js';
+import { readBody, str, type Body } from '../../admin/form.js';
+import { clientKey } from '../../security.js';
+import {
+  askDota,
+  DOTA_TAKEN,
+  EMAIL_TAKEN,
+  finishWithCode,
+  inviteOf,
+  parseOwnDotaId,
+  parseOwnMmr,
+  playerWithDotaId,
+  profileOf,
+  resetPassword,
+  type ActivationPayload,
+  type SignupPayload,
+} from '../../services/accounts.js';
+import { helpLink } from '../../services/help-contact.js';
+import { openTournaments, tournamentCard, type TournamentCard } from '../../services/tournament-card.js';
+import { tokenHash } from '../../auth/player-session.js';
+import type { PlayerDeps, PlayerEnv } from '../context.js';
+import { setFlash, takeFlash } from '../flash.js';
+import { deliver, sendAnotherCode, sendNewCode } from '../mail.js';
+import { codeToken, currentPlayer, endPlayerSession, forgetCode, rememberCode, startPlayerSession, tournamentSlug } from '../session.js';
+import {
+  ActivatePage,
+  AlreadyRegisteredPage,
+  CodePage,
+  ExpiredInvitePage,
+  ForgotPage,
+  LoginPage,
+  NoMailPage,
+  ReadyPage,
+  ResetPage,
+  SignupPage,
+  type ActivationField,
+  type FieldErrors,
+  type SignupField,
+} from '../views/access.js';
+
+// Verified against when the email is unknown, so both failure paths cost the same.
+let dummyHash: Promise<string> | undefined;
+const getDummyHash = () => (dummyHash ??= hashPassword('not-a-real-password'));
+
+const TOO_MANY = 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+/** Passwords are never trimmed. */
+const secret = (body: Body, key: string): string => (typeof body[key] === 'string' ? (body[key] as string) : '');
+
+/** Sign-up, sign-in, email codes, activation and recovery: everything a visitor without a session can open. */
+export function accessRoutes(deps: PlayerDeps) {
+  const app = new Hono<PlayerEnv>();
+  const { repo, limits, now } = deps;
+  const address = (c: Context) => clientKey(c, deps.config.trustProxy);
+
+  /** The tournament shown beside the form: the one the visitor came for, or the first with registrations open. */
+  const cardFor = (slug: string): TournamentCard | undefined => {
+    const chosen = slug ? repo.getTournamentBySlug(slug) : undefined;
+    return chosen && chosen.registration !== 'sin' && !chosen.archivedAt ? tournamentCard(repo, chosen, now()) : openTournaments(repo, now())[0];
+  };
+  const homeFor = (slug: string): string => {
+    const chosen = slug ? repo.getTournamentBySlug(slug) : undefined;
+    return chosen && chosen.registration !== 'sin' && !chosen.archivedAt ? `/cuenta/torneos/${chosen.slug}/inscribirme` : '/cuenta';
+  };
+  const emailTaken = (torneo: string) => (
+    <>
+      {EMAIL_TAKEN} <a href={torneo ? `/cuenta/entrar?torneo=${torneo}` : '/cuenta/entrar'}>Entra</a> o <a href="/cuenta/recuperar">recupera tu contraseña</a>.
+    </>
+  );
+
+  // ---------- Sign up ----------
+  app.get('/crear', (c) => {
+    const torneo = tournamentSlug(c.req.query('torneo'));
+    if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo), 303);
+    if (!deps.mailer) return c.html(<NoMailPage title="Crea tu cuenta" card={cardFor(torneo)} />);
+    return c.html(<SignupPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} cuts={repo.listMedalCuts()} />);
+  });
+
+  app.post('/crear', async (c) => {
+    const body = await readBody(c);
+    const torneo = tournamentSlug(str(body, 'torneo'));
+    const card = cardFor(torneo);
+    if (!deps.mailer) return c.html(<NoMailPage title="Crea tu cuenta" card={card} />, 503);
+    const values = { email: str(body, 'email'), dota: str(body, 'dota'), nick: str(body, 'nick').slice(0, 40), mmr: str(body, 'mmr') };
+    const cuts = repo.listMedalCuts();
+    // Back from «Ese ID ya está registrado»: what was typed stays, except the password and the ID to correct.
+    if (str(body, 'corregir') === '1') return c.html(<SignupPage card={card} torneo={torneo} values={{ ...values, dota: '' }} cuts={cuts} />);
+
+    const email = parseEmail(values.email);
+    const dota = parseOwnDotaId(values.dota);
+    const mmr = parseOwnMmr(values.mmr);
+    const password = parseNewPassword(secret(body, 'pass'));
+    const errors: FieldErrors<SignupField> = {};
+    if (!email.ok) errors.email = email.error;
+    if (!dota.ok) errors.dota = dota.error;
+    if (!mmr.ok) errors.mmr = mmr.error;
+    if (!password.ok) errors.pass = password.error;
+    if (!email.ok || !dota.ok || !mmr.ok || !password.ok) return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={errors} cuts={cuts} />, 400);
+
+    if (!limits.codes.consume(address(c))) return c.html(<SignupPage card={card} torneo={torneo} values={values} cuts={cuts} alert={TOO_MANY} />, 429);
+    if (repo.getPlayerAccountByEmail(email.value)) {
+      return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={{ email: emailTaken(torneo) }} cuts={cuts} />, 409);
+    }
+    if (playerWithDotaId(repo, dota.value)) {
+      const message = `Hola, quiero activar mi cuenta de Torneos Dota. Mi ID de Dota es ${dota.value}.`;
+      return c.html(<AlreadyRegisteredPage card={card} torneo={torneo} values={values} message={message} help={helpLink(repo, message)} />, 409);
+    }
+    const answer = await askDota(deps.dota, dota.value);
+    const name = (answer.ok ? answer.summary.nick : null) ?? values.nick;
+    if (name === '') {
+      // Dota gave no nickname: the player writes it. The first time it is a question, not a mistake.
+      const asked = body.nick !== undefined && str(body, 'sin_apodo') === '1';
+      const problem = answer.ok || answer.reason === 'down' ? 'down' : 'missing';
+      return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={asked ? { nick: 'Escribe tu apodo de Dota.' } : {}} problem={problem} cuts={cuts} />, 400);
+    }
+    const payload: SignupPayload = { name, accountId: dota.value, mmr: mmr.value, passwordHash: await hashPassword(password.value), profile: profileOf(answer) };
+    const sent = await sendNewCode(deps, { purpose: 'signup', email: email.value, playerId: null, payload: { ...payload, torneo } });
+    if (!sent.ok) return c.html(<SignupPage card={card} torneo={torneo} values={values} cuts={cuts} alert={sent.error} />, 503);
+    rememberCode(c, deps, sent.value);
+    return c.redirect('/cuenta/codigo', 303);
+  });
+
+  app.get('/dota/:id', async (c) => {
+    const id = parseAccountId(c.req.param('id'));
+    if (!id.ok || id.value === null) return c.json({ nick: null, reason: 'missing' }, 400);
+    if (!limits.lookup.consume(address(c))) return c.json({ nick: null, reason: 'down' }, 429);
+    const answer = await askDota(deps.dota, id.value);
+    return c.json(answer.ok ? { nick: answer.summary.nick, reason: 'down' } : { nick: null, reason: answer.reason });
+  });
+
+  app.get('/lista', (c) => {
+    if (!currentPlayer(c, deps)) return c.redirect('/cuenta/entrar', 303);
+    const torneo = tournamentSlug(c.req.query('torneo'));
+    return c.html(<ReadyPage card={cardFor(torneo)} torneo={homeFor(torneo) === '/cuenta' ? '' : torneo} />);
+  });
+
+  // ---------- Email code ----------
+  /** The slug typed at sign-up travels with the code, so the visitor ends where they wanted to go. */
+  const slugOf = (payload: string): string => tournamentSlug((JSON.parse(payload) as { torneo?: string }).torneo);
+  const codePage = (c: Context, over: { error?: string; emailError?: string } = {}) => {
+    const pending = pendingCode(repo, codeToken(c));
+    if (!pending) return c.redirect('/cuenta/entrar', 303);
+    if (pending.purpose === 'reset') return c.redirect('/cuenta/restablecer', 303);
+    const status = over.error || over.emailError ? 400 : 200;
+    return c.html(<CodePage card={cardFor(slugOf(pending.payload))} flash={takeFlash(c)} pending={pending} wait={resendWait(pending.sentAt, now())} {...over} />, status);
+  };
+
+  app.get('/codigo', (c) => codePage(c));
+
+  app.post('/codigo', async (c) => {
+    const token = codeToken(c);
+    const pending = pendingCode(repo, token);
+    if (!token || !pending || pending.purpose === 'reset') return codePage(c);
+    const code = parseCode(str(await readBody(c), 'code'));
+    if (!code.ok) return codePage(c, { error: code.error });
+    const done = finishWithCode(repo, token, code.value, now());
+    if (!done.ok) {
+      if (!done.ended) return codePage(c, { error: done.error });
+      forgetCode(c);
+      setFlash(c, 'error', done.error);
+      return c.redirect(pending.purpose === 'signup' ? '/cuenta/crear' : '/cuenta/entrar', 303);
+    }
+    forgetCode(c);
+    const torneo = slugOf(done.pending.payload);
+    if (done.pending.purpose === 'email') {
+      // Its player is signed in already: only the address changed.
+      setFlash(c, 'ok', `Tu correo ahora es ${done.pending.email}.`);
+      return c.redirect('/cuenta/ficha', 303);
+    }
+    startPlayerSession(c, deps, done.playerId);
+    if (done.pending.purpose === 'signup') return c.redirect(torneo ? `/cuenta/lista?torneo=${torneo}` : '/cuenta/lista', 303);
+    if (done.pending.purpose === 'activate') setFlash(c, 'ok', 'Tu cuenta está activa. Ya puedes inscribirte.');
+    return c.redirect(homeFor(torneo), 303);
+  });
+
+  app.post('/codigo/reenviar', async (c) => {
+    const token = codeToken(c);
+    const pending = pendingCode(repo, token);
+    if (!token || !pending) return c.redirect('/cuenta/entrar', 303);
+    const back = pending.purpose === 'reset' ? '/cuenta/restablecer' : '/cuenta/codigo';
+    if (!limits.codes.consume(address(c))) setFlash(c, 'error', TOO_MANY);
+    else if (pending.purpose === 'reset') {
+      const again = reissueCode(repo, token, now());
+      if (!again.ok) setFlash(c, 'error', again.error);
+      else {
+        // Not awaited, like the first one: how long it takes must not tell whether the address has an account.
+        if (pending.playerId !== null && deps.mailer) void deliver(deps, pending.email, 'reset', again.value.code);
+        setFlash(c, 'ok', 'Listo. Usa el código más reciente: el anterior ya no sirve.');
+      }
+    } else {
+      const sent = await sendAnotherCode(deps, token, pending.purpose);
+      setFlash(c, sent.ok ? 'ok' : 'error', sent.ok ? `Enviamos un código nuevo a ${pending.purpose === 'login' ? maskEmail(sent.value) : sent.value}.` : sent.error);
+    }
+    return c.redirect(back, 303);
+  });
+
+  app.post('/codigo/correo', async (c) => {
+    const token = codeToken(c);
+    const pending = pendingCode(repo, token);
+    // An address an admin wrote is not the visitor's to change, and a reset never shows whose it is.
+    if (!token || !pending || pending.purpose === 'reset' || pending.purpose === 'login') return codePage(c);
+    const email = parseEmail(str(await readBody(c), 'email'));
+    if (!email.ok) return codePage(c, { emailError: email.error });
+    if (repo.getPlayerAccountByEmail(email.value)) return codePage(c, { emailError: EMAIL_TAKEN });
+    if (!limits.codes.consume(address(c))) return codePage(c, { emailError: TOO_MANY });
+    const sent = await sendAnotherCode(deps, token, pending.purpose, email.value);
+    if (!sent.ok) return codePage(c, { emailError: sent.error });
+    return c.redirect('/cuenta/codigo', 303);
+  });
+
+  // ---------- Sign in and out ----------
+  app.get('/entrar', (c) => {
+    const torneo = tournamentSlug(c.req.query('torneo'));
+    if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo), 303);
+    return c.html(<LoginPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} />);
+  });
+
+  app.post('/entrar', async (c) => {
+    const body = await readBody(c);
+    const torneo = tournamentSlug(str(body, 'torneo'));
+    const typed = str(body, 'email');
+    const password = secret(body, 'pass');
+    const page = { card: cardFor(torneo), torneo, email: typed };
+    const email = parseEmail(typed);
+    if (!email.ok || password === '') {
+      return c.html(<LoginPage {...page} errors={{ ...(email.ok ? {} : { email: email.error }), ...(password === '' ? { pass: 'Escribe tu contraseña.' } : {}) }} />, 400);
+    }
+    // Counted before the slow hash check, so parallel guesses cannot all slip past the limit.
+    if (!limits.login.consume(address(c)) || !limits.loginEmail.consume(email.value)) return c.html(<LoginPage {...page} problem="wait" />, 429);
+    const account = repo.getPlayerAccountByEmail(email.value);
+    const valid = await verifyPassword(password, account?.passwordHash ?? (await getDummyHash()));
+    if (!account || !valid) return c.html(<LoginPage {...page} problem="wrong" />, 401);
+    if (account.blockedAt) return c.html(<LoginPage {...page} problem="blocked" />, 403);
+    limits.login.reset(address(c));
+    limits.loginEmail.reset(email.value);
+    if (!account.emailVerifiedAt) {
+      const sent = await sendNewCode(deps, { purpose: 'login', email: account.email, playerId: account.playerId, payload: { torneo } });
+      if (!sent.ok) return c.html(<LoginPage {...page} alert={sent.error} />, 503);
+      rememberCode(c, deps, sent.value);
+      return c.redirect('/cuenta/codigo', 303);
+    }
+    startPlayerSession(c, deps, account.playerId);
+    return c.redirect(homeFor(torneo), 303);
+  });
+
+  app.post('/salir', (c) => {
+    endPlayerSession(c, deps);
+    return c.redirect('/cuenta/entrar', 303);
+  });
+
+  // ---------- Forgotten password ----------
+  app.get('/recuperar', (c) => {
+    if (!deps.mailer) return c.html(<NoMailPage title="Recupera tu contraseña" card={cardFor('')} />);
+    return c.html(<ForgotPage card={cardFor('')} flash={takeFlash(c)} />);
+  });
+
+  app.post('/recuperar', async (c) => {
+    if (!deps.mailer) return c.html(<NoMailPage title="Recupera tu contraseña" card={cardFor('')} />, 503);
+    const typed = str(await readBody(c), 'email');
+    const email = parseEmail(typed);
+    if (!email.ok) return c.html(<ForgotPage card={cardFor('')} email={typed} error={email.error} />, 400);
+    if (!limits.codes.consume(address(c))) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={TOO_MANY} />, 429);
+    const account = repo.getPlayerAccountByEmail(email.value);
+    const playerId = account && !account.blockedAt ? account.playerId : null;
+    // An unknown address goes through the same steps, except that nothing is sent.
+    const issued = issueCode(repo, { purpose: 'reset', email: email.value, playerId }, now());
+    if (!issued.ok) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={issued.error} />, 429);
+    if (playerId !== null) void deliver(deps, email.value, 'reset', issued.value.code);
+    rememberCode(c, deps, issued.value.token);
+    return c.redirect('/cuenta/restablecer', 303);
+  });
+
+  const resetPage = (c: Context, errors: FieldErrors<'code' | 'pass'> = {}) => {
+    const pending = pendingCode(repo, codeToken(c));
+    if (pending?.purpose !== 'reset') return c.redirect('/cuenta/recuperar', 303);
+    return c.html(<ResetPage card={cardFor('')} flash={takeFlash(c)} pending={pending} wait={resendWait(pending.sentAt, now())} errors={errors} />, Object.keys(errors).length > 0 ? 400 : 200);
+  };
+  app.get('/restablecer', (c) => resetPage(c));
+
+  app.post('/restablecer', async (c) => {
+    const token = codeToken(c);
+    if (!token || pendingCode(repo, token)?.purpose !== 'reset') return resetPage(c);
+    const body = await readBody(c);
+    const code = parseCode(str(body, 'code'));
+    const password = parseNewPassword(secret(body, 'pass'));
+    if (!code.ok || !password.ok) return resetPage(c, { ...(code.ok ? {} : { code: code.error }), ...(password.ok ? {} : { pass: password.error }) });
+    const done = resetPassword(repo, token, code.value, await hashPassword(password.value), now());
+    if (!done.ok) return resetPage(c, { code: done.error });
+    forgetCode(c);
+    endPlayerSession(c, deps);
+    setFlash(c, 'ok', 'Contraseña guardada. Ya puedes entrar con ella.');
+    return c.redirect('/cuenta/entrar', 303);
+  });
+
+  // ---------- Activation link ----------
+  const expired = (c: Context) => {
+    const message = 'Hola, mi enlace de activación de Torneos Dota ya no sirve. ¿Me envías uno nuevo?';
+    return c.html(<ExpiredInvitePage card={cardFor('')} message={message} help={helpLink(repo, message)} />, 410);
+  };
+
+  app.get('/activar/:token', (c) => {
+    const invite = inviteOf(repo, c.req.param('token'));
+    const player = invite && repo.getPoolPlayer(invite.playerId);
+    if (!player) return expired(c);
+    if (!deps.mailer) return c.html(<NoMailPage title="Activa tu cuenta" card={cardFor('')} />);
+    return c.html(<ActivatePage card={cardFor('')} player={player} cuts={repo.listMedalCuts()} />);
+  });
+
+  app.post('/activar/:token', async (c) => {
+    const invite = inviteOf(repo, c.req.param('token'));
+    const player = invite && repo.getPoolPlayer(invite.playerId);
+    if (!player) return expired(c);
+    const body = await readBody(c);
+    const values = { email: str(body, 'email'), dota: str(body, 'dota'), mmr: str(body, 'mmr') };
+    const page = { card: cardFor(''), player, values, cuts: repo.listMedalCuts() };
+    const email = parseEmail(values.email);
+    const dota = parseOwnDotaId(values.dota);
+    // The MMR is only asked when the old record has none.
+    const mmr = player.mmr === null ? parseOwnMmr(values.mmr) : null;
+    const password = parseNewPassword(secret(body, 'pass'));
+    const errors: FieldErrors<ActivationField> = {};
+    if (!email.ok) errors.email = email.error;
+    else if (repo.getPlayerAccountByEmail(email.value)) errors.email = EMAIL_TAKEN;
+    if (!dota.ok) errors.dota = dota.error;
+    else {
+      const owner = playerWithDotaId(repo, dota.value);
+      if (owner && owner.id !== player.id) errors.dota = DOTA_TAKEN;
+      // A corroborated ID is the organizer's: a different one would silently undo that check.
+      else if (player.checkedAt && player.accountId !== dota.value) errors.dota = 'No es el ID que el organizador corroboró. Revísalo o escríbele.';
+    }
+    if (mmr && !mmr.ok) errors.mmr = mmr.error;
+    if (!password.ok) errors.pass = password.error;
+    if (!email.ok || !dota.ok || !password.ok || Object.keys(errors).length > 0) return c.html(<ActivatePage {...page} errors={errors} />, 400);
+    if (!limits.codes.consume(address(c))) return c.html(<ActivatePage {...page} alert={TOO_MANY} />, 429);
+    const payload: ActivationPayload = {
+      inviteHash: tokenHash(c.req.param('token')),
+      accountId: dota.value,
+      mmr: mmr?.ok ? mmr.value : null,
+      passwordHash: await hashPassword(password.value),
+      profile: profileOf(await askDota(deps.dota, dota.value)),
+    };
+    const sent = await sendNewCode(deps, { purpose: 'activate', email: email.value, playerId: player.id, payload: { ...payload } });
+    if (!sent.ok) return c.html(<ActivatePage {...page} alert={sent.error} />, 503);
+    rememberCode(c, deps, sent.value);
+    return c.redirect('/cuenta/codigo', 303);
+  });
+
+  return app;
+}
