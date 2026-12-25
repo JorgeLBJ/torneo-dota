@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { serve } from '@hono/node-server';
 import { connect, type AddressInfo } from 'node:net';
 import sharp from 'sharp';
+import { MAX_PAUSE_MS } from '../src/images/picture-form.js';
 import { createTurns } from '../src/images/turns.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
 import { openTournament, setUpMethods } from './helpers/registrations.js';
@@ -79,8 +80,9 @@ describe('several screenshots at the same time', () => {
     t.db.close();
   });
 
-  async function send(cookie: string, operation: string) {
-    const png = await sharp({ create: { width: 600, height: 1200, channels: 3, background: '#7b2fa0' } }).png().toBuffer();
+  async function send(cookie: string, operation: string, bytes = 0) {
+    const drawn = await sharp({ create: { width: 600, height: 1200, channels: 3, background: '#7b2fa0' } }).png().toBuffer();
+    const png = Buffer.concat([drawn, Buffer.alloc(Math.max(0, bytes - drawn.length))]);
     const form = new FormData();
     form.set('method', 'yape');
     form.set('amount_pen', '30');
@@ -101,14 +103,36 @@ describe('several screenshots at the same time', () => {
     expect(working.most).toBe(1);
   });
 
-  it('does not make anyone wait for a phone that lost its signal', async () => {
-    const [stuck, other] = [await signedIn(1), await signedIn(2)];
+  /** Phones that announce a big screenshot, send its beginning and lose the signal. */
+  async function stall(count: number) {
     const { port } = server.address() as AddressInfo;
-    const socket = connect(port, '127.0.0.1');
-    socket.on('error', () => {});
-    socket.write(`POST ${path} HTTP/1.1\r\nHost: localhost:${port}\r\nOrigin: ${base}\r\nCookie: ${stuck}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 5000000\r\n\r\n--x`);
+    const sockets = [];
+    for (let index = 0; index < count; index += 1) {
+      const cookie = await signedIn(10 + index);
+      const socket = connect(port, '127.0.0.1');
+      socket.on('error', () => {});
+      socket.write(`POST ${path} HTTP/1.1\r\nHost: localhost:${port}\r\nOrigin: ${base}\r\nCookie: ${cookie}\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 8500000\r\n\r\n--x`);
+      sockets.push(socket);
+    }
     await new Promise((done) => setTimeout(done, 100));
+    return sockets;
+  }
+
+  it('does not make a small form wait for the phones that lost their signal', async () => {
+    const other = await signedIn(1);
+    const sockets = await stall(3);
     expect((await send(other, '200')).status).toBe(303);
-    socket.destroy();
+    sockets.forEach((socket) => socket.destroy());
+  });
+
+  it('gives their turn to the next big screenshot after a while', async () => {
+    const real = setTimeout;
+    const clock = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((run: () => void, ms?: number) => real(run, ms === MAX_PAUSE_MS ? 300 : ms)) as typeof setTimeout);
+    const other = await signedIn(1);
+    const sockets = await stall(4);
+    expect((await send(other, '200', 2_000_000)).status).toBe(303);
+    expect(t.db.prepare('SELECT COUNT(*) FROM registration_proofs').pluck().get()).toBe(1);
+    sockets.forEach((socket) => socket.destroy());
+    clock.mockRestore();
   });
 });
