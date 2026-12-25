@@ -61,13 +61,18 @@ export function cancelVerification(c: Context, deps: PlayerDeps): void {
 /** Slug of a tournament, as it travels in `?torneo=` and hidden fields; anything else is dropped. */
 export const tournamentSlug = (raw: string | undefined): string => (raw && /^[a-z0-9-]{1,80}$/.test(raw) ? raw : '');
 
-/** Only signed-in players go on; the rest sign in first and come back to the tournament they had chosen. */
+/** Id of a registration, as it travels in `?inscripcion=` and hidden fields; anything else is dropped. */
+export const registrationId = (raw: string | undefined): string => (raw && /^\d{1,12}$/.test(raw) ? raw : '');
+
+/** Only signed-in players go on; the rest sign in first and come back to the tournament or registration they came for. */
 export function requirePlayer(deps: PlayerDeps) {
   return createMiddleware<PlayerEnv>(async (c, next) => {
     const player = currentPlayer(c, deps);
     if (!player) {
       const slug = tournamentSlug(/^\/cuenta\/torneos\/([^/]+)/.exec(c.req.path)?.[1]);
-      return c.redirect(slug ? `/cuenta/entrar?torneo=${slug}` : '/cuenta/entrar', 303);
+      const registration = registrationId(/^\/cuenta\/inscripciones\/([^/]+)$/.exec(c.req.path)?.[1]);
+      const back = slug ? `?torneo=${slug}` : registration ? `?inscripcion=${registration}` : '';
+      return c.redirect(`/cuenta/entrar${back}`, 303);
     }
     c.set('player', player);
     return next();

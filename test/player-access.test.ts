@@ -209,6 +209,26 @@ describe('signing in', () => {
     expect(t.repo.getPlayerAccount(id)!.emailVerifiedAt).not.toBeNull();
   });
 
+  it('goes on to the registration an email linked to', async () => {
+    const { id } = await t.addPlayer();
+    const door = await t.get('/cuenta/inscripciones/12');
+    expect(door.headers.get('location')).toBe('/cuenta/entrar?inscripcion=12');
+    expect(await (await t.get('/cuenta/entrar?inscripcion=12')).text()).toContain('<input type="hidden" name="inscripcion" value="12"/>');
+    // Kept after a mistake.
+    const wrong = await t.post('/cuenta/entrar', { email: 'nayra@correo.example', pass: 'otra', inscripcion: '12' });
+    expect(await wrong.text()).toContain('name="inscripcion" value="12"');
+    const done = await t.post('/cuenta/entrar', { email: 'nayra@correo.example', pass: PLAYER_PASSWORD, inscripcion: '12' });
+    expect(done.headers.get('location')).toBe('/cuenta/inscripciones/12');
+    expect((await t.get('/cuenta/entrar?inscripcion=12', cookiesOf(done))).headers.get('location')).toBe('/cuenta/inscripciones/12');
+    // Also through the code of an address an admin changed.
+    t.repo.setPlayerEmail(id, 'nueva@correo.example', false);
+    const asked = await t.post('/cuenta/entrar', { email: 'nueva@correo.example', pass: PLAYER_PASSWORD, inscripcion: '12' });
+    expect((await verify(cookiesOf(asked), t.mail.codeFor('nueva@correo.example'))).headers.get('location')).toBe('/cuenta/inscripciones/12');
+    // Never anywhere else.
+    const forged = await t.post('/cuenta/entrar', { email: 'nueva@correo.example', pass: PLAYER_PASSWORD, inscripcion: '//otro.example' });
+    expect(forged.headers.get('location')).toBe('/cuenta');
+  });
+
   it('is private: no cache, no frames, no index, and only from this site', async () => {
     const res = await t.get('/cuenta/entrar');
     expect(Object.fromEntries(['cache-control', 'x-frame-options', 'x-robots-tag', 'referrer-policy'].map((name) => [name, res.headers.get(name)]))).toEqual({

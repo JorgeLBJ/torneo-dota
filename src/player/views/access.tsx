@@ -15,7 +15,12 @@ interface Common {
   torneo?: string;
 }
 
-const Carry: FC<{ torneo?: string | undefined }> = ({ torneo }) => (torneo ? <input type="hidden" name="torneo" value={torneo} /> : null);
+const Carry: FC<{ torneo?: string | undefined; inscripcion?: string | undefined }> = ({ torneo, inscripcion }) => (
+  <>
+    {torneo ? <input type="hidden" name="torneo" value={torneo} /> : null}
+    {inscripcion ? <input type="hidden" name="inscripcion" value={inscripcion} /> : null}
+  </>
+);
 const withTournament = (path: string, torneo?: string) => (torneo ? `${path}?torneo=${torneo}` : path);
 
 const PASSWORD_HELP = 'Mínimo 8 caracteres.';
@@ -251,7 +256,7 @@ const LOGIN_ALERTS: Record<LoginProblem, { title: string; text: string; icon: 'a
   blocked: { title: 'Tu cuenta está bloqueada', text: 'Escribe al organizador si crees que es un error.', icon: 'lock' },
 };
 
-export const LoginPage: FC<Common & { email?: string; problem?: LoginProblem; alert?: string; errors?: FieldErrors<'email' | 'pass'> }> = ({ card, flash, torneo, email, problem, alert, errors = {} }) => (
+export const LoginPage: FC<Common & { inscripcion?: string; email?: string; problem?: LoginProblem; alert?: string; errors?: FieldErrors<'email' | 'pass'> }> = ({ card, flash, torneo, inscripcion, email, problem, alert, errors = {} }) => (
   <AuthPage title="Entrar" card={card} flash={flash}>
     <h1>Entrar</h1>
     {problem ? (
@@ -261,7 +266,7 @@ export const LoginPage: FC<Common & { email?: string; problem?: LoginProblem; al
     ) : null}
     {alert ? <Alert kind="error">{alert}</Alert> : null}
     <form class="pt-form" method="post" action="/cuenta/entrar" novalidate>
-      <Carry torneo={torneo} />
+      <Carry torneo={torneo} inscripcion={inscripcion} />
       <Field id="email" label="Correo" error={errors.email} input={{ ...EMAIL_INPUT, value: email, autocomplete: 'username', required: true }} />
       <PasswordField id="pass" label="Contraseña" error={errors.pass} input={{ autocomplete: 'current-password', maxlength: 200, required: true }} />
       <button type="submit" class="pt-btn pri block">

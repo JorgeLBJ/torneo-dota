@@ -119,7 +119,7 @@ export const PanelPage: FC<PropsWithChildren<PanelPageProps>> = ({ title, active
           ))}
         </nav>
         <div class="pt-me">
-          <span>{player.name}</span>
+          <span title={player.name}>{player.name}</span>
           <form method="post" action="/cuenta/salir">
             <button type="submit" class="pt-out">
               <Icon name="exit" size={17} />

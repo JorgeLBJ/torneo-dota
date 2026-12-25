@@ -26,7 +26,7 @@ import { tokenHash } from '../../auth/player-session.js';
 import type { PlayerDeps, PlayerEnv } from '../context.js';
 import { setFlash, takeFlash } from '../flash.js';
 import { anotherCodeFor, deliver, newCodeFor, sendAnotherCode, sendNewCode } from '../mail.js';
-import { cancelVerification, currentPlayer, endPlayerSession, forgetCode, rememberCode, startPlayerSession, tournamentSlug, verificationOf } from '../session.js';
+import { cancelVerification, currentPlayer, endPlayerSession, forgetCode, registrationId, rememberCode, startPlayerSession, tournamentSlug, verificationOf } from '../session.js';
 import {
   ActivatePage,
   AlreadyRegisteredPage,
@@ -62,7 +62,10 @@ export function accessRoutes(deps: PlayerDeps) {
     const chosen = slug ? repo.getTournamentBySlug(slug) : undefined;
     return chosen && chosen.registration !== 'sin' && !chosen.archivedAt ? tournamentCard(repo, chosen, now()) : openTournaments(repo, now())[0];
   };
-  const homeFor = (slug: string): string => {
+  /** Where a player goes once signed in: the registration or the tournament they came for, or the panel. */
+  const homeFor = (slug: string, registration = ''): string => {
+    // Its own page says when it is not theirs.
+    if (registration) return `/cuenta/inscripciones/${registration}`;
     const chosen = slug ? repo.getTournamentBySlug(slug) : undefined;
     return chosen && chosen.registration !== 'sin' && !chosen.archivedAt ? `/cuenta/torneos/${chosen.slug}/inscribirme` : '/cuenta';
   };
@@ -141,6 +144,7 @@ export function accessRoutes(deps: PlayerDeps) {
   // ---------- Email code ----------
   /** The slug typed at sign-up travels with the code, so the visitor ends where they wanted to go. */
   const slugOf = (payload: string): string => tournamentSlug((JSON.parse(payload) as { torneo?: string }).torneo);
+  const registrationOf = (payload: string): string => registrationId((JSON.parse(payload) as { inscripcion?: string }).inscripcion);
   const codePage = (c: Context, over: { error?: string; emailError?: string } = {}) => {
     const pending = verificationOf(c, deps)?.pending;
     if (!pending) return c.redirect('/cuenta/entrar', 303);
@@ -173,7 +177,7 @@ export function accessRoutes(deps: PlayerDeps) {
     startPlayerSession(c, deps, done.playerId);
     if (done.pending.purpose === 'signup') return c.redirect(torneo ? `/cuenta/lista?torneo=${torneo}` : '/cuenta/lista', 303);
     if (done.pending.purpose === 'activate') setFlash(c, 'ok', 'Tu cuenta está activa. Ya puedes inscribirte.');
-    return c.redirect(homeFor(torneo), 303);
+    return c.redirect(homeFor(torneo, registrationOf(done.pending.payload)), 303);
   });
 
   app.post('/codigo/reenviar', async (c) => {
@@ -214,16 +218,18 @@ export function accessRoutes(deps: PlayerDeps) {
   // ---------- Sign in and out ----------
   app.get('/entrar', (c) => {
     const torneo = tournamentSlug(c.req.query('torneo'));
-    if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo), 303);
-    return c.html(<LoginPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} />);
+    const inscripcion = registrationId(c.req.query('inscripcion'));
+    if (currentPlayer(c, deps)) return c.redirect(homeFor(torneo, inscripcion), 303);
+    return c.html(<LoginPage card={cardFor(torneo)} flash={takeFlash(c)} torneo={torneo} inscripcion={inscripcion} />);
   });
 
   app.post('/entrar', async (c) => {
     const body = await readBody(c);
     const torneo = tournamentSlug(str(body, 'torneo'));
+    const inscripcion = registrationId(str(body, 'inscripcion'));
     const typed = str(body, 'email');
     const password = secret(body, 'pass');
-    const page = { card: cardFor(torneo), torneo, email: typed };
+    const page = { card: cardFor(torneo), torneo, inscripcion, email: typed };
     const email = parseEmail(typed);
     if (!email.ok || password === '') {
       return c.html(<LoginPage {...page} errors={{ ...(email.ok ? {} : { email: email.error }), ...(password === '' ? { pass: 'Escribe tu contraseña.' } : {}) }} />, 400);
@@ -237,13 +243,13 @@ export function accessRoutes(deps: PlayerDeps) {
     limits.login.reset(address(c));
     limits.loginEmail.reset(email.value);
     if (!account.emailVerifiedAt) {
-      const sent = await sendNewCode(deps, address(c), { purpose: 'login', email: account.email, playerId: account.playerId, payload: { torneo } });
+      const sent = await sendNewCode(deps, address(c), { purpose: 'login', email: account.email, playerId: account.playerId, payload: { torneo, inscripcion } });
       if (!sent.ok) return c.html(<LoginPage {...page} alert={sent.error} />, 503);
       rememberCode(c, deps, sent.value);
       return c.redirect('/cuenta/codigo', 303);
     }
     startPlayerSession(c, deps, account.playerId);
-    return c.redirect(homeFor(torneo), 303);
+    return c.redirect(homeFor(torneo, inscripcion), 303);
   });
 
   app.post('/salir', (c) => {
