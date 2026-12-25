@@ -327,3 +327,8 @@ main.pt-main.slim{width:min(640px,100%)}
   .pay-qr img{width:200px;height:200px;justify-self:center}
   .pay-qr .pt-btn{width:100%}
 }
+@media (max-width:420px){
+  /* The state and the button do not fit side by side. */
+  .pt-row:not(.mine-row){grid-template-columns:minmax(0,1fr)}
+  .pt-row:not(.mine-row) .row-go{justify-content:flex-start}
+}

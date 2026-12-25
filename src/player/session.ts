@@ -1,8 +1,9 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { createMiddleware } from 'hono/factory';
+import { pendingCode } from '../auth/email-code.js';
 import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession } from '../auth/player-session.js';
-import type { PoolPlayer } from '../db/repository.js';
+import type { EmailCode, PoolPlayer } from '../db/repository.js';
 import type { PlayerDeps, PlayerEnv } from './context.js';
 
 export const PLAYER_COOKIE = 'psid';
@@ -27,11 +28,29 @@ export function currentPlayer(c: Context, deps: PlayerDeps): PoolPlayer | undefi
   return token ? resolvePlayerSession(deps.repo, token) : undefined;
 }
 
-export const codeToken = (c: Context): string | undefined => getCookie(c, CODE_COOKIE);
+const codeToken = (c: Context): string | undefined => getCookie(c, CODE_COOKIE);
 export function rememberCode(c: Context, deps: PlayerDeps, token: string): void {
   setCookie(c, CODE_COOKIE, token, { ...options(deps), maxAge: CODE_COOKIE_SECONDS });
 }
 export const forgetCode = (c: Context): void => void deleteCookie(c, CODE_COOKIE, { path: '/cuenta' });
+
+/**
+ * The verification this browser has in progress. A change of email is only its player's while they are signed in:
+ * the cookie may outlive the session on a shared computer.
+ */
+export function verificationOf(c: Context, deps: PlayerDeps): { token: string; pending: EmailCode } | undefined {
+  const token = codeToken(c);
+  const pending = pendingCode(deps.repo, token);
+  if (!token || !pending) return undefined;
+  return pending.purpose !== 'email' || currentPlayer(c, deps)?.id === pending.playerId ? { token, pending } : undefined;
+}
+
+/** Drops the verification in progress, for whoever uses this browser next. */
+export function cancelVerification(c: Context, deps: PlayerDeps): void {
+  const pending = pendingCode(deps.repo, codeToken(c));
+  if (pending) deps.repo.deleteEmailCode(pending.id);
+  forgetCode(c);
+}
 
 /** Slug of a tournament, as it travels in `?torneo=` and hidden fields; anything else is dropped. */
 export const tournamentSlug = (raw: string | undefined): string => (raw && /^[a-z0-9-]{1,80}$/.test(raw) ? raw : '');

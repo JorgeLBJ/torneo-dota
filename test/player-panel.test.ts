@@ -453,3 +453,20 @@ describe('the Yape QR', () => {
     expect((await t.get('/cuenta/qr/yape', cookie)).status).toBe(404);
   });
 });
+
+describe('what the independent check found', () => {
+  it('never drops a payment in silence when the tournament became free', async () => {
+    const tournament = open();
+    t.repo.updateTournament(tournament.id, { feePen: 0, feeEur: 0 });
+    const res = await pay(PAY);
+    expect(res.headers.get('location')).toBe(PAY);
+    expect(registrations()).toEqual([]);
+    expect(await page(PAY, `${cookie}; ${flashCookie(res)}`)).toContain('Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
+  });
+
+  it('asks for the Dota ID with words for who already has an account', async () => {
+    const html = await (await t.post('/cuenta/ficha/dota', { dota: ' ' }, cookie)).text();
+    expect(html).toContain('Escribe tu ID de Dota. Es obligatorio y solo lleva números.');
+    expect(html).not.toContain('Sin él no puedes');
+  });
+});

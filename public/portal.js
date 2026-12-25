@@ -4,6 +4,7 @@
   const $ = (id) => document.getElementById(id);
 
   // One password field that can be read, instead of typing it twice.
+  document.querySelectorAll('[data-show]').forEach((button) => { button.hidden = false; });
   document.addEventListener('click', (event) => {
     const button = event.target.closest('[data-show]');
     if (!button) return;

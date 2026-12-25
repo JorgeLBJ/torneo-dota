@@ -260,7 +260,7 @@ src/
   storage/            puerto ImageStore y adaptadores (Cloudflare R2 con SigV4, carpeta local)
   images/             validación y conversión de imágenes con sharp
   dota/               puertos DotaMatchSource y PlayerSource, adaptadores de OpenDota, mapeo de la partida
-migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 029_payment_methods.sql
+migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 030_code_sends_mailed.sql
 deploy/               despliegue con Docker: compose, .env de ejemplo, bloque de Caddy y guía
 Dockerfile            imagen de producción (varias etapas, compila a dist/)
 public/               archivos estáticos: CSS, JS del cliente, retratos de héroes, iconos de medalla, imágenes

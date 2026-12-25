@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { hashPassword, verifyPassword } from '../../auth/password.js';
-import { issueCode, pendingCode, reissueCode } from '../../auth/email-code.js';
+import { issueCode, reissueCode } from '../../auth/email-code.js';
 import { maskEmail, parseCode, parseEmail, parseNewPassword, resendWait } from '../../domain/accounts.js';
 import { parseAccountId } from '../../domain/pool.js';
 import { readBody, str, type Body } from '../../admin/form.js';
@@ -26,7 +26,7 @@ import { tokenHash } from '../../auth/player-session.js';
 import type { PlayerDeps, PlayerEnv } from '../context.js';
 import { setFlash, takeFlash } from '../flash.js';
 import { deliver, sendAnotherCode, sendNewCode } from '../mail.js';
-import { codeToken, currentPlayer, endPlayerSession, forgetCode, rememberCode, startPlayerSession, tournamentSlug } from '../session.js';
+import { cancelVerification, currentPlayer, endPlayerSession, forgetCode, rememberCode, startPlayerSession, tournamentSlug, verificationOf } from '../session.js';
 import {
   ActivatePage,
   AlreadyRegisteredPage,
@@ -48,6 +48,7 @@ let dummyHash: Promise<string> | undefined;
 const getDummyHash = () => (dummyHash ??= hashPassword('not-a-real-password'));
 
 const TOO_MANY = 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+const TOO_MANY_RECOVERIES = 'Ya pediste muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.';
 /** Passwords are never trimmed. */
 const secret = (body: Body, key: string): string => (typeof body[key] === 'string' ? (body[key] as string) : '');
 
@@ -56,6 +57,8 @@ export function accessRoutes(deps: PlayerDeps) {
   const app = new Hono<PlayerEnv>();
   const { repo, limits, now } = deps;
   const address = (c: Context) => clientKey(c, deps.config.trustProxy);
+  /** One visitor cannot spend all the codes an account gets in a day and leave its owner without any. */
+  const mayRecover = (c: Context, email: string): boolean => limits.recovery.consume(`${address(c)} ${email}`);
 
   /** The tournament shown beside the form: the one the visitor came for, or the first with registrations open. */
   const cardFor = (slug: string): TournamentCard | undefined => {
@@ -142,7 +145,7 @@ export function accessRoutes(deps: PlayerDeps) {
   /** The slug typed at sign-up travels with the code, so the visitor ends where they wanted to go. */
   const slugOf = (payload: string): string => tournamentSlug((JSON.parse(payload) as { torneo?: string }).torneo);
   const codePage = (c: Context, over: { error?: string; emailError?: string } = {}) => {
-    const pending = pendingCode(repo, codeToken(c));
+    const pending = verificationOf(c, deps)?.pending;
     if (!pending) return c.redirect('/cuenta/entrar', 303);
     if (pending.purpose === 'reset') return c.redirect('/cuenta/restablecer', 303);
     const status = over.error || over.emailError ? 400 : 200;
@@ -152,8 +155,7 @@ export function accessRoutes(deps: PlayerDeps) {
   app.get('/codigo', (c) => codePage(c));
 
   app.post('/codigo', async (c) => {
-    const token = codeToken(c);
-    const pending = pendingCode(repo, token);
+    const { token, pending } = verificationOf(c, deps) ?? {};
     if (!token || !pending || pending.purpose === 'reset') return codePage(c);
     const code = parseCode(str(await readBody(c), 'code'));
     if (!code.ok) return codePage(c, { error: code.error });
@@ -178,11 +180,11 @@ export function accessRoutes(deps: PlayerDeps) {
   });
 
   app.post('/codigo/reenviar', async (c) => {
-    const token = codeToken(c);
-    const pending = pendingCode(repo, token);
+    const { token, pending } = verificationOf(c, deps) ?? {};
     if (!token || !pending) return c.redirect('/cuenta/entrar', 303);
     const back = pending.purpose === 'reset' ? '/cuenta/restablecer' : '/cuenta/codigo';
     if (!limits.codes.consume(address(c))) setFlash(c, 'error', TOO_MANY);
+    else if (pending.purpose === 'reset' && !mayRecover(c, pending.email)) setFlash(c, 'error', TOO_MANY_RECOVERIES);
     else if (pending.purpose === 'reset') {
       const again = reissueCode(repo, token, now());
       if (!again.ok) setFlash(c, 'error', again.error);
@@ -199,14 +201,14 @@ export function accessRoutes(deps: PlayerDeps) {
   });
 
   app.post('/codigo/correo', async (c) => {
-    const token = codeToken(c);
-    const pending = pendingCode(repo, token);
+    const { token, pending } = verificationOf(c, deps) ?? {};
     // An address an admin wrote is not the visitor's to change, and a reset never shows whose it is.
     if (!token || !pending || pending.purpose === 'reset' || pending.purpose === 'login') return codePage(c);
     const email = parseEmail(str(await readBody(c), 'email'));
     if (!email.ok) return codePage(c, { emailError: email.error });
-    if (repo.getPlayerAccountByEmail(email.value)) return codePage(c, { emailError: EMAIL_TAKEN });
+    // Counted before looking the address up: the answer tells whether it has an account.
     if (!limits.codes.consume(address(c))) return codePage(c, { emailError: TOO_MANY });
+    if (repo.getPlayerAccountByEmail(email.value)) return codePage(c, { emailError: EMAIL_TAKEN });
     const sent = await sendAnotherCode(deps, token, pending.purpose, email.value);
     if (!sent.ok) return codePage(c, { emailError: sent.error });
     return c.redirect('/cuenta/codigo', 303);
@@ -249,6 +251,7 @@ export function accessRoutes(deps: PlayerDeps) {
 
   app.post('/salir', (c) => {
     endPlayerSession(c, deps);
+    cancelVerification(c, deps);
     return c.redirect('/cuenta/entrar', 303);
   });
 
@@ -264,6 +267,7 @@ export function accessRoutes(deps: PlayerDeps) {
     const email = parseEmail(typed);
     if (!email.ok) return c.html(<ForgotPage card={cardFor('')} email={typed} error={email.error} />, 400);
     if (!limits.codes.consume(address(c))) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={TOO_MANY} />, 429);
+    if (!mayRecover(c, email.value)) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={TOO_MANY_RECOVERIES} />, 429);
     const account = repo.getPlayerAccountByEmail(email.value);
     const playerId = account && !account.blockedAt ? account.playerId : null;
     // An unknown address goes through the same steps, except that nothing is sent.
@@ -275,15 +279,15 @@ export function accessRoutes(deps: PlayerDeps) {
   });
 
   const resetPage = (c: Context, errors: FieldErrors<'code' | 'pass'> = {}) => {
-    const pending = pendingCode(repo, codeToken(c));
+    const pending = verificationOf(c, deps)?.pending;
     if (pending?.purpose !== 'reset') return c.redirect('/cuenta/recuperar', 303);
     return c.html(<ResetPage card={cardFor('')} flash={takeFlash(c)} pending={pending} wait={resendWait(pending.sentAt, now())} errors={errors} />, Object.keys(errors).length > 0 ? 400 : 200);
   };
   app.get('/restablecer', (c) => resetPage(c));
 
   app.post('/restablecer', async (c) => {
-    const token = codeToken(c);
-    if (!token || pendingCode(repo, token)?.purpose !== 'reset') return resetPage(c);
+    const { token, pending } = verificationOf(c, deps) ?? {};
+    if (!token || pending?.purpose !== 'reset') return resetPage(c);
     const body = await readBody(c);
     const code = parseCode(str(body, 'code'));
     const password = parseNewPassword(secret(body, 'pass'));
@@ -292,6 +296,9 @@ export function accessRoutes(deps: PlayerDeps) {
     if (!done.ok) return resetPage(c, { code: done.error });
     forgetCode(c);
     endPlayerSession(c, deps);
+    // Whoever was guessing the old password must not keep the owner of the new one out.
+    limits.login.reset(address(c));
+    limits.loginEmail.reset(pending.email);
     setFlash(c, 'ok', 'Contraseña guardada. Ya puedes entrar con ella.');
     return c.redirect('/cuenta/entrar', 303);
   });
@@ -324,6 +331,8 @@ export function accessRoutes(deps: PlayerDeps) {
     const password = parseNewPassword(secret(body, 'pass'));
     const errors: FieldErrors<ActivationField> = {};
     if (!email.ok) errors.email = email.error;
+    // Counted before looking the address up: the answer tells whether it has an account.
+    else if (!limits.codes.consume(address(c))) return c.html(<ActivatePage {...page} alert={TOO_MANY} />, 429);
     else if (repo.getPlayerAccountByEmail(email.value)) errors.email = EMAIL_TAKEN;
     if (!dota.ok) errors.dota = dota.error;
     else {
@@ -335,7 +344,6 @@ export function accessRoutes(deps: PlayerDeps) {
     if (mmr && !mmr.ok) errors.mmr = mmr.error;
     if (!password.ok) errors.pass = password.error;
     if (!email.ok || !dota.ok || !password.ok || Object.keys(errors).length > 0) return c.html(<ActivatePage {...page} errors={errors} />, 400);
-    if (!limits.codes.consume(address(c))) return c.html(<ActivatePage {...page} alert={TOO_MANY} />, 429);
     const payload: ActivationPayload = {
       inviteHash: tokenHash(c.req.param('token')),
       accountId: dota.value,

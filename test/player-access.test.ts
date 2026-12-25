@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { issueCode } from '../src/auth/email-code.js';
 import { newToken, tokenHash } from '../src/auth/player-session.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
+import { confirmRegistration } from '../src/services/registrations.js';
+import { openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
 const MINUTE = 60_000;
@@ -316,5 +319,127 @@ describe('without a mailbox', () => {
     const { email } = await off.addPlayer();
     expect((await off.get('/cuenta', await off.enter(email))).status).toBe(200);
     off.db.close();
+  });
+});
+
+describe('a change of email left unfinished', () => {
+  /** Signed in, with the code for the new address already asked for. */
+  const changing = async () => {
+    const { id, email } = await t.addPlayer();
+    const session = await t.enter(email);
+    const jar = cookiesOf(await t.post('/cuenta/ficha/correo', { email: 'nueva@correo.example' }, session), session);
+    return { id, email, jar };
+  };
+
+  it('ends when the player signs out', async () => {
+    const { id, email, jar } = await changing();
+    const out = await t.post('/cuenta/salir', {}, jar);
+    expect(cookiesOf(out, jar)).toBe('');
+    expect(t.db.prepare('SELECT COUNT(*) FROM email_codes').pluck().get()).toBe(0);
+    expect(t.repo.getPoolPlayer(id)!.email).toBe(email);
+  });
+
+  it('is of no use to whoever comes next to the same browser', async () => {
+    const { id, email } = await t.addPlayer();
+    const rexo = await t.addPlayer({ name: 'Rexo' });
+    const theirs = await t.enter(rexo.email);
+    // The owner's session is gone, but not the cookie of the code: signed out from another device, or expired.
+    for (const session of ['', `${theirs}; `]) {
+      const attempts: [string, Record<string, string>][] = [['/cuenta/codigo', {}], ['/cuenta/codigo/reenviar', {}], ['/cuenta/codigo/correo', { email: 'mallory@correo.example' }]];
+      for (const [path, body] of attempts) {
+        t.wait(2 * MINUTE);
+        const issued = issueCode(t.repo, { purpose: 'email', email: 'nueva@correo.example', playerId: id }, t.clock.now);
+        if (!issued.ok) throw new Error(issued.error);
+        const cookie = `${session}pcode=${issued.value.token}`;
+        const res = path === '/cuenta/codigo' ? await t.post(path, { code: issued.value.code }, cookie) : await t.post(path, body, cookie);
+        expect([path, res.headers.get('location')]).toEqual([path, '/cuenta/entrar']);
+        expect((await t.get('/cuenta/codigo', cookie)).headers.get('location')).toBe('/cuenta/entrar');
+      }
+    }
+    expect(t.mail.sent).toEqual([]);
+    expect(t.repo.getPoolPlayer(id)!.email).toBe(email);
+  });
+});
+
+describe('limits a stranger cannot turn against the players', () => {
+  it('waits a minute between codes for one address, however they are asked for', async () => {
+    const { email } = await t.addPlayer();
+    for (const address of [email, 'nadie@correo.example']) {
+      expect((await t.post('/cuenta/recuperar', { email: address })).status).toBe(303);
+      const early = await t.post('/cuenta/recuperar', { email: address });
+      expect(early.status).toBe(429);
+      expect(await early.text()).toContain('Podrás pedir otro código en 60 segundos.');
+    }
+    expect(t.mail.sent).toHaveLength(1);
+    t.wait(MINUTE);
+    expect((await t.post('/cuenta/recuperar', { email })).status).toBe(303);
+  });
+
+  it('leaves codes for the owner when somebody else spends theirs', async () => {
+    t.db.close();
+    t = await makePlayerApp({ trustProxy: true });
+    const { email } = await t.addPlayer();
+    const ask = (ip: string) => t.send('POST', '/cuenta/recuperar', { form: { email }, headers: { 'x-forwarded-for': ip } });
+    let last = 303;
+    for (let i = 0; i < 12; i += 1) {
+      last = (await ask('203.0.113.9')).status;
+      t.wait(11 * MINUTE);
+    }
+    expect(last).toBe(429);
+    expect((await ask('198.51.100.7')).status).toBe(303);
+  });
+
+  it('does not count towards the mailbox what was never sent', async () => {
+    const { email } = await t.addPlayer();
+    const since = new Date(t.clock.now.getTime() - 60 * MINUTE).toISOString();
+    await t.post('/cuenta/recuperar', { email: 'nadie@correo.example' });
+    expect([t.repo.countCodeSends(since), t.repo.countCodeSends(since, 'nadie@correo.example')]).toEqual([0, 1]);
+    await t.post('/cuenta/recuperar', { email });
+    expect(t.repo.countCodeSends(since)).toBe(1);
+  });
+
+  it('lets the player in right after a new password, whoever was guessing before', async () => {
+    const { email } = await t.addPlayer();
+    const asked = await t.post('/cuenta/recuperar', { email });
+    for (let i = 0; i < 12; i += 1) await t.post('/cuenta/entrar', { email, pass: 'adivinando' });
+    expect((await t.post('/cuenta/entrar', { email, pass: PLAYER_PASSWORD })).status).toBe(429);
+    await t.post('/cuenta/restablecer', { code: t.mail.codeFor(email), pass: 'direwins2027' }, cookiesOf(asked));
+    expect((await t.post('/cuenta/entrar', { email, pass: 'direwins2027' })).status).toBe(303);
+  });
+
+  it('tells whether an address has an account only a limited number of times', async () => {
+    const { email } = await t.addPlayer();
+    const cookie = await signUp({ email: 'otra@correo.example' });
+    const token = newToken();
+    const invited = t.repo.createPoolPlayer({ name: 'Papuchini', region: 'PE', mmr: 5000, accountId: null, status: 'confirmado', notes: null, roles: [] });
+    t.repo.savePlayerInvite({ playerId: invited.id, tokenHash: tokenHash(token), createdBy: 'admin', expiresAt: new Date(t.clock.now.getTime() + 60 * MINUTE).toISOString() });
+    let page = '';
+    for (let i = 0; i < 12; i += 1) page = await (await t.post('/cuenta/codigo/correo', { email }, cookie)).text();
+    expect(page).toContain('Demasiados intentos.');
+    expect(page).not.toContain('Ese correo ya tiene una cuenta');
+    const activation = await t.post(`/cuenta/activar/${token}`, form({ email, dota: '999' }));
+    expect(activation.status).toBe(429);
+    expect(await activation.text()).not.toContain('Ese correo ya tiene una cuenta');
+  });
+});
+
+describe('the screens of the visitor', () => {
+  const card = async () => (await (await t.get('/cuenta/crear?torneo=relampago-enero')).text()).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+  it('announce the last day to register only while registrations are open', async () => {
+    const tour = openTournament(t.repo, { registrationClosesAt: '2027-01-11T05:00:00.000Z' });
+    expect(await card()).toContain('inscripciones hasta el 10 de enero.');
+    t.repo.updateTournament(tour.id, { registration: 'cerrada' });
+    expect(await card()).not.toContain('inscripciones hasta el');
+    expect(await card()).toContain('Las inscripciones están cerradas.');
+    t.repo.updateTournament(tour.id, { registration: 'abierta', seats: 1 });
+    setUpMethods(t.repo);
+    confirmRegistration(t.repo, sendPayment(t.repo, tour.id, (await t.addPlayer()).id).id, 'admin', t.clock.now);
+    expect(await card()).toContain('Los cupos están completos.');
+  });
+
+  it('hide «Mostrar» until the script that makes it work runs', async () => {
+    expect(await (await t.get('/cuenta/crear')).text()).toMatch(/class="show-pass"[^>]* hidden/);
+    expect(await (await t.get('/assets/portal.js')).text()).toMatch(/\[data-show\][^\n]*hidden = false/);
   });
 });

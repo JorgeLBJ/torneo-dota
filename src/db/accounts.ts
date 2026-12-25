@@ -88,10 +88,11 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
     deleteCode: db.prepare('DELETE FROM email_codes WHERE id = ?'),
     deleteCodesOf: db.prepare('DELETE FROM email_codes WHERE player_id = ?'),
     purgeCodes: db.prepare('DELETE FROM email_codes WHERE sent_at <= ?'),
-    logSend: db.prepare('INSERT INTO email_code_sends (email, sent_at) VALUES (?, ?)'),
+    logSend: db.prepare('INSERT INTO email_code_sends (email, sent_at, mailed) VALUES (?, ?, ?)'),
     purgeSends: db.prepare('DELETE FROM email_code_sends WHERE sent_at <= ?'),
-    countSends: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE sent_at > ?').pluck(),
+    countSends: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE sent_at > ? AND mailed = 1').pluck(),
     countSendsTo: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE email = ? AND sent_at > ?').pluck(),
+    lastSendTo: db.prepare('SELECT MAX(sent_at) FROM email_code_sends WHERE email = ?').pluck(),
 
     saveInvite: db.prepare(
       `INSERT INTO player_invites (player_id, token_hash, created_by, created_at, expires_at)
@@ -180,11 +181,12 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
         q.deleteCode.run(id);
       },
       /** Counts a code about to be sent, and drops what is older than `since`. */
-      logCodeSend(email: string, since: string): void {
+      logCodeSend(email: string, since: string, mailed = true): void {
         q.purgeSends.run(since);
         q.purgeCodes.run(since);
-        q.logSend.run(email, now().toISOString());
+        q.logSend.run(email, now().toISOString(), mailed ? 1 : 0);
       },
+      lastCodeSend: (email: string) => (q.lastSendTo.get(email) as string | null) ?? undefined,
       countCodeSends: (since: string, email?: string) =>
         (email === undefined ? q.countSends.get(since) : q.countSendsTo.get(email, since)) as number,
 

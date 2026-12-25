@@ -135,7 +135,13 @@ export function registrationRoutes(deps: PlayerDeps) {
 
     const body = await readBody(c);
     let payment: Payment | null = null;
-    if (!isFree(tournament)) {
+    if (isFree(tournament)) {
+      // Sent from a page opened while it still had a price: the payment must not vanish without a word.
+      if (body.proof instanceof File && body.proof.size > 0) {
+        setFlash(c, 'error', 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
+        return c.redirect(back, 303);
+      }
+    } else {
       const read = await readPayment(body, playerId, methodsFor(repo, tournament).map((item) => item.method));
       if (read.kind === 'limited') return registerPage(c, tournament, { values: read.values, alert: TOO_MANY, status: 429 });
       if (read.kind === 'wrong') return registerPage(c, tournament, { values: read.values, errors: read.errors, status: 400 });

@@ -50,7 +50,7 @@ export function recordRoutes(deps: PlayerDeps) {
     const typed = str(await readBody(c), 'dota').slice(0, 20);
     const dota = parseOwnDotaId(typed);
     const wrong = (error: string) => recordPage(c, { errors: { dota: error }, dota: typed, status: 400 });
-    if (!dota.ok) return wrong(dota.error);
+    if (!dota.ok) return wrong(typed.trim() === '' ? 'Escribe tu ID de Dota. Es obligatorio y solo lleva números.' : dota.error);
     const { id } = c.get('player');
     const unchanged = c.get('player').accountId === dota.value;
     // Asked before reading the record again: an admin may corroborate it while Dota answers.

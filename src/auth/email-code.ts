@@ -25,23 +25,34 @@ export interface IssuedCode {
   code: string;
 }
 
-/** Counts one more code for this address, or refuses when it (or the whole mailbox) reached the day's limit. */
-function allowSend(repo: Repository, email: string, now: Date): Checked<true> {
+const waitText = (seconds: number): string => `Podrás pedir otro código en ${seconds} ${seconds === 1 ? 'segundo' : 'segundos'}.`;
+
+/**
+ * Counts one more code for this address, or refuses when it was asked for too soon or reached the day's limit (its own
+ * or the mailbox's). `mailed` is false for a code nobody receives: the answers are the same, the mailbox is not spent.
+ */
+function allowSend(repo: Repository, email: string, mailed: boolean, now: Date): Checked<true> {
   const since = new Date(now.getTime() - DAY_MS).toISOString();
   if (repo.countCodeSends(since, email) >= CODES_PER_EMAIL) {
     return fail('Ya se pidieron muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
   }
   if (repo.countCodeSends(since) >= CODES_PER_DAY) return fail('Hoy ya no podemos enviar más códigos. Vuelve a intentarlo mañana.');
-  repo.logCodeSend(email, since);
+  const last = repo.lastCodeSend(email);
+  const wait = last ? resendWait(last, now) : 0;
+  if (wait > 0) return fail(waitText(wait));
+  repo.logCodeSend(email, since, mailed);
   return ok(true);
 }
+
+/** A recovery without a player goes through every step, except that nothing is sent. */
+const isMailed = ({ purpose, playerId }: Pick<CodeRequest, 'purpose' | 'playerId'>): boolean => purpose !== 'reset' || playerId !== null;
 
 const lifetime = (now: Date) => ({ sentAt: now.toISOString(), expiresAt: new Date(now.getTime() + CODE_TTL_MS).toISOString() });
 
 /** Starts a verification. The caller sends `code` to the address and keeps `token` in the visitor's cookie. */
 export function issueCode(repo: Repository, request: CodeRequest, now: Date): Checked<IssuedCode> {
   return repo.transaction(() => {
-    const allowed = allowSend(repo, request.email, now);
+    const allowed = allowSend(repo, request.email, isMailed(request), now);
     if (!allowed.ok) return allowed;
     const issued = { token: newToken(), code: newCode() };
     repo.createEmailCode({
@@ -64,9 +75,9 @@ export function reissueCode(repo: Repository, token: string, now: Date, email?: 
     if (!pending) return fail('Esta verificación ya no sirve. Empieza otra vez.');
     // Correcting a mistyped address does not wait: nothing reached its owner yet.
     const wait = email === undefined || email === pending.email ? resendWait(pending.sentAt, now) : 0;
-    if (wait > 0) return fail(`Podrás pedir otro código en ${wait} ${wait === 1 ? 'segundo' : 'segundos'}.`);
+    if (wait > 0) return fail(waitText(wait));
     const address = email ?? pending.email;
-    const allowed = allowSend(repo, address, now);
+    const allowed = allowSend(repo, address, isMailed(pending), now);
     if (!allowed.ok) return allowed;
     const code = newCode();
     repo.renewEmailCode({ id: pending.id, email: address, codeHash: hashCode(token, code), ...lifetime(now) });

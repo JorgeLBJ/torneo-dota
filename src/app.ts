@@ -11,6 +11,7 @@ import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { AppConfig } from './config.js';
 import { clockOf } from './clock.js';
 import { createRepository } from './db/repository.js';
+import { CODES_PER_EMAIL } from './domain/accounts.js';
 import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
@@ -56,6 +57,7 @@ export function createApp({ db, config }: CreateAppOptions) {
   const limits = {
     login: new LoginRateLimiter(),
     loginEmail: new LoginRateLimiter({ maxFailures: 10, windowMs: 15 * minute }),
+    recovery: new LoginRateLimiter({ maxFailures: CODES_PER_EMAIL / 2, windowMs: 24 * 60 * minute }),
     codes: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
     lookup: new LoginRateLimiter({ maxFailures: 20, windowMs: minute }),
     uploads: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
@@ -82,7 +84,8 @@ export function createApp({ db, config }: CreateAppOptions) {
     onError: (c) => {
       const back = c.req.path === '/admin/medios-de-pago/yape' ? '/admin/medios-de-pago' : c.req.path;
       flashFor(back.startsWith('/admin') ? '/admin' : '/cuenta').setFlash(c, 'error', 'La imagen es demasiado grande: el máximo es 8 MB. Elige otra y vuelve a enviar el formulario.');
-      return c.redirect(back, 303);
+      // The path arrives decoded, and a header takes no line breaks.
+      return c.redirect(encodeURI(back), 303);
     },
   });
   const gsiBodies = bodyLimit({ maxSize: GSI_MAX_BODY_BYTES, onError: (c) => c.json({ error: 'too_large' }, 413) });

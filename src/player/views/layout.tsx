@@ -67,7 +67,8 @@ export const AuthPage: FC<PropsWithChildren<{ title: string; card?: TournamentCa
             <p>
               {card.dates ? `Se juega el ${card.dates}. ` : ''}
               {card.price === 'Gratis' ? 'La inscripción es gratis' : `${card.price} por jugador`}
-              {card.closes ? `, inscripciones hasta el ${card.closes}` : ''}.
+              {card.status === 'abierta' && card.closes ? `, inscripciones hasta el ${card.closes}` : ''}.
+              {card.status === 'cerrada' ? ' Las inscripciones están cerradas.' : card.status === 'completa' ? ' Los cupos están completos.' : ''}
             </p>
           </>
         ) : (
@@ -161,13 +162,13 @@ export const Field: FC<PropsWithChildren<FieldProps>> = ({ id, label, error, hel
   </div>
 );
 
-/** A password that can be read with «Mostrar». */
+/** A password that can be read with «Mostrar», which the script brings in because it does nothing without it. */
 export const PasswordField: FC<FieldProps> = ({ id, label, error, help, input }) => (
   <div class={`pt-field${error ? ' bad' : ''}`}>
     <label for={id}>{label}</label>
     <div class="pass-line">
       <input id={id} name={id} type="password" aria-invalid={error ? 'true' : undefined} aria-describedby={describedBy(id, error, help)} {...input} />
-      <button type="button" class="show-pass" data-show={id} aria-pressed="false">
+      <button type="button" class="show-pass" data-show={id} aria-pressed="false" hidden>
         Mostrar
       </button>
     </div>
