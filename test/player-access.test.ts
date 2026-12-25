@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueCode } from '../src/auth/email-code.js';
 import { newToken, tokenHash } from '../src/auth/player-session.js';
+import { CODES_PER_VISITOR } from '../src/domain/accounts.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
 import { confirmRegistration } from '../src/services/registrations.js';
 import { openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
@@ -14,6 +15,7 @@ beforeEach(async () => {
   t.dota.answers.set(123456789, { nick: 'Nayra', rankTier: 63 });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   t.db.close();
 });
@@ -405,6 +407,23 @@ describe('limits a stranger cannot turn against the players', () => {
     for (let i = 0; i < 8; i += 1) last = (await join('203.0.113.10', 700 + i)).status;
     expect(last).toBe(503);
     expect((await join('198.51.100.8', 800)).headers.get('location')).toBe('/cuenta/codigo');
+  });
+
+  it('never lets one connection spend the codes of everybody', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    t.db.close();
+    t = await makePlayerApp({ trustProxy: true });
+    const ask = (ip: string, email: string) => t.send('POST', '/cuenta/recuperar', { form: { email }, headers: { 'x-forwarded-for': ip } });
+    for (let i = 0; i < CODES_PER_VISITOR; i += 1) {
+      expect((await ask('203.0.113.9', `inventado${i}@correo.example`)).status).toBe(303);
+      vi.advanceTimersByTime(2 * MINUTE);
+    }
+    const refused = await ask('203.0.113.9', 'uno-mas@correo.example');
+    expect(refused.status).toBe(429);
+    expect(await refused.text()).toContain('Ya se pidieron muchos códigos desde tu conexión. Vuelve a intentarlo mañana o escribe al organizador.');
+    expect((await ask('198.51.100.7', 'uno-mas@correo.example')).status).toBe(303);
+    vi.advanceTimersByTime(24 * 60 * MINUTE);
+    expect((await ask('203.0.113.9', 'uno-mas@correo.example')).status).toBe(303);
   });
 
   it('does not count towards the mailbox what was never sent', async () => {

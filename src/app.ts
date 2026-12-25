@@ -11,7 +11,7 @@ import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { AppConfig } from './config.js';
 import { clockOf } from './clock.js';
 import { createRepository } from './db/repository.js';
-import { CODES_PER_EMAIL } from './domain/accounts.js';
+import { CODES_PER_EMAIL, CODES_PER_VISITOR } from './domain/accounts.js';
 import { errorPage } from './http-errors.js';
 import { createEvents } from './events.js';
 import { FAVICON_SVG } from './favicon.js';
@@ -58,6 +58,7 @@ export function createApp({ db, config }: CreateAppOptions) {
     login: new LoginRateLimiter(),
     loginEmail: new LoginRateLimiter({ maxFailures: 10, windowMs: 15 * minute }),
     codesPerEmail: new LoginRateLimiter({ maxFailures: CODES_PER_EMAIL / 2, windowMs: 24 * 60 * minute }),
+    codesPerVisitor: new LoginRateLimiter({ maxFailures: CODES_PER_VISITOR, windowMs: 24 * 60 * minute }),
     codes: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),
     lookup: new LoginRateLimiter({ maxFailures: 20, windowMs: minute }),
     uploads: new LoginRateLimiter({ maxFailures: 10, windowMs: 10 * minute }),

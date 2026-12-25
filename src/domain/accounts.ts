@@ -9,6 +9,8 @@ export const CODE_TRIES = 5;
 /** Codes one address may receive in a day, and all addresses together: Gmail blocks the mailbox after 500 emails. */
 export const CODES_PER_EMAIL = 10;
 export const CODES_PER_DAY = 300;
+/** From one connection: a third of the day, so nobody alone leaves the others without codes. */
+export const CODES_PER_VISITOR = 100;
 export const INVITE_TTL_MS = 48 * 60 * MINUTE;
 export const EMAIL_MAX = 254;
 

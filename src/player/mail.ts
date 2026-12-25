@@ -10,14 +10,19 @@ const NOT_SENT = 'No pudimos enviar el correo. Revisa que esté bien escrito y v
 const NO_MAIL = 'Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde.';
 
 /**
- * Gives a code to a visitor within their part of what the email may receive in a day. Only a code really issued
- * counts: insisting too soon must not shut anybody out.
+ * Gives a code to a visitor within their part of what the email, and the whole mailbox, may use in a day. Only a code
+ * really issued counts: insisting too soon must not shut anybody out.
  */
 function forVisitor<T>(deps: PlayerDeps, visitor: string, email: string, issue: () => Checked<T>): Checked<T> {
+  const { codesPerEmail, codesPerVisitor } = deps.limits;
   const key = `${visitor} ${email}`;
-  if (deps.limits.codesPerEmail.isFull(key)) return fail('Ya pediste muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
+  if (codesPerVisitor.isFull(visitor)) return fail('Ya se pidieron muchos códigos desde tu conexión. Vuelve a intentarlo mañana o escribe al organizador.');
+  if (codesPerEmail.isFull(key)) return fail('Ya pediste muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
   const issued = issue();
-  if (issued.ok) deps.limits.codesPerEmail.consume(key);
+  if (issued.ok) {
+    codesPerEmail.consume(key);
+    codesPerVisitor.consume(visitor);
+  }
   return issued;
 }
 

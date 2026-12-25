@@ -25,11 +25,13 @@ export interface IssuedCode {
   code: string;
 }
 
+const dayBefore = (now: Date): string => new Date(now.getTime() - DAY_MS).toISOString();
+
 /**
  * Counts one more code for this address, or refuses when it (or the whole mailbox) reached the day's limit. `mailed` is false for a code nobody receives: the answers are the same, the mailbox is not spent.
  */
 function allowSend(repo: Repository, email: string, mailed: boolean, now: Date): Checked<true> {
-  const since = new Date(now.getTime() - DAY_MS).toISOString();
+  const since = dayBefore(now);
   if (repo.countCodeSends(since, email) >= CODES_PER_EMAIL) {
     return fail('Ya se pidieron muchos códigos para este correo. Vuelve a intentarlo mañana o escribe al organizador.');
   }
@@ -66,7 +68,8 @@ export function issueCode(repo: Repository, request: CodeRequest, now: Date): Ch
 export function reissueCode(repo: Repository, token: string, now: Date, email?: string): Checked<IssuedCode & { email: string }> {
   return repo.transaction(() => {
     const pending = repo.getEmailCode(tokenHash(token));
-    if (!pending) return fail('Esta verificación ya no sirve. Empieza otra vez.');
+    // One from the day before is about to be purged: renewing it would send a code that opens nothing.
+    if (!pending || pending.sentAt <= dayBefore(now)) return fail('Esta verificación ya no sirve. Empieza otra vez.');
     // Correcting a mistyped address does not wait: nothing reached its owner yet.
     const wait = email === undefined || email === pending.email ? resendWait(pending.sentAt, now) : 0;
     if (wait > 0) return fail(`Podrás pedir otro código en ${wait} ${wait === 1 ? 'segundo' : 'segundos'}.`);

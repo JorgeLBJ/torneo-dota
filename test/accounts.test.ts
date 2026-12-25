@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type Database from 'better-sqlite3';
 import { issueCode, redeemCode, reissueCode } from '../src/auth/email-code.js';
 import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession, tokenHash } from '../src/auth/player-session.js';
-import { CODES_PER_EMAIL, maskEmail, parseCode, parseEmail, parseNewPassword } from '../src/domain/accounts.js';
+import { CODES_PER_DAY, CODES_PER_EMAIL, maskEmail, parseCode, parseEmail, parseNewPassword } from '../src/domain/accounts.js';
 import { MIGRATIONS_DIR, openDatabase } from '../src/db/open.js';
 import { createRepository, type PoolPlayerInput, type Repository } from '../src/db/repository.js';
 
@@ -206,6 +206,21 @@ describe('email codes', () => {
     expect(ask('otra@correo.example').code).toBeTruthy();
     wait(24 * 60 * 60_000);
     expect(ask().code).toBeTruthy();
+  });
+
+  it('caps the codes the mailbox sends in a day', () => {
+    for (let i = 0; i < CODES_PER_DAY; i += 1) ask(`jugador${i}@correo.example`);
+    const more = () => issueCode(repo, { purpose: 'signup', email: 'otra@correo.example', playerId: null }, now());
+    expect(more()).toEqual({ ok: false, error: 'Hoy ya no podemos enviar más códigos. Vuelve a intentarlo mañana.' });
+    wait(24 * 60 * 60_000);
+    expect(more().ok).toBe(true);
+  });
+
+  it('never renews a verification from the day before, nor counts a code for it', () => {
+    const old = ask();
+    wait(24 * 60 * 60_000);
+    expect(reissueCode(repo, old.token, now())).toEqual({ ok: false, error: 'Esta verificación ya no sirve. Empieza otra vez.' });
+    expect(repo.countCodeSends(new Date(now().getTime() - 60_000).toISOString())).toBe(0);
   });
 });
 
