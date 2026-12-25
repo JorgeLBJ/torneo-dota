@@ -298,6 +298,10 @@ describe('asking for a correction, rejecting and cancelling', () => {
   it('keeps what the admin answered about the money when the reason is missing', async () => {
     const radio = (page: string, value: string) => new RegExp(`name="arrived" value="${value}"[^>]*>`).exec(page)![0];
     const tick = (page: string, verb: string) => new RegExp(`/${verb}"[\\s\\S]*?name="refunded"[^>]*>`).exec(page)![0];
+    // Answered by hand, though the same as the page would guess: writing the reason must not change it.
+    const kept = await (await act('rechazar', { reason: '', arrived: 'si', answered: '1' })).text();
+    expect(kept).toMatch(/data-not-arrived="[^"]*" data-answered/);
+    expect(kept).toContain('name="answered" value="1"');
     const missed = await (await act('rechazar', { reason: '', arrived: 'no' })).text();
     expect([radio(missed, 'no').includes('checked'), radio(missed, 'si').includes('checked')]).toEqual([true, false]);
     // Answered: a reason typed later does not answer it again.
@@ -350,6 +354,9 @@ describe('private pages', () => {
     for (const path of ['/admin/pagos', `/admin/pagos/${reg.id}`, '/admin/jugadores', `/admin/jugadores/${nayra.id}`, '/admin/medios-de-pago', `/admin/t/${tour.id}/inscritos`]) {
       expect([path, (await t.get(path, sid)).headers.get('cache-control')]).toEqual([path, 'private, no-store']);
     }
+    // A form answered with its mistakes is not a page the browser can ask for again: it must keep it.
+    const mistakes = await act('rechazar', { reason: '', arrived: 'si' });
+    expect([mistakes.status, mistakes.headers.get('cache-control')]).toEqual([400, null]);
     // The screens from before keep what was typed in them when the admin goes back.
     expect((await t.get('/admin/torneos', sid)).headers.get('cache-control')).toBeNull();
   });

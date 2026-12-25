@@ -391,6 +391,8 @@ export interface DialogState {
   typed?: string;
   reason?: number;
   arrived?: boolean;
+  /** The admin chose it, instead of leaving what the page guessed. */
+  answered?: boolean;
   refunded?: boolean;
 }
 
@@ -457,6 +459,7 @@ const RejectDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
   const reason = mine && dialog.typed !== undefined ? dialog.typed : warnings.includes('full') ? `Ya no quedan cupos en ${tournament.name}.` : '';
   const guess = NOT_ARRIVED.test(reason || (r.state === 'observado' ? (r.message ?? '') : ''));
   const missed = mine && dialog.arrived !== undefined ? !dialog.arrived : guess;
+  const answered = missed !== guess || (mine && dialog.answered === true);
   return (
     <Dialog id="d-rechazar" title={`Rechazar ${free ? 'la solicitud' : 'el pago'} de ${r.playerName}`} open={mine} wide>
       <form method="post" action={`/admin/pagos/${r.id}/rechazar`} novalidate>
@@ -476,7 +479,8 @@ const RejectDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
         <FieldError id="why-error" error={error} />
         {r.amount > 0 ? (
           <>
-            <fieldset class="opts arrived" data-not-arrived={NOT_ARRIVED.source} data-answered={missed !== guess ? '' : undefined}>
+            <fieldset class="opts arrived" data-not-arrived={NOT_ARRIVED.source} data-answered={answered ? '' : undefined}>
+              <input type="hidden" name="answered" value={answered ? '1' : ''} />
               <legend>¿Llegó el dinero?</legend>
               <label class="opt">
                 <input type="radio" name="arrived" value="no" checked={missed} />

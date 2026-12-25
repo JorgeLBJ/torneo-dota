@@ -1,7 +1,7 @@
 // Progressive enhancements of the payment screens (/admin/pagos). Every one of them works without this file.
 (function () {
   document.documentElement.classList.add('js');
-  // Forms on their way to the server.
+  // Forms on their way to the server, and how to let each one be sent again.
   var sent = [];
 
   // A dialog the server sent open becomes a real modal; the links that close one stay on the page.
@@ -16,14 +16,19 @@
 
   // «Rechazar»: a reason that says the money never arrived answers the question, until the admin answers it.
   document.addEventListener('change', function (event) {
-    if (event.target.name === 'arrived') event.target.closest('fieldset').setAttribute('data-answered', '');
+    if (event.target.name !== 'arrived') return;
+    var question = event.target.closest('fieldset');
+    question.setAttribute('data-answered', '');
+    // Comes back answered if the server finds something else wrong.
+    var answered = question.querySelector('[name="answered"]');
+    if (answered) answered.value = '1';
   });
   document.addEventListener('input', function (event) {
     if (event.target.name !== 'reason' || !event.target.form) return;
     var question = event.target.form.querySelector('[data-not-arrived]:not([data-answered])');
     if (!question) return;
     var missed = new RegExp(question.getAttribute('data-not-arrived'), 'i').test(event.target.value);
-    question.querySelectorAll('input').forEach(function (radio) {
+    question.querySelectorAll('input[type="radio"]').forEach(function (radio) {
       radio.checked = missed ? radio.value === 'no' : radio.defaultChecked;
     });
   });
@@ -33,22 +38,31 @@
     var form = event.target;
     var button = event.submitter;
     if (event.defaultPrevented || ((button && button.formMethod) || form.method) !== 'post') return;
-    if (sent.indexOf(form) !== -1) {
+    if (sent.some(function (one) { return one.form === form; })) {
       event.preventDefault();
       return;
     }
-    sent.push(form);
     if (button) {
       button.classList.add('is-busy');
       button.setAttribute('aria-busy', 'true');
     }
+    var entry = {
+      form: form,
+      free: function () {
+        window.clearTimeout(lost);
+        sent.splice(sent.indexOf(entry), 1);
+        if (!button) return;
+        button.classList.remove('is-busy');
+        button.removeAttribute('aria-busy');
+      },
+    };
+    sent.push(entry);
     // A request that got lost must not leave the form useless.
-    window.setTimeout(function () {
-      sent.splice(sent.indexOf(form), 1);
-      if (!button) return;
-      button.classList.remove('is-busy');
-      button.removeAttribute('aria-busy');
-    }, 30000);
+    var lost = window.setTimeout(entry.free, 30000);
+  });
+  // Nor must coming back to the page as it was left.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) sent.slice().forEach(function (one) { one.free(); });
   });
 
   // «Pedir corrección»: each reason writes its message.
@@ -135,8 +149,15 @@
     return openIn(region) + ' ' + (seen ? seen.value : '');
   }
 
+  // A dialog is open, or a decision is on its way: what changed is what the admin just did, and the next page tells it.
   function busy() {
-    return Boolean(list.querySelector('dialog[open]'));
+    return Boolean(list.querySelector('dialog[open]') || list.querySelector('.is-busy'));
+  }
+
+  // The open payment takes the height that is free under the head of the page, so its buttons are always in sight.
+  function fit() {
+    var box = list.querySelector('.inbox');
+    if (box) document.documentElement.style.setProperty('--above', Math.max(16, box.getBoundingClientRect().top) + 'px');
   }
 
   function address() {
@@ -180,6 +201,9 @@
         // The same payment drawn again stays where it was being read.
         var pane = list.querySelector('#detail');
         var read = pane && fresh && openIn(fresh) === openIn(list) ? pane.scrollTop : 0;
+        // Drawing the queue again must not send the keyboard back to the top of the page.
+        var row = list.contains(document.activeElement) ? document.activeElement.closest('.req') : null;
+        var held = row ? row.getAttribute('data-id') : null;
         ['head', 'tabs', 'list', 'waiting'].forEach(function (name) {
           if (hold && name === 'list') return;
           var current = document.querySelector('[data-live="' + name + '"]');
@@ -188,6 +212,9 @@
         });
         pane = list.querySelector('#detail');
         if (pane && !hold) pane.scrollTop = read;
+        row = held && !hold ? list.querySelector('.req[data-id="' + held + '"]') : null;
+        if (row) row.focus({ preventScroll: true });
+        fit();
         var badge = doc.querySelector('[data-live-nav="pagos"]');
         var nav = document.querySelector('[data-live-nav="pagos"]');
         if (badge && nav) nav.innerHTML = badge.innerHTML;
@@ -293,6 +320,10 @@
     },
     true,
   );
+
+  fit();
+  window.addEventListener('scroll', fit, { passive: true });
+  window.addEventListener('resize', fit);
 
   var typing;
   filters.addEventListener('input', function (event) {

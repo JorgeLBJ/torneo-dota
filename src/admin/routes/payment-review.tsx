@@ -232,7 +232,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const reason = rawStr(body, 'reason');
     const refund = str(body, 'arrived') === 'no' ? 'no' : str(body, 'refunded') === '1' ? 'hecha' : 'pendiente';
     const ended = endRegistration(repo, registration.id, 'rechazar', { reason, refund }, adminName(c), deps.now());
-    if (!ended.ok) return show(c, registration, { dialog: { open: 'rechazar', error: ended.error, typed: reason, arrived: str(body, 'arrived') !== 'no', refunded: str(body, 'refunded') === '1' }, status: 400 });
+    if (!ended.ok) return show(c, registration, { dialog: { open: 'rechazar', error: ended.error, typed: reason, arrived: str(body, 'arrived') !== 'no', answered: str(body, 'answered') === '1', refunded: str(body, 'refunded') === '1' }, status: 400 });
     return tell(c, ended.value.registration, 'rechazado', `Rechazaste el pago de ${registration.playerName}.${keptNote(ended.value.keptInTeam)}`, listUrl(registration, 'anulado'));
   });
 

@@ -40,8 +40,9 @@ export function adminApp(deps: Deps) {
     c.res.headers.set('X-Frame-Options', 'DENY');
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
-    // Going back shows how things are now, and nothing at all once signed out.
-    if (PRIVATE_PATH.test(c.req.path) && !c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'private, no-store');
+    // Going back shows how things are now, and nothing at all once signed out. Not for a form answered with its mistakes:
+    // the browser could not show that page again without sending the form again.
+    if (c.req.method === 'GET' && PRIVATE_PATH.test(c.req.path) && !c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'private, no-store');
   });
   app.use('*', sameOriginGuard({ trustProxy: deps.config.trustProxy }));
   // No admin yet: the only way in is the one-time setup form.

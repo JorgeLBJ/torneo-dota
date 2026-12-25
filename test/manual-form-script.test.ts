@@ -31,7 +31,7 @@ function openForm(players: Row[], answer: 'si' | 'no') {
     querySelector: (selector: string) => (selector === 'form.manual' ? form : null),
     getElementById: (id: string) => (id === 'search' || id === 'p-new' ? { ...part(), checked: false, value: '' } : null),
   };
-  runInNewContext(readFileSync('public/payments.js', 'utf8'), { document, window: {} });
+  runInNewContext(readFileSync('public/payments.js', 'utf8'), { document, window: { addEventListener: () => undefined } });
   return {
     answer: () => answered().value,
     say: (value: string) => radios.forEach((radio) => (radio.checked = radio.value === value)),

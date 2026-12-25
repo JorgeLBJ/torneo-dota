@@ -9,6 +9,10 @@ type Listener = (event?: unknown) => void;
 let server: Page;
 let asked: string[];
 let dialog: boolean;
+/** A decision is on its way to the server. */
+let deciding: boolean;
+/** The row of the queue with the keyboard on it. */
+let focused: string | null;
 let sources: { readyState: number; closed: boolean; on: Record<string, Listener>; addEventListener(type: string, run: Listener): void; close(): void }[];
 
 /** Runs the real script of /admin/pagos over the few elements it touches. */
@@ -20,7 +24,7 @@ function openInbox(address: string, width = 1440) {
   };
   const on: Record<string, Listener> = {};
   const filtersOn: Record<string, Listener> = {};
-  const windowOn: Record<string, Listener> = {};
+  const windowOn: Record<string, Listener[]> = {};
   const documentOn: Record<string, Listener[]> = {};
   const detail = { inert: false, scrollTop: 0 };
   let notice: { button: { click: Listener } } | null = null;
@@ -33,6 +37,8 @@ function openInbox(address: string, width = 1440) {
       },
       querySelector: (selector: string) =>
         selector === 'dialog[open]' ? (dialog ? {} : null)
+        : selector === '.is-busy' ? (deciding ? {} : null)
+        : selector.startsWith('.req[data-id=') ? { focus: () => void (focused = /"(.*)"/.exec(selector)![1]!) }
         : selector === '.req[aria-current="true"]' ? row()
         : selector === '#detail' ? detail
         : selector === '#detail [name="seen"]' ? (page().open === null ? null : { value: page().proof })
@@ -42,16 +48,20 @@ function openInbox(address: string, width = 1440) {
   };
   let shown = draw(address);
   const list = Object.defineProperty(
-    { ...region(() => shown), addEventListener: (type: string, run: Listener) => void (on[type] = run), prepend: (node: typeof notice) => void (notice = node) },
+    { ...region(() => shown), addEventListener: (type: string, run: Listener) => void (on[type] = run), prepend: (node: typeof notice) => void (notice = node), contains: () => focused !== null },
     'innerHTML',
-    { get: () => shown, set: (html: string) => { shown = html; notice = null; detail.inert = false; detail.scrollTop = 0; } },
+    { get: () => shown, set: (html: string) => { shown = html; notice = null; focused = null; detail.inert = false; detail.scrollTop = 0; } },
   );
   const element = () => {
     const made = { setAttribute: () => undefined, append: (...nodes: unknown[]) => void (made.button = nodes.at(-1) as never), addEventListener: (_: string, run: Listener) => void (made.click = run), button: {} as never, click: (() => undefined) as Listener };
     return made;
   };
   const document = {
-    documentElement: { classList: { add: () => undefined } },
+    documentElement: { classList: { add: () => undefined }, style: { setProperty: () => undefined } },
+    get activeElement() {
+      const id = focused;
+      return id === null ? {} : { closest: () => ({ getAttribute: () => id }) };
+    },
     addEventListener: (type: string, run: Listener) => void (documentOn[type] = [...(documentOn[type] ?? []), run]),
     querySelectorAll: () => [],
     querySelector: (selector: string) => (selector === '[data-live="list"]' ? list : selector === '[data-filters]' ? { addEventListener: (type: string, run: Listener) => void (filtersOn[type] = run) } : null),
@@ -84,7 +94,7 @@ function openInbox(address: string, width = 1440) {
     // The list and the open payment sit side by side only from 1101 px.
     matchMedia: (query: string) => ({ matches: width <= Number(/max-width:(\d+)px/.exec(query)![1]) }),
     history: { replaceState: () => undefined },
-    addEventListener: (type: string, run: Listener) => void (windowOn[type] = run),
+    addEventListener: (type: string, run: Listener) => void (windowOn[type] = [...(windowOn[type] ?? []), run]),
   };
   runInNewContext(readFileSync('public/payments.js', 'utf8'), { document, window, fetch, DOMParser, EventSource, URLSearchParams, FormData: class { *[Symbol.iterator]() {} } });
   const settle = () => vi.advanceTimersByTimeAsync(0);
@@ -112,7 +122,7 @@ function openInbox(address: string, width = 1440) {
     },
     filter: () => filtersOn.input!({ target: { type: 'select-one' } }),
     closeDialog: async () => ((dialog = false), on.close?.(), settle()),
-    window: async (type: string, event: object) => (windowOn[type]?.(event), settle()),
+    window: async (type: string, event: object) => (windowOn[type]?.forEach((run) => run(event)), settle()),
     settle,
   };
 }
@@ -122,6 +132,8 @@ beforeEach(() => {
   server = { queue: ['1', '2', '3'] };
   asked = [];
   dialog = false;
+  deciding = false;
+  focused = null;
   sources = [];
   return () => vi.useRealTimers();
 });
@@ -157,6 +169,28 @@ describe('the open payment while others change', () => {
     page.open('2');
     await page.settle();
     expect([page.opened(), page.detail.scrollTop]).toEqual(['2', 0]);
+  });
+
+  it('does not talk about a change that the admin is making', async () => {
+    const page = openInbox('/admin/pagos');
+    deciding = true;
+    server.queue = ['2', '3'];
+    await page.change();
+    expect([page.opened(), page.held()]).toEqual(['1', false]);
+    // Pressed while the news was on its way.
+    deciding = false;
+    const news = page.change();
+    deciding = true;
+    await news;
+    expect([page.opened(), page.held()]).toEqual(['1', false]);
+  });
+
+  it('keeps the keyboard on the row that was opened', async () => {
+    const page = openInbox('/admin/pagos');
+    focused = '2';
+    page.open('2');
+    await page.settle();
+    expect([page.opened(), focused]).toEqual(['2', '2']);
   });
 
   it('waits for the admin too when its screenshot is another', async () => {
@@ -258,6 +292,24 @@ describe('a decision that takes a while to be answered', () => {
     // A request that got lost must not leave the form useless.
     await vi.advanceTimersByTimeAsync(30_000);
     expect(page.submit(confirm, pressed)).toBe(true);
+  });
+
+  it('can be sent again when the browser brings the page back as it was left', async () => {
+    const page = openInbox('/admin/pagos');
+    const [confirm, reject] = [form(), form()];
+    const first = button();
+    first.classList.remove.mockImplementation(() => void (deciding = false));
+    page.submit(confirm, first);
+    deciding = true;
+    server.queue = ['2', '3'];
+    await page.window('pageshow', { persisted: true });
+    // And the queue is the one of now.
+    expect(page.queue()).toEqual(['2', '3']);
+    const pressed = button();
+    expect(page.submit(confirm, pressed)).toBe(true);
+    // The wait of the first try does not free the second one.
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect([page.submit(reject, button()), page.submit(confirm, pressed)]).toEqual([true, false]);
   });
 
   it('leaves alone what only asks', () => {

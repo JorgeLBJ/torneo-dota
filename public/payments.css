@@ -13,12 +13,16 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
 .detail[inert]{opacity:.55}
 .detail .proofbox img{display:block;width:270px;max-width:100%;max-height:480px;object-fit:contain;border-radius:10px}
 .detail .review.solo{grid-template-columns:1fr}
-/* Beside the queue it follows the screen, so a payment far down a long queue opens in sight. */
-@media (min-width:1101px){.inbox>.detail{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
+/* Beside the queue it follows the screen, so a payment far down a long queue opens in sight. payments.js says how much
+   of the screen is taken above it; 60px is the space under the page. */
+@media (min-width:1101px){html.js .inbox>.detail{position:sticky;top:16px;max-height:calc(100vh - var(--above,16px) - 60px);overflow:auto}}
 /* The decision stays in reach while the screenshot and the checks scroll. */
 .detail .decide{position:sticky;bottom:0;z-index:5;margin:0 -18px -18px;padding:12px 18px;background:var(--panel);border-radius:0 0 14px 14px}
 /* Inside a box that scrolls, `bottom` counts from its padding. */
-@media (min-width:1101px){.inbox>.detail .decide{bottom:-18px}}
+@media (min-width:1101px){html.js .inbox>.detail .decide{bottom:-18px}}
+/* A table wider than its card scrolls inside it, never the page. */
+main>*,main>[data-live]>*{min-width:0}
+.scroll-x{position:relative}
 /* Names start as the nickname in Dota: up to 40 characters, often without a space. */
 .head>div{min-width:0}
 .head h1,.who h2{overflow-wrap:anywhere}
@@ -32,6 +36,7 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
 .obs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
 .obs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start}
 .obs p{margin:6px 0 0;overflow-wrap:anywhere}
+.obs .who{min-width:0;overflow-wrap:anywhere}
 .obs .actions{justify-content:flex-end}
 .list-card{padding:6px 12px}
 .list-card td{padding:10px 8px}
@@ -77,7 +82,7 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
 .mmr-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;align-items:end}
 .mmr-box fieldset{border:0;margin:0;padding:0;min-width:0}
 .mmr-box legend{padding:0;margin-bottom:6px;font-size:12px;color:var(--muted)}
-.mmr-box p{margin:0;font-size:13px;color:var(--muted)}
+.mmr-box p{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .mmr-box>label[for]{font-size:12px;color:var(--muted);margin-bottom:-7px}
 .panel .decide:empty{display:none}
 .message{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow-wrap:anywhere}
