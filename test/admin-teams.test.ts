@@ -131,6 +131,46 @@ describe('teams screen', () => {
     expect(fired).toBe(1);
   });
 
+  it('edits each team in its own dialog, which opens as part of the page without JavaScript', async () => {
+    const team = t.repo.createTeam(tournament.id, { code: 'A', name: 'Alpha' });
+    let html = await (await t.get(url, cookie)).text();
+    expect(html).toContain(`href="${url}?editar=${team.id}"`);
+    expect(html).toContain(`href="${url}?editar=nuevo"`);
+    expect(html).not.toMatch(/<dialog[^>]*team-dialog[^>]* open/);
+    html = await (await t.get(`${url}?editar=${team.id}`, cookie)).text();
+    expect(html).toMatch(new RegExp(`<dialog[^>]*id="edit-${team.id}"[^>]* open`));
+    expect(html).toContain(`action="${url}/${team.id}/editar"`);
+    html = await (await t.get(`${url}?editar=nuevo`, cookie)).text();
+    expect(html).toMatch(/<dialog[^>]*id="edit-new"[^>]* open/);
+  });
+
+  it('saves one team from its plain form, keeping the emblem when the hero did not change', async () => {
+    const team = t.repo.createTeam(tournament.id, { code: 'A', name: 'Alpha' });
+    t.repo.updateTeam(team.id, { imageKey: 'teams/1/1-aabbccddeeff.webp' });
+    let fired = 0;
+    t.events.onTournamentChanged(tournament.id, () => fired++);
+    const res = await t.post(`${url}/${team.id}/editar`, { code: 'ab', name: 'Alfa', captain: 'Z', hero: '' }, cookie);
+    expect(res.headers.get('location')).toBe(url);
+    expect(await flashText(t, res, cookie)).toContain('Equipo AB guardado.');
+    expect(t.repo.getTeam(team.id)).toMatchObject({ code: 'AB', name: 'Alfa', captain: 'Z', imageKey: 'teams/1/1-aabbccddeeff.webp' });
+    await t.post(`${url}/${team.id}/editar`, { code: 'AB', name: 'Alfa', captain: 'Z', hero: 'lina' }, cookie);
+    expect(t.repo.getTeam(team.id)).toMatchObject({ hero: 'lina', imageKey: null });
+    expect(fired).toBe(2);
+  });
+
+  it('refuses a wrong single-team save and a team of another tournament', async () => {
+    t.repo.createTeam(tournament.id, { code: 'A', name: 'Alpha', hero: 'axe' });
+    const b = t.repo.createTeam(tournament.id, { code: 'B', name: 'Bravo' });
+    const res = await t.post(`${url}/${b.id}/editar`, { code: 'B', name: 'Bravo', hero: 'axe' }, cookie);
+    expect(res.headers.get('location')).toBe(`${url}?editar=${b.id}`);
+    expect(await flashText(t, res, cookie)).toContain('ya lo usa el equipo A');
+    const other = t.repo.createTournament({ name: 'Otro', slug: 'otro' });
+    const foreign = t.repo.createTeam(other.id, { code: 'A', name: 'Foreign' });
+    expect((await t.post(`${url}/${foreign.id}/editar`, { code: 'A', name: 'Hacked' }, cookie)).status).toBe(404);
+    expect(t.repo.getTeam(b.id)!.hero).toBeNull();
+    expect(t.repo.getTeam(foreign.id)!.name).toBe('Foreign');
+  });
+
   it('has one compact emblem cell per row: thumbnail, source label and a single Cambiar menu', async () => {
     t.repo.createTeam(tournament.id, { code: 'A', name: 'Alpha', hero: 'axe' });
     const html = await (await t.get(url, cookie)).text();
@@ -139,7 +179,6 @@ describe('teams screen', () => {
     expect(html.match(/class="emblem-cell"/g)).toHaveLength(2);
     expect(html.match(/class="emblem-thumb"/g)).toHaveLength(2);
     expect(html.match(/<summary class="btn sm">\s*Cambiar/g)).toHaveLength(2);
-    expect(html).toContain('data-label="Emblema"');
     expect(html).not.toContain('Emblema (héroe)');
     expect(html).not.toContain('+ Héroe');
   });

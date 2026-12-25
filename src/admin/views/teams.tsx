@@ -1,12 +1,13 @@
 import { useContext } from 'hono/jsx';
 import type { FC } from 'hono/jsx';
 import { HEROES, getHero } from '../../data/heroes.js';
-import type { Team, Tournament } from '../../db/repository.js';
+import type { Team } from '../../db/repository.js';
 import { teamColor } from './layout.js';
 import { assetUrl } from '../../assets.js';
 import { resolveEmblem } from '../../domain/emblem.js';
 import { EmblemPicture, EmblemSourcesContext } from '../../emblem-view.js';
-import { PageHead, heroImage } from './parts.js';
+import { PageHead, Select, heroImage } from './parts.js';
+import { TeamBoard, type Board } from './team-players.js';
 
 const ATTRS: [string, string][] = [
   ['any', 'Todos'],
@@ -237,23 +238,150 @@ const ImageModal: FC = () => (
   </>
 );
 
-export const TeamsView: FC<{ tournament: Tournament; teams: Team[]; hasFixture: boolean; imagesEnabled?: boolean }> = ({
-  tournament,
-  teams,
-  hasFixture,
-  imagesEnabled = false,
-}) => {
-  const base = `/admin/t/${tournament.id}/equipos`;
+/** Without JavaScript the hero is a plain select; the page script has the picker with portraits instead. */
+const HeroSelect: FC<{ formId: string; team?: Team }> = ({ formId, team }) => (
+  <noscript>
+    <Select name="hero" form={formId} aria-label="Héroe del emblema">
+      <option value="">Sin emblema</option>
+      {HEROES.map((hero) => (
+        <option value={hero.slug} selected={hero.slug === team?.hero}>
+          {hero.name}
+        </option>
+      ))}
+    </Select>
+  </noscript>
+);
+
+const EmblemField: FC<{ formId: string; team?: Team; imagesEnabled: boolean }> = (props) => (
+  <div class="f full">
+    <span>Emblema</span>
+    <HeroSelect formId={props.formId} team={props.team} />
+    <EmblemCell {...props} />
+  </div>
+);
+
+/**
+ * The editing panel of one team. Its fields point to the form below by `form=`, which is how the page script finds
+ * them; the buttons stay inside the form, or that script would take them for fields with unsaved changes.
+ */
+const EditDialog: FC<{ base: string; team: Team; marked: boolean; open: boolean; imagesEnabled: boolean }> = ({ base, team, marked, open, imagesEnabled }) => {
+  const formId = `team-${team.id}`;
+  return (
+    <dialog class="confirm-modal wide team-dialog" id={`edit-${team.id}`} aria-labelledby={`edit-${team.id}-title`} open={open}>
+      <h2 id={`edit-${team.id}-title`}>Editar {team.name}</h2>
+      <div class="tm-edit-grid" data-team-row data-team-id={String(team.id)}>
+        <label class="f">
+          Código
+          <input class="code-input" style={`--tc:${teamColor(team.id)}`} name="code" form={formId} value={team.code} maxlength={4} required />
+        </label>
+        <label class="f">
+          Nombre
+          <input name="name" form={formId} value={team.name} maxlength={40} required />
+        </label>
+        <label class="f full">
+          Capitán
+          <input name="captain" form={formId} value={team.captain ?? ''} maxlength={40} placeholder="Opcional" readonly={marked} />
+          <small data-captain-hint hidden={!marked}>
+            Es el jugador marcado con la C.
+          </small>
+        </label>
+        <EmblemField formId={formId} team={team} imagesEnabled={imagesEnabled} />
+        <button class="btn sm full" type="button" data-undo hidden>
+          Deshacer cambios
+        </button>
+      </div>
+      <p class="err-text" data-edit-error role="alert" hidden></p>
+      <form id={`delete-${team.id}`} method="post" action={`${base}/${team.id}/eliminar`}></form>
+      <form id={formId} method="post" action={`${base}/${team.id}/editar`} class="actions">
+        <button class="btn danger tm-first" type="submit" form={`delete-${team.id}`}>
+          Eliminar equipo
+        </button>
+        <a class="btn" href={base} data-edit-cancel>
+          Cancelar
+        </a>
+        <button class="btn" type="button" data-edit-later hidden title="Deja los cambios pendientes para guardarlos junto con los de otros equipos">
+          Guardar después
+        </button>
+        <button class="btn pri" type="submit" data-edit-save>
+          Guardar equipo
+        </button>
+      </form>
+    </dialog>
+  );
+};
+
+/** The first letter no team uses yet. */
+const nextCode = (teams: Team[]): string => [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find((letter) => !teams.some((team) => team.code === letter)) ?? '';
+
+const NewDialog: FC<{ base: string; teams: Team[]; open: boolean; imagesEnabled: boolean }> = ({ base, teams, open, imagesEnabled }) => (
+  <dialog class="confirm-modal wide team-dialog" id="edit-new" aria-labelledby="edit-new-title" open={open}>
+    <h2 id="edit-new-title">Agregar equipo</h2>
+    <div class="tm-edit-grid">
+      <label class="f">
+        Código
+        <input class="code-input" name="code" form="team-new" value={nextCode(teams)} maxlength={4} required />
+      </label>
+      <label class="f">
+        Nombre
+        <input name="name" form="team-new" maxlength={40} placeholder="Nombre del equipo" required />
+      </label>
+      <label class="f full">
+        Capitán
+        <input name="captain" form="team-new" maxlength={40} placeholder="Opcional" />
+      </label>
+      <EmblemField formId="team-new" imagesEnabled={imagesEnabled} />
+    </div>
+    <form id="team-new" method="post" action={base} class="actions">
+      <a class="btn" href={base} data-edit-cancel>
+        Cancelar
+      </a>
+      <button class="btn pri" type="submit">
+        Agregar equipo
+      </button>
+    </form>
+  </dialog>
+);
+
+function subtitle(board: Board, hasFixture: boolean) {
+  const { tournament, free } = board;
+  if (!free) return hasFixture ? 'Si cambias equipos después de generar el fixture, hay que regenerarlo.' : 'Agrega los equipos y luego genera el fixture.';
+  const confirmed = free.length + board.members.length;
   return (
     <>
-      <PageHead
-        title="Equipos"
-        sub={
-          hasFixture
-            ? 'Si cambias equipos después de generar el fixture, hay que regenerarlo.'
-            : 'Agrega los equipos y luego genera el fixture.'
-        }
-      />
+      {confirmed === 1
+        ? `El inscrito confirmado de ${tournament.name} se carga solo.`
+        : `Los ${confirmed || ''}${confirmed ? ' ' : ''}inscritos confirmados de ${tournament.name} se cargan solos.`}{' '}
+      <a href={`/admin/t/${tournament.id}/inscritos`}>Ver inscritos</a>
+    </>
+  );
+}
+
+export const TeamsView: FC<{ board: Board; hasFixture: boolean; imagesEnabled?: boolean; editing?: string }> = ({
+  board,
+  hasFixture,
+  imagesEnabled = false,
+  editing,
+}) => {
+  const { tournament, teams } = board;
+  const base = `/admin/t/${tournament.id}/equipos`;
+  const marked = new Set(board.members.filter((member) => member.captain).map((member) => member.teamId));
+  const after = tournament.format === 'double_elimination' ? 'las llaves, hay que regenerarlas' : 'el fixture, hay que regenerarlo';
+  return (
+    <>
+      <PageHead title="Equipos" sub={subtitle(board, hasFixture)}>
+        {board.free ? (
+          <span class="draft-saved" role="status" data-saved hidden>
+            Guardado
+          </span>
+        ) : null}
+        <a class="btn" href={`${base}?editar=nuevo`} data-edit-open="edit-new">
+          ＋ Agregar equipo
+        </a>
+      </PageHead>
+      <noscript>
+        <style>{'.team-dialog .emblem-menu{display:none}'}</style>
+      </noscript>
+      <p class="toast tm-toast" data-board-message role="status" hidden></p>
       <div class="save-bar" data-save-bar data-batch-url={`${base}/lote`} hidden role="region" aria-label="Cambios sin guardar">
         <span class="save-text" data-save-text></span>
         <p class="save-message" data-save-message hidden role="status"></p>
@@ -268,99 +396,33 @@ export const TeamsView: FC<{ tournament: Tournament; teams: Team[]; hasFixture: 
           </button>
         </div>
       </div>
-      <noscript>
-        <p class="flash warn">Para guardar cambios en los equipos hace falta JavaScript.</p>
-      </noscript>
+      {/* Before the board: without JavaScript an open dialog is part of the page. */}
+      {teams.map((team) => (
+        <EditDialog base={base} team={team} marked={marked.has(team.id)} open={editing === String(team.id)} imagesEnabled={imagesEnabled} />
+      ))}
+      <NewDialog base={base} teams={teams} open={editing === 'nuevo'} imagesEnabled={imagesEnabled} />
       <div class="table-region" data-busy-region>
-      <div class="card scroll-x">
-        <table class="cards teams">
-          <thead>
-            <tr>
-              <th>Código</th>
-              <th>Emblema</th>
-              <th>Nombre</th>
-              <th>Capitán</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            {teams.map((team) => {
-              const formId = `team-${team.id}`;
-              return (
-                <tr data-team-row data-team-id={String(team.id)}>
-                  <td data-label="Código">
-                    <input
-                      class="code-input"
-                      style={`--tc:${teamColor(team.id)}`}
-                      name="code"
-                      form={formId}
-                      value={team.code}
-                      maxlength={4}
-                      aria-label="Código"
-                    />
-                  </td>
-                  <td data-label="Emblema">
-                    <EmblemCell formId={formId} team={team} imagesEnabled={imagesEnabled} />
-                  </td>
-                  <td data-label="Nombre">
-                    <input name="name" form={formId} value={team.name} required maxlength={40} aria-label="Nombre" />
-                  </td>
-                  <td data-label="Capitán">
-                    <input name="captain" form={formId} value={team.captain ?? ''} maxlength={40} placeholder="Opcional" aria-label="Capitán" />
-                  </td>
-                  <td>
-                    <div class="actions">
-                      <button class="btn sm" type="button" data-undo hidden>
-                        Deshacer cambios
-                      </button>
-                      <form method="post" action={`${base}/${team.id}/eliminar`} class="inline">
-                        <button class="btn sm danger" type="submit">
-                          Eliminar
-                        </button>
-                      </form>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-            <tr>
-              <td data-label="Código">
-                <input class="code-input" name="code" form="team-new" maxlength={4} placeholder="Ej. A" aria-label="Código del nuevo equipo" required />
-              </td>
-              <td data-label="Emblema">
-                <EmblemCell formId="team-new" imagesEnabled={imagesEnabled} />
-              </td>
-              <td data-label="Nombre">
-                <input name="name" form="team-new" maxlength={40} placeholder="Nombre del equipo" aria-label="Nombre del nuevo equipo" required />
-              </td>
-              <td data-label="Capitán">
-                <input name="captain" form="team-new" maxlength={40} placeholder="Opcional" aria-label="Capitán del nuevo equipo" />
-              </td>
-              <td>
-                <form id="team-new" method="post" action={base} class="inline">
-                  <button class="btn pri sm" type="submit">
-                    + Agregar equipo
-                  </button>
-                </form>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="busy-overlay" data-busy hidden role="status" aria-live="polite">
-        <div class="busy-box">
-          <span class="spinner" aria-hidden="true"></span>
-          <p data-busy-text>Guardando cambios…</p>
-          <div class="busy-progress" data-busy-progress hidden>
-            <span data-busy-fill></span>
+        <div class="card tm-wrap">
+          <TeamBoard board={board} />
+        </div>
+        <div class="busy-overlay" data-busy hidden role="status" aria-live="polite">
+          <div class="busy-box">
+            <span class="spinner" aria-hidden="true"></span>
+            <p data-busy-text>Guardando cambios…</p>
+            <div class="busy-progress" data-busy-progress hidden>
+              <span data-busy-fill></span>
+            </div>
           </div>
         </div>
       </div>
-      </div>
-      <p class="muted" style="margin:0;font-size:12px">
+      {board.free ? (
+        <p class="muted small">
+          Toca la C para marcar al capitán. Si cambias equipos después de generar {after}.
+        </p>
+      ) : null}
+      <p class="muted small">
         El emblema del equipo aparece en la web pública (tarjetas de partido, tabla y playoffs) y es un héroe o su propia
-        imagen, nunca los dos. Cada héroe solo puede usarlo un equipo. Los cambios se guardan todos juntos con «Guardar
-        cambios», así que puedes pasar un héroe de un equipo a otro en un solo guardado.
+        imagen, nunca los dos. Cada héroe solo puede usarlo un equipo.
         {imagesEnabled
           ? ''
           : ' Las imágenes personalizadas no están disponibles en este servidor (falta configurar el almacenamiento).'}

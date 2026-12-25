@@ -48,13 +48,10 @@ describe('phone tables', () => {
     expect(adminCss).toMatch(/\.scroll-x table\.std\{min-width:0\}/);
   });
 
-  it('teams, tournaments and users tables turn into labelled cards', async () => {
-    const teams = await admin('equipos');
-    expect(teams).toContain('<table class="cards teams">');
-    for (const label of ['Código', 'Emblema', 'Nombre', 'Capitán']) expect(teams).toContain(`data-label="${label}"`);
+  it('tournaments and users tables turn into labelled cards', async () => {
     const tournaments = await (await t.get('/admin/torneos', cookie)).text();
-    expect(tournaments).toContain('<table class="cards">');
-    for (const label of ['Nombre', 'Página pública', 'Equipos', 'Estado']) expect(tournaments).toContain(`data-label="${label}"`);
+    expect(tournaments).toContain('<table class="cards tours">');
+    for (const label of ['Nombre', 'Página pública', 'Formato', 'Estado']) expect(tournaments).toContain(`data-label="${label}"`);
     const users = await (await t.get('/admin/usuarios', cookie)).text();
     expect(users).toContain('<table class="cards">');
     expect(users).toContain('data-label="Creado"');
@@ -78,9 +75,8 @@ describe('admin layout fixes', () => {
     expect(adminCss).toMatch(/@media \(min-width:1024px\)\{[\s\S]*\.general-card\{[^}]*repeat\(3/);
   });
 
-  it('shows the team code once, as an input with a colour accent', async () => {
+  it('edits the team code in an input with a colour accent', async () => {
     const html = await admin('equipos');
-    expect(html).not.toContain('class="badge"');
     expect(html).toContain('class="code-input"');
     expect(rule(adminCss, '.code-input')).toContain('border-left:3px solid var(--tc');
   });

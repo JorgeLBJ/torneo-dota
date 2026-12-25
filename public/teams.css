@@ -1,0 +1,106 @@
+/* Equipos: the bench of confirmed players, the team cards and their dialogs (mockup 21). */
+.tm-wrap{padding:0;border:0;background:none;box-shadow:none}
+.head .sub a{white-space:nowrap}
+.tm-board{display:grid;grid-template-columns:264px minmax(0,1fr);gap:14px;align-items:start}
+/* Without a bench (previa) the cards take the whole width. */
+div[data-board]{min-width:0}
+.tm-board-save{justify-content:flex-end;margin-top:12px}
+.tm-bench{position:sticky;top:16px;padding:14px 0 0;display:grid;gap:10px;max-height:calc(100vh - 76px);overflow:auto}
+.tm-bench h2,.tm-card h2{margin:0;font:700 17px/1.15 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.tm-bench>h2,.tm-bench>p{padding:0 14px}
+.tm-bench>p{margin:0;font-size:12.5px;color:var(--muted)}
+.tm-bench ul,.tm-card ol{list-style:none;margin:0;padding:0;display:grid}
+.tm-bench li{border-top:1px solid var(--line)}
+.tm-free{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;padding:9px 14px;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.tm-free:disabled{opacity:1;cursor:default}
+.tm-free:enabled:hover{background:var(--panel-2)}
+.tm-free[aria-pressed="true"]{background:var(--gold-soft);box-shadow:inset 3px 0 0 var(--gold)}
+.tm-free .tm-medal{grid-row:span 2}
+.tm-free b{font-weight:600;overflow-wrap:anywhere}
+.tm-free small{grid-column:2;color:var(--muted);font-size:11.5px}
+.tm-free .mmr-own{color:var(--gold)}
+.tm-free .num{grid-column:3;grid-row:1 / span 2;font-weight:700}
+.tm-bench .tm-move{margin:0 14px 10px;width:calc(100% - 28px)}
+.tm-check{margin:0 14px 10px 54px}
+
+/* The medal of the record, without its name. */
+.tm-medal{display:inline-flex;flex:none}
+.tm-medal .pool-rank-text{display:none}
+.tm-medal .pool-rank-medal{width:28px;height:28px}
+.tm-medal .pool-rank.empty{width:28px;height:28px;padding:0;font-size:0;border-radius:99px}
+
+.team-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;min-width:0}
+.team-grid>.empty-box{grid-column:1 / -1;margin:0}
+.tm-card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--tc);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.tm-card>header{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:center}
+.tm-emb{width:44px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--line)}
+.tm-emb.none{display:grid;place-items:center;border-style:dashed;color:var(--muted);font-size:11px}
+.tm-card h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm-cap-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.tm-cap{margin:0;min-width:0;font-size:12px;color:var(--muted);overflow-wrap:anywhere}
+.tm-cap b{color:var(--fg)}
+.tm-cap.miss{color:var(--gold)}
+.tm-card ol{gap:4px}
+.tm-slot{display:grid;grid-template-columns:28px minmax(0,1fr) auto 28px 28px;gap:2px 7px;align-items:center;min-height:38px;padding:3px 4px 3px 8px;border-radius:9px;background:var(--panel-2)}
+.tm-slot.fixed{grid-template-columns:28px minmax(0,1fr) auto 28px}
+.tm-slot .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
+.tm-slot .num{font-size:13px}
+.tm-slot .mmr-own{grid-column:2 / -1;padding-bottom:4px}
+.tm-slot .tm-move{grid-column:1 / -1;margin-bottom:4px}
+.tm-round{width:28px;height:28px;padding:0;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;font:800 12px/1 var(--fb);position:relative}
+.tm-round:hover{color:var(--fg);border-color:var(--fg)}
+.tm-round input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.tm-round:has(input:checked),.tm-round.on{background:var(--tc);border-color:var(--tc);color:#14110a;cursor:default}
+.tm-round:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
+.tm-round.rm:hover{color:var(--loss);border-color:var(--loss)}
+.tm-add{width:100%;min-height:38px;border:1px dashed var(--line);border-radius:9px;background:none;color:var(--muted);font:600 12.5px/1.2 var(--fb);cursor:pointer;padding:4px 8px}
+.tm-add:hover{color:var(--gold);border-color:var(--gold)}
+.tm-add.target{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 60%,var(--line));background:var(--gold-soft)}
+.tm-card footer{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--muted);padding-top:8px;border-top:1px solid var(--line)}
+.tm-card footer b{color:var(--fg);font-variant-numeric:tabular-nums}
+.tm-full{color:var(--win)}
+
+/* Clicks replace the selects and the save button once the script runs; without it the clicks are not offered. */
+[data-board] [data-rm],[data-board] .tm-empty{display:none}
+[data-board].js [data-rm]{display:grid}
+[data-board].js .tm-empty{display:block}
+[data-board].js .tm-move,[data-board].js .tm-board-save{display:none}
+[data-board][aria-busy="true"]{opacity:.7;pointer-events:none}
+
+.tm-pick-tools{display:grid;gap:10px;margin-bottom:12px}
+.tm-pick-list{display:grid;gap:8px;margin:0 0 16px;max-height:min(300px,38vh);overflow:auto}
+.tm-pick-list .opt{align-items:center}
+.tm-pick-list .opt[hidden]{display:none}
+.tm-pick-list .opt input{margin:0}
+.tm-pick-list .opt>span:not(.tm-medal){flex:1;min-width:0}
+.tm-pick-list .opt>b{font-variant-numeric:tabular-nums}
+
+/* The result of a save made with clicks. */
+.tm-toast[hidden]{display:none}
+.tm-toast.ok{color:var(--win)}
+.tm-toast.error{color:var(--loss);border-color:var(--loss)}
+@media (max-width:760px){.tm-toast{left:8px;right:8px;bottom:8px;max-width:none}}
+
+/* Without JavaScript an open team dialog is one more block of the page. */
+.team-dialog[open]:not(:modal){position:static;width:auto;max-width:620px;margin:0 0 4px;box-shadow:none}
+.tm-edit-grid{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px;margin-bottom:16px}
+.tm-edit-grid .full{grid-column:1 / -1}
+.tm-edit-grid input{width:100%;min-width:0}
+.tm-edit-grid input[readonly]{color:var(--muted)}
+.tm-edit-grid .btn[hidden]{display:none}
+.tm-edit-grid .btn{justify-self:start}
+.tm-edit-grid .emblem-thumb img{width:100%;height:100%}
+.team-dialog .row-msg{display:block;margin-bottom:12px}
+.team-dialog .row-msg td{display:block;padding:0;border:0}
+.team-dialog .tm-first{margin-right:auto}
+
+@media (max-width:900px){.tm-board{grid-template-columns:1fr}.tm-bench{position:static;max-height:none}}
+@media (max-width:760px){
+  .team-grid{grid-template-columns:1fr}
+  .tm-round{width:32px;height:32px}
+  .tm-slot{grid-template-columns:28px minmax(0,1fr) auto 32px 32px}
+  .team-dialog .tm-first{margin-right:0}
+}
+.tm-medal .pool-rank.top .pool-rank-medal{width:28px;height:28px}
+.tm-pick-list .opt .mmr-own{color:var(--gold)}
+.tm-card .badge{--tc:inherit}

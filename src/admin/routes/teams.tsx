@@ -9,8 +9,10 @@ import { resolveEmblem, type EmblemSources } from '../../domain/emblem.js';
 import { emblemSourcesFor } from '../../emblem-sources.js';
 import type { BatchRow } from '../../domain/team-batch.js';
 import { ImageStorageError, deleteTeamImage, saveTeamBatch } from '../../services/team-image.js';
+import { keepMarkedCaptains } from '../../services/team-players.js';
 import { fail, ok, type Checked } from '../validate.js';
 import { TeamsView } from '../views/teams.js';
+import { teamBoard, teamPlayerRoutes } from './team-players.js';
 
 /** What the page script needs to redraw a saved row in place. */
 function rowJson(team: Team, sources: EmblemSources) {
@@ -97,15 +99,17 @@ export function teamRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Equipos', active: 'equipos', tournament },
+      { title: 'Equipos', active: 'equipos', tournament, assets: ['teams.css', 'teams.js'] },
       <TeamsView
-        tournament={tournament}
-        teams={repo.listTeams(tournament.id)}
+        board={teamBoard(repo, tournament)}
         hasFixture={repo.listMatches(tournament.id, 'group').length > 0}
         imagesEnabled={deps.images !== null}
+        editing={c.req.query('editar')}
       />,
     );
   });
+
+  app.route('/', teamPlayerRoutes(deps));
 
   app.post('/equipos', async (c) => {
     const tournament = c.get('tournament');
@@ -159,7 +163,7 @@ export function teamRoutes(deps: Deps) {
 
     let saved;
     try {
-      saved = await saveTeamBatch(repo, deps.images, tournament.id, rows, files);
+      saved = await saveTeamBatch(repo, deps.images, tournament.id, keepMarkedCaptains(repo, tournament.id, rows), files);
     } catch (error) {
       if (!(error instanceof ImageStorageError)) throw error;
       return c.json({ error: 'No se pudo guardar la imagen. Inténtalo de nuevo.' }, 502);
@@ -173,6 +177,33 @@ export function teamRoutes(deps: Deps) {
       message: `Cambios guardados (${count} ${count === 1 ? 'equipo' : 'equipos'}).`,
       teams: saved.teams.map((team) => rowJson(team, emblemSources)),
     });
+  });
+
+  /** One team from its own form, which is how it is edited without JavaScript. Images only travel in the batch. */
+  app.post('/equipos/:teamId/editar', async (c) => {
+    const tournament = c.get('tournament');
+    const team = ownTeam(tournament.id, c.req.param('teamId'));
+    if (!team) return c.text('Equipo no encontrado.', 404);
+    const body = await readBody(c);
+    const back = `/admin/t/${tournament.id}/equipos`;
+    const hero = str(body, 'hero') || null;
+    const row: BatchRow = {
+      id: team.id,
+      code: str(body, 'code'),
+      name: str(body, 'name'),
+      captain: str(body, 'captain'),
+      hero,
+      // No hero chosen on a team that had none: its own image, if any, stays.
+      emblem: hero === team.hero ? 'keep' : hero ? 'hero' : 'none',
+    };
+    const saved = await saveTeamBatch(repo, deps.images, tournament.id, keepMarkedCaptains(repo, tournament.id, [row]), new Map());
+    if (!saved.ok) {
+      setFlash(c, 'error', saved.errors[team.id]!);
+      return c.redirect(`${back}?editar=${team.id}`, 303);
+    }
+    deps.events.tournamentChanged(tournament.id);
+    setFlash(c, 'ok', `Equipo ${saved.teams[0]!.code} guardado.`);
+    return c.redirect(back, 303);
   });
 
   app.post('/equipos/:teamId/eliminar', async (c) => {
