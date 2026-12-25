@@ -22,15 +22,18 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 const card = (html: string, method: string) => new RegExp(`id="medio-${method}"[\\s\\S]*?</article>`).exec(html)![0];
 const history = (html: string) => /id="historial"[\s\S]*?<\/section>/.exec(html)![0];
 const log = () => t.repo.listPaymentLog();
-const save = (method: string, form: FormInput) => t.post(`${BASE}/${method}`, form, cookie);
+/** What the form carries about the data it was drawn with. */
+const seen = async (method: string) => new RegExp(`id="datos-${method}"><input type="hidden" name="seen" value="([^"]*)"`).exec(await page())?.[1] ?? '';
+const save = async (method: string, form: FormInput) => t.post(`${BASE}/${method}`, { seen: await seen(method), ...form }, cookie);
 const after = async (res: Response) => {
   expect(res.status).toBe(303);
   return page(res.headers.get('location')!);
 };
 
 /** The Yape form as the browser sends it, with its picture. */
-function yape(over: { qr?: Buffer; fileName?: string; remove?: boolean; account?: string } = {}) {
+async function yape(over: { qr?: Buffer; fileName?: string; remove?: boolean; account?: string } = {}) {
   const form = new FormData();
+  form.set('seen', await seen('yape'));
   form.set('account', over.account ?? YAPE.account);
   form.set('holder', YAPE.holder);
   if (over.remove) form.set('qr_remove', '1');
@@ -38,6 +41,35 @@ function yape(over: { qr?: Buffer; fileName?: string; remove?: boolean; account?
   form.set('qr', new File([new Uint8Array(over.qr ?? [])], over.fileName ?? (over.qr ? 'mi-qr-yape.png' : '')));
   return t.upload(`${BASE}/yape`, form, cookie);
 }
+
+describe('two admins at once', () => {
+  it('never puts back an account from a page opened before it changed', async () => {
+    const bcp = { account: '19100000000001', cci: '', holder: 'Marco Salas' };
+    await save('bcp', bcp);
+    const old = await seen('bcp');
+    await save('bcp', { ...bcp, account: '19199999999999' });
+    const entries = log().length;
+
+    const html = await after(await t.post(`${BASE}/bcp`, { ...bcp, holder: 'Otra Persona', seen: old }, cookie));
+    expect(t.repo.getPaymentMethod('bcp')).toMatchObject({ account: '19199999999999', holder: 'Marco Salas' });
+    expect(log()).toHaveLength(entries);
+    expect(text(card(html, 'bcp'))).toContain('BCP cambió mientras lo editabas y no se guardó nada. Revisa los datos actuales y vuelve a guardar.');
+    expect(card(html, 'bcp')).toContain('value="19199999999999"');
+
+    // From the page it is shown now, it saves.
+    await save('bcp', { ...bcp, account: '19199999999999', holder: 'Otra Persona' });
+    expect(t.repo.getPaymentMethod('bcp')).toMatchObject({ account: '19199999999999', holder: 'Otra Persona' });
+  });
+
+  it('counts a new picture as a change, and showing or hiding not', async () => {
+    await yape();
+    const old = await seen('yape');
+    await t.post(`${BASE}/yape/visible`, {}, cookie);
+    expect(await seen('yape')).toBe(old);
+    await yape({ qr: await screenshot() });
+    expect(await seen('yape')).not.toBe(old);
+  });
+});
 
 describe('the screen', () => {
   it('needs a signed-in admin, to read and to write', async () => {

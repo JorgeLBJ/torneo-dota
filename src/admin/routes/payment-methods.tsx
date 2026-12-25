@@ -2,7 +2,7 @@ import { Hono, type Context } from 'hono';
 import { isConfigured, parseHelpWhatsapp, parsePaymentAccount, type PaymentAccount } from '../../domain/payment-methods.js';
 import { currencyOf, feeOf, isPayMethod, METHOD_NAMES, type PayMethod } from '../../domain/registrations.js';
 import { processQrImage } from '../../images/process.js';
-import { savePaymentMethod, setPaymentVisible, type QrChange } from '../../services/payment-methods.js';
+import { accountVersion, savePaymentMethod, setPaymentVisible, type QrChange } from '../../services/payment-methods.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, type Body } from '../form.js';
@@ -39,8 +39,10 @@ export function paymentMethodRoutes(deps: Deps) {
           ? `Los jugadores ${visible ? 'ya' : 'ya no'} ven ${name}.`
           : aviso === 'igual'
             ? 'No hay cambios que guardar.'
-            : '';
-    return message ? { saved: { method, message } } : {};
+            : aviso === 'cambio'
+              ? `${name} cambió mientras lo editabas y no se guardó nada. Revisa los datos actuales y vuelve a guardar.`
+              : '';
+    return message ? { saved: { method, message, refused: aviso === 'cambio' } } : {};
   };
 
   const render = (c: Context<AdminEnv>, extra: { rejected?: Rejected; phone?: Screen['phone'] } = {}) => {
@@ -98,6 +100,7 @@ export function paymentMethodRoutes(deps: Deps) {
     const body = await readBody(c);
     const typed: PaymentAccount = { account: str(body, 'account'), cci: str(body, 'cci'), holder: str(body, 'holder') };
     const picture: Awaited<ReturnType<typeof readQr>> = method === 'yape' ? await readQr(c, body) : { qr: undefined };
+    if (str(body, 'seen') !== accountVersion(repo.getPaymentMethod(method))) return done(c, 'cambio', method);
 
     // A bad picture stops the whole save, so the fields are checked apart to show every error at once.
     const result = picture.error ? parsePaymentAccount(method, typed) : savePaymentMethod(repo, method, typed, picture.qr, c.get('admin').username);

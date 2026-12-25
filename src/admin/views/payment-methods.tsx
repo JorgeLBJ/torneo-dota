@@ -4,6 +4,7 @@ import { isConfigured, METHOD_INFO, type AccountField, type PaymentAccount } fro
 import { METHOD_NAMES, PAY_METHODS, type PayMethod } from '../../domain/registrations.js';
 import { shortDateTime } from '../../format/human.js';
 import { MethodIcon, MethodTag } from '../../icons.js';
+import { accountVersion } from '../../services/payment-methods.js';
 import { PageHead } from './parts.js';
 
 export const BASE = '/admin/medios-de-pago';
@@ -25,7 +26,8 @@ export interface Screen {
   missing: PayMethod[];
   rejected?: Rejected;
   /** What the last save did, told in the card it happened in. */
-  saved?: { method: PayMethod; message: string };
+  /** `refused`: nothing was saved, and why. */
+  saved?: { method: PayMethod; message: string; refused: boolean };
   /** The history shows one method, or all of them. */
   filter?: PayMethod;
   highlightNewest: boolean;
@@ -95,6 +97,7 @@ const AccountCard: FC<{ entry: PaymentMethod; screen: Screen }> = ({ entry, scre
         </div>
       </header>
       <form method="post" action={`${BASE}/${method}`} enctype={method === 'yape' ? 'multipart/form-data' : undefined} novalidate id={`datos-${method}`}>
+        <input type="hidden" name="seen" value={accountVersion(entry)} />
         <div class="fields">
           {METHOD_INFO[method].fields.map((field) => {
             const id = `${method}-${field.id}`;
@@ -144,7 +147,11 @@ const AccountCard: FC<{ entry: PaymentMethod; screen: Screen }> = ({ entry, scre
         <button class="btn pri" type="submit" form={`datos-${method}`}>
           Guardar {name}
         </button>
-        {screen.saved?.method === method ? <p role="status">{screen.saved.message}</p> : null}
+        {screen.saved?.method === method ? (
+          <p role={screen.saved.refused ? 'alert' : 'status'} class={screen.saved.refused ? 'err-text' : undefined}>
+            {screen.saved.message}
+          </p>
+        ) : null}
         <p class="last">
           {last ? (
             <>

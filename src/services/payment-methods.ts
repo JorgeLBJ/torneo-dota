@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import type { PaymentChange, PaymentMethod, Repository, Tournament } from '../db/repository.js';
 import { bare, isConfigured, METHOD_INFO, parsePaymentAccount, type AccountField, type PaymentAccount } from '../domain/payment-methods.js';
 import { currencyOf, feeOf, type PayMethod } from '../domain/registrations.js';
@@ -11,6 +11,10 @@ export type SavedMethod =
 export type QrChange = { image: Uint8Array; fileName: string } | null | undefined;
 
 const shown = (visible: boolean) => (visible ? 'Visible' : 'Oculto');
+
+/** The data a form was filled in from: one saved from an older page must not bring an old account back. */
+export const accountVersion = ({ account, cci, holder, qr }: PaymentMethod): string =>
+  createHash('sha256').update(JSON.stringify([account, cci, holder, qr?.version ?? ''])).digest('hex').slice(0, 16);
 
 /** Saves an account and writes in the history exactly what changed. The first time, players start seeing it. */
 export function savePaymentMethod(repo: Repository, method: PayMethod, form: PaymentAccount, qr: QrChange, admin: string): SavedMethod {
