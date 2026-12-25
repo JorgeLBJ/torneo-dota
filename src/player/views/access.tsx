@@ -22,6 +22,9 @@ const Carry: FC<{ torneo?: string | undefined; inscripcion?: string | undefined 
   </>
 );
 const withTournament = (path: string, torneo?: string) => (torneo ? `${path}?torneo=${torneo}` : path);
+/** Where the visitor was going, on the way through another screen. */
+export const withDestination = (path: string, torneo?: string, inscripcion?: string): string =>
+  inscripcion ? `${path}?${torneo ? `torneo=${torneo}&` : ''}inscripcion=${inscripcion}` : withTournament(path, torneo);
 
 const PASSWORD_HELP = 'Mínimo 8 caracteres.';
 const DOTA_HELP = 'Obligatorio. En Dota 2 abre tu Perfil: es el número que está debajo de tu nombre.';
@@ -226,6 +229,7 @@ export const CodePage: FC<Common & { pending: EmailCode; wait: number; error?: C
   </AuthPage>
 );
 
+/** `torneo` only when it takes registrations now. */
 export const ReadyPage: FC<Common> = ({ card, torneo }) => (
   <AuthPage title="Tu cuenta está lista" card={card}>
     <span class="done-mark">
@@ -233,7 +237,7 @@ export const ReadyPage: FC<Common> = ({ card, torneo }) => (
     </span>
     <h1>Tu cuenta está lista</h1>
     <Alert kind="ok" title="Tu correo está verificado">
-      El organizador todavía tiene que corroborar tu ID de Dota y tu MMR. Mientras tanto ya puedes inscribirte y pagar.
+      El organizador todavía tiene que corroborar tu ID de Dota y tu MMR.{card && !torneo ? '' : ' Mientras tanto ya puedes inscribirte y pagar.'}
     </Alert>
     <p>Todavía no estás inscrito en ningún torneo. Elige uno, paga y tu cupo se asegura cuando el organizador confirma el pago.</p>
     <div class="pt-actions">
@@ -274,7 +278,7 @@ export const LoginPage: FC<Common & { inscripcion?: string; email?: string; prob
       </button>
     </form>
     <p>
-      <a href="/cuenta/recuperar">Olvidé mi contraseña</a>
+      <a href={withDestination('/cuenta/recuperar', torneo, inscripcion)}>Olvidé mi contraseña</a>
     </p>
     <p>
       ¿No tienes cuenta? <a href={withTournament('/cuenta/crear', torneo)}>Crear cuenta</a>
@@ -282,17 +286,18 @@ export const LoginPage: FC<Common & { inscripcion?: string; email?: string; prob
   </AuthPage>
 );
 
-export const ForgotPage: FC<Common & { email?: string; error?: Child; alert?: string }> = ({ card, flash, email, error, alert }) => (
+export const ForgotPage: FC<Common & { inscripcion?: string; email?: string; error?: Child; alert?: string }> = ({ card, flash, torneo, inscripcion, email, error, alert }) => (
   <AuthPage title="Recupera tu contraseña" card={card} flash={flash}>
     <h1>Recupera tu contraseña</h1>
     {alert ? <Alert kind="error">{alert}</Alert> : null}
     <p>Te enviaremos un código para crear una contraseña nueva.</p>
     <form class="pt-form" method="post" action="/cuenta/recuperar" novalidate>
+      <Carry torneo={torneo} inscripcion={inscripcion} />
       <Field id="email" label="Tu correo" error={error} input={{ ...EMAIL_INPUT, value: email, autocomplete: 'email', required: true }} />
       <button type="submit" class="pt-btn pri block">
         Enviar código
       </button>
-      <a class="pt-btn block" href="/cuenta/entrar">
+      <a class="pt-btn block" href={withDestination('/cuenta/entrar', torneo, inscripcion)}>
         Volver a Entrar
       </a>
     </form>

@@ -4,7 +4,7 @@ import { newToken, tokenHash } from '../src/auth/player-session.js';
 import { CODES_PER_EMAIL, CODES_PER_VISITOR } from '../src/domain/accounts.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
 import { confirmRegistration } from '../src/services/registrations.js';
-import { openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
+import { finish, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
 const MINUTE = 60_000;
@@ -227,6 +227,39 @@ describe('signing in', () => {
     // Never anywhere else.
     const forged = await t.post('/cuenta/entrar', { email: 'nueva@correo.example', pass: PLAYER_PASSWORD, inscripcion: '//otro.example' });
     expect(forged.headers.get('location')).toBe('/cuenta');
+  });
+
+  it('still goes there after recovering the password on the way', async () => {
+    await t.addPlayer();
+    openTournament(t.repo);
+    const wanted = 'torneo=relampago-enero&inscripcion=12';
+    expect(await (await t.get(`/cuenta/entrar?${wanted}`)).text()).toContain('href="/cuenta/recuperar?torneo=relampago-enero&amp;inscripcion=12"');
+    const door = await (await t.get(`/cuenta/recuperar?${wanted}`)).text();
+    expect(door).toContain('name="torneo" value="relampago-enero"');
+    expect(door).toContain('name="inscripcion" value="12"');
+    // Kept after a mistake.
+    expect(await (await t.post('/cuenta/recuperar', { email: 'x', torneo: 'relampago-enero', inscripcion: '12' })).text()).toContain('name="inscripcion" value="12"');
+    const asked = await t.post('/cuenta/recuperar', { email: 'nayra@correo.example', torneo: 'relampago-enero', inscripcion: '12' });
+    const done = await t.post('/cuenta/restablecer', { code: t.mail.codeFor('nayra@correo.example'), pass: 'otra-clave-2027' }, cookiesOf(asked));
+    expect(done.headers.get('location')).toBe(`/cuenta/entrar?${wanted}`);
+    // Without a destination nothing is added.
+    t.wait(61_000);
+    const plain = await t.post('/cuenta/recuperar', { email: 'nayra@correo.example' });
+    expect((await t.post('/cuenta/restablecer', { code: t.mail.codeFor('nayra@correo.example'), pass: 'otra-clave-2028' }, cookiesOf(plain))).headers.get('location')).toBe('/cuenta/entrar');
+  });
+
+  it('offers the tournament of a new account only while it takes registrations', async () => {
+    const { email } = await t.addPlayer();
+    const cookie = await t.enter(email);
+    const tour = openTournament(t.repo);
+    setUpMethods(t.repo);
+    const ready = async () => (await t.get('/cuenta/lista?torneo=relampago-enero', cookie)).text();
+    expect(await ready()).toContain('Inscribirme en Relámpago Enero');
+    expect(await ready()).toContain('ya puedes inscribirte y pagar');
+    finish(t.repo, tour);
+    expect(await ready()).not.toContain('Inscribirme en');
+    expect(await ready()).not.toContain('ya puedes inscribirte y pagar');
+    expect(await ready()).toContain('Ver torneos abiertos');
   });
 
   it('is private: no cache, no frames, no index, and only from this site', async () => {

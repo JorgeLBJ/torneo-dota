@@ -41,6 +41,7 @@ import {
   type ActivationField,
   type FieldErrors,
   type SignupField,
+  withDestination,
 } from '../views/access.js';
 
 // Verified against when the email is unknown, so both failure paths cost the same.
@@ -138,7 +139,8 @@ export function accessRoutes(deps: PlayerDeps) {
   app.get('/lista', (c) => {
     if (!currentPlayer(c, deps)) return c.redirect('/cuenta/entrar', 303);
     const torneo = tournamentSlug(c.req.query('torneo'));
-    return c.html(<ReadyPage card={cardFor(torneo)} torneo={homeFor(torneo) === '/cuenta' ? '' : torneo} />);
+    const card = cardFor(torneo);
+    return c.html(<ReadyPage card={card} torneo={card?.status === 'abierta' && homeFor(torneo) !== '/cuenta' ? torneo : ''} />);
   });
 
   // ---------- Email code ----------
@@ -261,23 +263,26 @@ export function accessRoutes(deps: PlayerDeps) {
   // ---------- Forgotten password ----------
   app.get('/recuperar', (c) => {
     if (!deps.mailer) return c.html(<NoMailPage title="Recupera tu contraseña" card={cardFor('')} />);
-    return c.html(<ForgotPage card={cardFor('')} flash={takeFlash(c)} />);
+    return c.html(<ForgotPage card={cardFor('')} flash={takeFlash(c)} torneo={tournamentSlug(c.req.query('torneo'))} inscripcion={registrationId(c.req.query('inscripcion'))} />);
   });
 
   app.post('/recuperar', async (c) => {
     if (!deps.mailer) return c.html(<NoMailPage title="Recupera tu contraseña" card={cardFor('')} />, 503);
-    const typed = str(await readBody(c), 'email');
+    const body = await readBody(c);
+    const typed = str(body, 'email');
+    const destination = { torneo: tournamentSlug(str(body, 'torneo')), inscripcion: registrationId(str(body, 'inscripcion')) };
+    const page = { card: cardFor(''), email: typed, ...destination };
     const email = parseEmail(typed);
-    if (!email.ok) return c.html(<ForgotPage card={cardFor('')} email={typed} error={email.error} />, 400);
+    if (!email.ok) return c.html(<ForgotPage {...page} error={email.error} />, 400);
     // Asked again in the same minute: the code already sent is the one to use.
     const asked = verificationOf(c, deps)?.pending;
     if (asked?.purpose === 'reset' && asked.email === email.value && resendWait(asked.sentAt, now()) > 0) return c.redirect('/cuenta/restablecer', 303);
-    if (!limits.codes.consume(address(c))) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={TOO_MANY} />, 429);
+    if (!limits.codes.consume(address(c))) return c.html(<ForgotPage {...page} alert={TOO_MANY} />, 429);
     const account = repo.getPlayerAccountByEmail(email.value);
     const playerId = account && !account.blockedAt ? account.playerId : null;
     // An unknown address goes through the same steps, except that nothing is sent.
-    const issued = newCodeFor(deps, address(c), { purpose: 'reset', email: email.value, playerId });
-    if (!issued.ok) return c.html(<ForgotPage card={cardFor('')} email={typed} alert={issued.error} />, 429);
+    const issued = newCodeFor(deps, address(c), { purpose: 'reset', email: email.value, playerId, payload: destination });
+    if (!issued.ok) return c.html(<ForgotPage {...page} alert={issued.error} />, 429);
     if (playerId !== null) void deliver(deps, email.value, 'reset', issued.value.code);
     rememberCode(c, deps, issued.value.token);
     return c.redirect('/cuenta/restablecer', 303);
@@ -309,7 +314,7 @@ export function accessRoutes(deps: PlayerDeps) {
     limits.login.reset(address(c));
     limits.loginEmail.reset(pending.email);
     setFlash(c, 'ok', 'Contraseña guardada. Ya puedes entrar con ella.');
-    return c.redirect('/cuenta/entrar', 303);
+    return c.redirect(withDestination('/cuenta/entrar', slugOf(pending.payload), registrationOf(pending.payload)), 303);
   });
 
   // ---------- Activation link ----------
