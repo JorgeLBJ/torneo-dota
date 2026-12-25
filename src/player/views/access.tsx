@@ -237,7 +237,7 @@ export const ReadyPage: FC<Common> = ({ card, torneo }) => (
     </span>
     <h1>Tu cuenta está lista</h1>
     <Alert kind="ok" title="Tu correo está verificado">
-      El organizador todavía tiene que corroborar tu ID de Dota y tu MMR.{card && !torneo ? '' : ' Mientras tanto ya puedes inscribirte y pagar.'}
+      El organizador todavía tiene que corroborar tu ID de Dota y tu MMR.{card?.status === 'abierta' ? ' Mientras tanto ya puedes inscribirte y pagar.' : ''}
     </Alert>
     <p>Todavía no estás inscrito en ningún torneo. Elige uno, paga y tu cupo se asegura cuando el organizador confirma el pago.</p>
     <div class="pt-actions">

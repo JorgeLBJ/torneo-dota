@@ -256,7 +256,11 @@ describe('signing in', () => {
     const ready = async () => (await t.get('/cuenta/lista?torneo=relampago-enero', cookie)).text();
     expect(await ready()).toContain('Inscribirme en Relámpago Enero');
     expect(await ready()).toContain('ya puedes inscribirte y pagar');
+    // Nor does it take choosing one: any that is open will do.
+    const chosenNone = async () => (await t.get('/cuenta/lista', cookie)).text();
+    expect(await chosenNone()).toContain('ya puedes inscribirte y pagar');
     finish(t.repo, tour);
+    expect(await chosenNone()).not.toContain('ya puedes inscribirte y pagar');
     expect(await ready()).not.toContain('Inscribirme en');
     expect(await ready()).not.toContain('ya puedes inscribirte y pagar');
     expect(await ready()).toContain('Ver torneos abiertos');
