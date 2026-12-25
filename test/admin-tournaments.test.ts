@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { FORMAT_INFO, TOURNAMENT_FORMATS } from '../src/domain/formats.js';
+import { confirmRegistration } from '../src/services/registrations.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { addToRegistry, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: TestApp;
 let cookie: string;
@@ -158,5 +160,86 @@ describe('tournaments screen', () => {
     await t.post(`/admin/t/${tournament.id}/activar`, {}, cookie);
     expect(changes).toBe(1);
     expect(t.repo.getActiveTournament()!.id).toBe(tournament.id);
+  });
+});
+
+describe('registrations when creating a tournament', () => {
+  const signup = { signup: '1', open: 'on', fee: '30.00', fee_eur: '8,50', teams: '6', seats: '30', closes: '2027-01-10T23:59', methods: ['yape', 'bizum'] };
+
+  it('asks for the prices, places, closing date, opening switch and methods', async () => {
+    const html = await (await t.get('/admin/torneos', cookie)).text();
+    for (const name of ['fee', 'fee_eur', 'teams', 'seats', 'closes', 'open', 'methods']) expect(html).toContain(`name="${name}"`);
+    expect(html).toContain('Costo en soles (S/)');
+    expect(html).toContain('Costo en euros (€)');
+    expect(html).toContain('Hora de Lima.');
+    expect(html).toContain('href="#nuevo"');
+    expect(html).toContain('href="/admin/medios-de-pago"');
+    expect(html).toContain('¿Crear el torneo?');
+  });
+
+  it('stores them for every format', async () => {
+    setUpMethods(t.repo);
+    for (const [i, format] of TOURNAMENT_FORMATS.entries()) {
+      const res = await t.post('/admin/torneos', { ...signup, teams: '7', name: `Cup ${i}`, slug: `cup-${i}`, format }, cookie);
+      const created = t.repo.getTournamentBySlug(`cup-${i}`)!;
+      expect(res.headers.get('location')).toBe(`/admin/t/${created.id}/${format === 'draft_league' ? 'previa' : 'config'}`);
+      expect(created).toMatchObject({ registration: 'abierta', feePen: 3000, feeEur: 850, seats: 30, payMethods: ['yape', 'bizum'], registrationClosesAt: '2027-01-11T04:59:00Z' });
+      if (format === 'draft_league') expect(t.repo.getDraftSettings(created.id)!.teams).toBe(7);
+    }
+  });
+
+  it('leaves registrations unopened when the switch is off, and untouched with only the old fields', async () => {
+    const { open: _open, ...off } = signup;
+    await t.post('/admin/torneos', { ...off, closes: '', name: 'Off', slug: 'off' }, cookie);
+    expect(t.repo.getTournamentBySlug('off')).toMatchObject({ registration: 'sin', feePen: 3000, registrationClosesAt: null });
+    await t.post('/admin/torneos', { name: 'Old', slug: 'old' }, cookie);
+    expect(t.repo.getTournamentBySlug('old')).toMatchObject({ registration: 'sin', feePen: 0, feeEur: 0, seats: 30 });
+  });
+
+  it('creates nothing when a registration setting is wrong', async () => {
+    setUpMethods(t.repo);
+    const cases: [Record<string, string>, string][] = [
+      [{ fee: 'gratis' }, 'costo en números'],
+      [{ fee_eur: '-1' }, 'costo en números'],
+      [{ seats: '0' }, 'cupos'],
+      [{ seats: '501' }, 'cupos'],
+      [{ closes: '2027-02-30T10:00' }, 'fecha de cierre'],
+      [{ closes: '2027-01-10T25:00' }, 'hora de cierre'],
+    ];
+    for (const [over, message] of cases) {
+      const res = await t.post('/admin/torneos', { ...signup, ...over, name: 'Cup', slug: 'cup' }, cookie);
+      expect(res.headers.get('location')).toContain('/admin/torneos');
+      expect(await flashText(t, res, cookie)).toContain(message);
+    }
+    expect(t.repo.listTournaments()).toHaveLength(0);
+  });
+
+  it('refuses to open a paid tournament with no usable method, with a link to set them up', async () => {
+    const res = await t.post('/admin/torneos', { ...signup, name: 'Cup', slug: 'cup' }, cookie);
+    expect(res.headers.get('location')).toBe('/admin/torneos?falta=medios#nuevo');
+    const html = await flashText(t, res, cookie);
+    expect(html).toContain('ningún medio de pago marcado está listo para cobrar');
+    expect(html).toContain('<a href="/admin/medios-de-pago">Configurar medios de pago</a>');
+    expect(t.repo.listTournaments()).toHaveLength(0);
+    // A free one needs no method.
+    await t.post('/admin/torneos', { ...signup, fee: '0', fee_eur: '0', name: 'Free', slug: 'free' }, cookie);
+    expect(t.repo.getTournamentBySlug('free')).toMatchObject({ registration: 'abierta', feePen: 0, feeEur: 0 });
+  });
+
+  it('shows the registrations of each tournament in the list', async () => {
+    setUpMethods(t.repo);
+    const open = openTournament(t.repo, { seats: 10, registrationClosesAt: '2027-01-11T04:59:00Z' });
+    const ana = addToRegistry(t.repo, 'Ana');
+    const beto = addToRegistry(t.repo, 'Beto');
+    confirmRegistration(t.repo, sendPayment(t.repo, open.id, ana.id).id, 'admin', new Date());
+    sendPayment(t.repo, open.id, beto.id);
+    t.repo.createTournament({ name: 'Sin', slug: 'sin' });
+    const html = await (await t.get('/admin/torneos', cookie)).text();
+    expect(html).toContain('Abiertas');
+    expect(html).toContain('Hasta el 10 ene, 23:59');
+    expect(html).toContain(`href="/admin/t/${open.id}/inscritos" aria-label="Ver inscritos de Relámpago Enero: 1 de 10"`);
+    expect(html).toContain(`href="/admin/pagos?estado=revision&amp;torneo=${open.id}">1 por revisar</a>`);
+    expect(html).toContain('S/ 30.00 recaudado');
+    expect(html).toContain('Sin inscripciones');
   });
 });

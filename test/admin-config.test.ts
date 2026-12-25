@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
+import { confirmRegistration } from '../src/services/registrations.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { addToRegistry, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: TestApp;
 let cookie: string;
@@ -173,5 +175,137 @@ describe('config screen', () => {
     const { regenerateFixture } = await import('../src/services/fixture.js');
     regenerateFixture(t.repo, t.repo.getTournamentById(tournament.id)!);
     expect(t.repo.listMatches(tournament.id, 'group')[0]).toMatchObject({ startsAt: '2026-10-03T12:00:00Z', endsAt: '2026-10-03T13:00:00Z' });
+  });
+});
+
+describe('registrations card', () => {
+  const signup = { signup: '1', open: 'on', fee: '30', fee_eur: '8.00', seats: '24', closes_date: '2027-01-10', closes_time: '23:59', methods: ['yape', 'iban'], message: 'Sube la captura completa.' };
+  const stored = () => t.repo.getTournamentById(tournament.id)!;
+  const page = async () => (await t.get(url, cookie)).text();
+  const save = (over: Record<string, string | string[]> = {}) => t.post(url, { ...base, ...signup, ...over }, cookie);
+  const confirmed = (name: string) => {
+    const player = addToRegistry(t.repo, name);
+    confirmRegistration(t.repo, sendPayment(t.repo, tournament.id, player.id).id, 'admin', new Date());
+  };
+
+  it('saves prices, places, closing time in the tournament zone, methods and message, and announces it', async () => {
+    setUpMethods(t.repo);
+    let fired = 0;
+    t.events.onTournamentChanged(tournament.id, () => fired++);
+    await save({ timezone: 'Europe/Madrid', message: '  Sube la captura completa.  ' });
+    expect(stored()).toMatchObject({
+      registration: 'abierta', feePen: 3000, feeEur: 800, seats: 24, payMethods: ['yape', 'iban'],
+      payMessage: 'Sube la captura completa.', registrationClosesAt: '2027-01-10T22:59:00Z', timezone: 'Europe/Madrid',
+    });
+    expect(fired).toBe(1);
+    const html = await page();
+    expect(html).toContain('Inscripciones y pago');
+    for (const value of ['value="30.00"', 'value="8.00"', 'value="24"', 'value="2027-01-10"', 'value="23:59"', 'Sube la captura completa.']) expect(html).toContain(value);
+    expect(html).toContain('value="http://localhost/t/torneo-oct"');
+    expect(html).toContain('href="/t/torneo-oct"');
+    expect(html).toContain('Hora de Madrid.');
+    expect(html).toContain('0 ya inscritos.');
+  });
+
+  it('closes at 23:59 when only the date is written, and never when the date is empty', async () => {
+    setUpMethods(t.repo);
+    await save({ closes_time: '' });
+    expect(stored().registrationClosesAt).toBe('2027-01-11T04:59:00Z');
+    await save({ closes_date: '' });
+    expect(stored().registrationClosesAt).toBeNull();
+    expect(await page()).not.toContain('value="23:59"');
+  });
+
+  it('closes what was open when the switch goes off, and keeps a tournament that never opened as it was', async () => {
+    setUpMethods(t.repo);
+    const { open: _open, ...off } = signup;
+    await t.post(url, { ...base, ...off }, cookie);
+    expect(stored()).toMatchObject({ registration: 'sin', feePen: 3000 });
+    await save();
+    await t.post(url, { ...base, ...off }, cookie);
+    expect(stored().registration).toBe('cerrada');
+    const html = await page();
+    expect(html).toContain('Las cerraste a mano: nadie nuevo puede inscribirse.');
+    expect(html).toContain('No hay pagos por revisar.');
+    expect(html).toContain('Quien lo abra verá que las inscripciones están cerradas.');
+  });
+
+  it('leaves the registrations alone when the form does not carry them', async () => {
+    setUpMethods(t.repo);
+    await save();
+    await t.post(url, base, cookie);
+    expect(stored()).toMatchObject({ registration: 'abierta', feePen: 3000, seats: 24 });
+  });
+
+  it('saves nothing at all when a setting is wrong', async () => {
+    setUpMethods(t.repo);
+    for (const [over, message] of [
+      [{ fee: '1,234' }, 'costo en números'],
+      [{ seats: '' }, 'cupos'],
+      [{ closes_date: 'mañana' }, 'fecha de cierre'],
+      [{ closes_time: '9' }, 'hora de cierre'],
+      [{ message: 'x'.repeat(201) }, '200 caracteres'],
+    ] as [Record<string, string>, string][]) {
+      const res = await save({ name: 'Otro', ...over });
+      expect(await flashText(t, res, cookie)).toContain(message);
+    }
+    expect(stored()).toMatchObject({ name: 'Torneo Oct', registration: 'sin', feePen: 0, seats: 30 });
+  });
+
+  it('ignores method names it does not know', async () => {
+    setUpMethods(t.repo);
+    await save({ methods: ['yape', 'paypal'] });
+    expect(stored().payMethods).toEqual(['yape']);
+  });
+
+  it('refuses to open a paid tournament without a usable method and links to set them up', async () => {
+    const res = await save();
+    expect(res.headers.get('location')).toBe(`${url}?falta=medios`);
+    const html = await flashText(t, res, cookie);
+    expect(html).toContain('ningún medio de pago marcado está listo para cobrar');
+    expect(html).toContain('<a href="/admin/medios-de-pago">Configurar medios de pago</a>');
+    expect(stored().registration).toBe('sin');
+    setUpMethods(t.repo);
+    // A method whose currency has no price is not usable either.
+    await save({ fee: '0', methods: ['yape'] });
+    expect(stored().registration).toBe('sin');
+    await save({ fee: '0', fee_eur: '0', methods: [] });
+    expect(stored().registration).toBe('abierta');
+  });
+
+  it('still saves the rest of a tournament whose methods stopped working afterwards', async () => {
+    t.repo.updateTournament(tournament.id, { registration: 'abierta', feePen: 3000, feeEur: 800 });
+    await save({ name: 'Renombrado', methods: ['yape', 'bcp', 'bizum', 'iban'] });
+    expect(stored().name).toBe('Renombrado');
+    expect(await page()).toContain('Ahora mismo nadie puede pagar');
+  });
+
+  it('explains each method that players would not see', async () => {
+    setUpMethods(t.repo);
+    t.repo.updatePaymentMethod({ ...t.repo.getPaymentMethod('bcp'), visible: false });
+    t.repo.updatePaymentMethod({ method: 'iban', account: '', cci: '', holder: '', visible: false });
+    t.repo.updateTournament(tournament.id, { feePen: 3000 });
+    const html = await page();
+    expect(html).toContain('Cobra S/ 30.00');
+    expect(html).toContain('Sin precio en euros: no se muestra.');
+    expect(html).toContain('Oculto en Medios de pago: no se muestra.');
+    expect(html).toContain('Sin datos en Medios de pago: no se muestra.');
+  });
+
+  it('warns about fewer places than confirmed players without cancelling anybody', async () => {
+    setUpMethods(t.repo);
+    await save();
+    confirmed('Ana');
+    confirmed('Beto');
+    const res = await save({ seats: '1' });
+    expect(await flashText(t, res, cookie)).toContain('Hay 2 inscritos y dejaste 1 cupo: nadie se anula');
+    expect(stored().seats).toBe(1);
+    expect(t.repo.countRegistrations(tournament.id).confirmado).toBe(2);
+  });
+
+  it('warns when it is opened with a closing date already past', async () => {
+    setUpMethods(t.repo);
+    const res = await save({ closes_date: '2020-01-01' });
+    expect(await flashText(t, res, cookie)).toContain('La fecha de cierre ya pasó');
   });
 });

@@ -2,8 +2,12 @@ import { Hono } from 'hono';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str } from '../form.js';
 import { setFlash } from '../flash.js';
-import { adminTimeZone, renderPage } from '../render.js';
-import { checkDeleteConfirmation, checkFormat, checkName, checkSlug } from '../validate.js';
+import { adminTimeZone, DEFAULT_ADMIN_TIME_ZONE, renderPage } from '../render.js';
+import { checkDeleteConfirmation, checkFormat, checkName, checkSlug, registrationForm } from '../validate.js';
+import { DRAFT_CAP_DEFAULT, parseDraftSettings } from '../../domain/draft.js';
+import { availability, PAY_METHODS } from '../../domain/registrations.js';
+import { methodsFor } from '../../services/payment-methods.js';
+import { NO_USABLE_METHOD, readRegistrationSettings, settingsWarning } from '../../services/registration-settings.js';
 import type { Repository } from '../../db/repository.js';
 import { describeStatus, loadState } from '../../services/state.js';
 import { imageKeys } from '../../services/team-image.js';
@@ -31,13 +35,21 @@ export function tournamentListRoutes(deps: Deps) {
     const rows = repo.listTournaments().map((tournament) => {
       const state = loadState(repo, tournament);
       const { label, cls } = describeStatus(state);
-      return { tournament, teamCount: state.teams.length, status: label, statusClass: cls };
+      const counts = repo.countRegistrations(tournament.id);
+      return { tournament, teamCount: state.teams.length, status: label, statusClass: cls, counts, signup: availability(tournament, counts.confirmado, deps.now()) };
     });
     return renderPage(
       c,
       deps,
-      { title: 'Torneos', active: 'torneos' },
-      <TournamentsView rows={rows} timeZone={adminTimeZone(deps)} />,
+      { title: 'Torneos', active: 'torneos', assets: ['registrations.css', 'registrations.js'] },
+      <TournamentsView
+        rows={rows}
+        timeZone={adminTimeZone(deps)}
+        accounts={repo.listPaymentMethods()}
+        // Opening by default only when somebody could already pay.
+        canCharge={methodsFor(repo, { payMethods: [...PAY_METHODS], feePen: 1, feeEur: 1 }).length > 0}
+        refused={c.req.query('falta') === 'medios'}
+      />,
     );
   });
 
@@ -52,10 +64,26 @@ export function tournamentListRoutes(deps: Deps) {
       return c.redirect('/admin/torneos', 303);
     }
     if (!name.ok || !slug.ok || !format.ok) return c.redirect('/admin/torneos', 303);
-    const tournament = repo.createTournament({ name: name.value, slug: slug.value, format: format.value });
+    // Checked before anything is created; a new tournament starts on the default clock and with every method.
+    const form = registrationForm(body);
+    const blank = { registration: 'sin' as const, feePen: 0, feeEur: 0, payMethods: [...PAY_METHODS] };
+    const signup = form ? readRegistrationSettings(repo, blank, DEFAULT_ADMIN_TIME_ZONE, form) : null;
+    // «Equipos» also sets the size of the previa; the other formats add their teams by hand.
+    const teams = form && format.value === 'draft_league' ? parseDraftSettings({ teams: str(body, 'teams'), mmrCap: String(DRAFT_CAP_DEFAULT) }) : null;
+    const refused = signup && !signup.ok ? signup : teams && !teams.ok ? teams : null;
+    if (refused) {
+      setFlash(c, 'error', refused.error);
+      return c.redirect(refused.error === NO_USABLE_METHOD ? '/admin/torneos?falta=medios#nuevo' : '/admin/torneos', 303);
+    }
+    const tournament = repo.transaction(() => {
+      const created = repo.createTournament({ name: name.value, slug: slug.value, format: format.value });
+      if (teams?.ok) repo.updateDraftSettings(created.id, { teams: teams.value.teams });
+      return signup?.ok ? repo.updateTournament(created.id, signup.value) : created;
+    });
     if (!repo.getActiveTournament()) repo.setActiveTournament(tournament.id);
     deps.events.tournamentChanged(tournament.id);
-    setFlash(c, 'ok', `Torneo "${tournament.name}" creado.`);
+    const warning = signup?.ok ? settingsWarning(signup.value, 0, deps.now()) : null;
+    setFlash(c, warning ? 'warn' : 'ok', `Torneo "${tournament.name}" creado.${warning ? ` ${warning}` : ''}`);
     return c.redirect(`/admin/t/${tournament.id}/${tournament.format === 'draft_league' ? 'previa' : 'config'}`, 303);
   });
 

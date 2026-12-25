@@ -1,0 +1,86 @@
+/* Tournaments list, registrations of the configuration and Inscritos (mockups 17, 18 and 19). */
+.tours td,.tours th{padding-left:6px;padding-right:6px}
+.tours td{padding-top:12px;padding-bottom:12px}
+.tours td small{display:block;color:var(--muted);font-size:12px}
+.tours .pill{white-space:nowrap}
+.tours .name{min-width:150px}
+@media (min-width:761px){.tours td a{white-space:nowrap}}
+.tours .name .pill{display:inline-block;margin:4px 0 0}
+.tours .fill{display:grid;gap:5px;min-width:96px}
+.tours .fill .seats{height:8px}
+.tours .fill a,.tours .fill small{font-size:12px;white-space:nowrap}
+.tours .fill a.num{font-size:inherit;justify-self:start}
+.tours .actions{width:232px}
+
+#nuevo{scroll-margin-top:16px}
+.signup{margin:0;padding:16px 0 0;border:0;border-top:1px solid var(--line);min-width:0;display:grid;gap:14px}
+.signup>legend{float:left;width:100%;padding:0;font:700 17px/1.2 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.signup>legend+*{clear:both}
+.signup .lead{margin:-10px 0 0;color:var(--muted);font-size:13px}
+.signup .switch{justify-self:start;font-weight:600}
+
+.pay-card{display:grid;gap:16px}
+.pay-head{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.pay-head h2{margin:0}
+.pay-head .switch{font-weight:600}
+.pay-card .flash,.pay-card .note{margin:0}
+.fields{display:grid;gap:14px;align-items:start}
+.signup .fields{grid-template-columns:repeat(5,minmax(0,1fr))}
+.pay-card .fields{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr)}
+.fields input{min-width:0;width:100%}
+.fields .hint{display:block;font-size:12px}
+.pair-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.pair-in input{color:var(--fg);font:14px var(--fb)}
+.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.methods .opt{font-size:14px;color:var(--fg)}
+.methods small.warn{color:var(--gold)}
+.share{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.share>.f>span{font-size:12px}
+.copyline input{min-width:0;flex:1}
+
+.head .actions form{display:contents}
+.head .actions .btn{gap:8px}
+.alert-line{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.facts a{color:inherit;text-decoration:none}
+.facts .act a:hover{color:var(--gold)}
+.facts .money{flex-grow:2}
+.facts .money b{white-space:nowrap}
+.roster td{white-space:nowrap}
+.roster td.who .pool-flag{margin-left:8px}
+.roster td .actions{justify-content:flex-end;flex-wrap:nowrap}
+.roster .money{font-variant-numeric:tabular-nums}
+.pend .missing{white-space:normal;max-width:340px}
+.pend .missing span{display:block}
+.pend .missing .warn{color:var(--gold)}
+.empty-box .copyline{width:min(640px,100%);margin-top:8px}
+
+@media (max-width:1240px){.roster:not(.pend) .opt-col{display:none}}
+@media (max-width:1100px){
+  .signup .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pay-card .fields,.methods{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .share{grid-template-columns:1fr}
+}
+@media (max-width:760px){
+  .signup .fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pay-card .fields,.methods{grid-template-columns:1fr}
+  .copyline{flex-direction:column}
+  .copyline input{flex:none}
+
+  .tours tr{grid-template-columns:1fr 1fr!important}
+  .tours td:first-child,.tours td:last-child{grid-column:1 / -1}
+  .tours .actions{width:auto}
+  .tours td,.tours th{padding:0}
+
+  .facts{display:grid;grid-template-columns:1fr 1fr}
+  .facts>div,.facts>div+div{border:0}
+  .facts>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .facts .money{grid-column:1 / -1;order:1}
+  .roster .opt-col{display:block}
+  .roster tr{grid-template-columns:1fr 1fr!important}
+  .roster td{white-space:normal}
+  .roster td.who,.roster td.missing,.roster td:last-child{grid-column:1 / -1}
+  .roster td.who{font-size:16px}
+  .pend .missing{max-width:none}
+  .roster td .actions{justify-content:flex-start}
+  .empty-box{padding:32px 16px}
+}
