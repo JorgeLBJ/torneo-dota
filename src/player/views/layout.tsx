@@ -137,7 +137,7 @@ export const PanelPage: FC<PropsWithChildren<PanelPageProps>> = ({ title, active
 
 interface FieldProps {
   id: string;
-  label: string;
+  label: Child;
   error?: Child;
   help?: Child;
   /** Attributes of the input itself. */

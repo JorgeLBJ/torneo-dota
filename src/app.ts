@@ -5,6 +5,7 @@ import type Database from 'better-sqlite3';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { PUBLIC_DIR, assetUrl } from './assets.js';
+import { flashFor } from './flash.js';
 import { adminApp } from './admin/index.js';
 import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { AppConfig } from './config.js';
@@ -77,7 +78,12 @@ export function createApp({ db, config }: CreateAppOptions) {
   });
   const paymentBodies = bodyLimit({
     maxSize: MAX_PAYMENT_UPLOAD_BYTES,
-    onError: (c) => c.text('La imagen es demasiado grande: el máximo es 8 MB.', 413),
+    // These are plain forms: the page they came from explains it, instead of a bare text without a way back.
+    onError: (c) => {
+      const back = c.req.path === '/admin/medios-de-pago/yape' ? '/admin/medios-de-pago' : c.req.path;
+      flashFor(back.startsWith('/admin') ? '/admin' : '/cuenta').setFlash(c, 'error', 'La imagen es demasiado grande: el máximo es 8 MB. Elige otra y vuelve a enviar el formulario.');
+      return c.redirect(back, 303);
+    },
   });
   const gsiBodies = bodyLimit({ maxSize: GSI_MAX_BODY_BYTES, onError: (c) => c.json({ error: 'too_large' }, 413) });
   // Only the image upload, payment and GSI routes may carry a large body; everything else keeps the small cap.

@@ -3,6 +3,8 @@ import { sameOriginGuard } from '../security.js';
 import type { PlayerDeps, PlayerEnv } from './context.js';
 import { accessRoutes } from './routes/access.js';
 import { panelRoutes } from './routes/panel.js';
+import { recordRoutes } from './routes/record.js';
+import { registrationRoutes } from './routes/registration.js';
 import { requirePlayer } from './session.js';
 
 /** Everything mounted under /cuenta: the players' own area. */
@@ -21,5 +23,7 @@ export function playerApp(deps: PlayerDeps) {
   app.route('/', accessRoutes(deps));
   app.use('*', requirePlayer(deps));
   app.route('/', panelRoutes(deps));
+  app.route('/', registrationRoutes(deps));
+  app.route('/', recordRoutes(deps));
   return app;
 }

@@ -159,3 +159,171 @@ main.pt-main.slim{width:min(640px,100%)}
 /* A payment method: its icon and its name */
 .pay-ico{flex:none;display:block;border-radius:22%}
 .pay-tag{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+
+/* ---------- The signed-in area: panel, registration, payments, record ---------- */
+.pt-head h1{line-height:1.2;overflow-wrap:anywhere}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Panel */
+.pase-stub .stub-title{font:700 22px/1.2 var(--fl);color:var(--fg)}
+.pase-stub .pt-btn{width:100%}
+.pase-stub blockquote{margin:0;padding:12px 14px;border:1px solid color-mix(in srgb,var(--dire) 55%,transparent);background:color-mix(in srgb,var(--dire) 12%,transparent);font-size:15px;line-height:1.45;text-align:left;overflow-wrap:anywhere}
+.pt-quiet{display:grid;gap:12px}
+.pt-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 24px;align-items:center;padding:16px 20px;border:1px solid var(--line);background:var(--panel)}
+.pt-row h3{margin:0;font:700 17px/1.25 var(--fd);letter-spacing:.02em}
+.pt-row p{margin:2px 0 0;color:var(--muted);font-size:14px}
+.pt-row .row-reason{color:var(--fg);overflow-wrap:anywhere}
+.pt-row .pt-tag{justify-self:start}
+.pt-row .val{font:700 20px/1 var(--fl);font-variant-numeric:tabular-nums}
+.pt-row .row-go{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.pt-row.mine-row{grid-template-columns:auto minmax(0,1fr) auto}
+.mine-row img{display:block;width:52px;height:52px}
+.mine-row .row-unchecked{margin-top:8px;line-height:1.7}
+.no-medal{display:block;width:52px;height:52px;border:2px dashed var(--line-2);border-radius:50%}
+.pt-empty{display:grid;gap:12px;justify-items:center;padding:56px 20px;text-align:center;border:1px dashed var(--line-2)}
+.pt-empty h2{margin:0;font:700 22px/1.25 var(--fd);text-wrap:balance}
+.pt-empty p{margin:0 0 6px;color:var(--muted);max-width:48ch}
+
+/* Register and pay */
+.pay{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:24px;align-items:start}
+.pay-steps{display:grid;gap:20px;min-width:0}
+.pay-steps .pt-card{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.pay-steps .pt-card>p{margin:0}
+.pay-steps h2{display:flex;gap:12px;align-items:center}
+.pay-steps h2 i{flex:none;display:grid;place-items:center;width:30px;height:30px;border:1px solid var(--gold);border-radius:50%;color:var(--gold-hi);font:700 16px/1 var(--fl);font-style:normal}
+.pay-steps .pt-method{grid-template-columns:auto minmax(0,1fr);place-items:center start;gap:12px;padding:12px 14px;text-align:left;position:relative}
+.pay-steps .pt-method span{display:grid;gap:3px}
+.pay-steps .pt-method small{color:var(--muted);font:400 14px/1.2 var(--fb)}
+.pay-wrong{margin:0;color:#f08a78;font-size:14px}
+.pay-holder{display:grid;gap:2px;margin:0 0 6px;padding:14px 16px;border:1px solid var(--gold);background:rgba(200,170,110,.09)}
+.pay-holder small{color:var(--muted);font-size:14px}
+.pay-holder b{font-size:20px;overflow-wrap:anywhere}
+.pay-qr{display:grid;grid-template-columns:176px minmax(0,1fr);gap:18px;align-items:center;margin:14px 0 4px}
+.pay-qr img{display:block;width:176px;height:176px;object-fit:contain;background:#fff}
+.pay-qr div{display:grid;gap:8px;justify-items:start}
+.pay-qr b{font-size:18px}
+.pay-qr p{margin:0;color:var(--muted);font-size:15px}
+.pay-or{margin:14px 0 0;color:var(--muted);font-size:15px}
+.pay-slow{margin:12px 0 0;color:var(--muted);font-size:14px}
+.pt-copy button em{font-style:normal}
+.pay-summary{position:sticky;top:84px;display:grid;gap:12px}
+.pay-summary h2{margin:0;font:700 19px/1.25 var(--fd)}
+.pay-summary p{margin:0;color:var(--muted);font-size:14px}
+.pay-summary .sm-line{display:none}
+.pay-send{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}
+.pay-send p{margin:0;color:var(--muted);font-size:14px}
+.pay-other{display:grid;gap:14px}
+.pay-other h3,.pay-other p{margin:0}
+.pay-other p{color:var(--muted)}
+
+/* The screenshot. Without scripts the file input shows inside the box; with them the whole box is the button. */
+.pt-drop{position:relative;width:100%;color:var(--fg)}
+.pt-drop{grid-template-columns:minmax(0,1fr)}
+[data-proof]{grid-template-columns:minmax(0,1fr)}
+.pt-drop input{width:100%;min-width:0;font:500 14px/1.4 var(--fb);color:var(--muted)}
+.pt-drop.ready input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pt-drop:focus-within{outline:2px solid var(--gold-hi);outline-offset:2px}
+.pay-file:not([hidden]){display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding:14px;border:1px solid var(--line-2);background:#0b0d10}
+.pay-file img{display:block;width:96px;height:136px;object-fit:cover;background:#fff}
+.pay-file b{display:block;overflow-wrap:anywhere}
+.pay-file small{display:block;color:var(--muted);font-size:14px;margin-bottom:10px}
+.pay-file .pt-btn{min-height:40px;padding:0 16px;font-size:15px}
+
+/* Only what belongs to the chosen method shows (`data-for`), with no script involved. */
+.pay-form:has([value="yape"]:checked) [data-for]:not([data-for~="yape"]),
+.pay-form:has([value="bcp"]:checked) [data-for]:not([data-for~="bcp"]),
+.pay-form:has([value="bizum"]:checked) [data-for]:not([data-for~="bizum"]),
+.pay-form:has([value="iban"]:checked) [data-for]:not([data-for~="iban"]){display:none!important}
+
+/* One registration */
+.reg-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
+.enrol{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,420px);gap:24px;align-items:start}
+.reg-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.enrol .pt-card{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start}
+.enrol .pt-card p{margin:0}
+.reg-place{font:900 34px/1.1 var(--fd);color:var(--gold-hi)}
+.reg-why{color:var(--muted);font-size:14px}
+.reg-prev{margin:0 0 -8px;font:600 15px/1.3 var(--fl);color:var(--muted)}
+.reg-shot{display:grid;justify-items:center;padding:16px;background:#0b0d10;border:1px solid var(--line)}
+.reg-shot img{display:block;max-width:100%;max-height:480px}
+/* In review, replacing the screenshot is a secondary action: it goes after the history. */
+.reg-swap{order:1}
+.reg-swap>summary{display:inline-flex;align-items:center;min-height:44px;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer}
+.reg-swap[open]>summary{margin-bottom:8px}
+
+/* My payments */
+.pays{list-style:none;margin:0;padding:0;border:1px solid var(--line);background:var(--panel)}
+.pays li+li{border-top:1px solid var(--line)}
+.pays a{display:grid;grid-template-columns:minmax(0,1fr) 110px auto 18px;gap:6px 18px;align-items:center;padding:18px 20px;color:var(--fg);text-decoration:none}
+.pays a:hover{background:var(--panel-2)}
+.pays a:focus-visible{outline:2px solid var(--gold-hi);outline-offset:-2px}
+.pays b{display:block;font:700 17px/1.3 var(--fd)}
+.pays small{color:var(--muted);font-size:14px}
+.pays small.pay-tag{display:flex}
+.pays .amt{font:700 20px/1 var(--fl);text-align:right;font-variant-numeric:tabular-nums}
+.pays .pt-tag{justify-self:end}
+.pays a>.mi{color:var(--muted)}
+
+/* My record: assigned data is a plate, not a form */
+.record{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+.plate{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:24px;border:1px solid var(--line-2);background:linear-gradient(180deg,rgba(200,170,110,.08),transparent 55%)}
+.plate h2{display:flex;gap:10px;align-items:center}
+.plate h2 .mi{color:var(--gold)}
+.plate-rank{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line-2)}
+.plate-rank img,.plate-rank .no-medal{width:104px;height:104px}
+.plate-rank strong{display:block;font:900 40px/1.05 var(--fd);color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.plate-rank span{display:block;color:var(--muted)}
+.plate-note{margin:0;color:var(--muted);font-size:14px}
+.plate-note .pt-tag{margin-right:6px}
+.plate-roles{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.plate-roles .pt-tag{color:var(--fg)}
+.plate .pt-kv dd .pt-tag.ok{margin-left:8px}
+.plate-fix{display:grid;gap:10px}
+.plate-fix p{margin:0;color:var(--muted);font-size:14px}
+.record-own{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.record-own .pt-card{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+.record-own h2{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.record-mail{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.record-mail b{overflow-wrap:anywhere;font-size:17px}
+.record-change>summary{list-style:none;justify-self:start}
+.record-change>summary::-webkit-details-marker{display:none}
+.record-change[open]{display:grid;gap:18px}
+.record-change[open]>summary{display:none}
+.record-change .pt-form{padding-top:18px;border-top:1px solid var(--line)}
+
+@media (max-width:860px){.enrol{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .pt-row{grid-template-columns:minmax(0,1fr) auto;padding:16px}
+  .pt-row>div:first-child{grid-column:1/-1}
+  .pt-row .row-go{grid-column:auto}
+  .pt-row .row-go:empty{display:none}
+  .pt-row .pt-btn{min-height:44px;padding:0 18px}
+  .pt-row.mine-row{grid-template-columns:auto minmax(0,1fr)}
+  .pt-row.mine-row>div:nth-child(2){grid-column:auto}
+  .mine-row .row-go{grid-column:1/-1;margin-top:8px}
+  .pase-main{min-height:0;padding-top:64px}
+  .pase-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .pase-facts div{align-content:start}
+  .pay{grid-template-columns:minmax(0,1fr);gap:16px}
+  .pay-summary{position:static;order:-1;gap:4px;padding:14px 16px}
+  .pay-summary h2{font-size:17px}
+  .pay-summary .pt-kv,.pay-summary>p{display:none}
+  .pay-summary .sm-line{display:block}
+  .pay-steps .pt-methods{grid-template-columns:minmax(0,1fr)}
+  .pay-send .pt-btn{width:100%}
+  .record{grid-template-columns:minmax(0,1fr)}
+  .plate{padding:18px}
+  .plate-rank img,.plate-rank .no-medal{width:84px;height:84px}
+  .plate-rank strong{font-size:34px}
+}
+@media (max-width:620px){
+  .pays a{grid-template-columns:minmax(0,1fr) auto;padding:16px}
+  .pays a>span:first-child{grid-column:1/-1;margin-bottom:6px}
+  .pays .amt{text-align:left}
+  .pays a>.mi{display:none}
+}
+@media (max-width:480px){
+  .pay-qr{grid-template-columns:minmax(0,1fr);gap:14px}
+  .pay-qr img{width:200px;height:200px;justify-self:center}
+  .pay-qr .pt-btn{width:100%}
+}
