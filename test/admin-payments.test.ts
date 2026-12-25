@@ -295,6 +295,28 @@ describe('asking for a correction, rejecting and cancelling', () => {
     expect(t.mail.sent.at(-1)!.text).toContain('No llegó.');
   });
 
+  it('keeps what the admin answered about the money when the reason is missing', async () => {
+    const radio = (page: string, value: string) => new RegExp(`name="arrived" value="${value}"[^>]*>`).exec(page)![0];
+    const tick = (page: string, verb: string) => new RegExp(`/${verb}"[\\s\\S]*?name="refunded"[^>]*>`).exec(page)![0];
+    const missed = await (await act('rechazar', { reason: '', arrived: 'no' })).text();
+    expect([radio(missed, 'no').includes('checked'), radio(missed, 'si').includes('checked')]).toEqual([true, false]);
+    // Answered: a reason typed later does not answer it again.
+    expect(missed).toMatch(/data-not-arrived="[^"]*" data-answered/);
+    const returned = await (await act('rechazar', { reason: '', arrived: 'si', refunded: '1' })).text();
+    expect(radio(returned, 'si')).toContain('checked');
+    expect(returned).not.toContain('data-answered');
+    expect(tick(returned, 'rechazar')).toContain('checked');
+    confirmRegistration(t.repo, reg.id, 'admin', t.clock.now);
+    expect(tick(await (await act('anular', { reason: '', refunded: '1' })).text(), 'anular')).toContain('checked');
+    expect(tick(await html(`/admin/pagos/${reg.id}?abrir=anular`), 'anular')).not.toContain('checked');
+  });
+
+  it('keeps the reason chosen for a correction when its message is missing', async () => {
+    const page = await (await act('observar', { reason: '2', suggested: '0', message: ' ' })).text();
+    expect(/name="reason" value="2"[^>]*>/.exec(page)![0]).toContain('checked');
+    expect(/name="reason" value="0"[^>]*>/.exec(page)![0]).not.toContain('checked');
+  });
+
   it('keeps a refund pending unless it is ticked', async () => {
     await act('rechazar', { reason: 'Sin cupos.', arrived: 'si' });
     expect(fresh().refund).toBe('pendiente');
@@ -309,6 +331,27 @@ describe('asking for a correction, rejecting and cancelling', () => {
     expect(fresh()).toMatchObject({ state: 'anulado', outcome: 'anulado', refund: 'hecha' });
     expect(t.repo.getDraftState(tour.id)!.participants).toEqual([]);
     expect(t.mail.sent.at(-1)!.text).toContain('Ya te devolvimos S/ 30.00.');
+  });
+});
+
+describe('cancelling while the previa is being drawn', () => {
+  it('says that the player leaves the team they already have', async () => {
+    const mate = await player('Omi');
+    for (const id of [reg.id, mate.id]) confirmRegistration(t.repo, id, 'admin', t.clock.now);
+    t.repo.setDraftCaptain(tour.id, 1, nayra.id);
+    t.repo.addDraftPick(tour.id, 1, mate.playerId);
+    expect(text(await html(`/admin/pagos/${reg.id}?abrir=anular`))).toContain('Es capitán en la previa: sale de ella y su equipo queda sin capitán.');
+    expect(text(await html(`/admin/pagos/${mate.id}?abrir=anular`))).toContain('Ya le tocó equipo en la previa: sale de ella y su equipo queda con un lugar vacío.');
+  });
+});
+
+describe('private pages', () => {
+  it('are not kept by the browser, so going back shows how things are now, or the sign-in', async () => {
+    for (const path of ['/admin/pagos', `/admin/pagos/${reg.id}`, '/admin/jugadores', `/admin/jugadores/${nayra.id}`, '/admin/medios-de-pago', `/admin/t/${tour.id}/inscritos`]) {
+      expect([path, (await t.get(path, sid)).headers.get('cache-control')]).toEqual([path, 'private, no-store']);
+    }
+    // The screens from before keep what was typed in them when the admin goes back.
+    expect((await t.get('/admin/torneos', sid)).headers.get('cache-control')).toBeNull();
   });
 });
 

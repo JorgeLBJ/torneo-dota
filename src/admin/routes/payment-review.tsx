@@ -67,9 +67,10 @@ export function paymentReviewRoutes(deps: Deps) {
     const { tournamentId, playerId, tournamentName } = registration;
     const draft = repo.getDraftState(tournamentId);
     if (draft?.participants.some((participant) => participant.id === playerId)) {
-      return draft.settings.status === 'open'
-        ? 'La previa aún no se sorteó: sale de sus participantes.'
-        : 'La previa ya se sorteó: si tiene equipo, sigue en él hasta que lo cambies.';
+      if (draft.settings.status !== 'open') return 'La previa ya se sorteó: si tiene equipo, sigue en él hasta que lo cambies.';
+      if (draft.captains.some((captain) => captain.playerId === playerId)) return 'Es capitán en la previa: sale de ella y su equipo queda sin capitán.';
+      if (draft.picks.some((pick) => pick.playerId === playerId)) return 'Ya le tocó equipo en la previa: sale de ella y su equipo queda con un lugar vacío.';
+      return 'La previa aún no se sorteó: sale de sus participantes.';
     }
     const member = repo.listTeamPlayers(tournamentId).find((item) => item.playerId === playerId);
     const team = member && repo.listTeams(tournamentId).find((item) => item.id === member.teamId);
@@ -220,9 +221,10 @@ export function paymentReviewRoutes(deps: Deps) {
 
   decision('observar', (c, registration, body) => {
     const reasons = correctionReasons(registration);
-    const message = correctionMessage(reasons, Number(str(body, 'reason')), Number(str(body, 'suggested')), rawStr(body, 'message'));
+    const reason = Number(str(body, 'reason'));
+    const message = correctionMessage(reasons, reason, Number(str(body, 'suggested')), rawStr(body, 'message'));
     const asked = askCorrection(repo, registration.id, message, adminName(c), deps.now());
-    if (!asked.ok) return show(c, registration, { dialog: { open: 'observar', error: asked.error, typed: message }, status: 400 });
+    if (!asked.ok) return show(c, registration, { dialog: { open: 'observar', error: asked.error, typed: message, reason }, status: 400 });
     return tell(c, asked.value, 'observado', `Pediste la corrección a ${registration.playerName}.`, listUrl(registration, 'observado'));
   });
 
@@ -230,7 +232,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const reason = rawStr(body, 'reason');
     const refund = str(body, 'arrived') === 'no' ? 'no' : str(body, 'refunded') === '1' ? 'hecha' : 'pendiente';
     const ended = endRegistration(repo, registration.id, 'rechazar', { reason, refund }, adminName(c), deps.now());
-    if (!ended.ok) return show(c, registration, { dialog: { open: 'rechazar', error: ended.error, typed: reason }, status: 400 });
+    if (!ended.ok) return show(c, registration, { dialog: { open: 'rechazar', error: ended.error, typed: reason, arrived: str(body, 'arrived') !== 'no', refunded: str(body, 'refunded') === '1' }, status: 400 });
     return tell(c, ended.value.registration, 'rechazado', `Rechazaste el pago de ${registration.playerName}.${keptNote(ended.value.keptInTeam)}`, listUrl(registration, 'anulado'));
   });
 
@@ -238,7 +240,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const reason = rawStr(body, 'reason');
     const refund = str(body, 'refunded') === '1' ? 'hecha' : 'pendiente';
     const ended = endRegistration(repo, registration.id, 'anular', { reason, refund }, adminName(c), deps.now());
-    if (!ended.ok) return show(c, registration, { dialog: { open: 'anular', error: ended.error, typed: reason }, status: 400 });
+    if (!ended.ok) return show(c, registration, { dialog: { open: 'anular', error: ended.error, typed: reason, refunded: refund === 'hecha' }, status: 400 });
     return tell(c, ended.value.registration, 'anulado', `Anulaste la inscripción de ${registration.playerName}.${keptNote(ended.value.keptInTeam)}`, listUrl(registration, 'anulado'));
   });
 

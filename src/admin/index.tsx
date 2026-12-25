@@ -28,6 +28,9 @@ import { paymentRoutes } from './routes/payments.js';
 import { paymentMethodRoutes } from './routes/payment-methods.js';
 import { registrationRoutes } from './routes/registrations.js';
 
+/** Screens with payments, accounts and emails of the players. */
+const PRIVATE_PATH = /^\/admin\/(pagos|jugadores|medios-de-pago|t\/\d+\/inscritos)(\/|$)/;
+
 /** Everything mounted under /admin. */
 export function adminApp(deps: Deps) {
   const app = new Hono<AdminEnv>();
@@ -37,6 +40,8 @@ export function adminApp(deps: Deps) {
     c.res.headers.set('X-Frame-Options', 'DENY');
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+    // Going back shows how things are now, and nothing at all once signed out.
+    if (PRIVATE_PATH.test(c.req.path) && !c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'private, no-store');
   });
   app.use('*', sameOriginGuard({ trustProxy: deps.config.trustProxy }));
   // No admin yet: the only way in is the one-time setup form.

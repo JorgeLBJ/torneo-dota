@@ -1,6 +1,8 @@
 // Progressive enhancements of the payment screens (/admin/pagos). Every one of them works without this file.
 (function () {
   document.documentElement.classList.add('js');
+  // Forms on their way to the server.
+  var sent = [];
 
   // A dialog the server sent open becomes a real modal; the links that close one stay on the page.
   document.querySelectorAll('dialog.confirm-modal[open]').forEach(function (dialog) {
@@ -24,6 +26,29 @@
     question.querySelectorAll('input').forEach(function (radio) {
       radio.checked = missed ? radio.value === 'no' : radio.defaultChecked;
     });
+  });
+
+  // The answer waits for the email to the player: pressing again meanwhile would only say that somebody already decided.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    var button = event.submitter;
+    if (event.defaultPrevented || ((button && button.formMethod) || form.method) !== 'post') return;
+    if (sent.indexOf(form) !== -1) {
+      event.preventDefault();
+      return;
+    }
+    sent.push(form);
+    if (button) {
+      button.classList.add('is-busy');
+      button.setAttribute('aria-busy', 'true');
+    }
+    // A request that got lost must not leave the form useless.
+    window.setTimeout(function () {
+      sent.splice(sent.indexOf(form), 1);
+      if (!button) return;
+      button.classList.remove('is-busy');
+      button.removeAttribute('aria-busy');
+    }, 30000);
   });
 
   // «Pedir corrección»: each reason writes its message.
@@ -92,7 +117,8 @@
   var list = document.querySelector('[data-live="list"]');
   if (!list || !window.fetch || !window.DOMParser) return;
   var filters = document.querySelector('[data-filters]');
-  var phone = window.matchMedia('(max-width:760px)');
+  // Too narrow for the open payment to sit beside the queue.
+  var phone = window.matchMedia('(max-width:1100px)');
   var selected = openIn(list);
   var asked = 0;
   // Something changed while a dialog was open: asked for when it closes.
@@ -151,12 +177,17 @@
         // The one they asked for (`selected`) may.
         var hold = announce && !phone.matches && openIn(list) !== null && selected === openIn(list) && Boolean(fresh) && deciding(fresh) !== deciding(list);
         if (hold) holdOpen();
+        // The same payment drawn again stays where it was being read.
+        var pane = list.querySelector('#detail');
+        var read = pane && fresh && openIn(fresh) === openIn(list) ? pane.scrollTop : 0;
         ['head', 'tabs', 'list', 'waiting'].forEach(function (name) {
           if (hold && name === 'list') return;
           var current = document.querySelector('[data-live="' + name + '"]');
           var next = doc.querySelector('[data-live="' + name + '"]');
           if (current && next) current.innerHTML = next.innerHTML;
         });
+        pane = list.querySelector('#detail');
+        if (pane && !hold) pane.scrollTop = read;
         var badge = doc.querySelector('[data-live-nav="pagos"]');
         var nav = document.querySelector('[data-live-nav="pagos"]');
         if (badge && nav) nav.innerHTML = badge.innerHTML;
@@ -246,7 +277,7 @@
       return;
     }
     var row = event.target.closest('.req');
-    // On the phone the request opens in its own page, as does a click meant for a new tab.
+    // Without room beside the queue the request opens in its own page, as does a click meant for a new tab.
     if (!row || phone.matches || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey) return;
     event.preventDefault();
     open(row.getAttribute('data-id'));
@@ -316,7 +347,7 @@
   if (!form) return;
   var search = document.getElementById('search');
   var rows = Array.prototype.slice.call(form.querySelectorAll('.results li[data-search]'));
-  var none = form.querySelector('.results .none');
+  var none = form.querySelector('.results li.none');
   var who = form.querySelector('[data-sum="who"]');
   var data = form.querySelector('[data-sum="data"]');
   var replaces = form.querySelector('[data-sum="replaces"]');

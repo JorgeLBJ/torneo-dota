@@ -13,8 +13,15 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
 .detail[inert]{opacity:.55}
 .detail .proofbox img{display:block;width:270px;max-width:100%;max-height:480px;object-fit:contain;border-radius:10px}
 .detail .review.solo{grid-template-columns:1fr}
+/* Beside the queue it follows the screen, so a payment far down a long queue opens in sight. */
+@media (min-width:1101px){.inbox>.detail{position:sticky;top:16px;max-height:calc(100vh - 32px);overflow:auto}}
 /* The decision stays in reach while the screenshot and the checks scroll. */
 .detail .decide{position:sticky;bottom:0;z-index:5;margin:0 -18px -18px;padding:12px 18px;background:var(--panel);border-radius:0 0 14px 14px}
+/* Inside a box that scrolls, `bottom` counts from its padding. */
+@media (min-width:1101px){.inbox>.detail .decide{bottom:-18px}}
+/* Names start as the nickname in Dota: up to 40 characters, often without a space. */
+.head>div{min-width:0}
+.head h1,.who h2{overflow-wrap:anywhere}
 .who{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
 .who h2{margin:0;font-size:26px}
 .who .pill{margin:0}
@@ -152,6 +159,8 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
   .turn img{max-height:52vh}
   .manual{grid-template-columns:1fr}
   .sum{position:static}
+  /* It would open under the whole queue: each request has its own page. */
+  .detail{display:none}
 }
 @media (max-width:760px){
   .qtabs{gap:0}
@@ -159,7 +168,6 @@ html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{displ
   .qtabs b{min-width:16px;padding:3px 4px;font-size:10px}
   .filters{grid-template-columns:1fr 1fr}
   .filters label:nth-of-type(2){grid-column:1 / -1;grid-row:1}
-  .detail{display:none}
   .obs li{grid-template-columns:auto minmax(0,1fr)}
   .obs .actions{grid-column:1 / -1;justify-content:flex-start}
   .list-card{padding:0;border:0;background:none}

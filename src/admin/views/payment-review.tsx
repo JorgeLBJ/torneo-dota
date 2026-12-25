@@ -386,9 +386,12 @@ export type OpenDialog = 'observar' | 'rechazar' | 'anular' | 'confirmar';
 
 export interface DialogState {
   open?: OpenDialog | undefined;
-  /** Why the open dialog was not accepted, and what had been typed in it. */
+  /** Why the open dialog was not accepted, and what had been typed and chosen in it. */
   error?: string;
   typed?: string;
+  reason?: number;
+  arrived?: boolean;
+  refunded?: boolean;
 }
 
 const FieldError: FC<{ id: string; error: string | undefined }> = ({ id, error }) =>
@@ -405,6 +408,7 @@ const ObserveDialog: FC<{ review: PaymentCase; unreachable: string | null; dialo
   const reasons = correctionReasons(r);
   const suggested = suggestedReason(warnings);
   const mine = dialog.open === 'observar';
+  const chosen = mine && dialog.reason !== undefined && reasons[dialog.reason] ? dialog.reason : suggested;
   const error = mine ? dialog.error : undefined;
   return (
     <Dialog id="d-observar" title={`Pedir corrección a ${r.playerName}`} open={mine} wide>
@@ -414,7 +418,7 @@ const ObserveDialog: FC<{ review: PaymentCase; unreachable: string | null; dialo
           <legend>Motivo</legend>
           {reasons.map((reason, index) => (
             <label class="opt">
-              <input type="radio" name="reason" value={String(index)} checked={index === suggested} data-message={reason.message} />
+              <input type="radio" name="reason" value={String(index)} checked={index === chosen} data-message={reason.message} />
               <span>{reason.label}</span>
             </label>
           ))}
@@ -438,9 +442,9 @@ const ObserveDialog: FC<{ review: PaymentCase; unreachable: string | null; dialo
   );
 };
 
-const RefundTick: FC<{ amount: string }> = ({ amount }) => (
+const RefundTick: FC<{ amount: string; checked: boolean }> = ({ amount, checked }) => (
   <label class="tick">
-    <input type="checkbox" name="refunded" value="1" />
+    <input type="checkbox" name="refunded" value="1" checked={checked} />
     Ya devolví {amount}
   </label>
 );
@@ -451,7 +455,8 @@ const RejectDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
   const mine = dialog.open === 'rechazar';
   const error = mine ? dialog.error : undefined;
   const reason = mine && dialog.typed !== undefined ? dialog.typed : warnings.includes('full') ? `Ya no quedan cupos en ${tournament.name}.` : '';
-  const missed = NOT_ARRIVED.test(reason || (r.state === 'observado' ? (r.message ?? '') : ''));
+  const guess = NOT_ARRIVED.test(reason || (r.state === 'observado' ? (r.message ?? '') : ''));
+  const missed = mine && dialog.arrived !== undefined ? !dialog.arrived : guess;
   return (
     <Dialog id="d-rechazar" title={`Rechazar ${free ? 'la solicitud' : 'el pago'} de ${r.playerName}`} open={mine} wide>
       <form method="post" action={`/admin/pagos/${r.id}/rechazar`} novalidate>
@@ -471,7 +476,7 @@ const RejectDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
         <FieldError id="why-error" error={error} />
         {r.amount > 0 ? (
           <>
-            <fieldset class="opts arrived" data-not-arrived={NOT_ARRIVED.source}>
+            <fieldset class="opts arrived" data-not-arrived={NOT_ARRIVED.source} data-answered={missed !== guess ? '' : undefined}>
               <legend>¿Llegó el dinero?</legend>
               <label class="opt">
                 <input type="radio" name="arrived" value="no" checked={missed} />
@@ -482,7 +487,7 @@ const RejectDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
                 <span>Sí llegó</span>
               </label>
             </fieldset>
-            <RefundTick amount={amountText(r)} />
+            <RefundTick amount={amountText(r)} checked={mine && dialog.refunded === true} />
           </>
         ) : null}
         <p>
@@ -524,7 +529,7 @@ const CancelDialog: FC<{ review: PaymentCase; unreachable: string | null; dialog
           </textarea>
         </label>
         <FieldError id="cancel-error" error={error} />
-        {r.amount > 0 ? <RefundTick amount={amountText(r)} /> : null}
+        {r.amount > 0 ? <RefundTick amount={amountText(r)} checked={mine && dialog.refunded === true} /> : null}
         <div class="actions">
           <Cancel href={`/admin/pagos/${r.id}`} />
           <button class="btn danger" type="submit">

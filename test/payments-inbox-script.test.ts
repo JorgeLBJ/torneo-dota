@@ -12,7 +12,7 @@ let dialog: boolean;
 let sources: { readyState: number; closed: boolean; on: Record<string, Listener>; addEventListener(type: string, run: Listener): void; close(): void }[];
 
 /** Runs the real script of /admin/pagos over the few elements it touches. */
-function openInbox(address: string, phone = false) {
+function openInbox(address: string, width = 1440) {
   const draw = (url: string) => {
     const wanted = new URL(url, 'http://x').searchParams.get('ver');
     const open = wanted && server.queue.includes(wanted) ? wanted : (server.queue[0] ?? null);
@@ -21,7 +21,8 @@ function openInbox(address: string, phone = false) {
   const on: Record<string, Listener> = {};
   const filtersOn: Record<string, Listener> = {};
   const windowOn: Record<string, Listener> = {};
-  const detail = { inert: false };
+  const documentOn: Record<string, Listener[]> = {};
+  const detail = { inert: false, scrollTop: 0 };
   let notice: { button: { click: Listener } } | null = null;
   const region = (html: () => string) => {
     const page = () => JSON.parse(html()) as { queue: string[]; open: string | null; proof: string };
@@ -43,7 +44,7 @@ function openInbox(address: string, phone = false) {
   const list = Object.defineProperty(
     { ...region(() => shown), addEventListener: (type: string, run: Listener) => void (on[type] = run), prepend: (node: typeof notice) => void (notice = node) },
     'innerHTML',
-    { get: () => shown, set: (html: string) => { shown = html; notice = null; detail.inert = false; } },
+    { get: () => shown, set: (html: string) => { shown = html; notice = null; detail.inert = false; detail.scrollTop = 0; } },
   );
   const element = () => {
     const made = { setAttribute: () => undefined, append: (...nodes: unknown[]) => void (made.button = nodes.at(-1) as never), addEventListener: (_: string, run: Listener) => void (made.click = run), button: {} as never, click: (() => undefined) as Listener };
@@ -51,7 +52,7 @@ function openInbox(address: string, phone = false) {
   };
   const document = {
     documentElement: { classList: { add: () => undefined } },
-    addEventListener: () => undefined,
+    addEventListener: (type: string, run: Listener) => void (documentOn[type] = [...(documentOn[type] ?? []), run]),
     querySelectorAll: () => [],
     querySelector: (selector: string) => (selector === '[data-live="list"]' ? list : selector === '[data-filters]' ? { addEventListener: (type: string, run: Listener) => void (filtersOn[type] = run) } : null),
     getElementById: () => null,
@@ -80,7 +81,8 @@ function openInbox(address: string, phone = false) {
   };
   const window = {
     fetch, DOMParser, EventSource, setTimeout, clearTimeout,
-    matchMedia: () => ({ matches: phone }),
+    // The list and the open payment sit side by side only from 1101 px.
+    matchMedia: (query: string) => ({ matches: width <= Number(/max-width:(\d+)px/.exec(query)![1]) }),
     history: { replaceState: () => undefined },
     addEventListener: (type: string, run: Listener) => void (windowOn[type] = run),
   };
@@ -89,6 +91,8 @@ function openInbox(address: string, phone = false) {
   return {
     opened: () => (JSON.parse(shown) as { open: string | null }).open,
     queue: () => (JSON.parse(shown) as Page).queue,
+    /** How far down the open payment has been read. */
+    detail,
     /** The decision buttons of the open payment do not answer. */
     held: () => detail.inert && notice !== null,
     update: async () => (notice!.button.click(), settle()),
@@ -96,7 +100,15 @@ function openInbox(address: string, phone = false) {
     /** A click on a row of the queue, without waiting for its answer. */
     open: (id: string) => {
       const row = { getAttribute: () => id };
-      on.click!({ target: { closest: (selector: string) => (selector === '.req' ? row : null) }, button: 0, preventDefault: () => undefined });
+      let here = false;
+      on.click!({ target: { closest: (selector: string) => (selector === '.req' ? row : null) }, button: 0, preventDefault: () => void (here = true) });
+      return here;
+    },
+    /** Presses a button of a form; false when the browser is told not to send it again. */
+    submit: (form: object, submitter: object = {}) => {
+      const event = { target: form, submitter, defaultPrevented: false, preventDefault: () => void (event.defaultPrevented = true) };
+      documentOn.submit?.forEach((run) => run(event));
+      return !event.defaultPrevented;
     },
     filter: () => filtersOn.input!({ target: { type: 'select-one' } }),
     closeDialog: async () => ((dialog = false), on.close?.(), settle()),
@@ -136,6 +148,17 @@ describe('the open payment while others change', () => {
     expect([page.opened(), page.held(), page.queue()]).toEqual(['2', false, ['2', '3']]);
   });
 
+  it('stays where the admin was reading, and another one starts from its top', async () => {
+    const page = openInbox('/admin/pagos');
+    page.detail.scrollTop = 300;
+    server.queue = ['1', '2', '3', '4'];
+    await page.change();
+    expect([page.opened(), page.detail.scrollTop]).toEqual(['1', 300]);
+    page.open('2');
+    await page.settle();
+    expect([page.opened(), page.detail.scrollTop]).toEqual(['2', 0]);
+  });
+
   it('waits for the admin too when its screenshot is another', async () => {
     const page = openInbox('/admin/pagos');
     server.proof = '9';
@@ -158,7 +181,7 @@ describe('the open payment while others change', () => {
   });
 
   it('follows the queue on the phone, where no payment is open beside it', async () => {
-    const page = openInbox('/admin/pagos', true);
+    const page = openInbox('/admin/pagos', 390);
     server.queue = ['2', '3'];
     await page.change();
     expect([page.queue(), page.held()]).toEqual([['2', '3'], false]);
@@ -209,5 +232,41 @@ describe('news that arrive at a bad moment', () => {
     server.queue = ['2', '3', '4'];
     await page.window('pageshow', { persisted: true });
     expect([sources.length, page.queue(), page.held()]).toEqual([2, ['2', '3', '4'], false]);
+  });
+});
+
+describe('opening a payment of the queue', () => {
+  it('happens beside the queue only where both fit', () => {
+    expect(openInbox('/admin/pagos', 1440).open('2')).toBe(true);
+    // Below, it would open under the whole queue: it gets its own page.
+    expect(openInbox('/admin/pagos', 1024).open('2')).toBe(false);
+    expect(openInbox('/admin/pagos', 390).open('2')).toBe(false);
+  });
+});
+
+describe('a decision that takes a while to be answered', () => {
+  const form = (method = 'post') => ({ method });
+  const button = () => ({ classList: { add: vi.fn(), remove: vi.fn() }, setAttribute: vi.fn(), removeAttribute: vi.fn() });
+
+  it('is sent once, however many times it is pressed', async () => {
+    const page = openInbox('/admin/pagos');
+    const confirm = form();
+    const pressed = button();
+    expect([page.submit(confirm, pressed), page.submit(confirm, pressed)]).toEqual([true, false]);
+    expect(pressed.classList.add).toHaveBeenCalledWith('is-busy');
+    expect(page.submit(form(), button())).toBe(true);
+    // A request that got lost must not leave the form useless.
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(page.submit(confirm, pressed)).toBe(true);
+  });
+
+  it('leaves alone what only asks', () => {
+    const page = openInbox('/admin/pagos');
+    const filters = form('get');
+    expect([page.submit(filters, button()), page.submit(filters, button())]).toEqual([true, true]);
+    // «Consultar» asks with a button of a form that decides.
+    const corroborate = form();
+    const ask = { ...button(), formMethod: 'get' };
+    expect([page.submit(corroborate, ask), page.submit(corroborate, ask)]).toEqual([true, true]);
   });
 });
