@@ -92,6 +92,7 @@ El servidor lee estas variables de entorno:
 | `IMAGE_STORE` | vacío | `local` guarda las imágenes en una carpeta y las sirve la app en `/uploads`. Sin R2 es el comportamiento en desarrollo; en producción, sin R2 y sin `local`, las imágenes personalizadas se desactivan |
 | `IMAGES_DIR` | `./data/uploads` (`/data/uploads` en Docker) | Carpeta del almacenamiento local |
 | `MAIL_USER`, `MAIL_APP_PASSWORD` | vacías | Cuenta de Gmail que envía los códigos y avisos a los jugadores, y su **contraseña de aplicación** (no la contraseña normal). Son **todo o nada**. Sin ellas, en desarrollo los correos se imprimen en la consola y en producción nadie puede crear ni recuperar una cuenta; quien ya la tiene sí puede entrar. Cómo crearlas: `deploy/README.md` |
+| `MAIL_TEST_SMTP` | vacío | Solo desarrollo: bandeja de prueba que guarda los correos en vez de enviarlos, por ejemplo `smtp://127.0.0.1:1025` con [Mailpit](https://mailpit.axllent.org) (`docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit`; se leen en <http://localhost:8025>). Tiene prioridad sobre Gmail. En producción el servidor no arranca con ella |
 | `STREAM_PARENT_HOSTS` | vacío | Hosts, separados por comas, autorizados a incrustar el reproductor de Twitch. Vacío significa el host de la solicitud más `sites.google.com` |
 
 `TRUST_PROXY` supone **exactamente un** proxy de confianza delante (por ejemplo, Caddy en el mismo servidor). El limitador de intentos de inicio de sesión usa entonces la entrada más a la derecha de `X-Forwarded-For`, la que agregó el proxy.

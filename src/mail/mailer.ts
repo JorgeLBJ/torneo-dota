@@ -1,4 +1,5 @@
 import { createTransport, type Transporter } from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 export interface MailMessage {
   to: string;
@@ -15,25 +16,30 @@ export interface Mailer {
 
 const TIMEOUT_MS = 10_000;
 
-/** Gmail over SMTP with an app password: the account's own password is never used here. */
-export class GmailMailer implements Mailer {
+abstract class SmtpMailer implements Mailer {
   private readonly transport: Transporter;
 
-  constructor(private readonly user: string, appPassword: string) {
-    this.transport = createTransport({
-      host: 'smtp.gmail.com',
-      port: 465,
-      secure: true,
-      // Google shows it in groups of four; the spaces are not part of it.
-      auth: { user, pass: appPassword.replace(/\s+/g, '') },
-      connectionTimeout: TIMEOUT_MS,
-      greetingTimeout: TIMEOUT_MS,
-      socketTimeout: TIMEOUT_MS,
-    });
+  constructor(private readonly from: string, server: SMTPTransport.Options) {
+    this.transport = createTransport({ ...server, connectionTimeout: TIMEOUT_MS, greetingTimeout: TIMEOUT_MS, socketTimeout: TIMEOUT_MS });
   }
 
   async send(message: MailMessage): Promise<void> {
-    await this.transport.sendMail({ from: { name: 'Torneos Dota', address: this.user }, ...message });
+    await this.transport.sendMail({ from: { name: 'Torneos Dota', address: this.from }, ...message });
+  }
+}
+
+/** Gmail over SMTP with an app password: the account's own password is never used here. */
+export class GmailMailer extends SmtpMailer {
+  constructor(user: string, appPassword: string) {
+    // Google shows it in groups of four; the spaces are not part of it.
+    super(user, { host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass: appPassword.replace(/\s+/g, '') } });
+  }
+}
+
+/** A local mailbox such as Mailpit or MailHog: it keeps every message to look at, and nothing reaches anybody. */
+export class TestMailer extends SmtpMailer {
+  constructor(url: string) {
+    super('torneos@correo.example', { url });
   }
 }
 
