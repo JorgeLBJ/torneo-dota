@@ -99,12 +99,15 @@ export function poolRoutes(deps: Deps) {
     let typed: CheckRow | undefined;
     if (player) {
       const accountId = (c.req.query('accountId') ?? '').slice(0, 10);
+      const lookup = await lookupDota(repo, deps.player, accountId, player.id);
+      // Read again: the player may have chosen their roles or region while Dota answered.
+      const current = repo.getPoolPlayer(player.id) ?? player;
       typed = {
         id: player.id,
         accountId,
         mmr: (c.req.query('mmr') ?? '').slice(0, 5),
-        ...keepChoices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', player),
-        lookup: await lookupDota(repo, deps.player, accountId, player.id),
+        ...keepChoices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', current),
+        lookup,
       };
     }
     return renderList(c, deps, view, { typed });

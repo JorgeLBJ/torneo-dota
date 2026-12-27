@@ -41,6 +41,7 @@ export const choicesOf = ({ region, roles }: Pick<PoolPlayer, 'region' | 'roles'
 
 /** The player may choose theirs while an admin has the form open: whatever the admin left as it was drawn stays as the player has it now. */
 export function keepChoices<T extends Pick<RecordValues, 'region' | 'roles'>>(typed: T, was: string, player: PoolPlayer): T {
+  if (was === '') return typed;
   const [region, roles] = was.split('|');
   return {
     ...typed,
