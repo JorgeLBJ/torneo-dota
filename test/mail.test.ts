@@ -24,7 +24,24 @@ describe('mail', () => {
       expect(start).toThrow('RESEND_API_KEY no parece una clave de Resend');
       expect(start).not.toThrow(key);
     }
-    for (const from of ['torneos', 'Torneos <torneos@correo.example>']) expect(() => mailerFromEnv({ ...RESEND, MAIL_FROM: from })).toThrow('MAIL_FROM debe ser solo una dirección');
+    for (const from of ['torneos', 'Torneos <torneos>', 'Torneos torneos@correo.example', 'Uno <uno@correo.example>, Dos <dos@correo.example>', 'Uno\nBcc: x <uno@correo.example>']) {
+      expect(() => mailerFromEnv({ ...RESEND, MAIL_FROM: from }), from).toThrow('MAIL_FROM debe ser una dirección');
+    }
+  });
+
+  it('takes the sender with or without a name, the way Resend shows it', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"id":"1"}'));
+    vi.stubGlobal('fetch', fetch);
+    const senders = {
+      'torneos@correo.example': 'Torneos Dota <torneos@correo.example>',
+      '<torneos@correo.example>': 'Torneos Dota <torneos@correo.example>',
+      'Copa Perú <torneos@correo.example>': 'Copa Perú <torneos@correo.example>',
+      '"Copa Perú" <torneos@correo.example>': 'Copa Perú <torneos@correo.example>',
+    };
+    for (const [from, sent] of Object.entries(senders)) {
+      await mailerFromEnv({ ...RESEND, MAIL_FROM: from }).mailer!.send(codeMessage('nayra@correo.example', 'signup', '482910'));
+      expect(JSON.parse(fetch.mock.lastCall![1].body as string).from).toBe(sent);
+    }
   });
 
   it('hands the message over to Resend, picture included', async () => {
