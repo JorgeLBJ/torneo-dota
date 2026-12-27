@@ -120,9 +120,9 @@ cd ~/torneo-dota
 docker compose build --pull && docker compose up -d
 ```
 
-- Docker recrea el contenedor con la imagen nueva; el volumen y sus datos no se tocan.
+- Docker recrea el contenedor con la imagen nueva y conserva el volumen; las migraciones sí pueden cambiar o borrar datos.
 - Las migraciones de la base se aplican solas al arrancar (solo hacia adelante) y no hacen ninguna copia. **Antes de actualizar, haz una** (ver *Copias de seguridad*).
-- **La migración 031 borra datos.** Desde ella solo existen los jugadores que crearon su cuenta: al actualizar desde una versión sin cuentas de jugadores se borran todos los que se habían cargado a mano. Los torneos ya sembrados o jugados conservan sus equipos, partidas y resultados, pero no la lista de jugadores que eligió cada equipo en la previa. Una previa abierta, o confirmada sin sembrar, vuelve a empezar vacía. Solo se recupera restaurando la copia.
+- **La migración 031 borra datos.** Desde ella solo existen los jugadores que crearon su cuenta: al actualizar desde una versión sin cuentas de jugadores se borran todos los que se habían cargado a mano. Los torneos ya sembrados o jugados conservan sus equipos, partidas y resultados, pero no la lista de jugadores que eligió cada equipo en la previa. Una previa abierta, o confirmada sin sembrar, vuelve a empezar vacía: si un torneo tiene que seguir, termina antes su siembra. Una previa confirmada con la versión antigua, que ya tenía su calendario de liga, conserva equipos y partidas y pasa al formato de liga con playoffs. Lo borrado solo se recupera con la copia **y** la versión anterior a la vez (ver *Volver a una versión anterior*).
 - La imagen se construye desde la rama `main` de GitHub; para construir una versión concreta, ver *Volver a una versión anterior*.
 
 ## Volver a una versión anterior
@@ -133,7 +133,13 @@ Edita `build.context` en `compose.yml` para apuntar a un commit o etiqueta en lu
 context: https://github.com/JorgeLBJ/torneo-dota.git#<sha-del-commit>
 ```
 
-y ejecuta `docker compose build && docker compose up -d`. Ojo: si esa versión es anterior a una migración ya aplicada, la base de datos queda más nueva que el código; restaura antes una copia de seguridad hecha con esa versión.
+y ejecuta `docker compose build && docker compose up -d`.
+
+Si esa versión es anterior a una migración ya aplicada, la base de datos queda más nueva que el código y hace falta además una copia de seguridad hecha con esa versión. **El orden importa**: si la versión nueva arranca una vez sobre la copia restaurada, vuelve a aplicar sus migraciones, y la 031 borra otra vez a los jugadores.
+
+1. Cambia `build.context` y ejecuta `docker compose build`. No arranca nada todavía.
+2. Ejecuta `docker compose stop` y el `docker run` de *Restaurar*, que cambia la base actual por tu copia.
+3. Arranca con `docker compose up -d`, que ya usa la versión anterior. No uses `docker compose start`: arranca otra vez el contenedor de la versión nueva.
 
 ## Seguridad de los datos
 
@@ -142,7 +148,7 @@ y ejecuta `docker compose build && docker compose up -d`. Ojo: si esa versión e
 | `docker compose restart` / `stop` / `start` | Se conservan |
 | `docker compose down` (sin `-v`) y luego `up -d` | Se conservan |
 | Caída del contenedor o del servidor (`kill -9`, corte de luz) | Se conservan: SQLite en modo WAL recupera lo confirmado |
-| Recrear la imagen (`build` + `up -d`) | Se conservan |
+| Recrear la imagen (`build` + `up -d`) | Se conservan, salvo lo que borre una migración nueva (ver *Actualizar*) |
 | **`docker compose down -v`** | **Se pierden** |
 
 - Los datos están en el volumen con nombre `torneo-dota_data`, montado en `/data` (`DATABASE_PATH=/data/torneos.db`).
@@ -168,7 +174,7 @@ docker run --rm -v torneo-dota_data:/data -v ~/backups:/backup alpine tar czf /b
 docker compose start
 ```
 
-**Restaurar** una copia `.db` (borra la base actual):
+**Restaurar** una copia `.db` hecha con la versión instalada (borra la base actual; si la copia es de una versión anterior, ver *Volver a una versión anterior*):
 
 ```bash
 docker compose stop
