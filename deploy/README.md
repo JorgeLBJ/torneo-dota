@@ -100,8 +100,11 @@ La aplicación envía códigos de 6 dígitos y avisos sobre los pagos con [Resen
 
 1. **Crea una cuenta en Resend.** El plan gratuito permite 100 correos al día y 3000 al mes; el día se cuenta en hora UTC.
 2. **Agrega un dominio** en *Domains*. Conviene un subdominio solo para esto, por ejemplo `correo.jpsolutions.app`, y dejar apagado el seguimiento de aperturas y de clics.
-3. **Copia en tu DNS los registros que muestra Resend**: un `MX` y un `TXT` para `send`, y un `TXT` para `resend._domainkey`. En Cloudflare van como *DNS only* y sin repetir el dominio en el nombre ([guía](https://resend.com/docs/guides/dns/cloudflare)). Espera a que el dominio diga *Verified*: esa firma es la que evita que los correos caigan en spam.
-4. **Agrega también un registro DMARC**, si tu dominio no lo tiene: `TXT`, nombre `_dmarc`, valor `v=DMARC1; p=none;`.
+3. **Copia en tu DNS los registros de la pestaña *Records* del dominio, tal como aparecen.** Suelen ser un `TXT` para la firma (DKIM) y, para el envío, un `MX` con un `TXT` o bien uno o dos `CNAME`: depende de cuándo se creó el dominio.
+   - En Cloudflare el nombre va sin tu dominio principal pero **con el subdominio**: para `correo.jpsolutions.app` son `send.correo` y `resend._domainkey.correo`, no `send` ni `resend._domainkey` ([guía](https://resend.com/docs/guides/dns/cloudflare)).
+   - Los `CNAME` van como *DNS only* (nube gris). Con la nube naranja, el dominio nunca se verifica.
+   - Espera a que el dominio diga *Verified*. Si no avanza, revisa [esta página](https://resend.com/docs/knowledge-base/what-if-my-domain-is-not-verifying).
+4. **Agrega también un registro DMARC**, si tu dominio principal no lo tiene: `TXT`, nombre `_dmarc`, valor `v=DMARC1; p=none;`.
 5. **Crea una clave** en *API Keys* con permiso *Sending access* y limitada a ese dominio. Se muestra una sola vez y se puede borrar cuando quieras.
 6. **Rellena `.env`** (las dos juntas; si falta una, el servidor no arranca y dice cuál):
 
@@ -113,7 +116,7 @@ La aplicación envía códigos de 6 dígitos y avisos sobre los pagos con [Resen
 7. **Reinicia** con `docker compose up -d`, crea una cuenta de prueba en `/cuenta/crear` y comprueba que llega el código, y que no llega a spam.
 
 - `MAIL_FROM` es solo la dirección, sin nombre, y su dominio tiene que ser el verificado. No hace falta que exista como buzón, pero entonces nadie leerá las respuestas de los jugadores.
-- Los códigos usan como mucho 75 de los 100 correos diarios, y 25 desde una misma conexión, para que siempre queden correos para los avisos de pago. Los límites están en `src/domain/accounts.ts`.
+- Los códigos usan como mucho 75 de los 100 correos diarios, y 25 desde una misma conexión, para dejar al menos 25 a los avisos de pago. Si un día se acaban, no sale ningún correo hasta la medianoche UTC (las 19:00 en Perú): los avisos siguen viéndose en el panel del jugador. Los límites están en `src/domain/accounts.ts`.
 - El servidor habla con `api.resend.com` por HTTPS (puerto 443): no necesita ningún puerto de correo abierto.
 - `PUBLIC_BASE_URL` debe ser la URL pública real: los avisos llevan un enlace a la inscripción.
 
