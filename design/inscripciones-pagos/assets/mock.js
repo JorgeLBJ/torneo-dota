@@ -26,6 +26,7 @@
     { n: '20', file: '20-previa.html', title: 'Previa con inscritos cargados', who: 'admin', kind: 'cambia', states: { cargados: 'Cargados solos', llega: 'Entra un inscrito', excluir: 'Dejar fuera', porcorroborar: 'MMR por corroborar', vacia: 'Sin inscritos' } },
     { n: '21', file: '21-equipos.html', title: 'Equipos con inscritos', who: 'admin', kind: 'cambia', states: { armando: 'Armando equipos', elegir: 'Elegir jugadores', asignados: 'Todos con equipo', porcorroborar: 'MMR por corroborar' } },
     { n: '22', file: '22-administradores.html', title: 'Administradores (antes Usuarios)', who: 'admin', kind: 'cambia', states: {} },
+    { n: '23', file: '23-correos.html', title: 'Correos al jugador', who: 'jugador', kind: 'nueva', states: { crear: 'Código para crear la cuenta', verificar: 'Código para verificar el correo', contrasena: 'Código para la contraseña nueva', cambiar: 'Código para cambiar el correo', inscrito: 'Inscrito', corregir: 'Pide una corrección', recordatorio: 'Recordatorio', rechazado: 'Pago rechazado', anulada: 'Inscripción anulada', revision: 'Vuelve a revisión', dota: 'ID de Dota rechazado' } },
   ];
 
   // ---------- Tournaments ----------
