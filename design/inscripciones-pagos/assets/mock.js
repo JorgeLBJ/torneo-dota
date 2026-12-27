@@ -339,7 +339,7 @@ Toby Q|PE|2480||tobyq|sin|||||`;
       email: () => MOCK.RULES.mail(v('email')),
       dota: () => (!v('dota') ? 'Escribe tu ID de Dota. Sin él no puedes crear tu cuenta.' : /^\d+$/.test(v('dota')) ? '' : 'El ID de Dota solo lleva números. Cópialo sin letras.'),
       nick: () => (v('nick') || form.querySelector('#nick').closest('[hidden]') ? '' : 'Escribe tu apodo de Dota.'),
-      mmr: () => (v('mmr') ? MOCK.RULES.mmr(v('mmr')) : 'Escribe tu MMR. Si todavía no tienes, escribe 0.'),
+      mmr: () => (v('mmr') ? MOCK.RULES.mmr(v('mmr')) : 'Escribe tu MMR.'),
       pass: () => (form.querySelector('#pass').value.length >= 8 ? '' : 'Escribe una contraseña de 8 caracteres o más.'),
     };
     MOCK.clearSignup(form);

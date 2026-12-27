@@ -55,8 +55,10 @@ describe('creating an account', () => {
     const res = await t.post('/cuenta/crear', { email: 'nayra', dota: '12A45', mmr: '', pass: 'corta' });
     const html = await res.text();
     expect(res.status).toBe(400);
-    for (const text of ['Revisa 4 datos para crear tu cuenta', 'Escribe un correo válido.', 'El ID de Dota solo lleva números. Cópialo sin letras.', 'Escribe tu MMR. Si todavía no tienes, escribe 0.', 'Escribe una contraseña de 8 caracteres o más.']) expect(html).toContain(text);
+    for (const text of ['Revisa 4 datos para crear tu cuenta', 'Escribe un correo válido.', 'El ID de Dota solo lleva números. Cópialo sin letras.', '>Escribe tu MMR.<', 'Escribe una contraseña de 8 caracteres o más.']) expect(html).toContain(text);
     expect(html).toContain('value="12A45"');
+    // 0 is taken, but the organizer does not want the page to suggest it.
+    expect(html).not.toContain('escribe 0');
     expect(html).not.toContain('value="corta"');
     expect(await (await t.post('/cuenta/crear', form({ dota: '' }))).text()).toContain('Escribe tu ID de Dota. Sin él no puedes crear tu cuenta.');
     expect(await (await t.post('/cuenta/crear', form({ mmr: '20001' }))).text()).toContain('entre 0 y 20000');
