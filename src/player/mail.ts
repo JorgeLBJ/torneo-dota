@@ -5,7 +5,7 @@ import { sendQuietly } from '../mail/send.js';
 import type { PlayerDeps } from './context.js';
 import type { Verification } from './session.js';
 
-const NOT_SENT = 'No pudimos enviar el correo. Revisa que esté bien escrito y vuelve a intentarlo en unos minutos.';
+const NOT_SENT = 'No pudimos enviar el correo. Revisa que esté bien escrito y vuelve a intentarlo más tarde.';
 
 const NO_MAIL = 'Ahora mismo no podemos enviar correos. Vuelve a intentarlo más tarde.';
 
