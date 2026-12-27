@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
 import type { RegistrationRow } from '../src/db/registrations.js';
 import { askCorrection, confirmRegistration, endRegistration, resubmitRegistration, submitRegistration } from '../src/services/registrations.js';
@@ -420,6 +420,18 @@ describe('corroborating from the review', () => {
     t.repo.updatePoolPlayer(nayra.id, { ...t.repo.getPoolPlayer(nayra.id)!, region: 'EU', roles: [3] });
     await act('corroborar', { dota: '100200300', mmr: '4400', region: 'PE', was });
     expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ mmr: 4400, region: 'EU', roles: [3], checkedBy: 'admin' });
+  });
+
+  it('keeps what the player chooses while Dota is being asked', async () => {
+    vi.spyOn(t.dota, 'fetch').mockImplementation(async (accountId) => {
+      t.repo.updatePoolPlayer(nayra.id, { ...t.repo.getPoolPlayer(nayra.id)!, region: 'EU', roles: [3] });
+      return { accountId, nick: 'NayraGG', rankTier: 63, leaderboardRank: null };
+    });
+    const was = /name="was" value="([^"]*)"/.exec(await html(`/admin/pagos/${reg.id}`))![1]!;
+    const asked = await html(`/admin/pagos/${reg.id}?consultar=1&dota=100200300&mmr=4310&region=PE&was=${encodeURIComponent(was)}`);
+    expect(asked).toContain('name="was" value="EU|3"');
+    expect(asked).toMatch(/<option value="EU" selected/);
+    expect(asked).toMatch(/name="roles" value="3" checked/);
   });
 
   it('refuses a missing ID, the ID of somebody else and a missing MMR', async () => {

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolPlayer } from '../src/db/repository.js';
 import { DEFAULT_MEDAL_CUTS } from '../src/domain/pool.js';
 import { flashText } from './helpers/app.js';
@@ -200,6 +200,20 @@ describe('jugadores: por corroborar (S3, S5)', () => {
     // Changed by the admin: that is what counts, field by field.
     await t.post(`${poolUrl}/${omi.id}/corroborar`, form({ accountId: '2', region: 'PE', roles: ['1'], was: was(omi.id) }), cookie);
     expect(t.repo.getPoolPlayer(omi.id)).toMatchObject({ region: 'EU', roles: [1] });
+  });
+
+  it('keeps what the player chooses while Dota is being asked', async () => {
+    const nayra = await signUp('Nayra', { accountId: 1, region: 'PE' });
+    vi.spyOn(t.dota, 'fetch').mockImplementation(async (accountId) => {
+      t.repo.updatePoolPlayer(nayra.id, { ...t.repo.getPoolPlayer(nayra.id)!, region: 'EU', roles: [4] });
+      return { accountId, nick: 'VaNN', rankTier: 43, leaderboardRank: null };
+    });
+    const html = await page(`${url}&consultar=${nayra.id}&accountId=1&mmr=4310&region=PE&was=${encodeURIComponent('PE|')}`);
+    const row = html.slice(html.indexOf(`id="jugador-${nayra.id}"`));
+    expect(row).toContain('Dota dice: <b>VaNN</b>');
+    expect(row).toContain('name="was" value="EU|4"');
+    expect(row).toMatch(/<option value="EU" selected/);
+    expect(row).toMatch(/name="roles" value="4" checked/);
   });
 
   it('corroborates with ID and MMR, keeping the history with the admin name', async () => {

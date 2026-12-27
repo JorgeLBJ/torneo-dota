@@ -134,17 +134,19 @@ export function paymentReviewRoutes(deps: Deps) {
     const registration = found(c);
     if (!registration) return notFound(c);
     if (c.req.query('consultar') !== '1') return show(c, registration);
-    const player = repo.getPoolPlayer(registration.playerId)!;
-    const values = {
-      dota: (c.req.query('dota') ?? '').trim(),
+    const dota = (c.req.query('dota') ?? '').trim();
+    const valuesFor = (player: PoolPlayer) => ({
+      dota,
       mmr: (c.req.query('mmr') ?? '').trim(),
       ...choices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', player),
-    };
-    const id = parseAccountId(values.dota);
+    });
+    const id = parseAccountId(dota);
     if (!id.ok || id.value === null) {
-      return show(c, registration, { corroborate: { values, error: { field: 'dota', text: id.ok ? 'Falta el ID de Dota. Es el número de «amigo» del juego.' : id.error } } });
+      return show(c, registration, { corroborate: { values: valuesFor(repo.getPoolPlayer(registration.playerId)!), error: { field: 'dota', text: id.ok ? 'Falta el ID de Dota. Es el número de «amigo» del juego.' : id.error } } });
     }
     const answer = await askDota(deps.player, id.value);
+    // Read only now: the player may have changed their record while Dota answered.
+    const player = repo.getPoolPlayer(registration.playerId)!;
     // Asking saves nothing about somebody else's ID: only the player's own is brought up to date.
     if (answer.ok && id.value === player.accountId) {
       repo.syncPoolPlayer(player.id, {
@@ -156,7 +158,7 @@ export function paymentReviewRoutes(deps: Deps) {
     }
     return show(c, registration, {
       corroborate: {
-        values,
+        values: valuesFor(player),
         answer: answer.ok ? answer.summary : { problem: answer.reason === 'missing' ? 'Dota no encuentra ese ID. Revísalo.' : 'Dota no responde ahora. Inténtalo de nuevo.' },
       },
     });

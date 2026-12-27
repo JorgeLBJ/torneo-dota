@@ -410,7 +410,7 @@ describe('my record', () => {
     t.repo.setPlayerChecked(me.id, 'admin');
     const before = t.repo.getPoolPlayer(me.id)!;
     expect(chosen(await page('/cuenta/ficha'))).toEqual([]);
-    const res = await post('/cuenta/ficha/roles', { roles: ['5', '4', '4', '9'], region: 'EU', mmr: '9999', name: 'Otro' });
+    const res = await post('/cuenta/ficha/roles', { roles: ['5', '4', '4', '9', 'constructor'], region: 'EU', mmr: '9999', name: 'Otro' });
     expect([res.status, res.headers.get('location')]).toEqual([303, '/cuenta/ficha']);
     expect(t.repo.getPoolPlayer(me.id)).toEqual({ ...before, roles: [4, 5], region: 'EU', updatedAt: expect.any(String) });
     // The public page lists both, so whoever is looking at it gets them.

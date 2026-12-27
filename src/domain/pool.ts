@@ -174,7 +174,7 @@ const ROLE_WORDS: Record<string, number> = {
 export function roleFromText(text: string): number | null {
   const key = text.trim().toLowerCase().replace(/\s+/g, ' ');
   if (/^[1-5]$/.test(key)) return Number(key);
-  return ROLE_WORDS[key] ?? null;
+  return Object.hasOwn(ROLE_WORDS, key) ? ROLE_WORDS[key]! : null;
 }
 
 /** Keeps only positions 1–5, sorted and without duplicates. */
@@ -189,7 +189,7 @@ export function normalizeRoles(values: readonly string[]): number[] {
 
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;
-/** Region a new player starts with, until an admin changes it. */
+/** Region a new player starts with, until they or an admin change it. */
 export const DEFAULT_REGION = 'PE';
 export const MMR_MAX = 20000;
 /** Dota's account_id is the 32-bit friend id, not the 64-bit SteamID64. */
