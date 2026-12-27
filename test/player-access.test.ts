@@ -198,8 +198,8 @@ describe('signing in', () => {
     expect(await (await t.post('/cuenta/entrar', { email, pass: PLAYER_PASSWORD })).text()).toContain('Tu cuenta está bloqueada');
   });
 
-  it('leaves no session behind when the account is blocked or deleted while the password is being checked', async () => {
-    const [nayra, omi] = [await t.addPlayer(), await t.addPlayer({ name: 'Omi' })];
+  it('leaves no session behind when the account is blocked, deleted or given another password while this one is being checked', async () => {
+    const [nayra, omi, rexo] = [await t.addPlayer(), await t.addPlayer({ name: 'Omi' }), await t.addPlayer({ name: 'Rexo' })];
     const read = t.repo.getPlayerAccountByEmail;
     /** Signs in while `meanwhile` happens right after the account was read. */
     const enterDuring = async (email: string, meanwhile: () => void) => {
@@ -218,6 +218,8 @@ describe('signing in', () => {
     const deleted = await enterDuring(omi.email, () => void t.repo.deletePoolPlayer(omi.id));
     expect(deleted.status).toBe(401);
     expect(await deleted.text()).toContain('Datos incorrectos');
+    const changed = await enterDuring(rexo.email, () => t.repo.setPlayerPassword(rexo.id, 'otra'));
+    expect(changed.status).toBe(401);
     expect(t.db.prepare('SELECT COUNT(*) FROM player_sessions').pluck().get()).toBe(0);
   });
 

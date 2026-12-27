@@ -233,12 +233,17 @@ describe('a blocked player', () => {
 
   it('is marked among the observed payments, which can be confirmed there too', async () => {
     const nayra = await t.addPlayer();
-    askCorrection(t.repo, sendPayment(t.repo, tour.id, nayra.id).id, 'Falta el número de operación', 'admin', new Date('2026-12-24T16:00:00.000Z'));
+    const paid = sendPayment(t.repo, tour.id, nayra.id);
+    askCorrection(t.repo, paid.id, 'Falta el número de operación', 'admin', new Date('2026-12-24T16:00:00.000Z'));
     const queue = `/admin/pagos?estado=observado&torneo=${tour.id}`;
     expect(await html(queue)).toContain('<b>Nayra</b>');
     expect(await html(queue)).not.toContain(MARK);
     t.repo.setPlayerBlocked(nayra.id, true);
-    expect(await html(queue)).toContain(MARK);
+    const page = await html(queue);
+    expect(page).toContain(MARK);
+    const [seen, ack] = ['seen', 'ack'].map((name) => new RegExp(`name="${name}" value="([^"]*)"`).exec(page)?.[1] ?? '');
+    await t.post(`/admin/pagos/${paid.id}/confirmar`, { seen: seen!, ack: ack! }, sid);
+    expect(t.repo.getRegistration(paid.id)!.state).toBe('confirmado');
   });
 
   it('is marked in the rows of every other queue and in «Inscritos»', async () => {

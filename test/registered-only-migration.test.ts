@@ -39,22 +39,26 @@ beforeEach(() => {
     INSERT INTO tournaments (id, name, slug, format, created_at) VALUES
       (1, 'A medias', 'a-medias', 'draft_league', '${AT}'), (2, 'Sin sembrar', 'sin-sembrar', 'draft_league', '${AT}'),
       (3, 'Jugado', 'jugado', 'double_elimination', '${AT}'), (4, 'Liga antigua', 'liga-antigua', 'draft_league', '${AT}'),
-      (5, 'Con cuentas', 'con-cuentas', 'draft_league', '${AT}'), (6, 'Mezclado', 'mezclado', 'draft_league', '${AT}');
+      (5, 'Con cuentas', 'con-cuentas', 'draft_league', '${AT}'), (6, 'Mezclado', 'mezclado', 'draft_league', '${AT}'),
+      (7, 'Mezclado jugado', 'mezclado-jugado', 'double_elimination', '${AT}'), (8, 'Mezclado sin sembrar', 'mezclado-sin-sembrar', 'draft_league', '${AT}');
     ${previa(1, 'open', [1, 2, 3, 4])}
     ${previa(2, 'confirmed', [1, 2, 3, 4])}
     ${previa(3, 'confirmed', [1, 2, 3, 4])}
     ${previa(4, 'confirmed', [5, 6, 7, 8])}
     ${previa(5, 'open', [11, 12, 13, 14])}
     ${previa(6, 'open', [11, 1, 12, 2])}
+    ${previa(7, 'confirmed', [11, 1, 12, 2])}
+    ${previa(8, 'confirmed', [11, 1, 12, 2])}
     -- Somebody with an account who was left out of the teams of a played tournament.
     INSERT INTO draft_participants VALUES (3, 14);
     -- The second one had started to draw its letters.
-    INSERT INTO draft_seeds VALUES (2, 'A', 2, '${AT}'), (3, 'A', 1, '${AT}'), (3, 'B', 2, '${AT}');
+    INSERT INTO draft_seeds VALUES (2, 'A', 2, '${AT}'), (3, 'A', 1, '${AT}'), (3, 'B', 2, '${AT}'), (7, 'A', 1, '${AT}'), (7, 'B', 2, '${AT}');
     INSERT INTO teams (id, tournament_id, code, name, captain) VALUES
       (1, 2, '1', 'Team ?', 'Viejo 1'), (2, 2, '2', 'Team ?', 'Viejo 2'), (3, 3, 'A', 'Team A', 'Viejo 1'), (4, 3, 'B', 'Team B', 'Viejo 2'),
-      (5, 4, 'A', 'Rojo', 'Viejo 5'), (6, 4, 'B', 'Azul', 'Viejo 6');
+      (5, 4, 'A', 'Rojo', 'Viejo 5'), (6, 4, 'B', 'Azul', 'Viejo 6'), (7, 7, 'A', 'Verde', 'Nuevo 11'), (8, 7, 'B', 'Negro', 'Viejo 1'),
+      (9, 8, '1', 'Team ?', 'Nuevo 11'), (10, 8, '2', 'Team ?', 'Viejo 1');
     INSERT INTO matches (id, tournament_id, phase, round, match_number, team1_id, team2_id, winner_id, team1_kills, team1_deaths, team2_kills, team2_deaths) VALUES
-      (1, 3, 'final', 1, 1, 3, 4, 3, 30, 20, 20, 30), (2, 4, 'group', 1, 1, 5, 6, 6, 10, 25, 25, 10);
+      (1, 3, 'final', 1, 1, 3, 4, 3, 30, 20, 20, 30), (2, 4, 'group', 1, 1, 5, 6, 6, 10, 25, 25, 10), (3, 7, 'final', 1, 1, 7, 8, 8, 12, 25, 25, 12);
 
     INSERT INTO registrations (id, tournament_id, player_id, state, source, method, currency, amount, created_at, updated_at) VALUES
       (1, 1, 1, 'confirmado', 'manual', 'efectivo', 'PEN', 3000, '${AT}', '${AT}'), (2, 5, 11, 'confirmado', 'web', 'yape', 'PEN', 3000, '${AT}', '${AT}');
@@ -72,7 +76,7 @@ const upgrade = () => {
 /** Everything a tournament keeps of its draw, to compare before and after. */
 const draw = (id: number) =>
   ['draft_settings', 'draft_participants', 'draft_captains', 'draft_picks', 'draft_seeds', 'draft_round_kinds', 'draft_round_skips'].map((table) => all(`SELECT * FROM ${table} WHERE tournament_id = ${id}`));
-const played = () => [all('SELECT * FROM teams WHERE tournament_id IN (3, 4)'), all('SELECT * FROM matches'), all('SELECT * FROM match_games')];
+const played = () => [all('SELECT * FROM teams WHERE tournament_id IN (3, 4, 7)'), all('SELECT * FROM matches'), all('SELECT * FROM match_games')];
 
 describe('migration 031: only registered players', () => {
   it('keeps who has an account, and takes the others with what hung from them', () => {
@@ -119,6 +123,19 @@ describe('migration 031: only registered players', () => {
     expect(all('SELECT status, pending_slot FROM draft_settings WHERE tournament_id = 6')).toEqual([{ status: 'open', pending_slot: null }]);
   });
 
+  it('keeps a played draw with the players who stay, and opens again a mixed one that was never seeded', () => {
+    upgrade();
+    expect(list('SELECT slot FROM draft_seeds WHERE tournament_id = 7 ORDER BY letter')).toEqual([1, 2]);
+    expect(all('SELECT status, confirmed_at FROM draft_settings WHERE tournament_id = 7')).toEqual([{ status: 'confirmed', confirmed_at: AT }]);
+    expect(list('SELECT name FROM teams WHERE tournament_id = 7 ORDER BY code')).toEqual(['Verde', 'Negro']);
+    expect(all('SELECT status, confirmed_at FROM draft_settings WHERE tournament_id = 8')).toEqual([{ status: 'open', confirmed_at: null }]);
+    expect(list('SELECT id FROM teams WHERE tournament_id = 8')).toEqual([]);
+    for (const id of [7, 8]) {
+      expect(list(`SELECT player_id FROM draft_captains WHERE tournament_id = ${id}`)).toEqual([11]);
+      expect(list(`SELECT player_id FROM draft_picks WHERE tournament_id = ${id}`)).toEqual([12]);
+    }
+  });
+
   it('changes nothing when everybody has an account', () => {
     db.exec(`DELETE FROM registrations WHERE player_id < 10; DELETE FROM team_players WHERE player_id < 10; DELETE FROM pool_players WHERE id < 10;
       DELETE FROM tournaments WHERE id <> 5;`);
@@ -143,6 +160,8 @@ describe('migration 031: only registered players', () => {
     t.repo.setActiveTournament(4);
     const league = await (await t.get('/')).text();
     for (const team of ['Rojo', 'Azul']) expect(league).toContain(team);
+    const mixed = await (await t.get('/admin/t/7/equipos', cookie)).text();
+    for (const team of ['Verde', 'Negro']) expect(mixed).toContain(team);
     expect((await t.get('/admin/jugadores', cookie)).status).toBe(200);
   });
 });
