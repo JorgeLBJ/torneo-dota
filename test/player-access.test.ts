@@ -398,7 +398,7 @@ describe('a change of email left unfinished', () => {
   const changing = async () => {
     const { id, email } = await t.addPlayer();
     const session = await t.enter(email);
-    const jar = cookiesOf(await t.post('/cuenta/ficha/correo', { email: 'nueva@correo.example' }, session), session);
+    const jar = cookiesOf(await t.post('/cuenta/ficha/correo', { email: 'nueva@correo.example', mailPass: PLAYER_PASSWORD }, session), session);
     return { id, email, jar };
   };
 
@@ -408,6 +408,18 @@ describe('a change of email left unfinished', () => {
     expect(cookiesOf(out, jar)).toBe('');
     expect(t.db.prepare('SELECT COUNT(*) FROM email_codes').pluck().get()).toBe(0);
     expect(t.repo.getPoolPlayer(id)!.email).toBe(email);
+  });
+
+  it('goes to no other address without the password again', async () => {
+    const { id, email, jar } = await changing();
+    const page = await (await t.get('/cuenta/codigo', jar)).text();
+    expect(page).not.toContain('action="/cuenta/codigo/correo"');
+    expect(page).toContain('href="/cuenta/ficha#email"');
+    const res = await t.post('/cuenta/codigo/correo', { email: 'mallory@correo.example' }, jar);
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/cuenta/ficha']);
+    expect(t.mail.sent.map((mail) => mail.to)).toEqual(['nueva@correo.example']);
+    expect((await verify(jar, t.mail.codeFor('nueva@correo.example'))).headers.get('location')).toBe('/cuenta/ficha');
+    expect([email, t.repo.getPoolPlayer(id)!.email]).toEqual([email, 'nueva@correo.example']);
   });
 
   it('is of no use to whoever comes next to the same browser', async () => {

@@ -14,6 +14,7 @@ import { rememberCode, startPlayerSession } from '../session.js';
 import { RecordPage, type RecordErrors } from '../views/record.js';
 
 const TOO_MANY = 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.';
+const NO_CURRENT = 'Escribe tu contraseña actual.';
 const CHECKED = 'Tu ID ya está corroborado: solo lo cambia el organizador.';
 /** Passwords are never trimmed. */
 const secret = (body: Body, key: string): string => (typeof body[key] === 'string' ? (body[key] as string) : '');
@@ -78,13 +79,35 @@ export function recordRoutes(deps: PlayerDeps) {
     return c.redirect('/cuenta/ficha', 303);
   });
 
+  /**
+   * Whether the current password was typed right; if not, what to answer. Counted before the slow hash check, with the
+   * very limits of signing in: a stolen session cannot guess it at leisure.
+   */
+  const checkCurrent = async (c: Context<PlayerEnv>, typed: string): Promise<{ error: string; status: 400 | 429 } | null> => {
+    const account = repo.getPlayerAccount(c.get('player').id)!;
+    const visitor = clientKey(c, deps.config.trustProxy);
+    if (!limits.login.consume(visitor) || !limits.loginEmail.consume(account.email)) return { error: TOO_MANY, status: 429 };
+    if (!(await verifyPassword(typed, account.passwordHash))) return { error: 'Esa no es tu contraseña actual.', status: 400 };
+    limits.login.reset(visitor);
+    limits.loginEmail.reset(account.email);
+    return null;
+  };
+
+  // The email is the login and recovers the password: whoever finds a session open must not take the account with it.
   app.post('/ficha/correo', async (c) => {
     const player = c.get('player');
-    const typed = str(await readBody(c), 'email').slice(0, 254);
+    const body = await readBody(c);
+    const typed = str(body, 'email').slice(0, 254);
+    const current = secret(body, 'mailPass');
     const wrong = (error: string, status: 400 | 409 | 429 | 503 = 400) => recordPage(c, { errors: { email: error }, email: typed, status });
     const email = parseEmail(typed);
-    if (!email.ok) return wrong(email.error);
-    if (email.value === player.email) return wrong('Ese ya es tu correo.');
+    const errors: RecordErrors = {};
+    if (!email.ok) errors.email = email.error;
+    else if (email.value === player.email) errors.email = 'Ese ya es tu correo.';
+    if (current === '') errors.mailPass = NO_CURRENT;
+    if (!email.ok || errors.email || errors.mailPass) return recordPage(c, { errors, email: typed, status: 400 });
+    const refused = await checkCurrent(c, current);
+    if (refused) return recordPage(c, { errors: { mailPass: refused.error }, email: typed, status: refused.status });
     const visitor = clientKey(c, deps.config.trustProxy);
     if (!limits.codes.consume(visitor)) return wrong(TOO_MANY, 429);
     if (repo.getPlayerAccountByEmail(email.value)) return wrong(EMAIL_TAKEN);
@@ -100,15 +123,11 @@ export function recordRoutes(deps: PlayerDeps) {
     const current = secret(body, 'current');
     const password = parseNewPassword(secret(body, 'pass'));
     const errors: RecordErrors = {};
-    if (current === '') errors.current = 'Escribe tu contraseña actual.';
+    if (current === '') errors.current = NO_CURRENT;
     if (!password.ok) errors.pass = password.error;
     if (current === '' || !password.ok) return recordPage(c, { errors, status: 400 });
-    // Counted before the slow hash check, like signing in: a stolen session cannot guess it at leisure.
-    const account = repo.getPlayerAccount(player.id)!;
-    if (!limits.login.consume(clientKey(c, deps.config.trustProxy)) || !limits.loginEmail.consume(account.email)) {
-      return recordPage(c, { errors: { current: TOO_MANY }, status: 429 });
-    }
-    if (!(await verifyPassword(current, account.passwordHash))) return recordPage(c, { errors: { current: 'Esa no es tu contraseña actual.' }, status: 400 });
+    const refused = await checkCurrent(c, current);
+    if (refused) return recordPage(c, { errors: { current: refused.error }, status: refused.status });
     // Signs every device out, this one included: it gets a new session.
     repo.setPlayerPassword(player.id, await hashPassword(password.value));
     startPlayerSession(c, deps, player.id);

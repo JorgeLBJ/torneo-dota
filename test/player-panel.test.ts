@@ -423,18 +423,61 @@ describe('my record', () => {
 
   it('changes the email only after the code sent to the new one', async () => {
     for (const [email, error] of [['nayra', 'Escribe un correo válido.'], [me.email, 'Ese ya es tu correo.'], [other.email, 'Ese correo ya tiene una cuenta.']] as const) {
-      const res = await post('/cuenta/ficha/correo', { email });
+      const res = await post('/cuenta/ficha/correo', { email, mailPass: PLAYER_PASSWORD });
       expect(res.status).toBe(400);
       expect(await res.text()).toContain(error);
     }
     expect(t.mail.sent).toEqual([]);
-    const res = await post('/cuenta/ficha/correo', { email: 'Nueva@correo.example' });
+    const res = await post('/cuenta/ficha/correo', { email: 'Nueva@correo.example', mailPass: PLAYER_PASSWORD });
     expect(res.headers.get('location')).toBe('/cuenta/codigo');
     expect(t.repo.getPoolPlayer(me.id)!.email).toBe(me.email);
     const jar = cookiesOf(res, cookie);
     const done = await post('/cuenta/codigo', { code: t.mail.codeFor('nueva@correo.example') }, jar);
     expect(done.headers.get('location')).toBe('/cuenta/ficha');
     expect(t.repo.getPoolPlayer(me.id)!.email).toBe('nueva@correo.example');
+  });
+
+  it('asks for the current password before sending a code to a new email', async () => {
+    const mailForm = async (body: Record<string, string>) => {
+      const res = await post('/cuenta/ficha/correo', body);
+      const html = await res.text();
+      // The form stays open with what was typed, except the password.
+      expect(html).toContain('<details class="record-change" open="">');
+      expect(html).not.toContain('otra-clave-1');
+      return [res.status, html] as const;
+    };
+    expect(await page('/cuenta/ficha')).toMatch(/<form[^>]*action="\/cuenta\/ficha\/correo"[\s\S]*?<input id="mailPass" name="mailPass" type="password"[^>]*autocomplete="current-password"/);
+    for (const [body, error] of [
+      [{}, 'Escribe tu contraseña actual.'],
+      [{ mailPass: '' }, 'Escribe tu contraseña actual.'],
+      [{ mailPass: 'otra-clave-1' }, 'Esa no es tu contraseña actual.'],
+      [{ mailPass: ` ${PLAYER_PASSWORD}` }, 'Esa no es tu contraseña actual.'],
+    ] as [Record<string, string>, string][]) {
+      const [status, html] = await mailForm({ email: 'nueva@correo.example', ...body });
+      expect([status, html.includes(error), html.includes('value="nueva@correo.example"')]).toEqual([400, true, true]);
+    }
+    // Both mistakes at once, and nobody else's address is told to who does not know the password.
+    const [, both] = await mailForm({ email: 'nayra', mailPass: '' });
+    expect([both.includes('Escribe un correo válido.'), both.includes('Escribe tu contraseña actual.')]).toEqual([true, true]);
+    expect((await mailForm({ email: other.email, mailPass: 'otra-clave-1' }))[1]).not.toContain('ya tiene una cuenta');
+    expect(t.mail.sent).toEqual([]);
+    expect(t.db.prepare('SELECT COUNT(*) FROM email_codes').pluck().get()).toBe(0);
+    expect(t.repo.getPoolPlayer(me.id)!.email).toBe(me.email);
+  });
+
+  it('limits guessing the current password there with the very limits of signing in', async () => {
+    const guess = () => post('/cuenta/ficha/correo', { email: 'nueva@correo.example', mailPass: 'mala-clave' });
+    for (let i = 0; i < 4; i += 1) expect((await guess()).status).toBe(400);
+    // The right one clears the count, as signing in does: a player who corrects the address is never shut out.
+    expect((await post('/cuenta/ficha/correo', { email: other.email, mailPass: PLAYER_PASSWORD })).status).toBe(400);
+    for (let i = 0; i < 5; i += 1) expect((await guess()).status).toBe(400);
+    for (const res of [
+      await guess(),
+      await post('/cuenta/ficha/correo', { email: 'nueva@correo.example', mailPass: PLAYER_PASSWORD }),
+      await post('/cuenta/ficha/contrasena', { current: PLAYER_PASSWORD, pass: 'nueva-clave-1' }),
+      await t.post('/cuenta/entrar', { email: me.email, pass: PLAYER_PASSWORD }),
+    ]) expect(res.status).toBe(429);
+    expect(t.mail.sent).toEqual([]);
   });
 
   it('changes the password with the current one and signs the other devices out', async () => {

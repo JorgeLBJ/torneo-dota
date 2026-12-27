@@ -213,6 +213,8 @@ export function accessRoutes(deps: PlayerDeps) {
     const verification = verificationOf(c, deps);
     // An address an admin wrote is not the visitor's to change, and a reset never shows whose it is.
     if (!verification || verification.pending.purpose === 'reset' || verification.pending.purpose === 'login') return codePage(c);
+    // Asked for with the current password: another address needs it again.
+    if (verification.pending.purpose === 'email') return c.redirect('/cuenta/ficha', 303);
     const email = parseEmail(str(await readBody(c), 'email'));
     if (!email.ok) return codePage(c, { emailError: email.error });
     // Counted before looking the address up: the answer tells whether it has an account.

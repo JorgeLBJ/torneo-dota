@@ -95,6 +95,7 @@
       <p class="saved" id="mail-saved" role="status"></p>
       <form class="pt-form flow" id="send-code" novalidate data-state="correo">
         <label class="pt-field">Correo nuevo<input id="new-mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"><small>Entrarás con el nuevo cuando lo verifiques. Hasta entonces sigue valiendo el actual.</small></label>
+        <div class="pt-field"><label for="mail-pass">Contraseña actual</label><div class="pass-line"><input id="mail-pass" type="password" autocomplete="current-password" aria-describedby="mail-pass-help"><button type="button" class="show-pass" data-show="mail-pass" aria-pressed="false">Mostrar</button></div><small id="mail-pass-help">Así nadie más puede quedarse con tu cuenta.</small></div>
         <div class="pt-actions"><button type="submit" class="pt-btn">Enviar código</button><button type="button" class="pt-btn" data-cancel>Cancelar</button></div>
       </form>
       <form class="pt-form flow" id="verify" novalidate hidden>
@@ -156,7 +157,8 @@
   const back = () => { history.replaceState(null, '', `#${base}`); dispatchEvent(new HashChangeEvent('hashchange')); };
   // Second step: the note and the code form show up only once the code was sent.
   $('send-code').addEventListener('submit', () => {
-    if (!MOCK.require({ 'new-mail': (v) => MOCK.RULES.mail(v) || (v.trim().toLowerCase() === $('mail').textContent ? 'Ese ya es tu correo.' : MOCK.mailOwner(v, byName(me.name)) ? MOCK.TAKEN.mail : '') })) return;
+    if (!MOCK.require({ 'new-mail': (v) => MOCK.RULES.mail(v) || (v.trim().toLowerCase() === $('mail').textContent ? 'Ese ya es tu correo.' : MOCK.mailOwner(v, byName(me.name)) ? MOCK.TAKEN.mail : ''), 'mail-pass': (v) => (v ? '' : 'Escribe tu contraseña actual.') })) return;
+    $('mail-pass').value = '';
     $('send-code').hidden = true;
     $('verify').hidden = false;
     $('sent-note').textContent = sentNote();

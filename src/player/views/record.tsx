@@ -5,7 +5,7 @@ import { Icon } from '../../icons.js';
 import type { Flash } from '../flash.js';
 import { EMAIL_INPUT, Field, PanelPage, PasswordField } from './layout.js';
 
-export type RecordErrors = Partial<Record<'dota' | 'email' | 'current' | 'pass', string>>;
+export type RecordErrors = Partial<Record<'dota' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
 
 export interface RecordPageProps {
   player: SignedInPlayer;
@@ -115,7 +115,7 @@ export const RecordPage: FC<RecordPageProps> = (props) => {
               <b>{player.email}</b>
               <span class={`pt-tag ${player.emailVerified ? 'ok' : 'wait'}`}>{player.emailVerified ? 'Verificado' : 'Por verificar'}</span>
             </div>
-            <details class="record-change" open={Boolean(errors.email)}>
+            <details class="record-change" open={Boolean(errors.email || errors.mailPass)}>
               <summary class="pt-btn">Cambiar correo</summary>
               <form class="pt-form" method="post" action="/cuenta/ficha/correo" novalidate>
                 <Field
@@ -125,6 +125,7 @@ export const RecordPage: FC<RecordPageProps> = (props) => {
                   help="Entrarás con el nuevo cuando lo verifiques. Hasta entonces sigue valiendo el actual."
                   input={{ ...EMAIL_INPUT, value: email, autocomplete: 'email', required: true }}
                 />
+                <PasswordField id="mailPass" label="Contraseña actual" error={errors.mailPass} help="Así nadie más puede quedarse con tu cuenta." input={{ autocomplete: 'current-password', required: true }} />
                 <div class="pt-actions">
                   <button type="submit" class="pt-btn">
                     Enviar código

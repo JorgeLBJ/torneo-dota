@@ -214,7 +214,11 @@ export const CodePage: FC<Common & { pending: EmailCode; wait: number; error?: C
     </form>
     <div class="code-help">
       <Resend wait={wait} />
-      {pending.purpose === 'login' ? null : (
+      {pending.purpose === 'login' ? null : pending.purpose === 'email' ? (
+        <a class="code-link" href="/cuenta/ficha#email">
+          Cambiar mi correo
+        </a>
+      ) : (
         <details class="change-mail" open={Boolean(emailError)}>
           <summary class="code-link">Cambiar mi correo</summary>
           <form class="pt-form" method="post" action="/cuenta/codigo/correo" novalidate>
