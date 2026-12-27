@@ -108,7 +108,7 @@ input[type=file]{padding:8px 12px;font-size:13px}
   let chosen = free.find((p) => p.name === 'Papuchini') || null;
   const already = (p) => (other ? enrolled.includes(p.name) : p.state === 'confirmado');
 
-  const detail = (p) => [p.region || 'Sin región', `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ' indicado al crear la cuenta' : ''}`].join(', ') + (!other && p.state === 'anulado' ? '. Inscripción anulada' : '');
+  const detail = (p) => [p.region || 'Sin región', `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ' indicado por el jugador' : ''}`].join(', ') + (!other && p.state === 'anulado' ? '. Inscripción anulada' : '');
 
   function renderResults() {
     const q = $('#search').value.trim().toLowerCase();

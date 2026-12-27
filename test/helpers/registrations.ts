@@ -49,9 +49,9 @@ let picture: Promise<Buffer> | undefined;
 export const screenshot = (): Promise<Buffer> =>
   (picture ??= sharp({ create: { width: 60, height: 120, channels: 3, background: '#7b2fa0' } }).png().toBuffer());
 
-/** A payment waiting for the admin; the bytes stand for the already processed screenshot. */
-export function sendPayment(repo: Repository, tournamentId: number, playerId: number, over: Partial<Payment> = {}, now = new Date('2026-12-24T15:00:00.000Z')): RegistrationRow {
-  const sent = submitRegistration(repo, tournamentId, playerId, { method: 'yape', amount: 3000, operation: '01289044', proof: new Uint8Array([1, 2, 3]), ...over }, now);
+/** A payment waiting for the admin, with the MMR the player already had; the bytes stand for the already processed screenshot. */
+export function sendPayment(repo: Repository, tournamentId: number, playerId: number, { mmr = repo.getPoolPlayer(playerId)?.mmr ?? 0, ...over }: Partial<Payment> & { mmr?: number } = {}, now = new Date('2026-12-24T15:00:00.000Z')): RegistrationRow {
+  const sent = submitRegistration(repo, tournamentId, playerId, { mmr, payment: { method: 'yape', amount: 3000, operation: '01289044', proof: new Uint8Array([1, 2, 3]), ...over } }, now);
   if (!sent.ok) throw new Error(sent.error);
   return sent.value;
 }

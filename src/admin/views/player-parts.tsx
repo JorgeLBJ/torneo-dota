@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, PoolRegion } from '../../db/repository.js';
-import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
+import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, mmrMark, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey, type MmrStanding } from '../../domain/pool.js';
 import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
 import { Icon } from '../../icons.js';
 import { choicesOf } from '../../services/player-admin.js';
@@ -55,12 +55,15 @@ export const StatePill: FC<{ state: RegistrationState }> = ({ state }) => <span 
 /** Marks who cannot sign in because an admin blocked them; nothing for everybody else. */
 export const BlockedTag: FC<{ player: Pick<PoolPlayer, 'blocked'> }> = ({ player }) => (player.blocked ? <span class="pill off">Bloqueado</span> : null);
 
-/** Whether an admin checked the Dota ID and the MMR. */
+/** Whether an admin corroborated the Dota ID; the MMR carries its own mark (`OwnMmr`). */
 export const CheckTag: FC<{ player: Pick<PoolPlayer, 'checkedAt'> }> = ({ player }) =>
   player.checkedAt ? <span class="pill ok">Corroborado</span> : <span class="pill next">Por corroborar</span>;
 
 /** The mark an MMR carries until an admin corroborates it. Always these words, right by the number. */
-export const OwnMmr: FC<{ declared: boolean }> = ({ declared }) => (declared ? <small class="mmr-own">Indicado al crear la cuenta</small> : null);
+export const OwnMmr: FC<{ player: MmrStanding }> = ({ player }) => {
+  const mark = mmrMark(player);
+  return mark ? <small class="mmr-own">{mark}</small> : null;
+};
 
 /** Does the medal Dota shows belong to this MMR? Nothing when either is unknown. */
 export const MatchNote: FC<{ mmr: number | null; rankTier: number | null; cuts: readonly MedalCut[] }> = ({ mmr, rankTier, cuts }) => {
@@ -113,8 +116,16 @@ export const RegionOptions: FC<{ regions: PoolRegion[]; value: string }> = ({ re
   </>
 );
 
-/** Beside the roles and the region of a form: what they were when it was drawn (see `keepChoices`). */
-export const DrawnChoices: FC<{ player: Pick<PoolPlayer, 'region' | 'roles'> }> = ({ player }) => <input type="hidden" name="was" value={choicesOf(player)} />;
+/**
+ * What the player had when a form about them was drawn, because they may change it meanwhile: their roles and region (see
+ * `keepChoices`), and which registration asked for the MMR to be corroborated (see `setPlayerChecked`).
+ */
+export const Drawn: FC<{ player: Pick<PoolPlayer, 'region' | 'roles' | 'recheckAt'> }> = ({ player }) => (
+  <>
+    <input type="hidden" name="was" value={choicesOf(player)} />
+    <input type="hidden" name="asked" value={player.recheckAt ?? ''} />
+  </>
+);
 
 /** The five positions as checkboxes; `full` writes their names next to the number. */
 export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string }> = ({ roles, label, full, form }) => (

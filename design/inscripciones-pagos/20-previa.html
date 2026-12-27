@@ -77,7 +77,7 @@ main{gap:16px}
         <a class="btn" href="10-pagos.html">Ver pagos por revisar (5)</a>
       </div>
       <div class="no-mmr" data-state="porcorroborar">
-        <span><b>Por corroborar: Nayra</b><small>Entra al sorteo con 4,310, el MMR que indicó al crear su cuenta. Conviene revisarlo antes de girar.</small></span>
+        <span><b>Por corroborar: Nayra</b><small>Entra al sorteo con 4,310. Conviene corroborarlo antes de girar.</small></span>
         <a class="btn sm" href="15-jugador-ficha.html#nueva">Corroborar</a>
       </div>
       <details class="draft-fold left-out" data-new="Nuevo" id="leftOut" data-state="cargados llega excluir porcorroborar">
@@ -175,7 +175,7 @@ main{gap:16px}
       const slot = teamOf(p.name);
       return `<li class="draft-prow${state === 'llega' && p.name === 'Zippo' ? ' new' : ''}">
         <div class="who"><span class="nm"><b>${p.name}</b>${slot < 0 ? '' : `<span class="draft-capt" style="--tc:${color(slot)}">Capitán</span>`}</span>
-        <span class="meta">${medalPill(p.mmr)}<span class="draft-roles">${p.roles.map((r) => `<span class="draft-role">${M.ROLES[r][0]}</span>`).join('')}</span><span>${p.region}</span></span>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</div>
+        <span class="meta">${medalPill(p.mmr)}<span class="draft-roles">${p.roles.map((r) => `<span class="draft-role">${M.ROLES[r][0]}</span>`).join('')}</span><span>${p.region}</span></span>${M.ownMmr(p, 'MMR indicado por el jugador')}</div>
         <span class="mmr">${M.num(p.mmr)}</span>
         <button class="btn sm out-btn" type="button" data-out="${p.name}" aria-label="Dejar fuera a ${p.name}">Dejar fuera</button></li>`;
     }).join('') || '<li class="draft-empty">Nadie coincide con el filtro.</li>';
@@ -185,7 +185,7 @@ main{gap:16px}
     const p = M.byName(asking), slot = captains.indexOf(asking);
     const exempt = p.method === 'exonerado';
     $('outDialogTitle').textContent = `¿Dejar fuera a ${p.name} de la previa?`;
-    $('outDialogLead').textContent = `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ', indicado al crear la cuenta' : ''}. ${exempt ? 'Está exonerado: no pagó.' : `Pagó ${M.amountText(p)} con ${M.methodName(p.method)}.`}`;
+    $('outDialogLead').textContent = `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ', indicado por el jugador' : ''}. ${exempt ? 'Está exonerado: no pagó.' : `Pagó ${M.amountText(p)} con ${M.methodName(p.method)}.`}`;
     $('outRefund').hidden = exempt;
     $('outDialogList').innerHTML = [
       'No entra en el sorteo de esta previa.',
@@ -225,7 +225,7 @@ main{gap:16px}
     const left = [...out];
     $('outTitle').textContent = `Dejados fuera (${left.length})`;
     $('outNames').textContent = left.join(', ') || 'Nadie por ahora';
-    $('outList').innerHTML = left.map((n) => `<li><span><b>${n}</b> <span class="muted">${M.num(M.byName(n).mmr)} MMR</span>${M.ownMmr(M.byName(n), 'MMR indicado al crear la cuenta')}</span><button class="btn sm" type="button" data-back="${n}">Volver a incluir</button></li>`).join('');
+    $('outList').innerHTML = left.map((n) => `<li><span><b>${n}</b> <span class="muted">${M.num(M.byName(n).mmr)} MMR</span>${M.ownMmr(M.byName(n), 'MMR indicado por el jugador')}</span><button class="btn sm" type="button" data-back="${n}">Volver a incluir</button></li>`).join('');
     const paid = left.filter((n) => M.byName(n).method !== 'exonerado').length;
     $('outKeeps').textContent = `Conservan su inscripción${paid === left.length ? ' y su pago' : paid ? ' y, si pagaron, su pago' : ''}. Solo no entran en el sorteo.`;
     $('totals').innerHTML = `<div><b>${count}</b><span>participantes</span></div><div><b>${count ? M.num(average) : '—'}</b><span>MMR promedio</span></div><div><b class="${diff === 0 ? 'ok-text' : 'gold-text'}">${diff === 0 ? 'Completo' : diff > 0 ? `Faltan ${diff}` : `Sobran ${-diff}`}</b><span>para ${teamCount} × 5 = ${needed}</span></div>`;
@@ -234,14 +234,14 @@ main{gap:16px}
     $('teams').innerHTML = captains.map((name, i) => {
       const p = name ? M.byName(name) : null;
       const left = p ? cap - p.mmr : 0;
-      const options = all.map((q) => `<option value="${q.name}"${q.name === name ? ' selected' : ''}${captains.includes(q.name) && q.name !== name ? ' disabled' : ''}>${q.name} (${M.num(q.mmr)}${M.isOwnMmr(q) ? ', indicado al crear la cuenta' : ''})</option>`).join('');
+      const options = all.map((q) => `<option value="${q.name}"${q.name === name ? ' selected' : ''}${captains.includes(q.name) && q.name !== name ? ' disabled' : ''}>${q.name} (${M.num(q.mmr)}${M.isOwnMmr(q) ? ', indicado por el jugador' : ''})</option>`).join('');
       return `<article class="draft-tcard${p ? '' : ' miss'}" style="--tc:${color(i)}" aria-label="${p ? p.name : 'Equipo sin capitán'}">
         <div class="top"><span class="badge draft-badge" style="--tc:${color(i)}" aria-hidden="true">?</span>
         <div class="draft-tt"><h3>${p ? p.name : 'Sin capitán'}</h3><small class="tq">Team ?</small></div>
         ${p ? `<span class="tot"><b>${M.num(p.mmr)}</b> / ${M.num(cap)}</span>` : '<span class="draft-pill bad">Falta capitán</span>'}</div>
         <div class="cap-pick"><b>${p ? p.name : 'Buscar capitán…'}</b>${p ? medalPill(p.mmr) : ''}<span data-icon="search" data-size="15"></span>
         <select aria-label="${p ? `Capitán del equipo de ${p.name}` : 'Capitán de este equipo'}" data-slot="${i}"><option value="">Sin capitán</option>${options}</select></div>
-        ${p ? M.ownMmr(p, 'MMR indicado al crear la cuenta') : ''}
+        ${p ? M.ownMmr(p, 'MMR indicado por el jugador') : ''}
         <div class="budget"><span class="draft-avg">Prom. ${p ? M.num(p.mmr) : '—'}</span>
         ${p ? `<span class="draft-bar"><i style="width:${Math.min(100, p.mmr / cap * 100)}%;--tc:${color(i)}"></i></span><span class="muted">Quedan <b>${M.num(left)}</b>, ~${M.num(Math.round(left / 4))} por jugador</span>`
           : '<span class="muted">Elige capitán para calcular el presupuesto</span>'}</div></article>`;
@@ -258,7 +258,7 @@ main{gap:16px}
     const item = (kind, mark, title, text) => `<li><span class="ic ${kind}" aria-hidden="true">${mark}</span><div><b>${title}</b><small>${text}</small></div></li>`;
     $('ready').innerHTML = item(diff === 0 ? 'ok' : 'warn', diff === 0 ? '✓' : '!', `Participantes: ${count} de ${needed}`,
         `${partsText}${diff > 0 ? ` Hay ${review} pagos esperando tu revisión. <a href="10-pagos.html">Revisar pagos</a>` : ''}`)
-      + (unchecked ? item('warn', '!', 'MMR por corroborar: 1 inscrito', 'Nayra entra con el MMR que indicó al crear su cuenta. <a href="15-jugador-ficha.html#nueva">Corroborar</a>') : '')
+      + (unchecked ? item('warn', '!', 'MMR por corroborar: 1 inscrito', 'Nayra entra con el MMR de esta lista. <a href="15-jugador-ficha.html#nueva">Corroborar</a>') : '')
       + item(missing ? 'bad' : 'ok', missing ? '✕' : '✓', `Capitanes: ${done} de ${teamCount}`,
         missing ? `${missing === 1 ? 'Falta el capitán de 1 equipo' : `Faltan los capitanes de ${missing} equipos`}. ${count ? '<a href="#equipos" data-pick>Elegir ahora</a>' : ''}` : 'Todos los equipos tienen capitán.')
       + item('ok', '✓', `Tope: ${M.num(cap)} MMR`, 'Avisa y pide confirmación al pasarse.');

@@ -63,15 +63,24 @@
 <a class="pt-back" href="05-mi-panel.html" data-state="pagar adjunta error gratis"><span data-icon="left"></span> Inicio</a>
 <div class="pt-head" data-state="pagar adjunta error">
   <h1>Inscribirme</h1>
-  <p>Paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.</p>
+  <p>Indica tu MMR, paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.</p>
 </div>
 <div class="pt-head" data-state="gratis">
   <h1>Inscribirme</h1>
-  <p>Este torneo no tiene costo. Envía tu solicitud y el organizador la confirma.</p>
+  <p>Este torneo no tiene costo. Indica tu MMR y envía tu solicitud: el organizador la confirma.</p>
 </div>
 
 <div class="pay" data-state="pagar adjunta error gratis">
   <form class="pay-steps" novalidate>
+    <section class="pt-card" data-state="pagar adjunta error gratis">
+      <h2 class="pt-h2"><i data-state="pagar adjunta error">1</i> Tu MMR de hoy</h2>
+      <div class="pt-field">
+        <label for="mmr">MMR</label>
+        <input id="mmr" name="mmr" inputmode="numeric" maxlength="6" autocomplete="off" value="4310" aria-describedby="mmr-help">
+        <small id="mmr-help">Es el último que tenemos. Si cambió, escribe el de hoy: el organizador lo corrobora en cada torneo.</small>
+      </div>
+    </section>
+
     <section class="pt-card free" data-state="gratis">
       <h2 class="pt-h2">Sin costo</h2>
       <p>No tienes que pagar ni adjuntar ninguna captura.</p>
@@ -79,13 +88,13 @@
     </section>
 
     <section class="pt-card" data-state="pagar adjunta error">
-      <h2 class="pt-h2"><i>1</i> <span id="pay-title">Paga S/ 30.00</span></h2>
+      <h2 class="pt-h2"><i>2</i> <span id="pay-title">Paga S/ 30.00</span></h2>
       <fieldset class="pt-methods" id="methods" aria-label="Medio de pago"></fieldset>
       <div class="pay-data" id="pay-data"></div>
     </section>
 
     <section class="pt-card" data-state="pagar adjunta error">
-      <h2 class="pt-h2"><i>2</i> Adjunta la captura</h2>
+      <h2 class="pt-h2"><i>3</i> Adjunta la captura</h2>
       <div class="pt-alert">
         <span data-icon="alert" data-size="20"></span>
         <p><b>Mensaje del organizador</b><span id="org-message"></span></p>

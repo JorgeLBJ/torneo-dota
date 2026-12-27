@@ -6,7 +6,7 @@ import { shortDateTime } from '../../format/human.js';
 import { compose } from '../../mail/messages.js';
 import { sendQuietly } from '../../mail/send.js';
 import { publicOrigin } from '../../security.js';
-import { checkNewEmail, keepChoices, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
+import { checkNewEmail, keepChoices, keepMmr, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { rawStr, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
@@ -147,7 +147,8 @@ export function playerRecordRoutes(deps: Deps) {
     withPlayer(async (c, player) => {
       const open = c.req.query('abrir') === 'correo' ? 'correo' : undefined;
       if (!c.req.query('consultar')) return renderRecord(c, deps, player, { open });
-      const values = keepChoices(queryValues(c, valuesOf(player)), c.req.query('was') ?? '', player);
+      const typed = keepChoices(queryValues(c, valuesOf(player)), c.req.query('was') ?? '', player);
+      const values = { ...typed, mmr: keepMmr(typed.mmr, c.req.query('asked'), player) };
       return renderRecord(c, deps, player, { values, lookup: await lookupDota(repo, deps.player, values.accountId, player.id) });
     }),
   );
@@ -160,8 +161,8 @@ export function playerRecordRoutes(deps: Deps) {
       const check = str(body, 'accion') === 'corroborar';
       const dotaRequired = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
       const parsed = parseRecord(repo, values, { ownId: player.id, dotaRequired });
-      if (!parsed.ok) return renderRecord(c, deps, player, { values, errors: parsed.errors, status: 400 });
-      saveRecord(repo, player, parsed.value, c.get('admin').username, check);
+      if (!parsed.ok) return renderRecord(c, deps, player, { values: { ...values, mmr: keepMmr(values.mmr, str(body, 'asked'), player) }, errors: parsed.errors, status: 400 });
+      saveRecord(repo, player, parsed.value, c.get('admin').username, check ? { asked: str(body, 'asked') || null } : undefined);
       // The public pages show the name and the MMR.
       deps.events.registrationsChanged();
       return back(c, player, 'ok', check ? 'Datos corroborados.' : 'Cambios guardados.');

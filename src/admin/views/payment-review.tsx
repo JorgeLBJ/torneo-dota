@@ -1,14 +1,14 @@
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import type { PoolRegion, RegistrationEvent, RegistrationEventKind, RegistrationRow } from '../../db/repository.js';
 import { askingWarnings, correctionReasons, isPending, NOT_ARRIVED, suggestedReason } from '../../domain/payment-review.js';
-import { POSITIONS, medalForMmr, medalFromRankTier, type MedalCut } from '../../domain/pool.js';
+import { POSITIONS, medalForMmr, medalFromRankTier, mmrMark, mmrPending, mmrStory, type MedalCut } from '../../domain/pool.js';
 import { amountText, formatMoney, isPayMethod, MESSAGE_MAX, METHOD_NAMES, seatsLeftText } from '../../domain/registrations.js';
 import { shortDateTime, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodTag, type IconName } from '../../icons.js';
 import { versionOf, type PaymentCase } from '../../services/registrations.js';
 import { Select } from './parts.js';
-import { BlockedTag, DrawnChoices, MatchNote, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
+import { BlockedTag, Drawn, MatchNote, MedalBadge, num, StatePill } from './player-parts.js';
 
 // The review of one payment, and the pieces the inbox draws the same way.
 
@@ -28,6 +28,9 @@ export const Hidden: FC<{ values: Record<string, string> }> = ({ values }) => (
     ))}
   </>
 );
+
+/** What an admin still has to corroborate: a Dota ID is corroborated once, the MMR in every tournament. */
+const toCheck = ({ dotaChecked }: RegistrationRow): string => (dotaChecked ? 'su MMR' : 'su ID de Dota y su MMR');
 
 const Dialog: FC<PropsWithChildren<{ id: string; title: string; open?: boolean; wide?: boolean }>> = ({ id, title, open, wide, children }) => (
   <dialog id={id} class={`confirm-modal${wide ? ' wide' : ''}`} aria-labelledby={`${id}-title`} open={open}>
@@ -66,7 +69,7 @@ export const ConfirmControl: FC<{
     reused: () => `La operación ${r.operation} ya está confirmada para ${reused?.playerName}.`,
     low: () => `Pagó ${amountText(r)} de ${formatMoney(r.fee, r.currency)}.`,
     stale: () => `Le pediste una corrección el ${when(r.decidedAt!, timeZone)} y no ha enviado otra captura.`,
-    unchecked: () => 'Falta corroborar su ID de Dota y su MMR. Puedes hacerlo después.',
+    unchecked: () => `Falta corroborar ${toCheck(r)}. Puedes hacerlo después.`,
   };
   return (
     <>
@@ -163,7 +166,7 @@ export const Checks: FC<{ review: PaymentCase; timeZone: string }> = ({ review, 
           Las inscripciones {late ? 'cerraron' : 'cierran'} el {weekdayAndDay(closing.date)}, {closing.time}.
         </Check>
       ) : null}
-      {r.checked ? (
+      {r.dotaChecked ? (
         <Check title="ID de Dota corroborado">{dota === null ? 'Corroborado por el organizador.' : `Es el ${dota}.`}</Check>
       ) : (
         <Check kind="warn" title="ID de Dota por corroborar">
@@ -174,8 +177,7 @@ export const Checks: FC<{ review: PaymentCase; timeZone: string }> = ({ review, 
         <Check title="MMR corroborado">{num(r.mmr)} MMR.</Check>
       ) : (
         <Check kind="warn" title="MMR por corroborar">
-          {r.mmrDeclared ? `Indicó ${num(r.mmr)} MMR al crear su cuenta.` : `Tiene ${num(r.mmr)} MMR.`}
-          <OwnMmr declared={r.mmrDeclared} />
+          {mmrStory(r)}
         </Check>
       )}
       {warnings.includes('full') ? (
@@ -316,9 +318,9 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
   return (
     <form class="mmr-box" method="post" action={`/admin/pagos/${r.id}/corroborar`} novalidate>
       <Hidden values={{ seen: versionOf(r) }} />
-      <DrawnChoices player={player} />
-      <h3>Corroborar su ID de Dota y su MMR</h3>
-      <p>Los indicó al crear su cuenta. Consulta el ID y corrige lo que haga falta.</p>
+      <Drawn player={player} />
+      <h3>Corroborar {toCheck(r)}</h3>
+      <p>{r.dotaChecked ? 'El jugador lo indica en cada inscripción.' : 'Los indicó el jugador.'} Consulta el ID y corrige lo que haga falta.</p>
       <label class="f" for="dota">
         ID de Dota
       </label>
@@ -352,7 +354,7 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
         <MedalBadge medal={medalForMmr(mmr, cuts)} />
       </div>
       {problem('mmr')}
-      {r.mmrDeclared ? <small class="mmr-own">Indicado al crear la cuenta: {num(r.mmr)}</small> : null}
+      {mmrPending(r) ? <small class="mmr-own">{mmrStory(r)}</small> : null}
       <label class="f">
         Región
         <Select name="region">
@@ -378,7 +380,9 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
       <button class="btn pri" type="submit">
         Corroborar
       </button>
-      <p>Puedes confirmar a {r.playerName} sin corroborar, y entra a la previa con ese MMR, marcado como «Indicado al crear la cuenta».</p>
+      <p>
+        Puedes confirmar a {r.playerName} sin corroborar: mientras tanto cuenta con {num(r.mmr)} MMR, marcado como «{r.mmrDeclared ? mmrMark(r) : 'Por corroborar'}».
+      </p>
     </form>
   );
 };
@@ -587,7 +591,7 @@ export const DoneToast: FC<{ done: Done }> = ({ done: { registration: r, confirm
       {r.checked ? null : (
         <>
           {' '}
-          Todavía falta <a href={`/admin/jugadores/${r.playerId}`}>corroborar su ID de Dota y su MMR</a>.
+          Todavía falta <a href={`/admin/jugadores/${r.playerId}`}>corroborar {toCheck(r)}</a>.
         </>
       )}
     </span>

@@ -14,8 +14,10 @@ import {
   type PayMethod,
   type RegistrationState,
 } from '../../domain/registrations.js';
+import { mmrToCheck } from '../../domain/pool.js';
 import { readPictureForm, type PictureForm } from '../../images/picture-form.js';
 import { processProofImage } from '../../images/process.js';
+import { parseOwnMmr } from '../../services/accounts.js';
 import { helpLink } from '../../services/help-contact.js';
 import { methodsFor } from '../../services/payment-methods.js';
 import { checkCanRegister, resubmitRegistration, submitRegistration, type Payment } from '../../services/registrations.js';
@@ -29,6 +31,7 @@ import {
   registrationPath,
   SentPage,
   UnavailablePage,
+  type OwnMmrValue,
   type PayErrors,
   type PayValues,
 } from '../views/registration.js';
@@ -89,7 +92,7 @@ export function registrationRoutes(deps: PlayerDeps) {
   const registerPage = (
     c: Context<PlayerEnv>,
     tournament: Tournament,
-    over: { values?: PayValues; errors?: PayErrors; alert?: string; status?: 400 | 429 } = {},
+    over: { mmr?: OwnMmrValue; values?: PayValues; errors?: PayErrors; alert?: string; status?: 400 | 429 } = {},
   ) => {
     const player = c.get('player');
     const card = tournamentCard(repo, tournament, now());
@@ -108,7 +111,8 @@ export function registrationRoutes(deps: PlayerDeps) {
       method: methods.find((item) => item.method === wanted)?.method ?? methods[0]?.method ?? '',
     };
     const help = helpLink(repo, `Hola, quiero inscribirme en ${tournament.name} y no veo cómo pagar.`);
-    return c.html(<RegisterPage {...data} methods={methods} values={values} errors={over.errors} alert={over.alert} help={help} />, over.status ?? 200);
+    const mmr = over.mmr ?? { value: String(mmrToCheck(player) ?? '') };
+    return c.html(<RegisterPage {...data} mmr={mmr} cuts={repo.listMedalCuts()} methods={methods} values={values} errors={over.errors} alert={over.alert} help={help} />, over.status ?? 200);
   };
 
   app.get('/torneos/:slug/inscribirme', (c) => {
@@ -136,6 +140,9 @@ export function registrationRoutes(deps: PlayerDeps) {
     if (!checkCanRegister(repo, tournament, playerId, now()).ok) return c.redirect(back, 303);
 
     const form = await readForm(c, playerId);
+    const typedMmr = str(form.body, 'mmr').slice(0, 20);
+    const stated = parseOwnMmr(typedMmr);
+    const mmr: OwnMmrValue = { value: typedMmr, error: stated.ok ? undefined : stated.error };
     let payment: Payment | null = null;
     if (isFree(tournament)) {
       // Sent from a page opened while it still had a price: the payment must not vanish without a word.
@@ -145,11 +152,13 @@ export function registrationRoutes(deps: PlayerDeps) {
       }
     } else {
       const read = checkPayment(form, methodsFor(repo, tournament).map((item) => item.method));
-      if (read.kind === 'limited') return registerPage(c, tournament, { values: read.values, alert: TOO_MANY, status: 429 });
-      if (read.kind === 'wrong') return registerPage(c, tournament, { values: read.values, errors: read.errors, status: 400 });
+      if (read.kind === 'limited') return registerPage(c, tournament, { mmr, values: read.values, alert: TOO_MANY, status: 429 });
+      if (read.kind === 'wrong') return registerPage(c, tournament, { mmr, values: read.values, errors: read.errors, status: 400 });
+      if (!stated.ok) return registerPage(c, tournament, { mmr, values: typed(form.body), errors: { proof: AGAIN }, status: 400 });
       payment = read.payment;
     }
-    const sent = submitRegistration(repo, tournament.id, playerId, payment, now());
+    if (!stated.ok) return registerPage(c, tournament, { mmr, status: 400 });
+    const sent = submitRegistration(repo, tournament.id, playerId, { mmr: stated.value, payment }, now());
     if (!sent.ok) {
       // The price, the places or another submit got in first: show the page as it is now.
       setFlash(c, 'error', sent.error);

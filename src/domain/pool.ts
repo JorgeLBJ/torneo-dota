@@ -132,6 +132,42 @@ export function starsApart(mmr: number | null, rankTier: number | null, cuts: re
 }
 
 /** Positions, numbered as Dota positions; the labels are what the organizer writes in the sheet. */
+/** How far the MMR of a player can be trusted: what every screen needs to tell it. */
+export interface MmrStanding {
+  mmr: number | null;
+  /** The MMR is only the player's word («Indicado por el jugador»). */
+  mmrDeclared: boolean;
+  /** Since when a registration waits for an admin to corroborate the MMR again; null: none does. */
+  recheckAt: string | null;
+  /** What the player said in that registration; null when an admin registered them by hand. */
+  mmrStated: number | null;
+}
+
+const written = (mmr: number | null): string => (mmr === null ? '—' : mmr.toLocaleString('es-PE'));
+
+/** Nobody corroborated this MMR for the latest registration. */
+export const mmrPending = ({ mmrDeclared, recheckAt }: MmrStanding): boolean => mmrDeclared || recheckAt !== null;
+
+/** An admin still has to corroborate the Dota ID, or the MMR of the latest registration. */
+export const isUnchecked = ({ checkedAt, recheckAt }: { checkedAt: string | null; recheckAt: string | null }): boolean => checkedAt === null || recheckAt !== null;
+
+/** The MMR an admin is asked to corroborate: the latest the player said. */
+export const mmrToCheck = ({ mmr, mmrStated }: MmrStanding): number | null => mmrStated ?? mmr;
+
+/** The mark by the number, in a few words; empty when it is corroborated. */
+export function mmrMark(player: MmrStanding): string {
+  if (player.mmrDeclared) return 'Indicado por el jugador';
+  if (player.recheckAt === null) return '';
+  return player.mmrStated === null || player.mmrStated === player.mmr ? 'Por corroborar' : `Por corroborar: indicó ${written(player.mmrStated)}`;
+}
+
+/** The same for an admin about to corroborate it, in a sentence. */
+export function mmrStory({ mmr, mmrDeclared, recheckAt, mmrStated }: MmrStanding): string {
+  if (mmrDeclared) return `Indicó ${written(mmr)} MMR.`;
+  if (recheckAt === null || mmrStated === null) return `Tiene ${written(mmr)} MMR.`;
+  return mmrStated === mmr ? `Indicó ${written(mmr)} MMR, el mismo que tenía.` : `Indicó ${written(mmrStated)} MMR. Antes tenía ${written(mmr)}.`;
+}
+
 export const POSITIONS: readonly { position: number; label: string; short: string }[] = [
   { position: 1, label: 'Hard Carry', short: 'HC' },
   { position: 2, label: 'Mid', short: 'MID' },

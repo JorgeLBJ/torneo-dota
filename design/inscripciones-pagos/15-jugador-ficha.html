@@ -85,7 +85,7 @@
 
   <section class="compare" data-state="nueva consultada" data-new="Nuevo">
     <div>
-      <h2>Lo que indicó al crear su cuenta</h2>
+      <h2>Lo que indicó el jugador</h2>
       <dl class="kv" id="declared"></dl>
     </div>
     <div>
@@ -328,7 +328,7 @@
     const own = MOCK.isOwnMmr(p);
     document.getElementById('mmr-box').className = own ? 'todo full' : '';
     document.getElementById('mmr-from').hidden = !own;
-    document.getElementById('mmr-from').innerHTML = own ? `<b>Indicado al crear la cuenta: ${MOCK.num(p.mmr)}.</b> Corrígelo si no va con su medalla en Dota.` : '';
+    document.getElementById('mmr-from').innerHTML = own ? `<b>Indicó ${MOCK.num(p.mmr)} MMR.</b> Corrígelo si no va con su medalla en Dota.` : '';
     document.querySelector('[data-save]').textContent = p.checked ? 'Guardar cambios' : 'Corroborar';
 
     const [since, last] = datesOf(p);

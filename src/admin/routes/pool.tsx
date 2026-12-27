@@ -1,10 +1,10 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer } from '../../db/repository.js';
-import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, matchesSearch, medalForMmr, parseMmrInput, validateMedalCuts } from '../../domain/pool.js';
+import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, isUnchecked, matchesSearch, medalForMmr, parseMmrInput, validateMedalCuts } from '../../domain/pool.js';
 import { dayAndMonth, shortDateTime } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { askDota } from '../../services/accounts.js';
-import { driftedPlayers, keepChoices, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
+import { driftedPlayers, keepChoices, keepMmr, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
@@ -53,7 +53,7 @@ function renderList(c: Context<AdminEnv>, deps: Deps, view: View, extra: Extra =
   const waiting = (player: PoolPlayer) => Number(registrations.get(player.id)?.state !== 'revision');
   const lists: Record<View, PoolPlayer[]> = {
     todos: players,
-    porcorroborar: players.filter((player) => !player.checkedAt).sort((a, b) => waiting(a) - waiting(b)),
+    porcorroborar: players.filter(isUnchecked).sort((a, b) => waiting(a) - waiting(b)),
     revisar: driftedPlayers(players, cuts),
     bloqueados: players.filter((player) => player.blocked),
   };
@@ -105,7 +105,7 @@ export function poolRoutes(deps: Deps) {
       typed = {
         id: player.id,
         accountId,
-        mmr: (c.req.query('mmr') ?? '').slice(0, 5),
+        mmr: keepMmr((c.req.query('mmr') ?? '').slice(0, 5), c.req.query('asked'), current),
         ...keepChoices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', current),
         lookup,
       };
@@ -122,11 +122,14 @@ export function poolRoutes(deps: Deps) {
     const body = await readBody(c);
     const player = repo.getPoolPlayer(Number(c.req.param('id')));
     if (!player) return missing(c, 'porcorroborar', 'Ese jugador no existe.');
-    if (player.checkedAt) return missing(c, 'porcorroborar', `«${player.name}» ya estaba corroborado.`);
+    if (!isUnchecked(player)) return missing(c, 'porcorroborar', `«${player.name}» ya estaba corroborado.`);
     const typed = keepChoices({ accountId: str(body, 'accountId'), mmr: str(body, 'mmr'), region: str(body, 'region'), roles: strList(body, 'roles') }, str(body, 'was'), player);
     const parsed = parseRecord(repo, { ...valuesOf(player), ...typed }, { ownId: player.id, dotaRequired: 'Falta el ID de Dota. Es obligatorio para corroborar.' });
-    if (!parsed.ok) return renderList(c, deps, 'porcorroborar', { typed: { id: player.id, ...typed, errors: parsed.errors }, status: 400 });
-    saveRecord(repo, player, parsed.value, c.get('admin').username, true);
+    if (!parsed.ok) {
+      const mmr = keepMmr(typed.mmr, str(body, 'asked'), player);
+      return renderList(c, deps, 'porcorroborar', { typed: { id: player.id, ...typed, mmr, errors: parsed.errors }, status: 400 });
+    }
+    saveRecord(repo, player, parsed.value, c.get('admin').username, { asked: str(body, 'asked') || null });
     deps.events.registrationsChanged();
     setFlash(c, 'ok', `Datos de ${player.name} corroborados.`);
     return c.redirect(viewPath('porcorroborar'), 303);
@@ -150,7 +153,7 @@ export function poolRoutes(deps: Deps) {
       const text = value === '' || mmr.ok ? 'Escribe el MMR nuevo.' : mmr.error;
       return renderList(c, deps, 'revisar', { driftError: { id: player.id, text, value }, status: 400 });
     }
-    saveRecord(repo, player, { ...player, mmr: mmr.value }, admin, true);
+    saveRecord(repo, player, { ...player, mmr: mmr.value }, admin, { asked: null });
     deps.events.registrationsChanged();
     setFlash(c, 'ok', `MMR de ${player.name}: de ${before} a ${mmr.value.toLocaleString('es-PE')}.`);
     return c.redirect(viewPath('revisar'), 303);

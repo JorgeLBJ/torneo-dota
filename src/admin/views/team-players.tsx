@@ -3,14 +3,14 @@ import type { FC } from 'hono/jsx';
 import type { TeamPlayer } from '../../db/registrations.js';
 import type { PoolPlayer, Team, Tournament } from '../../db/repository.js';
 import { resolveEmblem } from '../../domain/emblem.js';
-import { medalForMmr, positionShort, POSITIONS, type MedalCut } from '../../domain/pool.js';
+import { medalForMmr, mmrPending, positionShort, POSITIONS, type MedalCut, type MmrStanding } from '../../domain/pool.js';
 import { EmblemSourcesContext } from '../../emblem-view.js';
 import { TEAM_SIZE } from '../../services/team-players.js';
 import { teamColor } from './layout.js';
 import { Select } from './parts.js';
 import { MedalBadge, OwnMmr, num } from './player-parts.js';
 
-export type BenchPlayer = Pick<PoolPlayer, 'id' | 'name' | 'mmr' | 'mmrDeclared' | 'roles'>;
+export type BenchPlayer = Pick<PoolPlayer, 'id' | 'name' | 'roles'> & MmrStanding;
 
 export interface Board {
   tournament: Tournament;
@@ -69,10 +69,10 @@ const Bench: FC<{ board: Board; free: BenchPlayer[] }> = ({ board, free }) => (
             <Medal mmr={player.mmr} cuts={board.medalCuts} />
             <b>{player.name}</b>
             <span class="num">{num(player.mmr)}</span>
-            {player.mmrDeclared ? <OwnMmr declared /> : <small>{rolesText(player.roles)}</small>}
+            {mmrPending(player) ? <OwnMmr player={player} /> : <small>{rolesText(player.roles)}</small>}
           </button>
           <MoveSelect player={player} teams={board.teams} />
-          {player.mmrDeclared ? (
+          {mmrPending(player) ? (
             <a class="btn sm tm-check" href={`/admin/jugadores/${player.id}`} aria-label={`Corroborar a ${player.name}`}>
               Corroborar
             </a>
@@ -112,7 +112,7 @@ const Slot: FC<{ board: Board; team: Team; member: TeamPlayer }> = ({ board, tea
         C
       </span>
     ) : null}
-    <OwnMmr declared={member.mmrDeclared} />
+    <OwnMmr player={member} />
   </li>
 );
 
@@ -214,7 +214,7 @@ const PickDialog: FC<{ board: Board; free: BenchPlayer[] }> = ({ board, free }) 
           <span>
             {player.name}
             <small>{rolesText(player.roles)}</small>
-            <OwnMmr declared={player.mmrDeclared} />
+            <OwnMmr player={player} />
           </span>
           <b>{num(player.mmr)}</b>
         </label>

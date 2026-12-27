@@ -1,4 +1,5 @@
 import type Database from 'better-sqlite3';
+import type { MmrStanding } from '../domain/pool.js';
 import type { Currency, Refund, RegistrationMethod, RegistrationState } from '../domain/registrations.js';
 
 // SQL of the registrations: their payments, screenshots, history, and the players of a team.
@@ -32,14 +33,14 @@ export interface Registration {
 }
 
 /** A registration with what every list shows of its player and tournament. */
-export interface RegistrationRow extends Registration {
+export interface RegistrationRow extends Registration, MmrStanding {
   playerName: string;
   region: string | null;
-  mmr: number | null;
-  mmrDeclared: boolean;
   accountId: number | null;
-  /** The admin corroborated the Dota ID and the MMR. */
+  /** An admin corroborated the Dota ID, and the MMR since the player's latest registration. */
   checked: boolean;
+  /** An admin corroborated the Dota ID, now or for an earlier tournament. */
+  dotaChecked: boolean;
   /** An admin blocked the account: it cannot sign in. */
   blocked: boolean;
   email: string;
@@ -84,13 +85,11 @@ type RegistrationPatch = Partial<
   Pick<Registration, 'state' | 'outcome' | 'method' | 'currency' | 'amount' | 'fee' | 'operation' | 'message' | 'refund' | 'sentAt' | 'decidedAt' | 'decidedBy'>
 >;
 
-export interface TeamPlayer {
+export interface TeamPlayer extends MmrStanding {
   teamId: number;
   playerId: number;
   name: string;
   region: string | null;
-  mmr: number | null;
-  mmrDeclared: boolean;
   captain: boolean;
   roles: number[];
 }
@@ -98,7 +97,8 @@ export interface TeamPlayer {
 const ROW_SELECT = `SELECT r.id, r.tournament_id AS tournamentId, r.player_id AS playerId, r.state, r.outcome, r.source, r.method,
   r.currency, r.amount, r.fee, r.operation, r.paid_on AS paidOn, r.note, r.message, r.refund, r.sent_at AS sentAt,
   r.decided_at AS decidedAt, r.decided_by AS decidedBy, r.created_at AS createdAt, r.updated_at AS updatedAt,
-  p.name AS playerName, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.account_id AS accountId, p.checked_at IS NOT NULL AS checked,
+  p.name AS playerName, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.mmr_recheck_at AS recheckAt, p.mmr_stated AS mmrStated,
+  p.account_id AS accountId, p.checked_at IS NOT NULL AS dotaChecked, p.checked_at IS NOT NULL AND p.mmr_recheck_at IS NULL AS checked,
   a.blocked_at IS NOT NULL AS blocked, a.email, t.name AS tournamentName, t.slug AS tournamentSlug,
   (SELECT MAX(f.id) FROM registration_proofs f WHERE f.registration_id = r.id) AS proofId
   FROM registrations r
@@ -106,8 +106,15 @@ const ROW_SELECT = `SELECT r.id, r.tournament_id AS tournamentId, r.player_id AS
   JOIN tournaments t ON t.id = r.tournament_id
   JOIN player_accounts a ON a.player_id = r.player_id`;
 
-type RawRow = Omit<RegistrationRow, 'mmrDeclared' | 'checked' | 'blocked'> & { mmrDeclared: 0 | 1; checked: 0 | 1; blocked: 0 | 1 };
-const toRow = (row: RawRow): RegistrationRow => ({ ...row, mmrDeclared: row.mmrDeclared === 1, checked: row.checked === 1, blocked: row.blocked === 1 });
+type RowFlag = 'mmrDeclared' | 'checked' | 'dotaChecked' | 'blocked';
+type RawRow = Omit<RegistrationRow, RowFlag> & Record<RowFlag, 0 | 1>;
+const toRow = (row: RawRow): RegistrationRow => ({
+  ...row,
+  mmrDeclared: row.mmrDeclared === 1,
+  checked: row.checked === 1,
+  dotaChecked: row.dotaChecked === 1,
+  blocked: row.blocked === 1,
+});
 
 export function createRegistrationStore(db: Database.Database, now: () => Date) {
   const q = {
@@ -153,7 +160,8 @@ export function createRegistrationStore(db: Database.Database, now: () => Date) 
     listEvents: db.prepare('SELECT kind, message, author, created_at AS createdAt FROM registration_events WHERE registration_id = ? ORDER BY id'),
 
     listTeamPlayers: db.prepare(
-      `SELECT tp.team_id AS teamId, tp.player_id AS playerId, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, tp.captain,
+      `SELECT tp.team_id AS teamId, tp.player_id AS playerId, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.mmr_recheck_at AS recheckAt,
+         p.mmr_stated AS mmrStated, tp.captain,
          (SELECT group_concat(position) FROM (SELECT position FROM pool_roles WHERE player_id = p.id ORDER BY position)) AS roles
        FROM team_players tp JOIN pool_players p ON p.id = tp.player_id
        WHERE tp.tournament_id = ? ORDER BY tp.team_id, tp.captain DESC, tp.created_at, p.name COLLATE NOCASE`,

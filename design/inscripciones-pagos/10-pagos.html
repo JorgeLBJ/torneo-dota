@@ -181,7 +181,7 @@ html.clean .detail .decide{bottom:0}
       ${i.low ? row('bad', 'El monto no alcanza', `Pagó ${M.amountText(p)} de ${money(p, fee(p))}. Faltan ${money(p, fee(p) - p.amount)}.`) : row('', 'El monto coincide', `${M.amountText(p)}, igual que la inscripción.`)}
       ${i.reused ? row('bad', 'La operación ya fue usada', `${p.op} está confirmada para ${i.reused.name} desde el ${short(i.reused.decided)}.`) : !p.op ? row('warn', 'Sin número de operación', `Compara la fecha, el monto y el nombre con ${M.accountOf(p.method)}.`) : row('', 'Operación sin usar', 'Ningún otro pago confirmado tiene este número.')}
       ${row('', 'Enviado antes del cierre', `Las inscripciones cierran el ${T.closes}.`)}
-      ${i.unchecked ? row('warn', 'MMR por corroborar', `Indicó ${M.num(p.mmr)} MMR al crear su cuenta.`) : row('', 'MMR corroborado', `${M.num(p.mmr)} MMR.`)}
+      ${i.unchecked ? row('warn', 'MMR por corroborar', `Indicó ${M.num(p.mmr)} MMR.`) : row('', 'MMR corroborado', `${M.num(p.mmr)} MMR.`)}
       ${p.checked ? row('', 'ID de Dota corroborado', `Es el ${p.dotaId}.`) : row('warn', 'ID de Dota por corroborar', `Es el ${p.dotaId}. Puedes confirmar y consultarlo después.`)}
       ${noSeats() ? row('bad', 'No quedan cupos', `${T.confirmed} de ${T.seats} ocupados.`) : row('', `Quedan ${T.seats - T.confirmed} cupos`, `${T.confirmed} de ${T.seats} ocupados.`)}
     </ul>`;

@@ -86,6 +86,7 @@ describe('several screenshots at the same time', () => {
     const form = new FormData();
     form.set('method', 'yape');
     form.set('amount_pen', '30');
+    form.set('mmr', '4310');
     form.set('operation', operation);
     form.set('proof', new File([new Uint8Array(png)], 'captura.png', { type: 'image/png' }));
     return fetch(`${base}${path}`, { method: 'POST', body: form, headers: { cookie, origin: base }, redirect: 'manual' });

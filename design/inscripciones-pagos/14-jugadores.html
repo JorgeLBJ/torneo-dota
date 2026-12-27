@@ -56,7 +56,7 @@
   <div class="head">
     <div data-new="Cambia: antes Bolsa de jugadores">
       <h1>Jugadores</h1>
-      <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.</p>
+      <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR en cada torneo y tú lo corroboras.</p>
     </div>
     <div class="actions">
       <button class="btn" type="button" data-goto="revisar">Actualizar desde Dota</button>
@@ -106,7 +106,7 @@
   </section>
 
   <section class="card verify-card" style="padding:0" data-state="porcorroborar" data-new="Nuevo">
-    <p class="verify-lead">El jugador indicó su ID de Dota y su MMR al crear su cuenta. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
+    <p class="verify-lead">El jugador indica su ID de Dota al crear su cuenta y su MMR en cada inscripción. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
     <span class="verify-done" role="status" id="done" hidden></span>
     <ul class="verify" id="verify" aria-label="Cuentas por corroborar"></ul>
   </section>
@@ -187,7 +187,7 @@
     <div>
       <label class="f" for="mmr-${p.id}">MMR</label>
       <input id="mmr-${p.id}" class="mmr" style="margin-top:5px;width:100%" inputmode="numeric" maxlength="5" placeholder="Ej. 3200" value="${p.mmr ?? ''}">
-      ${MOCK.ownMmr(p, `Indicado al crear la cuenta: ${MOCK.num(p.mmr)}`)}
+      ${MOCK.ownMmr(p, `Indicó ${MOCK.num(p.mmr)} MMR.`)}
       <div data-live style="margin-top:8px">${MOCK.medalBadge(p.mmr)}</div>
       <label class="f" for="region-${p.id}" style="margin-top:10px">Región</label>
       <select id="region-${p.id}" class="region" style="margin-top:5px">${[['', 'Sin región'], ['PE', 'PE · Perú'], ['EU', 'EU · Europa'], ['US', 'US · Estados Unidos']].map(([code, label]) => `<option value="${code}"${code === (p.region || 'PE') ? ' selected' : ''}>${label}</option>`).join('')}</select>

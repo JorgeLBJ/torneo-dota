@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, RegistrationCounts, RegistrationRow, Tournament } from '../../db/repository.js';
-import { medalForMmr, type MedalCut } from '../../domain/pool.js';
+import { medalForMmr, mmrPending, type MedalCut } from '../../domain/pool.js';
 import { formatMoney, isFree } from '../../domain/registrations.js';
 import { listText, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
@@ -121,9 +121,9 @@ const ModeAction: FC<{ tournament: Tournament; counts: RegistrationCounts }> = (
   );
 };
 
-/** Confirmed players whose MMR is still their own word. */
+/** Confirmed players whose MMR an admin still has to corroborate. */
 const Unchecked: FC<{ tournament: Tournament; entries: RosterEntry[] }> = ({ tournament, entries }) => {
-  const players = entries.filter(({ player }) => player.mmrDeclared).map(({ player }) => player);
+  const players = entries.filter(({ player }) => mmrPending(player)).map(({ player }) => player);
   const [first] = players;
   if (!first) return null;
   const one = players.length === 1;
@@ -133,7 +133,7 @@ const Unchecked: FC<{ tournament: Tournament; entries: RosterEntry[] }> = ({ tou
   return (
     <div class="note alert-line" role="status">
       <span>
-        {`Falta corroborar a ${listText(listed)}. ${one ? 'Entra' : 'Entran'} ${where} con el MMR que ${one ? 'indicó' : 'indicaron'} al crear su cuenta.`}
+        {`Falta corroborar a ${listText(listed)}. Mientras tanto ${one ? 'entra' : 'entran'} ${where} con el MMR de esta lista.`}
       </span>
       <a class="btn sm" href={one ? `/admin/jugadores/${first.id}` : '/admin/jugadores?ver=porcorroborar'}>
         Corroborar
@@ -242,7 +242,7 @@ const Roster: FC<Pick<RosterProps, 'tournament' | 'confirmed' | 'cuts'>> = ({ to
               <Who player={player} />
               <td data-label="MMR" class="num">
                 {num(player.mmr)}
-                <OwnMmr declared={player.mmrDeclared} />
+                <OwnMmr player={player} />
               </td>
               <td data-label="Medalla">
                 <MedalBadge medal={medalForMmr(player.mmr, cuts)} />

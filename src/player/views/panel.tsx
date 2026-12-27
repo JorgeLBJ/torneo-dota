@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { PaymentMethod, PoolPlayer, RegistrationRow } from '../../db/repository.js';
-import { MEDAL_ORDER, type Medal } from '../../domain/pool.js';
+import { isUnchecked, MEDAL_ORDER, type Medal } from '../../domain/pool.js';
 import { formatMoney, METHOD_NAMES, seatsLeftText } from '../../domain/registrations.js';
 import { FORMAT_INFO } from '../../domain/formats.js';
 import { shortDate, shortDay } from '../../format/human.js';
@@ -9,7 +9,7 @@ import { Icon, MethodIcon } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
-import { PanelPage } from './layout.js';
+import { ownMmrNote, PanelPage } from './layout.js';
 import { closingText, dayMonth, playerState, registerPath, registrationPath, StateTag, STATE_TAGS } from './registration.js';
 
 const num = (value: number) => value.toLocaleString('en-US');
@@ -244,12 +244,11 @@ const MyRecord: FC<{ player: PoolPlayer; medal: Medal | null }> = ({ player, med
       <div>
         <h3>{player.mmr === null ? 'Sin MMR' : `MMR ${num(player.mmr)}`}</h3>
         <p>{medal?.label ?? 'Sin medalla'}</p>
-        {player.checkedAt ? null : (
+        {isUnchecked(player) ? (
           <p class="row-unchecked">
-            <span class="pt-tag wait">Por corroborar</span>
-            {player.mmrDeclared ? ' Es el que indicaste al crear tu cuenta. El organizador lo revisa y puede corregirlo.' : ''}
+            <span class="pt-tag wait">Por corroborar</span> {ownMmrNote(player)}
           </p>
-        )}
+        ) : null}
         {player.roles.length > 0 ? null : <p>Todavía no elegiste tus roles. Márcalos en tu ficha.</p>}
       </div>
       <div class="row-go">

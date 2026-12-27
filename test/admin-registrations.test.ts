@@ -118,14 +118,14 @@ describe('inscritos screen', () => {
       confirmRegistration(t.repo, sendPayment(t.repo, other.id, player.id).id, 'admin', now());
       const html = await page(`/admin/t/${other.id}/inscritos`);
       const where = format === 'draft_league' ? 'a la previa' : 'a los equipos';
-      expect(html).toContain(`Falta corroborar a P ${format}. Entra ${where} con el MMR que indicó al crear su cuenta.`);
+      expect(html).toContain(`Falta corroborar a P ${format}. Mientras tanto entra ${where} con el MMR de esta lista.`);
       expect(html).toContain(`href="/admin/jugadores/${player.id}"`);
-      expect(html).toContain('Indicado al crear la cuenta');
+      expect(html).toContain('Indicado por el jugador');
     }
     inscribed('Uno', { mmrDeclared: true });
     inscribed('Dos', { mmrDeclared: true });
     const html = await page();
-    expect(html).toMatch(/Falta corroborar a (Uno y Dos|Dos y Uno)\. Entran a los equipos con el MMR que indicaron al crear su cuenta\./);
+    expect(html).toMatch(/Falta corroborar a (Uno y Dos|Dos y Uno)\. Mientras tanto entran a los equipos con el MMR de esta lista\./);
     expect(html).toContain('href="/admin/jugadores?ver=porcorroborar"');
   });
 
@@ -175,7 +175,7 @@ describe('inscritos screen', () => {
     expect(lines).toHaveLength(4);
     const text = lines.join('\n');
     expect(text).toContain(`"'=HYPERLINK(""x"")";PE;3000;`);
-    expect(text).toContain('"Ana; ""la"" capa";PE;4000;Indicado al crear la cuenta;');
+    expect(text).toContain('"Ana; ""la"" capa";PE;4000;Indicado por el jugador;');
     expect(text).toContain("'@nayra;");
     expect(text).toContain(';Yape;S/ 30.00;');
     expect(text).not.toContain('correo.example');

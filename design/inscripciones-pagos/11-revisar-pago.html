@@ -244,7 +244,7 @@ dialog.confirm-modal:focus-visible{outline:none}
   function checks() {
     const i = issues();
     const used = taken() + (done ? 1 : 0);
-    const mmrRow = checked ? row('', 'MMR corroborado', `${M.num(mmr)} MMR.`) : row('warn', 'MMR por corroborar', `Indicó ${M.num(mmr)} MMR al crear su cuenta.`);
+    const mmrRow = checked ? row('', 'MMR corroborado', `${M.num(mmr)} MMR.`) : row('warn', 'MMR por corroborar', `Indicó ${M.num(mmr)} MMR.`);
     const idRow = checked ? row('', 'ID de Dota corroborado', `Es el ${dotaId}.`) : row('warn', 'ID de Dota por corroborar', `Es el ${dotaId}. Puedes confirmar y consultarlo después.`);
     const seatsRow = used >= T.seats ? row('bad', 'No quedan cupos', `${used} de ${T.seats} ocupados.`) : row('', `Quedan ${T.seats - used} cupos`, `${used} de ${T.seats} ocupados.`);
     if (p.free) return idRow + mmrRow + seatsRow;
@@ -287,19 +287,19 @@ dialog.confirm-modal:focus-visible{outline:none}
         <div><dt>N.º de operación</dt><dd class="num">${p.op || '—'}</dd></div>`}
         <div><dt>Ficha</dt><dd><a href="${M.recordOf(p)}">Ver ficha del jugador</a></dd></div>
       </dl>
-      ${needsCheck && checked ? `<p class="flash ok" role="status">Corroboraste a ${p.name}: ID de Dota ${dotaId}, ${M.num(mmr)} MMR${mmr !== p.mmr ? ` (al crear su cuenta indicó ${M.num(p.mmr)})` : ''}.</p>` : ''}
+      ${needsCheck && checked ? `<p class="flash ok" role="status">Corroboraste a ${p.name}: ID de Dota ${dotaId}, ${M.num(mmr)} MMR${mmr !== p.mmr ? ` (el jugador indicó ${M.num(p.mmr)})` : ''}.</p>` : ''}
       ${needsCheck && !checked ? `<div class="mmr-box">
           <h3>Corroborar su ID de Dota y su MMR</h3>
-          <p>Los indicó al crear su cuenta. Consulta el ID y corrige lo que haga falta.</p>
+          <p>Los indicó el jugador. Consulta el ID y corrige lo que haga falta.</p>
           <label class="f" for="dota">ID de Dota</label>
           <div class="copyline"><input id="dota" inputmode="numeric" maxlength="12" placeholder="Ej. 100000000" value="${dotaId || ''}"><button class="btn" type="button" data-act="lookup">Consultar</button></div>
           <p class="said" id="said" role="status" hidden></p>
           <div class="mmr-row"><label class="f">MMR<input id="mmr" inputmode="numeric" maxlength="5" placeholder="Ej. 3200" value="${mmr ?? ''}"></label><output id="medal" for="mmr">${M.medalBadge(mmr)}</output></div>
-          ${M.ownMmr(p, `Indicado al crear la cuenta: ${M.num(p.mmr)}`)}
+          ${M.ownMmr(p, `Indicó ${M.num(p.mmr)} MMR.`)}
           <label class="f">Región<select id="region"><option value="">Sin región</option>${[['PE', 'Perú'], ['EU', 'Europa'], ['US', 'Estados Unidos']].map(([code, label]) => `<option value="${code}"${code === region ? ' selected' : ''}>${code} · ${label}</option>`).join('')}</select></label>
           <fieldset><legend>Roles</legend><div class="pool-checks">${Object.entries(M.ROLES).map(([, r]) => `<label class="pool-check"><input type="checkbox">${r[1]}</label>`).join('')}</div></fieldset>
           <button class="btn pri" type="button" data-act="check">Corroborar</button>
-          <p>Puedes confirmar a ${p.name} sin corroborar, y entra a la previa con ese MMR, marcado como «Indicado al crear la cuenta».</p>
+          <p>Puedes confirmar a ${p.name} sin corroborar: mientras tanto cuenta con ${M.num(p.mmr)} MMR, marcado como «Indicado por el jugador».</p>
         </div>` : ''}
       ${pending || p.state === 'observado' ? `<ul class="checks" id="checks">${checks()}</ul>` : ''}
       ${(pending || p.state === 'observado') && !p.free ? `<p class="note">Solo tú puedes comprobar que el dinero llegó. Revisa ${account} antes de confirmar.${p.method === 'iban' ? ' Una transferencia puede tardar un día hábil en llegar.' : ''}</p>` : ''}

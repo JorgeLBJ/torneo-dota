@@ -165,7 +165,7 @@ main{gap:16px}
         : `Todos los inscritos tienen equipo. ${places > total ? `Para llenar los ${places} puestos faltan ${places - total} inscritos.` : ''}`;
     $('bench').innerHTML = free.map((n) => {
       const p = M.byName(n);
-      return `<li><button type="button" class="free" data-sel="${n}" aria-pressed="${selected === n}">${medalImg(p)}<b>${n}</b><span class="num">${M.num(p.mmr)}</span>${M.ownMmr(p, 'MMR indicado al crear la cuenta') || `<small>${roleText(p)}</small>`}</button>${n === late ? '<a class="btn sm check" href="15-jugador-ficha.html#nueva">Corroborar</a>' : ''}</li>`;
+      return `<li><button type="button" class="free" data-sel="${n}" aria-pressed="${selected === n}">${medalImg(p)}<b>${n}</b><span class="num">${M.num(p.mmr)}</span>${M.ownMmr(p, 'MMR indicado por el jugador') || `<small>${roleText(p)}</small>`}</button>${n === late ? '<a class="btn sm check" href="15-jugador-ficha.html#nueva">Corroborar</a>' : ''}</li>`;
     }).join('');
 
     $('teams').innerHTML = teams.map((t, i) => {
@@ -174,7 +174,7 @@ main{gap:16px}
         const p = M.byName(n);
         return `<li class="slot">${medalImg(p)}<span class="nm">${n}</span><span class="num">${M.num(p.mmr)}</span>
           <button type="button" class="round-btn" data-cap="${n}" data-team="${i}" aria-pressed="${t.captain === n}" aria-label="${t.captain === n ? `${n} es el capitán` : `Marcar capitán a ${n}`}" title="${t.captain === n ? 'Capitán' : 'Marcar capitán'}">C</button>
-          <button type="button" class="round-btn rm" data-rm="${n}" data-team="${i}" aria-label="Quitar a ${n} de ${t.name}" title="Quitar del equipo">✕</button>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</li>`;
+          <button type="button" class="round-btn rm" data-rm="${n}" data-team="${i}" aria-label="Quitar a ${n} de ${t.name}" title="Quitar del equipo">✕</button>${M.ownMmr(p, 'MMR indicado por el jugador')}</li>`;
       }).join('');
       const blanks = Array.from({ length: empty }, () => `<li><button type="button" class="add${selected ? ' target' : ''}" data-add="${i}">${selected ? `Colocar a ${selected} aquí` : '＋ Añadir jugador'}</button></li>`).join('');
       const cap = !t.players.length ? '<p class="cap-line">Sin jugadores todavía</p>' : t.captain ? `<p class="cap-line">Capitán: <b>${t.captain}</b></p>` : '<p class="cap-line miss">Falta marcar capitán</p>';
@@ -199,7 +199,7 @@ main{gap:16px}
     const rows = free.filter((n) => n.toLowerCase().includes(query) && (!role || M.byName(n).roles.includes(role)));
     $('pickList').innerHTML = rows.map((n) => {
       const p = M.byName(n);
-      return `<label class="opt"><input type="${room() === 1 ? 'radio' : 'checkbox'}" name="pickPlayer" value="${n}"${kept.includes(n) ? ' checked' : ''}>${medalImg(p)}<span>${n}<small>${roleText(p)}</small>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</span><b>${M.num(p.mmr)}</b></label>`;
+      return `<label class="opt"><input type="${room() === 1 ? 'radio' : 'checkbox'}" name="pickPlayer" value="${n}"${kept.includes(n) ? ' checked' : ''}>${medalImg(p)}<span>${n}<small>${roleText(p)}</small>${M.ownMmr(p, 'MMR indicado por el jugador')}</span><b>${M.num(p.mmr)}</b></label>`;
     }).join('') || `<p class="muted">${free.length ? 'Nadie coincide con el filtro.' : 'No queda ningún inscrito sin equipo. Quita a alguien de otro equipo para moverlo.'}</p>`;
     syncPick();
   }

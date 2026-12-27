@@ -29,6 +29,7 @@ import {
   MEDAL_ORDER,
   POSITIONS,
   medalForMmr,
+  mmrMark,
   positionShort,
   type Medal,
   type MedalCut,
@@ -343,8 +344,9 @@ const MiniWheel: FC<{ teams: DraftTeam[] }> = ({ teams }) => {
 // ---------------------------------------------------------------------------------------------------------
 // 01 · Configuration
 
-/** Mockup 20 words the mark for a list where the number is not labelled. */
-const OwnMark: FC<{ own: boolean }> = ({ own }) => (own ? <small class="mmr-own">MMR indicado al crear la cuenta</small> : null);
+/** The mark inside a sentence, or after «MMR» where the number is not labelled. */
+const lower = (mark: string): string => mark.charAt(0).toLowerCase() + mark.slice(1);
+const OwnMark: FC<{ mark: string | undefined }> = ({ mark }) => (mark ? <small class="mmr-own">MMR {lower(mark)}</small> : null);
 
 const reviewPath = (tournamentId: number) => `/admin/pagos?estado=revision&torneo=${tournamentId}`;
 const reviewText = (review: number) => `Ver pagos por revisar (${review})`;
@@ -369,7 +371,7 @@ const EmptyParts: FC<{ tournamentId: number; link: string; review: number }> = (
   </div>
 );
 
-/** Participants who enter the draw with the MMR they gave themselves. */
+/** Participants whose MMR an admin still has to corroborate. */
 const UncheckedNote: FC<{ players: DraftPlayer[]; href: string }> = ({ players, href }) => {
   const [first] = players;
   if (!first) return null;
@@ -379,8 +381,8 @@ const UncheckedNote: FC<{ players: DraftPlayer[]; href: string }> = ({ players, 
         <b>Por corroborar: {listText(players.map((player) => player.name))}</b>
         <small>
           {players.length === 1
-            ? `Entra al sorteo con ${fmt(first.mmr)}, el MMR que indicó al crear su cuenta. Conviene revisarlo antes de girar.`
-            : 'Entran al sorteo con el MMR que indicaron al crear su cuenta. Conviene revisarlos antes de girar.'}
+            ? `Entra al sorteo con ${fmt(first.mmr)}. Conviene corroborarlo antes de girar.`
+            : 'Entran al sorteo con el MMR de esta lista. Conviene corroborarlos antes de girar.'}
         </small>
       </span>
       <a class="btn sm" href={href}>
@@ -410,7 +412,7 @@ const LeftOut: FC<{ players: RegistrationRow[]; base: string; open: boolean }> =
           <li>
             <span>
               <b>{player.playerName}</b> <span class="muted">{player.mmr === null ? 'Sin MMR' : `${fmt(player.mmr)} MMR`}</span>
-              <OwnMark own={player.mmrDeclared} />
+              <OwnMark mark={mmrMark(player)} />
             </span>
             {player.mmr === null ? (
               <a class="btn sm" href={`/admin/jugadores/${player.playerId}`}>
@@ -439,11 +441,11 @@ const LeftOut: FC<{ players: RegistrationRow[]; base: string; open: boolean }> =
 const OutDialog: FC<{
   player: DraftPlayer;
   registration: RegistrationRow | undefined;
-  own: boolean;
+  mark: string | undefined;
   drawn: 'captain' | 'pick' | null;
   tournamentId: number;
   open: boolean;
-}> = ({ player, registration, own, drawn, tournamentId, open }) => {
+}> = ({ player, registration, mark, drawn, tournamentId, open }) => {
   const base = `/admin/t/${tournamentId}/previa`;
   const id = `out-${player.id}`;
   const paid = registration !== undefined && registration.amount > 0;
@@ -458,7 +460,7 @@ const OutDialog: FC<{
     <dialog class="confirm-modal wide out-dialog" id={id} aria-labelledby={`${id}-title`} open={open}>
       <h2 id={`${id}-title`}>¿Dejar fuera a {player.name} de la previa?</h2>
       <p>
-        {fmt(player.mmr)} MMR{own ? ', indicado al crear la cuenta' : ''}.{payment}
+        {fmt(player.mmr)} MMR{mark ? `, ${lower(mark)}` : ''}.{payment}
       </p>
       <ul class="consequences">
         <li>No entra en el sorteo de esta previa.</li>
@@ -494,8 +496,8 @@ export const PreviaView: FC<{
   teams: DraftTeam[];
   /** The confirmed registrations of the tournament: who may play. */
   confirmed: RegistrationRow[];
-  /** Ids whose MMR is still the one they gave when creating the account. */
-  unchecked: ReadonlySet<number>;
+  /** The mark of each player whose MMR is still to corroborate (`mmrMark`), by id. */
+  unchecked: ReadonlyMap<number, string>;
   /** Payments of this tournament waiting for review. */
   review: number;
   /** The public registration link. */
@@ -609,7 +611,7 @@ export const PreviaView: FC<{
                           <Roles roles={player.roles} />
                           <span>{player.region ?? 'sin región'}</span>
                         </span>
-                        <OwnMark own={unchecked.has(player.id)} />
+                        <OwnMark mark={unchecked.get(player.id)} />
                       </div>
                       <span class="mmr">{fmt(player.mmr)}</span>
                       {open ? (
@@ -733,12 +735,12 @@ export const PreviaView: FC<{
                                 data-meta={fmt(player.mmr)}
                               >
                                 {player.name} · {fmt(player.mmr)}
-                                {unchecked.has(player.id) ? ', indicado al crear la cuenta' : ''}
+                                {unchecked.has(player.id) ? `, ${lower(unchecked.get(player.id)!)}` : ''}
                               </option>
                             );
                           })}
                       </Select>
-                      <OwnMark own={current !== null && unchecked.has(current)} />
+                      <OwnMark mark={current === null ? undefined : unchecked.get(current)} />
                       <div class="budget">
                         <span class="draft-avg" title="MMR promedio por jugador del equipo">
                           {avgText(team.average)}
@@ -852,7 +854,7 @@ export const PreviaView: FC<{
                         </b>
                         <small>
                           {listText(unsure.map((player) => player.name))}{' '}
-                          {plural(unsure.length, 'entra con el MMR que indicó', 'entran con el MMR que indicaron')} al crear su cuenta.{' '}
+                          {plural(unsure.length, 'entra', 'entran')} con el MMR de esta lista.{' '}
                           <a href={unsureHref}>Corroborar</a>
                         </small>
                       </div>
@@ -933,7 +935,7 @@ export const PreviaView: FC<{
               <OutDialog
                 player={player}
                 registration={registrations.get(player.id)}
-                own={unchecked.has(player.id)}
+                mark={unchecked.get(player.id)}
                 drawn={captains.some((captain) => captain.playerId === player.id) ? 'captain' : pickedIds.has(player.id) ? 'pick' : null}
                 tournamentId={tournament.id}
                 open={asking === player.id}

@@ -208,9 +208,13 @@ export interface PoolPlayer {
   region: string | null;
   /** Null only in records older than the player accounts: every form asks for it (0 when the player has none). */
   mmr: number | null;
-  /** True while the MMR is the one the player gave when creating the account («Indicado al crear la cuenta»). */
+  /** True while the MMR is only the player's word («Indicado por el jugador»). */
   mmrDeclared: boolean;
-  /** When and who corroborated the Dota ID and the MMR; null: still «Por corroborar». */
+  /** Since when a registration waits for an admin to corroborate the MMR again; null: none does. */
+  recheckAt: string | null;
+  /** The MMR the player gave in that registration; `mmr` stays in force until an admin decides. */
+  mmrStated: number | null;
+  /** When and who corroborated the Dota ID and the MMR; null: nobody ever did. It keeps the Dota ID locked. */
   checkedAt: string | null;
   checkedBy: string | null;
   /** The login address. */
@@ -477,8 +481,8 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
   };
 }
 
-const POOL_SELECT = `SELECT p.id, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.checked_at AS checkedAt,
-  p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.notes,
+const POOL_SELECT = `SELECT p.id, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.mmr_recheck_at AS recheckAt,
+  p.mmr_stated AS mmrStated, p.checked_at AS checkedAt, p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.notes,
   p.api_rank_tier AS apiRankTier, p.api_leaderboard_rank AS apiLeaderboardRank, p.api_synced_at AS apiSyncedAt,
   a.email, a.email_verified_at IS NOT NULL AS emailVerified, a.blocked_at IS NOT NULL AS blocked,
   p.created_at AS createdAt, p.updated_at AS updatedAt
@@ -560,7 +564,14 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     ),
     setPoolCheck: db.prepare(
       `UPDATE pool_players SET checked_at = @checkedAt, checked_by = @checkedBy,
-         mmr_declared = CASE WHEN @checkedAt IS NULL THEN mmr_declared ELSE 0 END, updated_at = @updatedAt WHERE id = @id`,
+         mmr_declared = CASE WHEN @checkedAt IS NULL THEN mmr_declared ELSE 0 END,
+         mmr_stated = CASE WHEN @checkedAt IS NOT NULL AND mmr_recheck_at IS @asked THEN NULL ELSE mmr_stated END,
+         mmr_recheck_at = CASE WHEN @checkedAt IS NOT NULL AND mmr_recheck_at IS @asked THEN NULL ELSE mmr_recheck_at END,
+         updated_at = @updatedAt WHERE id = @id`,
+    ),
+    setMmrRecheck: db.prepare(
+      `UPDATE pool_players SET mmr_recheck_at = @stamp, mmr_stated = COALESCE(@stated, mmr_stated),
+         mmr = CASE WHEN mmr_declared = 1 THEN COALESCE(@stated, mmr) ELSE mmr END, updated_at = @stamp WHERE id = @id`,
     ),
     setPoolSync: db.prepare(
       `UPDATE pool_players SET dota_nick = @dotaNick, api_rank_tier = @apiRankTier,
@@ -1147,12 +1158,29 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });
     },
-    /** Marks the Dota ID and the MMR as corroborated by an admin, or (null) as still to be corroborated. */
-    setPlayerChecked(id: number, admin: string | null): PoolPlayer {
+    /**
+     * Marks the Dota ID and the MMR as corroborated by an admin, or (null) as still to be corroborated. `asked` is the
+     * `recheckAt` the admin was looking at: a registration sent after that keeps waiting for them.
+     */
+    setPlayerChecked(id: number, admin: string | null, asked: string | null = null): PoolPlayer {
       const stamp = now().toISOString();
-      const info = q.setPoolCheck.run({ id, checkedAt: admin === null ? null : stamp, checkedBy: admin, updatedAt: stamp });
+      const info = q.setPoolCheck.run({ id, checkedAt: admin === null ? null : stamp, checkedBy: admin, asked, updatedAt: stamp });
       if (info.changes === 0) throw new Error('PoolPlayer not found');
       return requireRow(poolPlayerById(id), 'PoolPlayer');
+    },
+    /**
+     * A registration puts the MMR back to be corroborated. `stated` is what the player says it is now, or null when an
+     * admin registers them. What an admin wrote stays in force until one decides; what was only the player's word is
+     * replaced by their new one.
+     */
+    askMmrCheck(id: number, stated: number | null): PoolPlayer {
+      return inTransaction(() => {
+        const before = requireRow(poolPlayerById(id), 'PoolPlayer');
+        q.setMmrRecheck.run({ id, stated, stamp: now().toISOString() });
+        const player = requireRow(poolPlayerById(id), 'PoolPlayer');
+        if (player.mmr !== null && player.mmr !== before.mmr) accounts.logMmr(id, { mmr: player.mmr, origin: 'player', author: null });
+        return player;
+      });
     },
     deletePoolPlayer(id: number): void {
       q.deletePoolPlayer.run(id);
