@@ -125,7 +125,7 @@ export function checkNewEmail(repo: Repository, playerId: number, email: string)
 
 /**
  * Writes what the admin typed; `check` also marks the Dota ID and the MMR as corroborated by them, `asked` being the
- * `recheckAt` their form was drawn with.
+ * `recheckAt` their form was drawn with. Gives the player back as they are now.
  */
 export function saveRecord(
   repo: Repository,
@@ -133,10 +133,18 @@ export function saveRecord(
   input: Omit<RecordInput, 'accountId' | 'mmr'> & Pick<PoolPlayer, 'accountId' | 'mmr'>,
   admin: string,
   check?: { asked: string | null },
-): void {
-  repo.transaction(() => {
+): PoolPlayer {
+  return repo.transaction(() => {
     const { name, accountId, mmr, region, notes, roles } = input;
     repo.updatePoolPlayer(player.id, { name, accountId, mmr, region, notes, roles }, { author: admin });
     if (check) repo.setPlayerChecked(player.id, admin, check.asked);
+    return repo.getPoolPlayer(player.id)!;
   });
+}
+
+/** Who corroborated with a form older than another registration has to know that the newer MMR still waits. */
+export function newerClaim({ name, mmr, mmrStated }: PoolPlayer): string {
+  const other = mmrStated !== null && mmrStated !== mmr;
+  const rest = other ? ` e indicó ${mmrStated.toLocaleString('es-PE')}: falta corroborarlo` : ': falta corroborar su MMR de hoy';
+  return `Guardaste ${(mmr ?? 0).toLocaleString('es-PE')} MMR, pero ${name} se inscribió otra vez${rest}.`;
 }

@@ -292,7 +292,7 @@ describe('jugadores: MMR por revisar (S3)', () => {
     expect(await flashText(t, kept, cookie)).toContain('Quieto se queda con 4,310 MMR.');
     expect(t.repo.listMmrHistory(up.id)[0]).toMatchObject({ mmr: 4700, author: 'admin' });
     expect(t.repo.listMmrHistory(stay.id)).toHaveLength(1);
-    expect(await page(url)).toContain('Todos los MMR van con su medalla en Dota.');
+    expect(await page(url)).toContain('No hay ningún MMR por revisar.');
     const stale = await t.post(`${poolUrl}/${up.id}/mmr`, { mmr: '100', accion: 'guardar' }, cookie);
     expect(await flashText(t, stale, cookie)).toContain('ya no está por revisar');
     expect(t.repo.getPoolPlayer(up.id)?.mmr).toBe(4700);

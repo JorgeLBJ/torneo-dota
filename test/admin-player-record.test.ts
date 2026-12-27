@@ -109,7 +109,7 @@ describe('record (S3)', () => {
   it('keeps the roles and region the player chose while the admin had the record open', async () => {
     const player = add('Vonn', { accountId: 111, region: 'PE', roles: [1] });
     const html = await page(url(player.id));
-    expect(html).toContain('El jugador elige sus roles y su región en su ficha');
+    expect(html).toContain('también elige sus roles y su región, y aquí puedes corregirlos.');
     const was = /name="was" value="([^"]*)"/.exec(html)![1]!;
     t.repo.updatePoolPlayer(player.id, { ...get(player.id)!, region: 'EU', roles: [4, 5] });
     await save(player, { mmr: '5300', roles: ['1'], was });

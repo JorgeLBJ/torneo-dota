@@ -6,7 +6,8 @@ import type { Tournament } from '../src/db/repository.js';
 import { openDatabase } from '../src/db/open.js';
 import { confirmRegistration, endRegistration, registerByHand, resubmitRegistration, submitRegistration, type Payment } from '../src/services/registrations.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
-import { openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
+import { flashCookie } from './helpers/app.js';
+import { finish, openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
 import { migrationsUpTo } from './helpers/schema.js';
 
 // Every registration asks for the MMR again, and an admin corroborates it again (S5, L96).
@@ -292,5 +293,139 @@ describe('the screens of the admin', () => {
     expect(shown).toContain('Omi, al inscribirse');
     expect(shown).toContain('Omi, al crear su cuenta');
     expect(shown).toContain('Indicó 2,300 MMR.');
+  });
+});
+
+describe('what the independent review found', () => {
+  const path = () => `/admin/jugadores/${nayra.id}`;
+  /** What the browser sends from the record as it is drawn now. */
+  const drawn = async () => {
+    const html = await (await t.get(path(), sid)).text();
+    const value = (name: string) => new RegExp(`<input[^>]*name="${name}"[^>]*value="([^"]*)"`).exec(html)![1]!;
+    return { html, fields: { name: value('name'), accountId: value('accountId'), mmr: value('mmr'), region: 'PE', was: value('was'), asked: value('asked') } };
+  };
+  const after = async (res: Response) => text(await (await t.get(res.headers.get('location')!, `${sid}; ${flashCookie(res)}`)).text());
+
+  it('saves a note in the record without deciding about the MMR', async () => {
+    corroborated();
+    states(9000);
+    const { html, fields } = await drawn();
+    // Enter presses the first button of the form: it has to be the one that decides nothing.
+    const buttons = [...html.slice(html.indexOf('<form id="ficha"')).matchAll(/<button[^>]*name="accion"[^>]*value="(\w+)"/g)].map((m) => m[1]);
+    expect(buttons).toEqual(['guardar', 'corroborar']);
+    const res = await t.post(path(), { ...fields, notes: 'Llega tarde', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ mmr: 4310, mmrStated: 9000, notes: 'Llega tarde' });
+    expect(record().recheckAt).not.toBeNull();
+    expect(await after(res)).toContain('Cambios guardados. Su MMR sigue por corroborar.');
+  });
+
+  it('still lets an admin change the MMR in a form opened before the player registered', async () => {
+    corroborated();
+    const { fields } = await drawn();
+    states(9000);
+    await t.post(path(), { ...fields, mmr: '4400', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ mmr: 4400, mmrStated: 9000 });
+  });
+
+  it('lets the corroborated Dota ID be corrected while the MMR waits', async () => {
+    corroborated();
+    states(4500);
+    const { html, fields } = await drawn();
+    expect(html).toMatch(/<input id="accountId" name="accountId" value="100200300" inputmode/);
+    await t.post(path(), { ...fields, accountId: '100200399', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ accountId: 100200399, mmr: 4310 });
+  });
+
+  it('says that a newer number still waits when the form was older than it', async () => {
+    corroborated();
+    const first = states(4500);
+    const old = { name: 'Nayra', region: 'PE', mmr: '4500', asked: record().recheckAt! };
+    t.wait(60_000);
+    const cup = another();
+    states(4800, cup);
+    const posts: [string, Record<string, string>][] = [
+      [`/admin/pagos/${first.id}/corroborar`, { ...old, dota: '100200300', seen: `revision.${first.proofId}` }],
+      [`${path()}/corroborar`, { ...old, accountId: '100200300' }],
+      [path(), { ...old, accountId: '100200300', accion: 'corroborar' }],
+    ];
+    for (const [url, form] of posts) {
+      const shown = await after(await t.post(url, form, sid));
+      expect(shown, url).toContain('Guardaste 4,500 MMR, pero Nayra se inscribió otra vez e indicó 4,800: falta corroborarlo.');
+      expect(shown, url).not.toMatch(/corroborados\.|Corroboraste a/);
+    }
+  });
+
+  it('brings the newer number after «No es su cuenta»', async () => {
+    const omi = await t.addPlayer({ name: 'Omi', mmr: 2000, accountId: 7 });
+    sendPayment(t.repo, tour.id, omi.id, { mmr: 2300, operation: '9' });
+    const html = await (await t.post(`/admin/jugadores/${omi.id}/rechazar-id`, { name: 'Omi', accountId: '7', mmr: '2000', region: 'PE', asked: '' }, sid)).text();
+    expect(html).toMatch(/<input id="mmr"[^>]*value="2300"/);
+  });
+
+  it('does not ask for anything in a tournament that is over', async () => {
+    corroborated();
+    const cup = another();
+    confirmRegistration(t.repo, states(4310, cup).id, 'admin', t.clock.now);
+    t.repo.setPlayerChecked(nayra.id, 'admin', record().recheckAt);
+    t.wait(60_000);
+    states(9000);
+    const base = `/admin/t/${cup.id}`;
+    const screens = [`${base}/inscritos`, `${base}/inscritos/lista.csv`, `${base}/equipos`];
+    const main = async (path: string) => text((await (await t.get(path, sid)).text()).replace(/^[^]*<main/, ''));
+    for (const path of screens) expect(await main(path), path).toMatch(/orroborar/);
+    finish(t.repo, cup);
+    for (const path of screens) expect(await main(path), path).not.toMatch(/orroborar/);
+    // The same with its registrations closed, which is how most tournaments end.
+    t.repo.updateTournament(cup.id, { registration: 'cerrada' });
+    for (const path of screens) expect(await main(path), path).not.toMatch(/orroborar/);
+  });
+
+  it('keeps the roles of who waits next to the mark, to build the teams', async () => {
+    corroborated();
+    const { name, region, notes, accountId, mmr } = record();
+    t.repo.updatePoolPlayer(nayra.id, { name, region, notes, accountId, mmr, roles: [2, 4] });
+    const cup = another();
+    confirmRegistration(t.repo, states(4500, cup).id, 'admin', t.clock.now);
+    expect(await admin(`/admin/t/${cup.id}/equipos`)).toMatch(/Nayra 4,310 MID, S4 Por corroborar: indicó 4,500/);
+  });
+
+  it('names whose MMR it is when an admin registered them by hand', async () => {
+    corroborated();
+    registerByHand(t.repo, tour.id, record(), { method: 'exonerado', amount: 0, paidOn: null, note: 'Organiza', proof: null }, 'admin', t.clock.now);
+    expect(await admin(path())).not.toContain('Lo que indicó el jugador');
+    states(4500, another());
+    expect(await admin(path())).toContain('Lo que indicó el jugador');
+  });
+
+  it('shows in «Por corroborar» the medal Dota gave last, without asking again', async () => {
+    corroborated();
+    t.wait(60_000);
+    t.repo.syncPoolPlayer(nayra.id, { dotaNick: 'Nayra', apiRankTier: 80, apiLeaderboardRank: null, apiSyncedAt: t.clock.now.toISOString() });
+    states(4310);
+    expect(await admin('/admin/jugadores?ver=porcorroborar')).toContain('Última consulta a Dota: Inmortal No coincide: con 4,310 MMR sería Ancestral IV.');
+    expect(await admin('/admin/jugadores?ver=revisar')).toContain('No hay ningún MMR por revisar.');
+  });
+
+  it('says «el último que tenemos» only of the one it has', async () => {
+    const last = 'Es el último que tenemos.';
+    expect(await mine(PAY)).toContain(last);
+    expect(text(await (await pay({ mmr: '4500', operation: '' })).text())).not.toContain(last);
+    expect(text(await (await pay({ mmr: '' })).text())).not.toContain(last);
+  });
+
+  it('keeps the typed MMR when the tournament became free meanwhile', async () => {
+    t.repo.updateTournament(tour.id, { feePen: 0, feeEur: 0 });
+    const res = await pay({ mmr: '4777' });
+    expect(res.status).toBe(400);
+    const html = await res.text();
+    expect(html).toContain('Este torneo ahora es gratis');
+    expect(html).toMatch(/<input[^>]*id="mmr"[^>]*value="4777"/);
+    expect(t.repo.listRegistrations({ playerId: nayra.id })).toEqual([]);
+  });
+
+  it('never tells a player, nor an admin, that only the organizer changes the MMR', async () => {
+    expect(await mine('/cuenta/ficha')).not.toContain('Solo lo cambia el organizador');
+    expect(await mine('/cuenta/ficha')).toContain('En cada inscripción indicas tu MMR de hoy y el organizador lo corrobora.');
+    expect(await admin(path())).not.toContain('el MMR solo los cambia un administrador');
   });
 });

@@ -4,7 +4,7 @@ import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, isUnchecked, matchesSearch, medalFo
 import { dayAndMonth, shortDateTime } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { askDota } from '../../services/accounts.js';
-import { driftedPlayers, keepChoices, keepMmr, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
+import { driftedPlayers, keepChoices, keepMmr, lookupDota, newerClaim, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
@@ -129,9 +129,10 @@ export function poolRoutes(deps: Deps) {
       const mmr = keepMmr(typed.mmr, str(body, 'asked'), player);
       return renderList(c, deps, 'porcorroborar', { typed: { id: player.id, ...typed, mmr, errors: parsed.errors }, status: 400 });
     }
-    saveRecord(repo, player, parsed.value, c.get('admin').username, { asked: str(body, 'asked') || null });
+    const saved = saveRecord(repo, player, parsed.value, c.get('admin').username, { asked: str(body, 'asked') || null });
     deps.events.registrationsChanged();
-    setFlash(c, 'ok', `Datos de ${player.name} corroborados.`);
+    if (isUnchecked(saved)) setFlash(c, 'warn', newerClaim(saved));
+    else setFlash(c, 'ok', `Datos de ${player.name} corroborados.`);
     return c.redirect(viewPath('porcorroborar'), 303);
   });
 

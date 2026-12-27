@@ -391,7 +391,7 @@ describe('my record', () => {
 
   it('shows the competitive data as read only and the Dota ID form while it is not corroborated', async () => {
     let html = await page('/cuenta/ficha');
-    for (const text of ['Mi ficha', 'Solo lo cambia el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el que indicaste. El organizador lo revisa y puede corregirlo. No frena tu inscripción ni tu pago.', 'Tu MMR lo actualizas cada vez que te inscribes a un torneo.', 'action="/cuenta/ficha/roles"', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
+    for (const text of ['Mi ficha', 'Lo revisa el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el que indicaste. El organizador lo revisa y puede corregirlo. No frena tu inscripción ni tu pago.', 'En cada inscripción indicas tu MMR de hoy y el organizador lo corrobora.', 'action="/cuenta/ficha/roles"', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
     expect(html).not.toContain('name="mmr"');
     expect(html).not.toContain('wa.me');
     t.repo.setHelpWhatsapp('+51 900 000 001');
@@ -557,12 +557,12 @@ describe('what the independent check found', () => {
   it('never drops a payment in silence when the tournament became free', async () => {
     const tournament = open();
     t.repo.updateTournament(tournament.id, { feePen: 0, feeEur: 0 });
-    const res = await pay(PAY);
-    expect(res.headers.get('location')).toBe(PAY);
     // Without the screenshot too: only the page that asked for money sends a method.
-    expect((await pay(PAY, {}, null)).headers.get('location')).toBe(PAY);
+    for (const res of [await pay(PAY), await pay(PAY, {}, null)]) {
+      expect(res.status).toBe(400);
+      expect(await res.text()).toContain('Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
+    }
     expect(registrations()).toEqual([]);
-    expect(await page(PAY, `${cookie}; ${flashCookie(res)}`)).toContain('Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
   });
 
   it('asks for the Dota ID with words for who already has an account', async () => {

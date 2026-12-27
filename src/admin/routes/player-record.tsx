@@ -1,12 +1,13 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer } from '../../db/repository.js';
 import { parseEmail } from '../../domain/accounts.js';
+import { isUnchecked } from '../../domain/pool.js';
 import { amountText, formatMoney } from '../../domain/registrations.js';
 import { shortDateTime } from '../../format/human.js';
 import { compose } from '../../mail/messages.js';
 import { sendQuietly } from '../../mail/send.js';
 import { publicOrigin } from '../../security.js';
-import { checkNewEmail, keepChoices, keepMmr, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
+import { checkNewEmail, keepChoices, keepMmr, lookupDota, newerClaim, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { rawStr, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
@@ -160,12 +161,15 @@ export function playerRecordRoutes(deps: Deps) {
       const values = keepChoices(bodyValues(body), str(body, 'was'), repo.getPoolPlayer(player.id) ?? player);
       const check = str(body, 'accion') === 'corroborar';
       const dotaRequired = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
-      const parsed = parseRecord(repo, values, { ownId: player.id, dotaRequired });
+      // Drawn with an MMR waiting: saving anything else leaves the one in force, because only «Corroborar» decides on it.
+      const waits = !check && player.checkedAt !== null && player.mmr !== null && str(body, 'asked') !== '';
+      const parsed = parseRecord(repo, waits ? { ...values, mmr: String(player.mmr) } : values, { ownId: player.id, dotaRequired });
       if (!parsed.ok) return renderRecord(c, deps, player, { values: { ...values, mmr: keepMmr(values.mmr, str(body, 'asked'), player) }, errors: parsed.errors, status: 400 });
-      saveRecord(repo, player, parsed.value, c.get('admin').username, check ? { asked: str(body, 'asked') || null } : undefined);
+      const saved = saveRecord(repo, player, parsed.value, c.get('admin').username, check ? { asked: str(body, 'asked') || null } : undefined);
       // The public pages show the name and the MMR.
       deps.events.registrationsChanged();
-      return back(c, player, 'ok', check ? 'Datos corroborados.' : 'Cambios guardados.');
+      if (check && isUnchecked(saved)) return back(c, player, 'warn', newerClaim(saved));
+      return back(c, player, 'ok', check ? 'Datos corroborados.' : `Cambios guardados.${waits && isUnchecked(saved) ? ' Su MMR sigue por corroborar.' : ''}`);
     }),
   );
 
@@ -187,7 +191,7 @@ export function playerRecordRoutes(deps: Deps) {
       );
       const typed = keepChoices(bodyValues(body), str(body, 'was'), updated);
       // What the admin had typed stays on screen, unsaved.
-      const values = { ...valuesOf(updated), ...(typed.name ? typed : {}), ...(typed.mmr ? { mmr: typed.mmr } : {}), ...(typed.notes ? { notes: typed.notes } : {}), accountId: '' };
+      const values = { ...valuesOf(updated), ...(typed.name ? typed : {}), ...(typed.mmr ? { mmr: keepMmr(typed.mmr, str(body, 'asked'), updated) } : {}), ...(typed.notes ? { notes: typed.notes } : {}), accountId: '' };
       const rejected = sent
         ? `Se borró el ID y le pedimos por correo a ${player.name} que lo vuelva a escribir.`
         : `Se borró el ID, pero no salió el correo a ${player.name}: pídele que lo vuelva a escribir en su ficha.`;

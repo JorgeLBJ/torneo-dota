@@ -249,7 +249,7 @@
       <div><label class="f" for="new-${p.id}">MMR nuevo</label><input id="new-${p.id}" class="mmr" style="margin-top:5px;width:100%" inputmode="numeric" maxlength="5" placeholder="Ej. ${rank}">
         <div class="pool-actions" style="margin-top:10px"><button class="btn sm pri" type="button" data-update>Guardar MMR</button><button class="btn sm" type="button" data-keep-mmr>Dejar igual</button></div></div></li>`;
   };
-  const renderDrift = () => { driftBox.innerHTML = drifted().map(driftRow).join('') || '<li><p class="verify-empty">Todos los MMR van con su medalla en Dota.</p></li>'; };
+  const renderDrift = () => { driftBox.innerHTML = drifted().map(driftRow).join('') || '<li><p class="verify-empty">No hay ningún MMR por revisar.</p></li>'; };
   renderDrift();
   driftBox.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
   driftBox.addEventListener('click', (e) => {

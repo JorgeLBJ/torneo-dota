@@ -72,11 +72,11 @@ const DotaInput: FC<{ values: RecordValues; error: string | undefined; form?: st
   <input id={id} name="accountId" value={values.accountId} inputmode="numeric" data-digits maxlength="10" placeholder="86745912" form={form} {...invalid(id, error)} />
 );
 
-/** For an account nobody has checked: what the player typed next to what Dota says. */
+/** While something waits to be corroborated: what the player said next to what Dota says. */
 const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, rejected }) => (
   <section class="compare">
     <div>
-      <h2>Lo que indicó el jugador</h2>
+      <h2>{player.checkedAt && player.mmrStated === null ? 'Lo que tienes en tu lista' : 'Lo que indicó el jugador'}</h2>
       <dl class="kv">
         <div>
           <dt>Correo</dt>
@@ -87,16 +87,19 @@ const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, reject
         <div>
           <dt>ID de Dota</dt>
           <dd>
-            {player.accountId === null ? (
+            {player.accountId === null || player.checkedAt ? (
               <>
                 <label class="sr-only" for="accountId">
                   ID de Dota
                 </label>
-                <DotaInput values={values} error={errors.accountId} form="ficha" />
+                <span class="row-inline">
+                  <DotaInput values={values} error={errors.accountId} form="ficha" />
+                  {player.checkedAt ? <CheckTag player={player} /> : null}
+                </span>
               </>
             ) : (
               <>
-                {player.accountId} {player.checkedAt ? <CheckTag player={player} /> : null}
+                {player.accountId}
                 <input type="hidden" name="accountId" value={values.accountId} form="ficha" />
               </>
             )}
@@ -130,7 +133,7 @@ const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, reject
         </div>
       ) : (
         <div class="stack">
-          <p class="muted">Consulta el ID: mira si reconoces el apodo y si su medalla va con el MMR que indicó.</p>
+          <p class="muted">Consulta el ID: mira si reconoces el apodo y si su medalla va con su MMR.</p>
           <ConsultButton action={`/admin/jugadores/${player.id}`} form="ficha" />
           {lookup ? (
             <p class="err-text" role="alert">
@@ -160,7 +163,7 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
     <form id="ficha" method="post" action={action} class="card stack" novalidate>
       <div>
         <h2>Datos competitivos</h2>
-        <p class="muted lead">El nombre y el MMR solo los cambia un administrador. El jugador elige sus roles y su región en su ficha; aquí también puedes corregirlos.</p>
+        <p class="muted lead">El nombre solo lo cambias tú. El jugador indica su MMR en cada inscripción y tú lo corroboras; también elige sus roles y su región, y aquí puedes corregirlos.</p>
         <Drawn player={player} />
       </div>
       <div class="fields">
@@ -220,7 +223,12 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
         </div>
       </div>
       <div class="actions">
-        {/* First submit button of the form, so Enter saves instead of consulting Dota. */}
+        {/* The first submit button is the one Enter presses: it never consults Dota nor decides on a waiting MMR. */}
+        {unchecked && player.checkedAt ? (
+          <button class="btn" type="submit" name="accion" value="guardar">
+            Guardar sin corroborar
+          </button>
+        ) : null}
         <button class="btn pri" type="submit" name="accion" value={unchecked ? 'corroborar' : 'guardar'}>
           {unchecked ? 'Corroborar' : 'Guardar cambios'}
         </button>
