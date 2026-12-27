@@ -64,7 +64,7 @@
     <dl class="pt-kv">
       <div><dt>Nombre en el torneo</dt><dd id="nick"></dd></div>
       <div><dt>Roles</dt><dd class="roles" data-state="completa correo" id="roles"></dd><dd data-state="pendiente">Sin asignar</dd></div>
-      <div><dt>Región</dt><dd id="region">Perú (PE)</dd></div>
+      <div><dt>Región</dt><dd>Perú (PE)</dd></div>
       <div data-state="completa correo"><dt>ID de Dota</dt><dd><span class="num" id="dota"></span><span class="pt-tag ok">Corroborado</span></dd></div>
     </dl>
     <div class="fix">
@@ -74,7 +74,7 @@
   </section>
 
   <div class="mine">
-    <section class="pt-card" id="own-card" aria-labelledby="you-title" data-state="pendiente">
+    <section class="pt-card" aria-labelledby="you-title" data-state="pendiente">
       <h2 class="pt-h2" id="you-title">Tu ID de Dota</h2>
       <form class="pt-form" data-saved="Cambios guardados" novalidate>
         <div class="pt-field">
@@ -125,12 +125,7 @@
 (() => {
   const { byName, num, medal, icon, ROLES } = MOCK;
   const $ = (id) => document.getElementById(id);
-  // ?j=papuchini: an invited player with MMR already set, whose Dota ID (written when activating) is not corroborated yet. MOCK has no private data for him, so the sample is here.
-  const invited = new URLSearchParams(location.search).get('j') === 'papuchini';
-  const query = invited ? '?j=papuchini' : '';
-  const me = invited
-    ? { ...byName('Papuchini'), email: 'papuchini@correo.example', dotaId: 100000000 + byName('Papuchini').id * 137 }
-    : { ...byName('Nayra'), roles: [2, 4] };
+  const me = { ...byName('Nayra'), roles: [2, 4] };
   const m = medal(me.mmr);
   $('medal').innerHTML = `<img src="../../public/ranks/rank-${m.tier}.png" alt="Medalla ${m.label}">`;
   $('mmr').textContent = num(me.mmr);
@@ -140,17 +135,7 @@
   $('dota-own').value = me.dotaId || '';
   $('nick').textContent = me.name;
   $('mail').textContent = me.email;
-  $('new-mail').value = invited ? 'papuchini.nuevo@correo.example' : 'nayra.nueva@correo.example';
-  if (invited) {
-    $('region').textContent = 'Europa (EU)';
-    $('dota').closest('dl > div').remove();
-    $('own-card').dataset.state = 'completa pendiente correo';
-    // His data is assigned already: every state shows it, none shows it as pending.
-    document.querySelectorAll('[data-state="pendiente"]').forEach((el) => el.remove());
-    document.querySelectorAll('.plate [data-state="completa correo"]').forEach((el) => { el.dataset.state = 'completa pendiente correo'; });
-    document.querySelector('.pt-me span').textContent = me.name;
-    document.querySelector('.pt-nav a[href="05-mi-panel.html"]').setAttribute('href', `05-mi-panel.html${query}`);
-  }
+  $('new-mail').value = 'nayra.nueva@correo.example';
   const sentNote = () => `Te enviamos un código de 6 dígitos a ${$('new-mail').value}. Vale por 10 minutos.`;
   // The plate behind the email change stays as it was before opening it.
   let base = 'completa';
@@ -187,7 +172,7 @@
       }
     }
     $('mail-saved').textContent = '';
-    document.querySelector('.pt-nav a[href^="09-mi-ficha.html"]').setAttribute('href', `09-mi-ficha.html${query}#${base}`);
+    document.querySelector('.pt-nav a[href^="09-mi-ficha.html"]').setAttribute('href', `09-mi-ficha.html#${base}`);
   });
   // The message carries the Dota ID as it is now, also after saving a new one.
   const askForHelp = () => document.querySelectorAll('[data-wa]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; a.href = MOCK.ORG.wa(`Hola, soy ${me.name} y quiero corregir un dato de mi ficha.${me.dotaId ? ` Mi ID de Dota es ${me.dotaId}.` : ''}`); });
@@ -200,7 +185,7 @@
       if (own) $('dota-own-err').textContent = digits ? MOCK.TAKEN.dota : 'Escribe tu ID de Dota. Es obligatorio y solo lleva números.';
       if (own) { $('dota-own-err').hidden = !wrong; own.closest('.pt-field').classList.toggle('bad', wrong); own.setAttribute('aria-invalid', String(wrong)); }
       if (wrong) { f.querySelector('.saved').textContent = ''; own.focus(); return; }
-      if (own) { me.dotaId = own.value.trim(); if ($('dota')) $('dota').textContent = me.dotaId; askForHelp(); }
+      if (own) { me.dotaId = own.value.trim(); $('dota').textContent = me.dotaId; askForHelp(); }
       if (f.querySelector('#pass-new')) {
         f.querySelector('.saved').textContent = '';
         if (!MOCK.require({ 'pass-now': (v) => (v ? '' : 'Escribe tu contraseña actual.'), 'pass-new': MOCK.RULES.pass })) return;

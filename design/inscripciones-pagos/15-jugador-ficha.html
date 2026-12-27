@@ -46,7 +46,6 @@
 .danger-zone{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:space-between}
 .danger-zone p{margin:0;max-width:70ch;color:var(--muted)}
 .danger-zone h2{margin:0 0 4px}
-.wa-msg{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
 .wa-label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
 .dlg-field{margin-bottom:14px}
 @media (max-width:1100px){.ficha{grid-template-columns:1fr}}
@@ -78,10 +77,6 @@
   <div class="note alert-line" data-state="nueva consultada" role="status" id="pay-box">
     <span id="pay-note"></span>
     <a class="btn sm" href="11-revisar-pago.html" data-pay>Revisar pago</a>
-  </div>
-  <div class="note alert-line" data-state="sincuenta" role="status" id="dup">
-    <span><b>SumicoPE</b> se registró hace poco y podría ser esta misma persona.</span>
-    <a class="btn sm" href="16-unir-cuentas.html">Comparar</a>
   </div>
 
   <div class="note alert-line" data-state="bloqueada" role="status">
@@ -116,15 +111,15 @@
         <p class="muted" style="margin:4px 0 0">Solo los cambia un administrador; el jugador no puede editarlos.</p>
       </div>
       <div class="fields">
-        <label class="f" data-state="completa sincuenta correo bloqueada">ID de Dota (amigo)
+        <label class="f" data-state="completa correo bloqueada">ID de Dota (amigo)
           <span class="row-inline">
             <input name="dota" inputmode="numeric" maxlength="10" placeholder="86745912">
             <button class="btn" type="button" data-lookup>Consultar</button>
           </span>
         </label>
-        <label class="f"><span id="name-label">Nombre</span>
+        <label class="f">Nombre en el torneo
           <input name="name" maxlength="60" required>
-          <span class="small muted" id="name-hint">Al registrarse es su apodo de Dota. Puedes cambiarlo.</span>
+          <span class="small muted">Al registrarse es su apodo de Dota. Puedes cambiarlo.</span>
         </label>
         <div class="flash ok full" role="status" id="lookup" hidden></div>
         <div id="mmr-box">
@@ -148,7 +143,7 @@
           <div class="pool-checks" role="group" aria-label="Roles" id="roles"></div>
         </div>
         <label class="f full">Nota
-          <textarea name="note" rows="2" maxlength="500" placeholder="Contacto, disponibilidad, quién lo invitó…"></textarea>
+          <textarea name="note" rows="2" maxlength="500" placeholder="Contacto, disponibilidad, acuerdos…"></textarea>
         </label>
       </div>
       <div class="actions">
@@ -162,16 +157,12 @@
       <h2>Cuenta</h2>
       <dl class="kv" id="account"></dl>
       <p class="flash ok" role="status" id="mail-done" style="margin:0" hidden></p>
-      <div class="actions" data-has="account">
+      <div class="actions">
         <button class="btn" type="button" data-open="email">Cambiar correo</button>
-        <button class="btn danger" type="button" data-state="completa nueva consultada sincuenta correo" data-open="block">Bloquear cuenta</button>
+        <button class="btn danger" type="button" data-state="completa nueva consultada correo" data-open="block">Bloquear cuenta</button>
         <button class="btn" type="button" data-state="bloqueada" data-goto="completa" data-keep>Desbloquear cuenta</button>
       </div>
-      <p class="muted small" style="margin:0" data-has="account">Si olvida su contraseña, la recupera con su correo.</p>
-      <div class="stack" data-has="noaccount">
-        <p class="muted" style="margin:0">Está en la lista, pero todavía no puede entrar ni inscribirse desde la web.</p>
-        <button class="btn pri" type="button" data-open="invite">Invitar a crear su cuenta</button>
-      </div>
+      <p class="muted small" style="margin:0">Si olvida su contraseña, la recupera con su correo.</p>
     </section>
   </div>
 
@@ -220,34 +211,6 @@
     </div>
   </dialog>
 
-  <dialog class="confirm-modal wide" id="invite" aria-labelledby="invite-title">
-    <h2 id="invite-title">Invitar a <span data-f="name"></span></h2>
-    <p>Con este enlace crea su cuenta y entra como el mismo jugador. Vale por 48 horas.</p>
-    <div class="dlg-field">
-      <label class="wa-label" for="invite-link">Enlace de activación</label>
-      <div class="copyline">
-        <input id="invite-link" readonly value="https://torneos.example/activar/7Kq2mX9bTd">
-        <button class="btn" type="button" data-copy="link">Copiar enlace</button>
-      </div>
-    </div>
-    <span class="wa-label">Mensaje para pegar donde conversen</span>
-    <p class="wa-msg" id="invite-msg">Hola, <span data-f="name"></span>. Ya estás en la lista de jugadores de Torneos Dota. Crea tu cuenta para ver los torneos e inscribirte: https://torneos.example/activar/7Kq2mX9bTd (vale por 48 horas).</p>
-    <div class="actions" style="margin-bottom:16px">
-      <button class="btn" type="button" data-copy="msg">Copiar mensaje</button>
-    </div>
-    <div class="dlg-field">
-      <label class="wa-label" for="invite-mail">Correo (opcional)</label>
-      <div class="copyline">
-        <input id="invite-mail" type="email" placeholder="nombre@correo.example">
-        <button class="btn" type="button" data-send>Enviar invitación</button>
-      </div>
-      <span class="small muted" role="status" id="invite-status"></span>
-    </div>
-    <div class="actions">
-      <button class="btn pri" type="button" data-close>Cerrar</button>
-    </div>
-  </dialog>
-
   <dialog class="confirm-modal" id="block" aria-labelledby="block-title">
     <h2 id="block-title">Bloquear la cuenta de <span data-f="name"></span></h2>
     <p>No podrá entrar hasta que la desbloquees. Sus datos y sus inscripciones no cambian.</p>
@@ -261,27 +224,27 @@
 <script>
 (() => {
   const params = new URLSearchParams(location.search);
-  const DEFAULTS = { completa: 'Vonn', correo: 'Vonn', nueva: 'Nayra', consultada: 'Nayra', sincuenta: 'Sumico', bloqueada: 'Vonn' };
+  const DEFAULTS = { completa: 'Vonn', correo: 'Vonn', nueva: 'Nayra', consultada: 'Nayra', bloqueada: 'Pimba' };
   // Account dates of the sample players; everything else comes from MOCK.
-  const DATES = { Vonn: ['18 dic 2026, 11:40', '23 dic 2026, 18:02'], Nayra: ['24 dic 2026, 10:24', '24 dic 2026, 10:30'], Sumico: ['24 dic 2026, 09:50', '24 dic 2026, 09:52'],
-    SumicoPE: ['24 dic 2026, 09:50', '24 dic 2026, 09:52'], Rexo: ['24 dic 2026, 12:15', '24 dic 2026, 12:50'], 'Toby Q': ['23 dic 2026, 19:40', '23 dic 2026, 19:52'] };
+  const DATES = { Vonn: ['5 oct 2026, 21:02', '23 dic 2026, 18:02'], Nayra: ['24 dic 2026, 10:24', '24 dic 2026, 10:30'],
+    Rexo: ['24 dic 2026, 12:15', '24 dic 2026, 12:50'], 'Toby Q': ['23 dic 2026, 19:40', '23 dic 2026, 19:52'] };
+  const datesOf = (p) => DATES[p.name] || [MOCK.MMR_SINCE[p.name] || '5 oct 2026', '23 dic 2026'];
   const form = document.querySelector('form.card');
   const set = (key, value) => document.querySelectorAll(`[data-f="${key}"]`).forEach((el) => { el.textContent = value; });
   const kv = (rows) => rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
   const showMedal = () => {
     document.getElementById('medal').innerHTML = MOCK.medalBadge(form.mmr.value === '' ? null : Number(form.mmr.value));
-    if (player) document.getElementById('match').innerHTML = MOCK.matchNote(form.mmr.value, answer(player).rank);
+    if (player) document.getElementById('match').innerHTML = MOCK.matchNote(form.mmr.value, MOCK.lookup(player).rank);
   };
   // Who set each MMR and when. Rows added on this screen go first.
   const NOW = '24 dic 2026, 13:00';
   const added = new Map();
-  const PAST = { Vonn: [['20 dic 2026, 19:20', 5260, 'admin'], ['5 oct 2026, 21:10', 5100, 'admin']] };
+  const PAST = { Vonn: [['20 dic 2026, 19:20', 5260, 'admin'], ['5 oct 2026, 21:10', 5100, 'admin, al corroborar'], ['5 oct 2026, 21:02', 5100, 'Vonn, al crear su cuenta']] };
   function mmrLog(p) {
-    const start = original.get(MOCK.byName(p.name));
-    const mine = start.account === 'con' && !start.checked;
-    const first = PAST[p.name] || [[mine ? (DATES[p.name] || ['23 dic 2026'])[0] : MOCK.MMR_SINCE[p.name] || '5 oct 2026', start.mmr, mine ? `${p.name}, al crear su cuenta` : 'admin']];
-    const taken = p === merged && params.get('mmr') === 'nuevo' ? [[(DATES.SumicoPE || ['23 dic 2026'])[0], MOCK.byName('SumicoPE').mmr, 'SumicoPE, al crear su cuenta']] : [];
-    return [...(added.get(p.name) || []), ...taken, ...first];
+    const start = original.get(p);
+    const [since] = datesOf(p);
+    const past = PAST[p.name] || [...(start.checked ? [[since, start.mmr, 'admin, al corroborar']] : []), [since, start.mmr, `${p.name}, al crear su cuenta`]];
+    return [...(added.get(p.name) || []), ...past];
   }
   const renderLog = (p) => {
     document.getElementById('mmr-log').innerHTML = mmrLog(p).map(([date, mmr, by]) => `<tr><td data-label="Fecha">${date}</td><td data-label="MMR"><b>${MOCK.num(mmr)}</b></td><td data-label="Medalla">${MOCK.medalBadge(mmr)}</td><td data-label="Quién">${by}</td></tr>`).join('');
@@ -291,22 +254,19 @@
   form.mmr.addEventListener('input', () => { form.mmr.value = form.mmr.value.replace(/\D/g, ''); showMedal(); });
   form.addEventListener('input', () => { document.getElementById('saved').textContent = ''; });
   let player;
-  // After merging, Sumico holds SumicoPE's Dota ID, so Dota answers as it did for that account.
-  const answer = (p) => MOCK.lookup(p.dotaId && p.dotaId === MOCK.byName('SumicoPE').dotaId ? MOCK.byName('SumicoPE') : p);
   let mailChanged = false;
   // Sample players as they arrived, so choosing a state again starts over.
   const original = new Map(MOCK.players.map((p) => [p, { ...p }]));
   let rejected = false;
   // The name shown in the tournament can change; `name` stays as the key of the sample data.
   const shownAs = new Map();
-  let merged = null;
   // What the admin has typed survives asking Dota.
   let draft = null;
   const written = () => ({ name: form.querySelector('[name="name"]').value.trim(), mmr: form.mmr.value, region: form.region.value, note: form.note.value, roles: [...document.querySelectorAll('#roles input')].flatMap((input, i) => (input.checked ? [i + 1] : [])) });
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.mk-states button')) return;
     original.forEach((copy, p) => Object.assign(p, copy, { unverified: false }));
-    added.clear(); shownAs.clear(); merged = null; draft = null;
+    added.clear(); shownAs.clear(); draft = null;
     rejected = false;
   }, true);
   // Blocking and unblocking keep the player on screen.
@@ -316,15 +276,9 @@
   function playerFor(state) {
     const asked = params.get('jugador') && MOCK.byName(params.get('jugador'));
     // The query picks who is shown, only when that player fits the state.
-    const fits = asked && (state === 'sincuenta' ? asked.account !== 'con' : asked.account === 'con' && (!['nueva', 'consultada'].includes(state) || !original.get(asked).checked));
-    let p = fits ? asked : MOCK.byName((keep && player?.name) || DEFAULTS[state]);
+    const fits = asked && (!['nueva', 'consultada'].includes(state) || !original.get(asked).checked);
+    const p = fits ? asked : MOCK.byName((keep && player?.name) || DEFAULTS[state]);
     keep = false;
-    if (params.get('unido') && !['nueva', 'consultada', 'sincuenta'].includes(state)) {
-      const login = MOCK.byName('SumicoPE');
-      if (!merged && params.get('nombre') === login.name) shownAs.set('Sumico', login.name);
-      merged = merged || { ...MOCK.byName('Sumico'), account: 'con', email: login.email, unverified: login.unverified, dotaId: login.dotaId, checked: false, ...(params.get('mmr') === 'nuevo' ? { mmr: login.mmr } : {}) };
-      p = merged;
-    }
     return p;
   }
 
@@ -346,17 +300,14 @@
 
   function render(state) {
     const p = player = playerFor(state);
-    const has = p.account === 'con';
     const label = shownAs.get(p.name) || p.name;
     set('name', label);
     document.querySelector('[data-pay]').href = `11-revisar-pago.html?j=${encodeURIComponent(p.name)}`;
-    set('email', p.email || '');
-    document.getElementById('who-line').innerHTML = `${MOCK.accountTag(p)} ${MOCK.flag(p.region)}`;
+    set('email', p.email);
+    document.getElementById('who-line').innerHTML = `${MOCK.blockedTag({ blocked: state === 'bloqueada' })}${MOCK.flag(p.region)}`;
     form.dota.value = p.dotaId || '';
     form.querySelector('[name="name"]').value = label;
     form.region.value = p.region;
-    document.getElementById('name-label').textContent = has ? 'Nombre en el torneo' : 'Nombre';
-    document.getElementById('name-hint').hidden = !has;
     form.mmr.value = p.mmr;
     form.note.value = p.note || '';
     showMedal();
@@ -374,32 +325,24 @@
       showMedal();
     }
     const pending = state === 'nueva' || state === 'consultada';
-    // A merged record keeps the MMR of the older one, which an admin wrote, unless the new one was chosen.
-    const own = MOCK.isOwnMmr(p) && (p !== merged || params.get('mmr') === 'nuevo');
+    const own = MOCK.isOwnMmr(p);
     document.getElementById('mmr-box').className = own ? 'todo full' : '';
     document.getElementById('mmr-from').hidden = !own;
     document.getElementById('mmr-from').innerHTML = own ? `<b>Indicado al crear la cuenta: ${MOCK.num(p.mmr)}.</b> Corrígelo si no va con su medalla en Dota.` : '';
-    document.querySelector('[data-save]').textContent = has && !p.checked ? 'Corroborar' : 'Guardar cambios';
+    document.querySelector('[data-save]').textContent = p.checked ? 'Guardar cambios' : 'Corroborar';
 
-    const [since, last] = DATES[p.name] || ['18 dic 2026', '23 dic 2026'];
+    const [since, last] = datesOf(p);
     const mail = `${p.email} ${p.unverified ? '<span class="pill next">Por verificar</span>' : '<span class="pill ok">Verificado</span>'}`;
     const identity = [['Correo', mail]];
     const dates = [['Registrado', since], ['Último ingreso', last]];
-    document.getElementById('account').innerHTML = kv(!has
-      ? [['Cuenta', p.account === 'invitado' ? 'Invitado, aún sin usar el enlace' : 'Sin cuenta']]
-      : pending ? dates
-      : [...identity, ['ID de Dota', `${p.dotaId || ''} ${MOCK.checkTag(p)}`], ...dates]);
+    document.getElementById('account').innerHTML = kv(pending ? dates : [...identity, ['ID de Dota', `${p.dotaId || ''} ${MOCK.checkTag(p)}`], ...dates]);
     const mailDone = document.getElementById('mail-done');
     mailDone.hidden = !mailChanged;
     mailDone.textContent = mailChanged ? 'Correo cambiado.' : '';
     mailChanged = false;
-    document.querySelectorAll('[data-has="account"]').forEach((el) => { el.hidden = !has; });
-    document.querySelector('[data-has="noaccount"]').hidden = has;
-    if (has) {
-      document.getElementById('declared').innerHTML = kv([...identity, ['ID de Dota', p.dotaId || '<input id="declared-id" inputmode="numeric" maxlength="10" placeholder="86745912" aria-label="ID de Dota">'], ['MMR', `<span style="display:inline-flex;align-items:center;gap:14px"><b class="num">${MOCK.num(p.mmr)}</b>${MOCK.medalBadge(p.mmr)}</span>`]]);
-    }
+    document.getElementById('declared').innerHTML = kv([...identity, ['ID de Dota', p.dotaId || '<input id="declared-id" inputmode="numeric" maxlength="10" placeholder="86745912" aria-label="ID de Dota">'], ['MMR', `<span style="display:inline-flex;align-items:center;gap:14px"><b class="num">${MOCK.num(p.mmr)}</b>${MOCK.medalBadge(p.mmr)}</span>`]]);
     if (typedId && document.getElementById('declared-id')) document.getElementById('declared-id').value = typedId;
-    const { nick, rank } = answer(p);
+    const { nick, rank } = MOCK.lookup(p);
     document.getElementById('nick').textContent = nick;
     document.getElementById('nick-medal').innerHTML = MOCK.medalBadge(rank);
     const idMsg = document.getElementById('id-msg');
@@ -409,7 +352,6 @@
     document.getElementById('new-mail').value = '';
     document.getElementById('pay-box').hidden = !(pending && p.state === 'revision');
     document.getElementById('pay-note').innerHTML = `Su pago de <b>${MOCK.amountText(p)}</b> por ${MOCK.T1.name} está por revisar.`;
-    document.getElementById('dup').hidden = !(state === 'sincuenta' && p.name === 'Sumico');
     document.getElementById('enrol').innerHTML = enrolRows(p);
     renderLog(p);
 
@@ -418,17 +360,16 @@
     const paid = [p.state !== 'sin' ? MOCK.T1.name : '', MOCK.T2.free.includes(p.name) || team ? MOCK.T2.name : ''].filter(Boolean);
     const reasons = [paid.length ? `tiene pagos en ${paid.join(' y ')}` : '', team ? `juega en el ${team.name} de ${MOCK.T2.name}` : ''].filter(Boolean).join(', y ');
     document.getElementById('delete-text').textContent = reasons
-      ? `No se puede eliminar a ${p.name} porque ${reasons}.${!has ? '' : state === 'bloqueada' ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'}`
-      : `${p.name} no tiene pagos ni equipo. Se borran sus datos${has ? ', sus roles y su cuenta' : ' y sus roles'}.`;
+      ? `No se puede eliminar a ${p.name} porque ${reasons}.${state === 'bloqueada' ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'}`
+      : `${p.name} no tiene pagos ni equipo. Se borran sus datos, sus roles y su cuenta.`;
     document.getElementById('delete-box').hidden = Boolean(reasons);
     document.getElementById('delete-box').open = false;
-    document.getElementById('delete-block').hidden = !(reasons && has && state !== 'bloqueada');
+    document.getElementById('delete-block').hidden = !(reasons && state !== 'bloqueada');
   }
 
   // The email is the login and the Dota ID is the person: neither can belong to two players.
-  const same = () => (params.get('unido') ? [MOCK.byName('Sumico'), MOCK.byName('SumicoPE')] : [player]);
-  const takenMail = (address) => { const o = MOCK.players.find((p) => p.email === address && !same().includes(p)); return o ? `Ese correo ya lo usa la cuenta de ${o.name}.` : ''; };
-  const takenId = (id) => { const o = MOCK.ownerOf(id, ...same()); return o ? `Ese ID de Dota ya es de ${o.name}.` : ''; };
+  const takenMail = (address) => { const o = MOCK.players.find((p) => p.email === address && p !== player); return o ? `Ese correo ya lo usa la cuenta de ${o.name}.` : ''; };
+  const takenId = (id) => { const o = MOCK.ownerOf(id, player); return o ? `Ese ID de Dota ya es de ${o.name}.` : ''; };
   const clearMarks = () => document.querySelectorAll('[aria-invalid="true"]').forEach((input) => MOCK.markField(input, ''));
   document.addEventListener('mock:state', clearMarks);
   const show = (state) => { keep = true; if (location.hash === `#${state}`) render(state); else location.hash = state; };
@@ -453,7 +394,7 @@
         const box = document.getElementById('lookup');
         box.hidden = false;
         box.className = `flash full ${form.dota.value ? 'ok' : 'error'}`;
-        const { nick, rank } = answer(player);
+        const { nick, rank } = MOCK.lookup(player);
         box.innerHTML = form.dota.value ? `<span>Dota dice: <b>${nick}</b></span>${MOCK.medalBadge(rank)}${MOCK.matchNote(form.mmr.value, rank)}` : 'Escribe el ID de Dota para consultarlo: es el número de «amigo» del juego.';
       }
     }
@@ -461,16 +402,16 @@
       const title = form.querySelector('[name="name"]');
       const wrong = (input, message) => { status.textContent = ''; MOCK.markField(input, message); };
       clearMarks();
-      if (player.account !== 'con' || player.checked) {
+      if (player.checked) {
         const now = written();
         if (!now.name) { wrong(title, 'Escribe el nombre.'); return; }
-        if (player.account === 'con' && !form.dota.value.trim()) { wrong(form.dota, 'Falta el ID de Dota. Es obligatorio.'); return; }
+        if (!form.dota.value.trim()) { wrong(form.dota, 'Falta el ID de Dota. Es obligatorio.'); return; }
         if (takenId(form.dota.value)) { wrong(form.dota, takenId(form.dota.value)); return; }
         if (MOCK.RULES.mmr(now.mmr)) { wrong(form.mmr, MOCK.RULES.mmr(now.mmr)); return; }
         if (Number(now.mmr) !== mmrLog(player)[0][1]) { note(player, Number(now.mmr), 'admin'); player.mmr = Number(now.mmr); renderLog(player); }
         shownAs.set(player.name, now.name);
         set('name', now.name);
-        Object.assign(player, { dotaId: Number(form.dota.value) || null, region: now.region, note: now.note, roles: now.roles });
+        Object.assign(player, { dotaId: Number(form.dota.value), region: now.region, note: now.note, roles: now.roles });
         status.textContent = 'Cambios guardados.';
         return;
       }
@@ -497,19 +438,6 @@
       rejected = true;
       show('nueva');
     }
-    const copy = e.target.closest('[data-copy]');
-    if (copy) {
-      const link = copy.dataset.copy === 'link';
-      navigator.clipboard?.writeText(link ? document.getElementById('invite-link').value : document.getElementById('invite-msg').textContent).catch(() => {});
-      copy.textContent = link ? 'Enlace copiado' : 'Mensaje copiado';
-    }
-    if (e.target.closest('[data-send]')) {
-      const input = document.getElementById('invite-mail');
-      const wrong = MOCK.RULES.mail(input.value) || takenMail(input.value.trim().toLowerCase());
-      const ok = !wrong;
-      document.getElementById('invite-status').textContent = ok ? `Invitación enviada a ${input.value.trim()}.` : wrong;
-      if (!ok) input.focus();
-    }
     if (e.target.closest('[data-open="email"]')) {
       document.getElementById('new-mail').value = '';
       document.getElementById('mail-status').textContent = '';
@@ -523,10 +451,7 @@
         input.focus();
         return;
       }
-      // A merged record is rebuilt from the account that registered, so the change is kept there.
-      const account = params.get('unido') ? MOCK.byName('SumicoPE') : player;
-      Object.assign(account, { email: address, unverified: true });
-      if (merged) Object.assign(merged, { email: address, unverified: true });
+      Object.assign(player, { email: address, unverified: true });
       mailChanged = true;
       // Only the email changes: the screen and what was being typed stay as they were.
       MOCK.closeDialogs();

@@ -190,7 +190,7 @@ dialog.confirm-modal:focus-visible{outline:none}
     if (other) { $('.crumb a').textContent = 'Inscritos'; $('.crumb a').href = otherList; }
     $('#crumb').textContent = queued ? 'Por revisar' : { revision: 'Por revisar', observado: 'Observados', confirmado: 'Confirmados', anulado: 'Anulados' }[p.state];
     $('#name').textContent = p.name;
-    $('#tags').innerHTML = `${M.pill(p.state)} ${M.accountTag(p)}`;
+    $('#tags').innerHTML = `${M.pill(p.state)}${M.blockedTag(p)}`;
     $('#sub').textContent = `${tournament().name}. ${p.free ? 'Torneo sin costo. ' : ''}${p.sent ? `Enviado el ${short(p.sent)}` : `Registrado el ${short(p.decided)}`}.`;
     const step = (q, label, ic) => `<a class="btn sm" ${q ? `href="${link(q)}"` : 'aria-disabled="true"'}>${ic === 'left' ? M.icon('left', 15) : ''}${label}${ic === 'right' ? M.icon('right', 15) : ''}</a>`;
     $('#pager').innerHTML = queued
@@ -281,11 +281,11 @@ dialog.confirm-modal:focus-visible{outline:none}
       ${p.state === 'confirmado' ? `<p class="flash ok">Inscripción confirmada el ${short(p.decided)}.</p>` : ''}
       ${pending && issues().reused ? `<p class="flash error">Este número de operación ya confirmó la inscripción de ${issues().reused.name}. Compara las dos capturas.</p>` : ''}
       <dl class="kv">
-        <div><dt>Correo</dt><dd>${p.email ? `<a href="mailto:${p.email}">${p.email}</a>` : '<span class="muted">Sin correo</span>'}</dd></div>
+        <div><dt>Correo</dt><dd><a href="mailto:${p.email}">${p.email}</a></dd></div>
         ${p.free ? '<div><dt>Inscripción</dt><dd>Sin costo</dd></div>' : `<div><dt>Medio</dt><dd>${M.methodTag(p.method)}</dd></div>
         <div><dt>Monto</dt><dd class="num"><b>${M.amountText(p)}</b></dd></div>
         <div><dt>N.º de operación</dt><dd class="num">${p.op || '—'}</dd></div>`}
-        <div><dt>Ficha</dt><dd><a href="15-jugador-ficha.html?jugador=${enc(p.name)}${p.account !== 'con' ? '#sincuenta' : p.checked ? '#completa' : '#nueva'}">Ver ficha del jugador</a></dd></div>
+        <div><dt>Ficha</dt><dd><a href="${M.recordOf(p)}">Ver ficha del jugador</a></dd></div>
       </dl>
       ${needsCheck && checked ? `<p class="flash ok" role="status">Corroboraste a ${p.name}: ID de Dota ${dotaId}, ${M.num(mmr)} MMR${mmr !== p.mmr ? ` (al crear su cuenta indicó ${M.num(p.mmr)})` : ''}.</p>` : ''}
       ${needsCheck && !checked ? `<div class="mmr-box">
@@ -327,7 +327,7 @@ dialog.confirm-modal:focus-visible{outline:none}
   }
 
   // ---------- Dialogs ----------
-  const told = () => (p.email ? `${p.name} recibirá el aviso por correo.` : `${p.name} no tiene correo: avísale tú.`);
+  const told = () => `${p.name} recibirá el aviso por correo.`;
   function renderWarn() {
     const i = issues();
     const list = [i.reused && `La operación ${p.op} ya está confirmada para ${i.reused.name}.`, i.low && `Pagó ${M.amountText(p)} de ${money(p, fee(p))}.`, i.unchecked && 'Falta corroborar su ID de Dota y su MMR. Puedes hacerlo después.', i.stale && `Le pediste una corrección el ${short(p.decided)} y no ha enviado otra captura.`].filter(Boolean);

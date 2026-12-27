@@ -8,7 +8,7 @@
     { n: '01', file: '01-publico-inscripciones.html', title: 'Página pública', who: 'jugador', kind: 'cambia', states: { abiertas: 'Abiertas', ultimos: 'Últimos cupos', completo: 'Cupos completos', cerradas: 'Cerradas', dentro: 'Ya entró', revision: 'Ya entró, en revisión', correccion: 'Ya entró, con corrección', inscrito: 'Ya entró, inscrito', juego: 'Torneo sin inscripciones', sintorneo: 'Sin torneo publicado' } },
     { n: '02', file: '02-registro.html', title: 'Crear cuenta', who: 'jugador', kind: 'nueva', states: { formulario: 'Formulario', errores: 'Con errores', existe: 'Ya existe tu ID de Dota', sindota: 'Dota no responde', codigo: 'Código del correo', codigomal: 'Código incorrecto', lista: 'Cuenta creada' } },
     { n: '03', file: '03-entrar.html', title: 'Entrar', who: 'jugador', kind: 'nueva', states: { entrar: 'Entrar', pregunta: '¿Ya tienes cuenta?', jugador: 'Entra un jugador', administrador: 'Entra un administrador', error: 'Datos incorrectos', olvide: 'Olvidé mi contraseña', sinverificar: 'Correo sin verificar', bloqueada: 'Demasiados intentos' } },
-    { n: '04', file: '04-activar-cuenta.html', title: 'Activar cuenta o nueva contraseña', who: 'jugador', kind: 'propuesta', states: { activar: 'Activar (invitado)', codigo: 'Código del correo', restablecer: 'Nueva contraseña', vencido: 'Enlace vencido' } },
+    { n: '04', file: '04-nueva-contrasena.html', title: 'Nueva contraseña', who: 'jugador', kind: 'propuesta', states: {} },
     { n: '05', file: '05-mi-panel.html', title: 'Mi panel', who: 'jugador', kind: 'nueva', states: { sin: 'Sin inscribirse', revision: 'En revisión', observado: 'Necesita corrección', confirmado: 'Inscrito', porcorroborar: 'Inscrito, por corroborar', rechazado: 'Pago rechazado', anulado: 'Inscripción anulada', vacio: 'Sin torneos abiertos', organiza: 'También es administrador' } },
     { n: '06', file: '06-inscribirme.html', title: 'Inscribirme y pagar', who: 'jugador', kind: 'nueva', states: { pagar: 'Elegir medio y pagar', adjunta: 'Captura adjunta', error: 'Archivo no válido', enviado: 'Enviado', gratis: 'Torneo sin costo', completo: 'Cupos completos', cerradas: 'Inscripciones cerradas' } },
     { n: '07', file: '07-mi-inscripcion.html', title: 'Mi inscripción', who: 'jugador', kind: 'nueva', states: { revision: 'En revisión', observado: 'Necesita corrección', confirmado: 'Inscrito', rechazado: 'Pago rechazado', anulado: 'Anulada' } },
@@ -18,9 +18,8 @@
     { n: '11', file: '11-revisar-pago.html', title: 'Revisar un pago', who: 'admin', kind: 'nueva', states: { normal: 'Todo coincide', repetida: 'Operación repetida', porcorroborar: 'MMR no coincide y monto menor', confirmar: 'Recién confirmado', observar: 'Pedir corrección', observado: 'Ya observado', sincupo: 'Sin cupos libres', gratis: 'Torneo sin costo', anular: 'Anular inscripción' } },
     { n: '12', file: '12-inscribir-manual.html', title: 'Inscribir a mano', who: 'admin', kind: 'propuesta', states: { efectivo: 'Pago fuera de la web', exonerado: 'Exonerado' } },
     { n: '13', file: '13-medios-de-pago.html', title: 'Medios de pago', who: 'admin', kind: 'nueva', states: { lista: 'Configurados', falta: 'Falta Bizum', error: 'Con errores', historial: 'Historial de cambios' } },
-    { n: '14', file: '14-jugadores.html', title: 'Jugadores (antes Bolsa)', who: 'admin', kind: 'cambia', states: { todos: 'Todos', porcorroborar: 'Por corroborar', revisar: 'MMR por revisar', sincuenta: 'Sin cuenta', invitar: 'Invitar' } },
-    { n: '15', file: '15-jugador-ficha.html', title: 'Ficha del jugador', who: 'admin', kind: 'cambia', states: { completa: 'Corroborado', nueva: 'Cuenta nueva por corroborar', consultada: 'Consultado en Dota', sincuenta: 'Sin cuenta', correo: 'Cambiar correo', bloqueada: 'Cuenta bloqueada' } },
-    { n: '16', file: '16-unir-cuentas.html', title: 'Unir cuenta con jugador existente', who: 'admin', kind: 'propuesta', states: { comparar: 'Comparar', unidas: 'Unidas' } },
+    { n: '14', file: '14-jugadores.html', title: 'Jugadores (antes Bolsa)', who: 'admin', kind: 'cambia', states: { todos: 'Todos', porcorroborar: 'Por corroborar', revisar: 'MMR por revisar', bloqueados: 'Bloqueados' } },
+    { n: '15', file: '15-jugador-ficha.html', title: 'Ficha del jugador', who: 'admin', kind: 'cambia', states: { completa: 'Corroborado', nueva: 'Cuenta nueva por corroborar', consultada: 'Consultado en Dota', correo: 'Cambiar correo', bloqueada: 'Cuenta bloqueada' } },
     { n: '17', file: '17-torneos.html', title: 'Torneos', who: 'admin', kind: 'cambia', states: { lista: 'Lista', crear: 'Crear torneo' } },
     { n: '18', file: '18-configuracion.html', title: 'Configuración del torneo', who: 'admin', kind: 'cambia', states: { abiertas: 'Inscripciones abiertas', cerradas: 'Cerradas', gratis: 'Sin costo' } },
     { n: '19', file: '19-inscritos.html', title: 'Inscritos del torneo', who: 'admin', kind: 'nueva', states: { inscritos: 'Inscritos', pendientes: 'Pendientes', porcorroborar: 'MMR por corroborar', vacio: 'Sin inscritos' } },
@@ -65,61 +64,63 @@
   const coin = (key) => (isEuro(key) ? '€' : 'S/');
   const feeOf = (t, key) => (isEuro(key) ? t.feeEur : t.fee);
 
-  // ---------- Players: name | region | mmr | roles | user | account | T1 state | method | operation | amount | sent | decided ----------
+  // ---------- Players: name | region | mmr | roles | user | T1 state | method | operation | amount | sent | decided ----------
   const RAW = `
-Bg|EU|6971|4||sin|confirmado|efectivo||30||20 dic 2026, 19:10
-Cristiano|PE|6500||cristiano|con|confirmado|yape|01270118|30|18 dic 2026, 13:02|18 dic 2026, 20:15
-Gremory|PE|6470|2|gremory|con|confirmado|yape|01270344|30|18 dic 2026, 15:40|18 dic 2026, 20:16
-Idl|EU|6349||idl|con|confirmado|bizum|6261044217|8|18 dic 2026, 17:21|18 dic 2026, 20:18
-Dr Constructor|PE|6283|2|drconstructor|con|confirmado|yape|01271450|30|18 dic 2026, 19:55|18 dic 2026, 20:20
-Watsubro|EU|5953||watsubro|con|confirmado|bizum|6237712008|8|19 dic 2026, 08:30|19 dic 2026, 11:05
-Omi|EU|5707||omi|con|confirmado|iban|6215508329|8|19 dic 2026, 09:12|19 dic 2026, 11:06
-Tradeo|PE|5620|1,2,3|tradeo|con|confirmado|yape|01273901|30|19 dic 2026, 12:47|19 dic 2026, 21:30
-Phirulays|EU|5620|4,5|phirulays|con|confirmado|bizum|6292081734|8|19 dic 2026, 14:03|19 dic 2026, 21:31
-Narumi|EU|5619|||sin|confirmado|exonerado||0||20 dic 2026, 19:12
-Vonn|EU|5260|2,3,4|vonn|con|confirmado|bizum|6246630920|8|20 dic 2026, 10:22|20 dic 2026, 19:14
-Neytan|EU|5260|2,1|neytan|con|confirmado|bizum|6279145081|8|20 dic 2026, 11:58|20 dic 2026, 19:15
-Elfo|PE|5100|4|elfo|con|confirmado|bcp|00418822|30|20 dic 2026, 16:40|20 dic 2026, 19:17
-taiga|EU|5100|4,5,3|taiga|con|confirmado|iban|6223870658|8|20 dic 2026, 18:05|20 dic 2026, 19:18
-Tester|PE|4940|4,5|tester|con|confirmado|yape|01279560|30|21 dic 2026, 09:14|21 dic 2026, 12:40
-Zendo|PE|4940|1|zendo|con|confirmado|yape|01279871|30|21 dic 2026, 10:33|21 dic 2026, 12:41
-Dark chala|PE|4780|2,4,5|darkchala|con|confirmado|yape|01280233|30|21 dic 2026, 11:20|21 dic 2026, 12:43
-Kris|PE|4619|1|kris|con|confirmado|yape|01284417|30|21 dic 2026, 20:48|21 dic 2026, 22:10
-iKeizy|PE|4450|4,5,1|ikeizy|con|confirmado|yape|01285520|30|22 dic 2026, 12:09|22 dic 2026, 13:30
-SilentHex|PE|4150|2,4,5|silenthex|con|confirmado|bcp|00420137|30|22 dic 2026, 13:01|22 dic 2026, 13:32
-Mythiseh|EU|4150|2,1,4|mythiseh|con|confirmado|bizum|6254821353|8|22 dic 2026, 13:15|22 dic 2026, 13:34
-Hunter|EU|4000|1,4,3|hunter|con|confirmado|bizum|6281509245|8|22 dic 2026, 15:44|22 dic 2026, 16:02
-Zippo|EU|3849|2,4|zippo|con|revision|iban|6282190408|8|22 dic 2026, 18:40|
-Kairos|EU|3849|4,5|kairos|con|revision|bizum||8|23 dic 2026, 09:12|
-Lokito|PE|3680|4,5|lokito|con|revision|yape|01284417|30|23 dic 2026, 21:05|
-Nayra|PE|4310||nayra|con|revision|yape|01289044|30|24 dic 2026, 10:30|
-Rexo|PE|3900||rexo|con|revision|yape|01290833|20|24 dic 2026, 12:48|
-Shanks|PE|3230|4,5,3|shanks|con|observado|yape|012|30|21 dic 2026, 22:36|22 dic 2026, 13:36
-Jomakato|US|3380|3,4,5|jomakato|con|observado|yape|01282914|30|22 dic 2026, 07:50|22 dic 2026, 16:05
-Pimba|PE|3079|2,4,5|pimba|con|anulado|yape|01279002|30|20 dic 2026, 21:19|23 dic 2026, 10:00
-Papuchini|EU|2760|2,1||invitado|sin|||||
-Sumico|PE|5619|||sin|sin|||||
-Toby Q|PE|2480||tobyq|con|sin|||||
-SumicoPE|PE|5400||sumicope|con|sin|||||`;
+Bg|EU|6971|4|bg|confirmado|efectivo||30||20 dic 2026, 19:10
+Cristiano|PE|6500||cristiano|confirmado|yape|01270118|30|18 dic 2026, 13:02|18 dic 2026, 20:15
+Gremory|PE|6470|2|gremory|confirmado|yape|01270344|30|18 dic 2026, 15:40|18 dic 2026, 20:16
+Idl|EU|6349||idl|confirmado|bizum|6261044217|8|18 dic 2026, 17:21|18 dic 2026, 20:18
+Dr Constructor|PE|6283|2|drconstructor|confirmado|yape|01271450|30|18 dic 2026, 19:55|18 dic 2026, 20:20
+Watsubro|EU|5953||watsubro|confirmado|bizum|6237712008|8|19 dic 2026, 08:30|19 dic 2026, 11:05
+Omi|EU|5707||omi|confirmado|iban|6215508329|8|19 dic 2026, 09:12|19 dic 2026, 11:06
+Tradeo|PE|5620|1,2,3|tradeo|confirmado|yape|01273901|30|19 dic 2026, 12:47|19 dic 2026, 21:30
+Phirulays|EU|5620|4,5|phirulays|confirmado|bizum|6292081734|8|19 dic 2026, 14:03|19 dic 2026, 21:31
+Narumi|EU|5619||narumi|confirmado|exonerado||0||20 dic 2026, 19:12
+Vonn|EU|5260|2,3,4|vonn|confirmado|bizum|6246630920|8|20 dic 2026, 10:22|20 dic 2026, 19:14
+Neytan|EU|5260|2,1|neytan|confirmado|bizum|6279145081|8|20 dic 2026, 11:58|20 dic 2026, 19:15
+Elfo|PE|5100|4|elfo|confirmado|bcp|00418822|30|20 dic 2026, 16:40|20 dic 2026, 19:17
+taiga|EU|5100|4,5,3|taiga|confirmado|iban|6223870658|8|20 dic 2026, 18:05|20 dic 2026, 19:18
+Tester|PE|4940|4,5|tester|confirmado|yape|01279560|30|21 dic 2026, 09:14|21 dic 2026, 12:40
+Zendo|PE|4940|1|zendo|confirmado|yape|01279871|30|21 dic 2026, 10:33|21 dic 2026, 12:41
+Dark chala|PE|4780|2,4,5|darkchala|confirmado|yape|01280233|30|21 dic 2026, 11:20|21 dic 2026, 12:43
+Kris|PE|4619|1|kris|confirmado|yape|01284417|30|21 dic 2026, 20:48|21 dic 2026, 22:10
+iKeizy|PE|4450|4,5,1|ikeizy|confirmado|yape|01285520|30|22 dic 2026, 12:09|22 dic 2026, 13:30
+SilentHex|PE|4150|2,4,5|silenthex|confirmado|bcp|00420137|30|22 dic 2026, 13:01|22 dic 2026, 13:32
+Mythiseh|EU|4150|2,1,4|mythiseh|confirmado|bizum|6254821353|8|22 dic 2026, 13:15|22 dic 2026, 13:34
+Hunter|EU|4000|1,4,3|hunter|confirmado|bizum|6281509245|8|22 dic 2026, 15:44|22 dic 2026, 16:02
+Zippo|EU|3849|2,4|zippo|revision|iban|6282190408|8|22 dic 2026, 18:40|
+Kairos|EU|3849|4,5|kairos|revision|bizum||8|23 dic 2026, 09:12|
+Lokito|PE|3680|4,5|lokito|revision|yape|01284417|30|23 dic 2026, 21:05|
+Nayra|PE|4310||nayra|revision|yape|01289044|30|24 dic 2026, 10:30|
+Rexo|PE|3900||rexo|revision|yape|01290833|20|24 dic 2026, 12:48|
+Shanks|PE|3230|4,5,3|shanks|observado|yape|012|30|21 dic 2026, 22:36|22 dic 2026, 13:36
+Jomakato|US|3380|3,4,5|jomakato|observado|yape|01282914|30|22 dic 2026, 07:50|22 dic 2026, 16:05
+Pimba|PE|3079|2,4,5|pimba|anulado|yape|01279002|30|20 dic 2026, 21:19|23 dic 2026, 10:00
+Papuchini|EU|2760|2,1|papuchini|sin|||||
+Sumico|PE|5619||sumico|sin|||||
+Toby Q|PE|2480||tobyq|sin|||||`;
   const NOTES = {
     Shanks: 'La captura está cortada: no se ve el número de operación completo.',
     Jomakato: 'No encuentro el abono en la cuenta. Revisa que el envío se haya completado.',
-    Pimba: 'No podrá jugar en esas fechas. Se le devolvieron S/ 30.00.',
+    Pimba: 'Insultó a otros jugadores. Se le devolvieron S/ 30.00.',
     Narumi: 'Exonerado: ganador del torneo anterior.',
     Bg: 'Pagó en efectivo.',
   };
   // New accounts: their Dota ID and MMR are what they wrote when registering, still to be checked by an admin.
-  const UNCHECKED = ['Nayra', 'Rexo', 'Toby Q', 'SumicoPE'];
+  const UNCHECKED = ['Nayra', 'Rexo', 'Toby Q'];
+  // The admin does not let them sign in; their registrations stay as they are.
+  const BLOCKED = ['Pimba'];
   const players = RAW.trim().split('\n').map((line, i) => {
-    const [name, region, mmr, roles, user, account, state, method, op, amount, sent, decided] = line.split('|');
+    const [name, region, mmr, roles, user, state, method, op, amount, sent, decided] = line.split('|');
     const id = i + 1;
     return {
-      id, name, region, mmr: mmr ? Number(mmr) : null, roles: roles ? roles.split(',').map(Number) : [], user: user || null, account,
+      id, name, region, mmr: mmr ? Number(mmr) : null, roles: roles ? roles.split(',').map(Number) : [],
       // Invented addresses. The email is the login and is private: only the player and the admins see it.
-      email: account === 'con' ? `${user}@correo.example` : null,
-      dotaId: account === 'con' ? 100000000 + id * 137 : null,
+      email: `${user}@correo.example`,
+      dotaId: 100000000 + id * 137,
       // The admin already checked this Dota ID and this MMR against Dota.
-      checked: account === 'con' && !UNCHECKED.includes(name),
+      checked: !UNCHECKED.includes(name),
+      blocked: BLOCKED.includes(name),
       state, method: method || null, op: op || null, amount: amount === '' ? null : Number(amount), sent: sent || null, decided: decided || null,
       note: NOTES[name] || null,
     };
@@ -176,9 +177,8 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
   const num = (n) => (n === null || n === undefined ? '—' : n.toLocaleString('es-PE'));
   const STATES = { sin: ['No inscrito', ''], revision: ['Por revisar', 'next'], observado: ['Observado', 'off'], confirmado: ['Inscrito', 'ok'], anulado: ['Anulado', ''] };
   const pill = (state) => `<span class="pill ${STATES[state][1]}">${STATES[state][0]}</span>`;
-  const ACCOUNTS = { con: ['Con cuenta', 'on'], invitado: ['Invitado', 'wait'], sin: ['Sin cuenta', 'none'] };
   // What «Consultar» answers for each new account: the nickname in Dota and an MMR that only serves to draw its medal.
-  const LOOKUP = { Nayra: { nick: 'Nayra', rank: 4310 }, Rexo: { nick: 'Rexo', rank: 3231 }, 'Toby Q': { nick: 'Toby Q', rank: 2480 }, SumicoPE: { nick: 'SumicoPE', rank: 5619 },
+  const LOOKUP = { Nayra: { nick: 'Nayra', rank: 4310 }, Rexo: { nick: 'Rexo', rank: 3231 }, 'Toby Q': { nick: 'Toby Q', rank: 2480 },
     // Checked long ago; their medal has moved since.
     iKeizy: { nick: 'iKeizy', rank: 4620 }, Tester: { nick: 'Tester', rank: 5101 }, Shanks: { nick: 'shanks', rank: 2761 } };
   const lookup = (p) => LOOKUP[p.name] || { nick: p.name, rank: p.mmr };
@@ -195,8 +195,11 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     return `<span class="match ok">${icon('check', 15)} ${n === 0 ? 'Coincide' : 'Casi coincide'} con ${num(mmr)} MMR.</span>`;
   }
   /** Whether the admin has checked the Dota ID and the MMR that the player wrote. */
-  const checkTag = (p) => (p.checked ? '<span class="pill ok">Corroborado</span>' : p.account === 'con' ? '<span class="pill next">Por corroborar</span>' : '<span class="muted">—</span>');
-  const accountTag = (p) => `<span class="acct ${ACCOUNTS[p.account][1]}">${ACCOUNTS[p.account][0]}</span>`;
+  const checkTag = (p) => (p.checked ? '<span class="pill ok">Corroborado</span>' : '<span class="pill next">Por corroborar</span>');
+  /** Marks who cannot sign in because an admin blocked them; nothing for everybody else. */
+  const blockedTag = (p) => (p.blocked ? '<span class="pill off">Bloqueado</span>' : '');
+  /** The record of a player, open in the state that fits them. */
+  const recordOf = (p) => `15-jugador-ficha.html?jugador=${encodeURIComponent(p.name)}#${p.blocked ? 'bloqueada' : p.checked ? 'completa' : 'nueva'}`;
 
   // ---------- Drawings ----------
   const PATHS = {
@@ -323,13 +326,13 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
     });
   }
 
-  window.MOCK = { carry, PAGES, T, T0, T1, T2, T3, ORG, MESSAGE, METHODS, players, byName, inState, medal, medalBadge, starsApart, matchNote, MMR_SINCE, isEuro, accountOf, roleTags, flag, num, pill, accountTag, checkTag, lookup, amountText, methodName, icon, proof, proofFor, methodOf, methodIcon, methodTag, money, coin, feeOf, ROLES, STATES, openDialog, closeDialogs, page: (n) => PAGES.find((p) => p.n === n).file };
+  window.MOCK = { carry, PAGES, T, T0, T1, T2, T3, ORG, MESSAGE, METHODS, players, byName, inState, medal, medalBadge, starsApart, matchNote, MMR_SINCE, isEuro, accountOf, roleTags, flag, num, pill, blockedTag, checkTag, recordOf, lookup, amountText, methodName, icon, proof, proofFor, methodOf, methodIcon, methodTag, money, coin, feeOf, ROLES, STATES, openDialog, closeDialogs, page: (n) => PAGES.find((p) => p.n === n).file };
 
   /**
-   * Sign-up checks shared by 02 and 04: every field is required. Writes one message under each wrong field, focuses the
+   * Sign-up checks of 02: every field is required. Writes one message under each wrong field, focuses the
    * first one and returns their ids. `known(id)` is true while the error already written in the page still applies.
    */
-  MOCK.checkSignup = (form, known = () => false) => {
+  MOCK.checkSignup = (form, known) => {
     const v = (id) => form.querySelector(`#${id}`).value.trim();
     const rules = {
       email: () => MOCK.RULES.mail(v('email')),
@@ -339,7 +342,7 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
       pass: () => (form.querySelector('#pass').value.length >= 8 ? '' : 'Escribe una contraseña de 8 caracteres o más.'),
     };
     MOCK.clearSignup(form);
-    const wrong = Object.keys(rules).filter((id) => form.querySelector(`#${id}`)).filter((id) => {
+    const wrong = Object.keys(rules).filter((id) => {
       const input = form.querySelector(`#${id}`); const box = input.closest('.pt-field');
       const written = box.querySelector('.err[data-state]'); const keep = Boolean(written && known(id));
       const message = keep ? '' : rules[id]();
@@ -379,7 +382,7 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
    * Who set the MMR. The player gives it once, when creating the account; until an admin corroborates it, the number
    * carries this mark on every admin screen, always with the same words. An MMR set by an admin has no mark.
    */
-  MOCK.isOwnMmr = (p) => p.account === 'con' && !p.checked;
+  MOCK.isOwnMmr = (p) => !p.checked;
   MOCK.ownMmr = (p, text = 'Indicado al crear la cuenta') => (MOCK.isOwnMmr(p) ? `<small class="mmr-own">${text}</small>` : '');
 
   // Small forms: nothing goes on with a field empty or wrong. The message goes under the field and leaves when it is edited.
@@ -427,7 +430,7 @@ SumicoPE|PE|5400||sumicope|con|sin|||||`;
   document.addEventListener('input', (e) => { if (e.target.id && document.getElementById(`${e.target.id}-need`)) MOCK.fieldError(e.target.id, ''); });
   document.addEventListener('mock:state', () => document.querySelectorAll('.need-err').forEach((el) => MOCK.fieldError(el.id.replace(/-need$/, ''), '')));
   /** Who already signs in with this email. */
-  MOCK.mailOwner = (address, ...except) => MOCK.players.find((p) => p.email && p.email === address.trim().toLowerCase() && !except.includes(p));
+  MOCK.mailOwner = (address, ...except) => MOCK.players.find((p) => p.email === address.trim().toLowerCase() && !except.includes(p));
   MOCK.TAKEN = { mail: 'Ese correo ya tiene una cuenta.', dota: 'Ese ID de Dota ya está en otra cuenta. Revísalo o escribe al organizador.' };
   /** Who already has this Dota ID. Two players never share one. */
   MOCK.ownerOf = (dotaId, ...except) => MOCK.players.find((p) => p.dotaId && String(p.dotaId) === String(dotaId).trim() && !except.includes(p));

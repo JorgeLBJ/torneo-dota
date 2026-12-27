@@ -9,15 +9,12 @@
 <link rel="stylesheet" href="assets/admin-ext.css">
 <link rel="stylesheet" href="assets/mock.css">
 <style>
-.dup{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .pl-table td{vertical-align:middle}
 .pl-table th:first-child,.pl-table td:first-child{padding-left:18px}
 .pl-table th:last-child{width:auto}
 .pl-table td:last-child{padding-right:14px}
 .pl-table .num{text-align:right}
 .pl-table tbody tr:last-child td{border-bottom:0}
-.note .btn{border-color:rgba(230,182,95,.55);color:var(--fg)}
-.id-tag{display:block;margin-top:5px}
 .verify-lead{margin:0;padding:14px 18px;border-bottom:1px solid var(--line)}
 .verify-done{display:block;padding:12px 18px;border-bottom:1px solid var(--line);color:var(--win)}
 .verify-empty{margin:0;padding:24px 18px;color:var(--muted)}
@@ -36,9 +33,6 @@
 .drift .sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .drift .sides>div{display:grid;gap:6px;align-content:start;justify-items:start}
 .foot{padding:0 4px}
-.dlg-field{margin-bottom:14px}
-.wa-msg{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
-.wa-label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
 @media (max-width:760px){
   table.cards.pl-table tr{grid-template-columns:1fr 1fr}
   table.cards.pl-table td{padding:0;text-align:left}
@@ -62,28 +56,22 @@
   <div class="head">
     <div data-new="Cambia: antes Bolsa de jugadores">
       <h1>Jugadores</h1>
-      <p class="sub">Todas las personas registradas, con o sin cuenta. El jugador indica su MMR al crear su cuenta; después solo lo cambias tú.</p>
+      <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.</p>
     </div>
     <div class="actions">
       <button class="btn" type="button" data-goto="revisar">Actualizar desde Dota</button>
       <a class="btn" href="#">Medallas</a>
-      <a class="btn pri" href="#">Nuevo jugador</a>
     </div>
-  </div>
-
-  <div class="note dup" role="status" data-new="Nuevo">
-    <span><b>SumicoPE</b> podría ser <b>Sumico</b>, que ya estaba en la lista.</span>
-    <a class="btn sm" href="16-unir-cuentas.html">Comparar</a>
   </div>
 
   <nav class="qtabs" aria-label="Vistas de la lista" data-new="Nuevo">
     <button type="button" data-goto="todos" data-tab="todos">Todos <b data-count="todos"></b></button>
     <button type="button" data-goto="porcorroborar" data-tab="porcorroborar" class="hot">Por corroborar <b data-count="porcorroborar"></b></button>
     <button type="button" data-goto="revisar" data-tab="revisar">MMR por revisar <b data-count="revisar"></b></button>
-    <button type="button" data-goto="sincuenta" data-tab="sincuenta">Sin cuenta <b data-count="sincuenta"></b></button>
+    <button type="button" data-goto="bloqueados" data-tab="bloqueados">Bloqueados <b data-count="bloqueados"></b></button>
   </nav>
 
-  <section class="card" style="padding:14px 18px" data-state="todos" data-new="Cambia: filtro por cuenta">
+  <section class="card" style="padding:14px 18px" data-state="todos" data-new="Cambia: busca por correo y ya no filtra por estado">
     <form class="pool-filters" id="filters">
       <label class="f grow">Buscar
         <input name="q" placeholder="Nombre, correo o ID de Dota" maxlength="60">
@@ -100,24 +88,16 @@
         <span>Rol</span>
         <div class="chips" role="group" aria-label="Filtrar por rol" id="roles"></div>
       </div>
-      <label class="f">Cuenta
-        <select name="account">
-          <option value="">Todas</option>
-          <option value="con">Con cuenta</option>
-          <option value="invitado">Invitado</option>
-          <option value="sin">Sin cuenta</option>
-        </select>
-      </label>
       <button class="btn sm" type="submit">Filtrar</button>
     </form>
   </section>
 
-  <section class="card pl-card" style="padding:0" data-state="todos sincuenta invitar" data-new="Cambia: la inscripción reemplaza al estado manual">
+  <section class="card pl-card" style="padding:0" data-state="todos bloqueados" data-new="Cambia: la inscripción reemplaza al estado manual">
     <div class="scroll-x">
       <table class="cards pl-table">
         <caption class="sr-only">Jugadores</caption>
         <thead><tr>
-          <th scope="col">Jugador</th><th scope="col">Cuenta e ID de Dota</th><th scope="col">Región</th><th scope="col" class="num">MMR</th>
+          <th scope="col">Jugador</th><th scope="col">ID de Dota</th><th scope="col">Región</th><th scope="col" class="num">MMR</th>
           <th scope="col">Medalla</th><th scope="col">Roles</th><th scope="col">Relámpago Enero 2027</th><th scope="col"><span class="sr-only">Acciones</span></th>
         </tr></thead>
         <tbody id="rows"></tbody>
@@ -141,62 +121,33 @@
     <span class="pool-counters" data-state="todos" id="counters"></span>
     <span data-state="porcorroborar">Cada jugador se corrobora por separado.</span>
     <span data-state="revisar">Cada cambio queda en el historial de MMR de su ficha.</span>
-    <span data-state="sincuenta invitar">La invitación le permite crear su cuenta; sus datos competitivos se conservan.</span>
+    <span data-state="bloqueados">No pueden entrar hasta que los desbloquees en su ficha. Sus inscripciones no cambian.</span>
   </div>
-
-  <dialog class="confirm-modal wide" id="invite" data-open-on="invitar" aria-labelledby="invite-title">
-    <h2 id="invite-title">Invitar a <span data-who>Sumico</span></h2>
-    <p>Con este enlace crea su cuenta y entra como el mismo jugador. Vale por 48 horas.</p>
-    <div class="dlg-field">
-      <label class="wa-label" for="invite-link">Enlace de activación</label>
-      <div class="copyline">
-        <input id="invite-link" readonly value="https://torneos.example/activar/7Kq2mX9bTd">
-        <button class="btn" type="button" data-copy="link">Copiar enlace</button>
-      </div>
-    </div>
-    <span class="wa-label">Mensaje para pegar donde conversen</span>
-    <p class="wa-msg" id="invite-msg">Hola, <span data-who>Sumico</span>. Ya estás en la lista de jugadores de Torneos Dota. Crea tu cuenta para ver los torneos e inscribirte: https://torneos.example/activar/7Kq2mX9bTd (vale por 48 horas).</p>
-    <div class="actions" style="margin-bottom:16px">
-      <button class="btn" type="button" data-copy="msg">Copiar mensaje</button>
-    </div>
-    <div class="dlg-field">
-      <label class="wa-label" for="invite-mail">Correo (opcional)</label>
-      <div class="copyline">
-        <input id="invite-mail" type="email" placeholder="nombre@correo.example">
-        <button class="btn" type="button" data-send>Enviar invitación</button>
-      </div>
-      <span class="small muted" role="status" id="invite-status"></span>
-    </div>
-    <div class="actions">
-      <button class="btn pri" type="button" data-goto="sincuenta">Cerrar</button>
-    </div>
-  </dialog>
 </main>
 <script src="assets/mock.js"></script>
 <script>
 (() => {
   const all = [...MOCK.players].sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  const unchecked = () => all.filter((p) => p.account === 'con' && !p.checked).sort((a, b) => (a.state === 'revision' ? 0 : 1) - (b.state === 'revision' ? 0 : 1));
-  const noAccount = all.filter((p) => p.account !== 'con');
+  const unchecked = () => all.filter((p) => !p.checked).sort((a, b) => (a.state === 'revision' ? 0 : 1) - (b.state === 'revision' ? 0 : 1));
+  const blocked = all.filter((p) => p.blocked);
   const settled = new Set();
   const drifted = () => all.filter((p) => p.checked && !settled.has(p) && Math.abs(MOCK.starsApart(p.mmr, MOCK.lookup(p).rank)) > 1);
   function renderCounts() {
-    const counts = { todos: all.length, porcorroborar: unchecked().length, revisar: drifted().length, sincuenta: noAccount.length };
+    const counts = { todos: all.length, porcorroborar: unchecked().length, revisar: drifted().length, bloqueados: blocked.length };
     document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = counts[el.dataset.count]; });
   }
   renderCounts();
 
-  const ficha = (p) => `15-jugador-ficha.html?jugador=${encodeURIComponent(p.name)}${p.account === 'con' ? (p.checked ? '#completa' : '#nueva') : '#sincuenta'}`;
-  const who = (p) => `<span class="pool-who"><b>${p.name}</b><small>${p.email || 'Sin cuenta'}</small></span>`;
-  const row = (p, invite) => `<tr>
+  const who = (p) => `<span class="pool-who"><span><b>${p.name}</b>${MOCK.blockedTag(p)}</span><small>${p.email}</small></span>`;
+  const row = (p) => `<tr>
     <td data-label="Jugador">${who(p)}</td>
-    <td data-label="Cuenta e ID de Dota"><div>${MOCK.accountTag(p)}${p.account === 'con' ? `<span class="id-tag">${MOCK.checkTag(p)}</span>` : ''}</div></td>
+    <td data-label="ID de Dota">${MOCK.checkTag(p)}</td>
     <td data-label="Región">${MOCK.flag(p.region)}</td>
     <td data-label="MMR" class="num">${MOCK.num(p.mmr)}${MOCK.ownMmr(p)}</td>
     <td data-label="Medalla">${MOCK.medalBadge(p.mmr)}</td>
     <td data-label="Roles">${MOCK.roleTags(p.roles)}</td>
     <td data-label="${MOCK.T1.name}">${MOCK.pill(p.state)}</td>
-    <td data-label="Acciones"><div class="pool-actions">${invite ? `<button class="btn sm" type="button" data-goto="invitar" data-invite="${p.name}">${p.account === 'invitado' ? 'Reenviar invitación' : 'Invitar'}</button>` : ''}<a class="btn sm ghost" href="${ficha(p)}">Ficha</a></div></td>
+    <td data-label="Acciones"><div class="pool-actions"><a class="btn sm ghost" href="${MOCK.recordOf(p)}">Ficha</a></div></td>
   </tr>`;
 
   const filters = document.getElementById('filters');
@@ -213,19 +164,16 @@
   filters.addEventListener('input', () => render());
 
   function render() {
-    const tab = document.body.dataset.current || 'todos';
-    const invite = tab === 'sincuenta' || tab === 'invitar';
     const q = filters.q.value.trim().toLowerCase();
-    const list = invite ? noAccount : all.filter((p) =>
+    const list = document.body.dataset.current === 'bloqueados' ? blocked : all.filter((p) =>
       (!q || [p.name, p.email, p.dotaId].some((v) => v && String(v).toLowerCase().includes(q))) &&
       (!filters.region.value || p.region === filters.region.value) &&
-      (!filters.account.value || p.account === filters.account.value) &&
       (!role || p.roles.includes(role)));
     document.getElementById('rows').innerHTML = list.length
-      ? list.map((p) => row(p, invite)).join('')
+      ? list.map(row).join('')
       : '<tr><td colspan="8" class="muted">Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».</td></tr>';
     const immortal = list.filter((p) => MOCK.medal(p.mmr)?.tier === 8).length;
-    document.getElementById('counters').innerHTML = `<span>Mostrando <b>${list.length}</b> de <b>${all.length}</b> jugadores: <b>${immortal}</b> Inmortal, <b>${list.filter((p) => p.account === 'con' && !p.checked).length}</b> por corroborar.</span>`;
+    document.getElementById('counters').innerHTML = `<span>Mostrando <b>${list.length}</b> de <b>${all.length}</b> jugadores: <b>${immortal}</b> Inmortal, <b>${list.filter((p) => !p.checked).length}</b> por corroborar.</span>`;
   }
 
   const verify = document.getElementById('verify');
@@ -245,7 +193,7 @@
       <select id="region-${p.id}" class="region" style="margin-top:5px">${[['', 'Sin región'], ['PE', 'PE · Perú'], ['EU', 'EU · Europa'], ['US', 'US · Estados Unidos']].map(([code, label]) => `<option value="${code}"${code === (p.region || 'PE') ? ' selected' : ''}>${label}</option>`).join('')}</select>
     </div>
     <div class="roles-col"><div class="pool-checks" role="group" aria-label="Roles de ${p.name}">${[1, 2, 3, 4, 5].map((r) => `<label class="pool-check" title="${MOCK.ROLES[r][1]}"><input type="checkbox" value="${r}"${p.roles.includes(r) ? ' checked' : ''}>${MOCK.ROLES[r][0]}</label>`).join('')}</div></div>
-    <div class="pool-actions"><button class="btn sm pri" type="button" data-verify>Corroborar</button><a class="btn sm ghost" href="${ficha(p)}">Ficha</a></div>
+    <div class="pool-actions"><button class="btn sm pri" type="button" data-verify>Corroborar</button><a class="btn sm ghost" href="${MOCK.recordOf(p)}">Ficha</a></div>
   </li>`;
   const emptyVerify = '<li><p class="verify-empty">No queda ninguna cuenta por corroborar.</p></li>';
   verify.innerHTML = unchecked().map(verifyRow).join('') || emptyVerify;
@@ -322,37 +270,8 @@
     renderCounts();
   });
 
-  const mail = document.getElementById('invite-mail');
-  const inviteStatus = document.getElementById('invite-status');
-  function setInvitee(name) {
-    document.querySelectorAll('[data-who]').forEach((el) => { el.textContent = name; });
-    mail.value = '';
-    inviteStatus.textContent = '';
-    document.querySelector('[data-copy="link"]').textContent = 'Copiar enlace';
-    document.querySelector('[data-copy="msg"]').textContent = 'Copiar mensaje';
-  }
-  setInvitee('Sumico');
-  // Capture phase: the name must be set before the shared handler switches to the dialog state.
-  document.addEventListener('click', (e) => {
-    const invite = e.target.closest('[data-invite]');
-    if (invite) setInvitee(invite.dataset.invite);
-    const copy = e.target.closest('[data-copy]');
-    if (copy) {
-      const link = copy.dataset.copy === 'link';
-      navigator.clipboard?.writeText(link ? document.getElementById('invite-link').value : document.getElementById('invite-msg').textContent).catch(() => {});
-      copy.textContent = link ? 'Enlace copiado' : 'Mensaje copiado';
-    }
-    if (e.target.closest('[data-send]')) {
-      const ok = mail.value !== '' && mail.checkValidity();
-      inviteStatus.textContent = ok ? `Invitación enviada a ${mail.value}.` : 'Escribe un correo válido para enviarla.';
-      if (!ok) mail.focus();
-    }
-  }, true);
-
   document.addEventListener('mock:state', (e) => {
-    const tab = e.detail === 'invitar' ? 'sincuenta' : e.detail;
-    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    document.querySelector('.dup').hidden = ['porcorroborar', 'revisar'].includes(e.detail);
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === e.detail)));
     render();
   });
 })();

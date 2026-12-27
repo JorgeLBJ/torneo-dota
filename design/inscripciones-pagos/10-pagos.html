@@ -191,7 +191,7 @@ html.clean .detail .decide{bottom:0}
     const p = selected;
     const account = `${M.accountOf(p.method)}${M.methodOf(p.method) ? ` (${M.methodOf(p.method).holder})` : ''}`;
     $('#detail').innerHTML = `
-      <div class="who"><h2>${p.name}</h2>${M.pill(p.state)}${M.accountTag(p)}</div>
+      <div class="who"><h2>${p.name}</h2>${M.pill(p.state)}${M.blockedTag(p)}</div>
       <div class="review">
         <div class="proofbox">${M.proofFor(p)}<a class="btn sm" href="${pageFor(p)}">${M.icon('zoom', 15)} Abrir en grande</a></div>
         <div class="side-col">

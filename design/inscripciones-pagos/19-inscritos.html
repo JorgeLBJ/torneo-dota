@@ -156,7 +156,7 @@
     if (twin) warns.push(`La operación ${p.op} ya la usó ${twin.name}.`);
     const fee = MOCK.feeOf(T, p.method);
     if (p.amount < fee) warns.push(`Envió ${amountText(p)} y el costo es ${amountText({ ...p, amount: fee })}.`);
-    if (p.account === 'con' && !p.checked) warns.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
+    if (!p.checked) warns.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
     return `<span>Falta que revises el pago.</span>${warns.map((w) => `<span class="warn small">${w}</span>`).join('')}`;
   };
   const review = (p) => `${pay(p)}${p.name === 'Lokito' ? '#repetida' : p.name === 'Rexo' ? '#porcorroborar' : ''}`;

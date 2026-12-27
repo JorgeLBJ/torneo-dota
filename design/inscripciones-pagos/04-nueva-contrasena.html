@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nueva contraseña · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.pt-auth main{align-content:start}
+/* Forms can be taller than the screen: the art column stays in view instead of scrolling away. */
+.pt-auth main h1{font-size:clamp(28px,4vw,34px);line-height:1.2}
+@media (min-width:901px){.pt-auth-art{position:sticky;top:0;align-self:start;height:calc(100vh - 52px)}html.clean .pt-auth-art{height:100vh}}
+.pt-field input.code{font:700 30px/1 var(--fl);letter-spacing:.45em;text-indent:.45em;text-align:center;font-variant-numeric:tabular-nums}
+.code-help{display:grid;gap:10px;justify-items:start}
+.pt-auth main .code-help p{margin:0;color:var(--muted);font-size:14px}
+.code-link{justify-self:start;min-height:44px;padding:6px 0;border:0;background:none;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer}
+.code-link:disabled{color:var(--muted);text-decoration:none;cursor:not-allowed}
+.sent-to{overflow-wrap:anywhere}
+</style>
+</head>
+<body data-surface="auth" data-mock="04">
+<div class="pt-auth">
+<div class="pt-auth-art">
+  <a class="pt-brand" href="01-publico-inscripciones.html">Torneos <em>Dota</em></a>
+  <h2>Relámpago Enero 2027</h2>
+  <p>Se juega el 16 y 17 de enero. S/ 30.00 por jugador, inscripciones hasta el 10 de enero.</p>
+</div>
+<main>
+  <h1>Crea una contraseña nueva</h1>
+
+  <p>Te enviamos un código de 6 dígitos a <b class="sent-to" id="reset-to">n•••a@correo.example</b>. Vale por 10 minutos.</p>
+  <form class="pt-form" id="reset" novalidate>
+    <div class="pt-field">
+      <label for="reset-code">Código de verificación</label>
+      <input id="reset-code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6">
+    </div>
+    <div class="pt-field"><label for="new">Contraseña nueva</label><div class="pass-line"><input id="new" type="password" minlength="8" autocomplete="new-password" aria-describedby="new-help"><button type="button" class="show-pass" data-show="new" aria-pressed="false">Mostrar</button></div><small id="new-help">Mínimo 8 caracteres.</small></div>
+    <button type="submit" class="pt-btn pri block">Guardar contraseña nueva</button>
+    <div class="code-help">
+      <p>¿No te llega? Revisa la carpeta de spam.</p>
+      <button type="button" class="code-link" disabled>Enviar otro código</button>
+      <p role="status">Podrás pedirlo en 45 segundos.</p>
+    </div>
+  </form>
+</main>
+</div>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  // The address typed in «Recupera tu contraseña», partly hidden as in the real message.
+  try {
+    const [user, domain] = (sessionStorage.getItem('mock-mail') || '').split('@');
+    if (domain) document.getElementById('reset-to').textContent = `${user[0]}•••${user.length > 1 ? user.at(-1) : ''}@${domain}`;
+    sessionStorage.removeItem('mock-mail');
+  } catch { /* the sample address stays */ }
+  document.getElementById('reset').addEventListener('submit', () => {
+    if (!MOCK.require({ 'reset-code': MOCK.RULES.code, new: MOCK.RULES.pass })) return;
+    location.href = MOCK.carry(MOCK.page('03'));
+  });
+})();
+</script>
+</body>
+</html>

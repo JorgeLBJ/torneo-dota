@@ -24,13 +24,6 @@ table{width:100%;border-collapse:collapse}
 .qtabs b{min-width:22px;padding:3px 7px;border-radius:99px;background:var(--panel-2);font-size:11px;line-height:1.2;text-align:center;font-variant-numeric:tabular-nums}
 .qtabs .hot b{background:var(--gold);color:#1a1405}
 
-/* Account state of a player: a dot, so it never competes with the registration pill */
-.acct{display:inline-flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
-.acct::before{content:"";width:8px;height:8px;border-radius:50%;border:2px solid var(--muted)}
-.acct.on::before{background:var(--win);border-color:var(--win)}
-.acct.wait::before{border-color:var(--gold)}
-.acct.none{color:var(--muted)}
-
 /* Figures strip: one line of facts, not a wall of cards */
 .facts{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden}
 .facts>div{flex:1 1 150px;padding:14px 18px;display:grid;gap:3px;align-content:start}

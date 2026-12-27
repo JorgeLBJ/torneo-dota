@@ -143,7 +143,7 @@ a.tab{text-decoration:none}
   // A cancelled registration frees its place. Nayra gets the roles her profile shows once checked.
   const rest = MOCK.players.filter((p) => p.state !== 'confirmado' && p.state !== 'anulado')
     .map((p) => (p.name === 'Nayra' ? { ...p, roles: [2, 4] } : p))
-    .filter((p) => p.checked || p.account !== 'con' || p.name === 'Nayra');
+    .filter((p) => p.checked || p.name === 'Nayra');
   const sizes = { dentro: confirmed.length, revision: confirmed.length, correccion: confirmed.length, inscrito: confirmed.length + 1, abiertas: confirmed.length, ultimos: MOCK.T1.seats - 2, completo: MOCK.T1.seats, cerradas: confirmed.length };
 
   const medal = (mmr) => {

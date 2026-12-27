@@ -106,7 +106,7 @@
   document.getElementById('forgot').addEventListener('submit', () => {
     if (!MOCK.require({ email: MOCK.RULES.mail })) return;
     try { sessionStorage.setItem('mock-mail', document.getElementById('email').value.trim()); } catch { /* the sample address is shown */ }
-    location.href = MOCK.carry(`${MOCK.page('04')}#restablecer`);
+    location.href = MOCK.carry(MOCK.page('04'));
   });
   document.addEventListener('mock:state', ({ detail }) => {
     const filled = ['jugador', 'administrador', 'error', 'bloqueada'].includes(detail) && back === null;
