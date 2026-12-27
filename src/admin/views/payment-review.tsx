@@ -8,7 +8,7 @@ import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodTag, type IconName } from '../../icons.js';
 import { versionOf, type PaymentCase } from '../../services/registrations.js';
 import { Select } from './parts.js';
-import { AccountTag, MatchNote, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
+import { BlockedTag, MatchNote, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
 
 // The review of one payment, and the pieces the inbox draws the same way.
 
@@ -648,7 +648,7 @@ export const ReviewView: FC<{
           <div class="title">
             <h1>{r.playerName}</h1>
             <StatePill state={r.state} />
-            <AccountTag account={player.account} />
+            <BlockedTag player={player} />
           </div>
           <p class="sub">
             {tournament.name}. {free ? 'Torneo sin costo. ' : ''}
@@ -697,7 +697,9 @@ export const ReviewView: FC<{
           <dl class="kv">
             <div>
               <dt>Correo</dt>
-              <dd>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : <span class="muted">Sin correo</span>}</dd>
+              <dd>
+                <a href={`mailto:${r.email}`}>{r.email}</a>
+              </dd>
             </div>
             {free ? (
               <div>

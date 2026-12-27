@@ -15,7 +15,8 @@ beforeEach(async () => {
 afterEach(() => t.db.close());
 
 const add = (name: string, over: Partial<PoolPlayer> = {}): PoolPlayer => addToRegistry(t.repo, name, over);
-const withAccount = async (name: string, over: Parameters<PlayerApp['addPlayer']>[0] = {}): Promise<PoolPlayer> => {
+/** Somebody who has just signed up: with the MMR they gave, still to corroborate. */
+const signUp = async (name: string, over: Parameters<PlayerApp['addPlayer']>[0] = {}): Promise<PoolPlayer> => {
   const { id } = await t.addPlayer({ name, ...over });
   return t.repo.getPoolPlayer(id)!;
 };
@@ -30,39 +31,59 @@ const rows = (html: string) => /<tbody>([\s\S]*?)<\/tbody>/.exec(html)![1]!;
 const tab = (html: string, label: string) => new RegExp(`${label} <b>(\\d+)</b>`).exec(html)?.[1];
 
 describe('jugadores: the list (S2)', () => {
-  it('is a global section called Jugadores, with no trace of the old name or status', async () => {
+  it('is a global section called Jugadores, of people who created their account, with no trace of the old name or status', async () => {
     add('Vonn', { status: 'por_contactar' });
     const html = await page();
     expect(html).toContain('<h1>Jugadores</h1>');
-    expect(html).toContain('Todas las personas registradas, con o sin cuenta.');
+    expect(html).toContain('Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.');
     expect(html).not.toMatch(/bolsa|Por contactar|name="status"/i);
     expect(html).toContain('href="/admin/jugadores/medallas"');
-    expect(html).toContain('href="/admin/jugadores/nuevo"');
   });
 
-  it('shows account, corroborated mark, MMR with its own-declared mark, medal and the registration', async () => {
+  it('offers no way to add, invite or join a player (S11)', async () => {
+    const vonn = add('Vonn');
+    await signUp('Vonn S', { accountId: 1 });
+    for (const path of [poolUrl, `${poolUrl}?ver=bloqueados`, `${poolUrl}/${vonn.id}`]) {
+      expect(await page(path), path).not.toMatch(/Nuevo jugador|Añadir jugador|Invitar|invitación|Sin cuenta|Con cuenta|podría ser|name="account"/);
+    }
+    for (const path of ['/nuevo', '/unir', `/unir?cuenta=${vonn.id}&con=1`, `/${vonn.id}/invitar`]) {
+      const res = await t.get(poolUrl + path, cookie);
+      expect(res.status, path).toBe(404);
+      expect(await res.text(), path).toBe(await page('/admin/no-existe'));
+    }
+    const typed = { name: 'Nuevo', accountId: '5', mmr: '100', region: 'PE', email: 'x@correo.example', cuenta: String(vonn.id), con: '1' };
+    for (const path of ['', '/unir', `/${vonn.id}/invitar`, `/${vonn.id}/invitar/correo`, `/${vonn.id}/invitar/anular`]) {
+      expect((await t.post(poolUrl + path, typed, cookie)).status, `POST ${path}`).toBe(404);
+    }
+    expect(t.repo.listPoolPlayers().map((player) => player.name)).toEqual(['Vonn', 'Vonn S']);
+    expect(t.mail.sent).toHaveLength(0);
+  });
+
+  it('says how players get there while there is nobody', async () => {
+    const html = await page();
+    expect(rows(html)).toContain('Todavía no hay jugadores. Cada persona aparece aquí cuando crea su cuenta.');
+    expect(html).not.toContain('Actualizar desde Dota');
+  });
+
+  it('shows the Dota ID with its check mark, MMR with its own-declared mark, medal and the registration', async () => {
     const tournament = openTournament(t.repo);
     setUpMethods(t.repo);
-    const nayra = await withAccount('Nayra', { mmr: 4310 });
+    const nayra = await signUp('Nayra', { mmr: 4310, accountId: 86745912 });
     sendPayment(t.repo, tournament.id, nayra.id);
-    add('Sumico', { mmr: 5260 });
+    t.repo.setPlayerChecked(add('Sumico', { mmr: 5260, accountId: 111222 }).id, 'admin');
     const html = await page();
-    const body = rows(html);
-    expect(body).toContain('nayra@correo.example');
-    expect(body).toContain('Con cuenta');
-    expect(body).toContain('Por corroborar');
-    expect(body).toContain('Indicado al crear la cuenta');
-    expect(body).toContain('Sin cuenta');
-    expect(body).toContain('Divino IV');
-    expect(body).toContain('Por revisar');
-    expect(body).toContain('No inscrito');
+    const [first, second] = rows(html).split('</tr>');
+    expect(html).toContain('<th scope="col">ID de Dota</th>');
+    expect(html).not.toContain('Cuenta e ID');
+    for (const text of ['nayra@correo.example', '86745912', 'Por corroborar', 'Indicado al crear la cuenta', 'Por revisar', `href="/admin/jugadores/${nayra.id}"`]) expect(first).toContain(text);
+    for (const text of ['111222', '>Corroborado<', 'Divino IV', 'No inscrito']) expect(second).toContain(text);
+    expect(second).not.toMatch(/Por corroborar|Indicado al crear/);
     expect(html).toContain('Relámpago Enero</th>');
-    expect(body).toContain(`href="/admin/jugadores/${nayra.id}"`);
     expect(html).toContain('Mostrando <b>2</b> de <b>2</b> jugadores: <b>0</b> Inmortal, <b>1</b> por corroborar.');
   });
 
   it('searches by name, Dota nickname, email and ID, ignoring case and accents', async () => {
-    const nayra = await withAccount('Nayra', { accountId: 86745912, email: 'luna@correo.example' });
+    const nayra = await signUp('Nayra', { accountId: 86745912, email: 'luna@correo.example' });
     sync(nayra, 43);
     add('Watsubro');
     for (const q of ['NÁYRA', 'vann', 'luna@correo', '8674591']) {
@@ -74,59 +95,68 @@ describe('jugadores: the list (S2)', () => {
     expect(await page(`${poolUrl}?q=zzz`)).toContain('Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».');
   });
 
-  it('filters by region, role and account', async () => {
+  it('filters by region and role', async () => {
     add('Vonn', { region: 'EU', roles: [2] });
     add('Elfo', { region: 'PE', roles: [4] });
-    await withAccount('Nayra', { region: 'PE' });
-    expect(rows(await page(`${poolUrl}?region=EU`))).not.toContain('Elfo');
-    expect(rows(await page(`${poolUrl}?role=4`))).not.toContain('Vonn');
-    const sin = rows(await page(`${poolUrl}?account=sin`));
-    expect(sin).toContain('Vonn');
-    expect(sin).not.toContain('Nayra');
-    const con = rows(await page(`${poolUrl}?account=con`));
-    expect(con).toContain('Nayra');
-    expect(con).not.toContain('Vonn');
+    const eu = rows(await page(`${poolUrl}?region=EU`));
+    expect(eu).toContain('Vonn');
+    expect(eu).not.toContain('Elfo');
+    const support = rows(await page(`${poolUrl}?role=4`));
+    expect(support).toContain('Elfo');
+    expect(support).not.toContain('Vonn');
   });
 
   it('has the four views as tabs with their counts, and marks the current one', async () => {
-    await withAccount('Nayra');
+    await signUp('Nayra');
+    t.repo.setPlayerChecked(add('Sumico').id, 'admin');
+    t.repo.setPlayerBlocked(add('Vonn').id, true);
+    const html = await page(`${poolUrl}?ver=bloqueados`);
+    const tabs = /<nav class="qtabs"[\s\S]*?<\/nav>/.exec(html)![0].replace(/<[^>]+>/g, ' ').trim().split(/\s{2,}/);
+    expect(tabs).toEqual(['Todos', '3', 'Por corroborar', '2', 'MMR por revisar', '0', 'Bloqueados', '1']);
+    expect(html).toMatch(/aria-current="page"[^>]*>\s*Bloqueados/);
+  });
+
+  it('falls back to «Todos» from the old address of the players without account', async () => {
     add('Sumico');
     const html = await page(`${poolUrl}?ver=sincuenta`);
-    expect([tab(html, 'Todos'), tab(html, 'Por corroborar'), tab(html, 'MMR por revisar'), tab(html, 'Sin cuenta')]).toEqual(['2', '1', '0', '1']);
-    expect(html).toMatch(/aria-current="page"[^>]*>\s*Sin cuenta/);
+    expect(html).toMatch(/aria-current="page"[^>]*>\s*Todos/);
     expect(rows(html)).toContain('Sumico');
-    expect(rows(html)).not.toContain('Nayra');
-    expect(html).toContain('La invitación le permite crear su cuenta; sus datos competitivos se conservan.');
+  });
+});
+
+describe('jugadores: who is blocked (S11)', () => {
+  /** What stands right after a name: its address and the mark. */
+  const marked = (html: string, name: string) => new RegExp(`<b>${name}</b><small>[^<]*</small></span>\\s*<span class="pill off">Bloqueado</span>`).test(html);
+
+  it('lists them in their own view, and unblocking takes them off', async () => {
+    const vonn = add('Vonn');
+    add('Elfo');
+    const url = `${poolUrl}?ver=bloqueados`;
+    const none = await page(url);
+    expect(rows(none)).toContain('Nadie está bloqueado.');
+    expect(tab(none, 'Bloqueados')).toBe('0');
+    await t.post(`${poolUrl}/${vonn.id}/bloquear`, {}, cookie);
+    const html = await page(url);
+    expect(rows(html)).toContain('<b>Vonn</b>');
+    expect(rows(html)).not.toContain('<b>Elfo</b>');
+    expect(tab(html, 'Bloqueados')).toBe('1');
+    expect(html).toContain('No pueden entrar hasta que los desbloquees en su ficha. Sus inscripciones no cambian.');
+    await t.post(`${poolUrl}/${vonn.id}/desbloquear`, {}, cookie);
+    expect(rows(await page(url))).toContain('Nadie está bloqueado.');
   });
 
-  it('offers to invite only in «Sin cuenta», and to resend when already invited', async () => {
-    const sumico = add('Sumico');
-    expect(await page()).not.toContain('/invitar"');
-    expect(await page(`${poolUrl}?ver=sincuenta`)).toContain(`action="/admin/jugadores/${sumico.id}/invitar"`);
-    t.repo.savePlayerInvite({ playerId: sumico.id, tokenHash: 'x', createdBy: 'admin', expiresAt: '2027-01-01T00:00:00.000Z' });
-    const html = await page(`${poolUrl}?ver=sincuenta`);
-    expect(html).toContain('Reenviar invitación');
-    expect(rows(html)).toContain('Invitado');
-  });
-
-  it('points out an account that may be an existing record, until it is corroborated', async () => {
-    const old = add('Sumico');
-    const fresh = await withAccount('SumicoPE', { accountId: 1 });
-    const html = await page();
-    expect(html).toContain('<b>SumicoPE</b> podría ser <b>Sumico</b>, que ya estaba en la lista.');
-    expect(html).toContain(`/admin/jugadores/unir?cuenta=${fresh.id}&amp;con=${old.id}`);
-    t.repo.setPlayerChecked(fresh.id, 'admin');
-    expect(await page()).not.toContain('podría ser');
-  });
-
-  it('does not take a name in another alphabet, or made of symbols, for everybody', async () => {
-    add('Cristiano');
-    add('★★★★');
-    await withAccount('Дмитрий', { accountId: 1 });
-    await withAccount('Ana', { accountId: 2 });
-    expect(await page()).not.toContain('podría ser');
-    add('Дмитрий 2');
-    expect(await page()).toContain('<b>Дмитрий</b> podría ser <b>Дмитрий 2</b>');
+  it('marks them beside their name in every view and in their record, and nobody else', async () => {
+    const [vonn, elfo] = [add('Vonn', { mmr: 4310, accountId: 1 }), add('Elfo', { mmr: 4310, accountId: 2 })];
+    t.repo.setPlayerBlocked(vonn.id, true);
+    for (const view of ['todos', 'porcorroborar', 'bloqueados']) expect(marked(await page(`${poolUrl}?ver=${view}`), 'Vonn'), view).toBe(true);
+    for (const player of [vonn, elfo]) t.repo.setPlayerChecked(player.id, 'admin');
+    t.wait(1000);
+    for (const player of [vonn, elfo]) sync(player, 71);
+    expect(marked(await page(`${poolUrl}?ver=revisar`), 'Vonn')).toBe(true);
+    for (const view of ['todos', 'revisar']) expect(marked(await page(`${poolUrl}?ver=${view}`), 'Elfo'), view).toBe(false);
+    const heading = async (player: PoolPlayer) => /<div class="head">[\s\S]*?<div class="actions">/.exec(await page(`${poolUrl}/${player.id}`))![0];
+    expect(await heading(vonn)).toContain('<span class="pill off">Bloqueado</span>');
+    expect(await heading(elfo)).not.toContain('Bloqueado');
   });
 });
 
@@ -137,10 +167,10 @@ describe('jugadores: por corroborar (S3, S5)', () => {
   it('lists the accounts still to check, those with a payment to review first', async () => {
     const tournament = openTournament(t.repo);
     setUpMethods(t.repo);
-    await withAccount('Abel', { accountId: 1 });
-    const zed = await withAccount('Zed', { accountId: 2 });
+    await signUp('Abel', { accountId: 1 });
+    const zed = await signUp('Zed', { accountId: 2 });
     sendPayment(t.repo, tournament.id, zed.id);
-    add('Sinelli');
+    t.repo.setPlayerChecked(add('Sinelli').id, 'admin');
     const html = await page(url);
     expect(html.indexOf('<b>Zed</b>')).toBeLessThan(html.indexOf('<b>Abel</b>'));
     expect(html).not.toContain('<b>Sinelli</b>');
@@ -149,7 +179,7 @@ describe('jugadores: por corroborar (S3, S5)', () => {
   });
 
   it('consults Dota without saving anything, keeping what was typed', async () => {
-    const nayra = await withAccount('Nayra');
+    const nayra = await signUp('Nayra');
     t.dota.answers.set(86745912, { nick: 'VaNN', rankTier: 43 });
     const html = await page(`${url}&consultar=${nayra.id}&accountId=86745912&mmr=4310&region=EU&roles=3`);
     expect(html).toContain('Dota dice: <b>VaNN</b>');
@@ -159,7 +189,7 @@ describe('jugadores: por corroborar (S3, S5)', () => {
   });
 
   it('corroborates with ID and MMR, keeping the history with the admin name', async () => {
-    const nayra = await withAccount('Nayra');
+    const nayra = await signUp('Nayra');
     t.wait(1000);
     const res = await t.post(`${poolUrl}/${nayra.id}/corroborar`, form(), cookie);
     expect([res.status, res.headers.get('location')]).toEqual([303, url]);
@@ -170,7 +200,7 @@ describe('jugadores: por corroborar (S3, S5)', () => {
   });
 
   it('refuses without ID or MMR, or with somebody else’s ID, saying it by the field', async () => {
-    const nayra = await withAccount('Nayra');
+    const nayra = await signUp('Nayra');
     add('Vonn', { accountId: 111 });
     const cases: [Record<string, string>, string][] = [
       [{ accountId: '' }, 'Falta el ID de Dota. Es obligatorio para corroborar.'],
@@ -188,18 +218,14 @@ describe('jugadores: por corroborar (S3, S5)', () => {
     expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ checkedAt: null, accountId: null, mmr: 4310 });
   });
 
-  it('does not corroborate twice, nor a player without account or that does not exist', async () => {
-    const nayra = await withAccount('Nayra');
+  it('does not corroborate twice, nor a player that does not exist', async () => {
+    const nayra = await signUp('Nayra');
     await t.post(`${poolUrl}/${nayra.id}/corroborar`, form(), cookie);
     const again = await t.post(`${poolUrl}/${nayra.id}/corroborar`, form({ mmr: '100' }), cookie);
     expect(await flashText(t, again, cookie)).toContain('ya estaba corroborado');
-    const loose = add('Loose');
-    const none = await t.post(`${poolUrl}/${loose.id}/corroborar`, form({ accountId: '5' }), cookie);
-    expect(await flashText(t, none, cookie)).toContain('no tiene cuenta');
     const ghost = await t.post(`${poolUrl}/999/corroborar`, form(), cookie);
     expect(await flashText(t, ghost, cookie)).toContain('no existe');
     expect(t.repo.getPoolPlayer(nayra.id)?.mmr).toBe(4500);
-    expect(t.repo.getPoolPlayer(loose.id)).toMatchObject({ accountId: null, checkedAt: null });
   });
 });
 

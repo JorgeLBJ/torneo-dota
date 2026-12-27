@@ -12,7 +12,7 @@ export function playerApp(deps: PlayerDeps) {
   const app = new Hono<PlayerEnv>();
   app.use('*', async (c, next) => {
     await next();
-    // Personal pages: never framed, never cached, never indexed, and their address (an activation link) never leaks.
+    // Personal pages: never framed, never cached, never indexed, and their address never leaks.
     c.res.headers.set('X-Frame-Options', 'DENY');
     c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');

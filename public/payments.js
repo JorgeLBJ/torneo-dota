@@ -395,19 +395,16 @@
   var first = form.querySelector('.results input:checked');
   var about = first ? first.value : null;
   var submit = form.querySelector('.sum button[type="submit"]');
-  var fresh = document.getElementById('p-new');
   var plain = function (text) {
     return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   };
 
   function summary() {
     var chosen = form.querySelector('.results input:checked');
-    var name = fresh.checked ? form.elements.name.value.trim() : chosen ? chosen.getAttribute('data-name') : '';
-    who.textContent = name || (fresh.checked ? 'Nuevo jugador' : 'Elige un jugador');
+    var name = chosen ? chosen.getAttribute('data-name') : '';
+    who.textContent = name || 'Elige un jugador';
     submit.textContent = name ? 'Inscribir a ' + name : 'Inscribir jugador';
-    var mmr = fresh.checked ? form.elements.mmr.value : '';
-    if (chosen) data.innerHTML = chosen.closest('li').querySelector('.row-mmr').innerHTML;
-    else data.textContent = fresh.checked ? (mmr === '' ? 'Falta el MMR' : Number(mmr).toLocaleString('es-PE') + ' MMR') : '';
+    data.innerHTML = chosen ? chosen.closest('li').querySelector('.row-mmr').innerHTML : '';
     var text = chosen ? chosen.getAttribute('data-replaces') : '';
     replaces.textContent = text;
     replaces.hidden = !text;

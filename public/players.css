@@ -1,4 +1,4 @@
-/* «Jugadores»: the list, the record of a player and joining two records. */
+/* «Jugadores»: the list and the record of a player. */
 /* A table wider than its card scrolls inside it, never the page. */
 main>*{min-width:0}
 .scroll-x{position:relative}
@@ -9,7 +9,6 @@ main>*{min-width:0}
 .pl-filters{padding:14px 18px}
 .pl-filters .chips a{text-decoration:none}
 .qtabs a.hot b{background:var(--gold);color:#1a1405}
-.dup{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
 .note .btn{border-color:rgba(230,182,95,.55);color:var(--fg)}
 .pl-card,.verify-card{padding:0}
 .pl-table td{vertical-align:middle}
@@ -18,7 +17,12 @@ main>*{min-width:0}
 .pl-table td:last-child{padding-right:14px}
 .pl-table .num{text-align:right}
 .pl-table tbody tr:last-child td{border-bottom:0}
-.id-tag{display:block;margin-top:5px}
+/* The mark of a blocked player goes right by the name, and the address under both. */
+.pl-who{display:flex;flex-wrap:wrap;gap:1px 8px;align-items:center}
+.pl-who .pool-who{display:contents}
+.pl-who small{order:1;flex-basis:100%}
+.pl-who .pill{margin-left:0}
+.id-tag{display:block;margin-top:5px;white-space:nowrap}
 .verify-lead{margin:0;padding:14px 18px;border-bottom:1px solid var(--line)}
 .verify-empty{margin:0;padding:24px 18px;color:var(--muted)}
 .verify{list-style:none;margin:0;padding:0}
@@ -46,7 +50,6 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 .ficha{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
 .ficha h2,.enrol h2,.compare h2{margin:0}
 .ficha .lead{margin:4px 0 0}
-.new-player{max-width:820px}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .fields .full{grid-column:1 / -1}
 .fields>div{min-width:0}
@@ -84,41 +87,14 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
 .danger-zone details p{color:var(--loss);margin:0 0 8px}
 .danger-zone h2{margin:0 0 4px}
 
-/* Invitation and email dialogs */
+/* Email dialog */
 .confirm-modal.wide{width:min(560px,calc(100vw - 32px))}
 /* Without JavaScript a dialog the server sends open sits on top of the page. */
 .confirm-modal[open]:not(:modal){position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px);overflow:auto;z-index:40}
 .confirm-modal .dlg-field{margin-bottom:14px}
 .confirm-modal .dlg-field>input{width:100%}
-.confirm-modal .copyline input{flex:1;min-width:0}
 .confirm-modal .err-text{display:block;margin-top:4px}
-.confirm-modal p.wa-msg{margin:0 0 16px;padding:12px 14px;border-radius:12px;background:var(--panel-2);border:1px solid var(--line);font-size:13px;color:var(--fg);overflow-wrap:anywhere}
 .wa-label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
-
-/* Joining two records */
-.merge{max-width:980px;display:grid;gap:14px}
-.cmp{display:grid;grid-template-columns:130px minmax(0,1fr) minmax(0,1fr);gap:8px 14px;align-items:stretch}
-.cmp-head{align-self:end;padding:0 2px 4px}
-.cmp-head b{display:block;font:700 20px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.04em;overflow-wrap:anywhere}
-.cmp-head small{color:var(--muted)}
-.cmp-label{align-self:center;color:var(--muted);font-size:13px;overflow-wrap:anywhere}
-.cell{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;min-height:52px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;min-width:0;overflow-wrap:anywhere}
-.cell.pick{background:var(--panel-2)}
-.cell.pick label{display:flex;flex:1 1 7em;gap:10px;align-items:center;min-width:0;cursor:pointer}
-.cell.pick:has(input:checked){border-color:var(--gold);background:var(--gold-soft)}
-.cell.pick:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
-.cell.pick input{width:auto;height:auto;margin:0;accent-color:var(--gold);flex:none}
-.cell.kept{border-color:color-mix(in srgb,var(--gold) 55%,var(--line))}
-.cell.none{color:var(--muted);border-style:dashed}
-.cell .tag{margin-left:auto;font-size:11px;color:var(--gold)}
-.cell .says{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;flex-basis:100%;font-size:13px}
-.cell .mmr-own,.result .mmr-own{display:block}
-.result h2{margin:0 0 6px}
-.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px;align-items:start}
-.result .kv>div{grid-template-columns:160px minmax(0,1fr);min-height:60px}
-.result .kv>div:last-child{border-bottom:1px solid var(--line)}
-.done-actions,.decide{display:flex;flex-wrap:wrap;gap:8px}
-.decide p{margin:0;flex-basis:100%;color:var(--muted);font-size:13px}
 
 @media (max-width:1100px){
   .ficha{grid-template-columns:1fr}
@@ -130,13 +106,13 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
   .verify .roles-col{grid-column:1 / -1}
 }
 @media (max-width:760px){
-  main p,.dup,.pool-who,.enrol td{overflow-wrap:anywhere}
+  main p,.pool-who,.enrol td{overflow-wrap:anywhere}
   table.cards.pl-table tr{grid-template-columns:1fr 1fr}
   table.cards.pl-table td{padding:0;text-align:left}
   table.cards.pl-table td:first-child,table.cards.pl-table td[data-label="Acciones"]{grid-column:1 / -1}
   table.cards.pl-table td:first-child::before,table.cards.pl-table td[data-label="Acciones"]::before{display:none}
   .pl-table .pool-actions{gap:8px}
-  .pl-table .pool-actions .btn,.pl-table .pool-actions form{flex:1;display:grid}
+  .pl-table .pool-actions .btn{flex:1;display:grid}
   .pl-card{border:0;background:none}
   .verify form{grid-template-columns:1fr;padding:16px 14px}
   .verify .roles-col{grid-column:auto}
@@ -150,13 +126,4 @@ input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="tr
   .enrol table.cards td:first-child,.enrol table.cards:not(.mmr-log) td:last-child{grid-column:1 / -1}
   .enrol table.cards:not(.mmr-log) td:last-child::before{display:none}
   .enrol table.cards:not(.mmr-log) td:last-child .btn{width:100%}
-  .cmp{grid-template-columns:1fr 1fr;gap:6px 8px}
-  .cmp-label{grid-column:1 / -1;margin-top:8px}
-  .cmp-corner{display:none}
-  .cmp-head{align-self:start}
-  .cell{padding:10px;font-size:13px}
-  .cell .tag{margin-left:0;flex-basis:100%}
-  .result-grid{grid-template-columns:1fr}
-  .result .kv>div{grid-template-columns:110px minmax(0,1fr);min-height:48px}
-  .decide .btn{width:100%}
 }

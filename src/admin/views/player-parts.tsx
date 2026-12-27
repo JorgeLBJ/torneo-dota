@@ -1,6 +1,5 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, PoolRegion } from '../../db/repository.js';
-import type { AccountState } from '../../domain/accounts.js';
 import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
 import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
 import { Icon } from '../../icons.js';
@@ -52,16 +51,12 @@ export const num = (value: number | null): string => (value === null ? '—' : v
 const STATE_PILL: Record<RegistrationState, string> = { revision: 'next', observado: 'off', confirmado: 'ok', anulado: '' };
 export const StatePill: FC<{ state: RegistrationState }> = ({ state }) => <span class={`pill ${STATE_PILL[state]}`}>{STATE_LABELS[state]}</span>;
 
-const ACCOUNT: Record<AccountState, { label: string; kind: string }> = {
-  con: { label: 'Con cuenta', kind: 'on' },
-  invitado: { label: 'Invitado', kind: 'wait' },
-  sin: { label: 'Sin cuenta', kind: 'none' },
-};
-export const AccountTag: FC<{ account: AccountState }> = ({ account }) => <span class={`acct ${ACCOUNT[account].kind}`}>{ACCOUNT[account].label}</span>;
+/** Marks who cannot sign in because an admin blocked them; nothing for everybody else. */
+export const BlockedTag: FC<{ player: Pick<PoolPlayer, 'blocked'> }> = ({ player }) => (player.blocked ? <span class="pill off">Bloqueado</span> : null);
 
-/** Whether an admin checked the Dota ID and the MMR; only asked of players with an account. */
-export const CheckTag: FC<{ player: Pick<PoolPlayer, 'checkedAt' | 'account'> }> = ({ player }) =>
-  player.checkedAt ? <span class="pill ok">Corroborado</span> : player.account === 'con' ? <span class="pill next">Por corroborar</span> : <span class="muted">—</span>;
+/** Whether an admin checked the Dota ID and the MMR. */
+export const CheckTag: FC<{ player: Pick<PoolPlayer, 'checkedAt'> }> = ({ player }) =>
+  player.checkedAt ? <span class="pill ok">Corroborado</span> : <span class="pill next">Por corroborar</span>;
 
 /** The mark an MMR carries until an admin corroborates it. Always these words, right by the number. */
 export const OwnMmr: FC<{ declared: boolean }> = ({ declared }) => (declared ? <small class="mmr-own">Indicado al crear la cuenta</small> : null);
@@ -81,11 +76,11 @@ export const MatchNote: FC<{ mmr: number | null; rankTier: number | null; cuts: 
   );
 };
 
-/** The account a player signs in with, or nothing: the second line under their name. */
+/** A player's name and, under it, the address they sign in with. */
 export const PlayerWho: FC<{ player: Pick<PoolPlayer, 'name' | 'email'> }> = ({ player }) => (
   <span class="pool-who">
     <b>{player.name}</b>
-    <small>{player.email ?? 'Sin cuenta'}</small>
+    <small>{player.email}</small>
   </span>
 );
 

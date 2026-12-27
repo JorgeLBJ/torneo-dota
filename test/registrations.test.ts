@@ -1,9 +1,9 @@
-import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type Database from 'better-sqlite3';
-import { MIGRATIONS_DIR, openDatabase } from '../src/db/open.js';
+import { openDatabase } from '../src/db/open.js';
 import { createRepository, type PoolPlayer, type Repository, type Tournament, type TournamentPatch } from '../src/db/repository.js';
 import type { TournamentFormat } from '../src/domain/formats.js';
 import { availability, formatMoney, parseOperation, parsePaidAmount, parsePrice, type PayMethod } from '../src/domain/registrations.js';
@@ -22,6 +22,8 @@ import {
   type Payment,
 } from '../src/services/registrations.js';
 import { makeApp, flashText } from './helpers/app.js';
+import { newPlayer } from './helpers/players.js';
+import { migrationsUpTo } from './helpers/schema.js';
 
 const MOVED = 'Este pago ya cambió de estado. Mira cómo quedó antes de seguir.';
 let db: Database.Database;
@@ -30,7 +32,7 @@ let clock: Date;
 const now = () => clock;
 
 const player = (name = 'Nayra', mmr: number | null = 4310): PoolPlayer =>
-  repo.createPoolPlayer({ name, region: 'PE', mmr, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+  newPlayer(repo, { name, region: 'PE', mmr, accountId: null, status: 'confirmado', notes: null, roles: [2] });
 const open = (patch: TournamentPatch = {}, format: TournamentFormat = 'draft_league'): Tournament =>
   repo.updateTournament(repo.createTournament({ name: 'Relámpago', slug: 'relampago', format }).id, {
     registration: 'abierta',
@@ -306,18 +308,17 @@ describe('what stays when things are deleted', () => {
   });
 
   it('registers whoever already played a previa when an old database is upgraded', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'registrations-'));
-    for (const file of readdirSync(MIGRATIONS_DIR).filter((name) => name < '028')) copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
-    const path = join(dir, 'old.db');
-    const old = openDatabase(path, dir);
+    const path = join(mkdtempSync(join(tmpdir(), 'registrations-')), 'old.db');
+    const old = openDatabase(path, migrationsUpTo(27));
     old.exec(`INSERT INTO tournaments (name, slug, format, created_at) VALUES ('Vieja', 'vieja', 'draft_league', '2026-01-01T00:00:00.000Z');
       INSERT INTO pool_players (name, region, mmr, status, created_at, updated_at) VALUES ('Nayra', 'PE', 4310, 'confirmado', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
       INSERT INTO draft_participants (tournament_id, player_id) VALUES (1, 1);`);
     old.close();
-    const upgraded = openDatabase(path);
-    const after = createRepository(upgraded, now);
-    expect(after.getTournamentById(1)!.registration).toBe('sin');
-    expect(after.listRegistrations()).toMatchObject([{ tournamentId: 1, playerId: 1, state: 'confirmado', source: 'manual', method: 'exonerado', amount: 0, refund: 'no' }]);
+    const upgraded = openDatabase(path, migrationsUpTo(28));
+    expect(upgraded.prepare('SELECT registration FROM tournaments').pluck().get()).toBe('sin');
+    expect(upgraded.prepare('SELECT tournament_id, player_id, state, source, method, amount, refund FROM registrations').all()).toEqual([
+      { tournament_id: 1, player_id: 1, state: 'confirmado', source: 'manual', method: 'exonerado', amount: 0, refund: 'no' },
+    ]);
     expect(upgraded.pragma('foreign_key_check')).toEqual([]);
     upgraded.close();
   });

@@ -4,7 +4,7 @@ import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, matchesSearch, medalForMmr, parseMm
 import { dayAndMonth, shortDateTime } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { askDota } from '../../services/accounts.js';
-import { driftedPlayers, lookupDota, parseRecord, possibleDuplicates, saveRecord, valuesOf } from '../../services/player-admin.js';
+import { driftedPlayers, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
@@ -19,14 +19,12 @@ const filtersFrom = (read: (key: string) => string | undefined): PoolFilters => 
   q: (read('q') ?? '').slice(0, NAME_FILTER_MAX),
   region: read('region') ?? '',
   role: read('role') ?? '',
-  account: read('account') ?? '',
 });
 
 function matchesFilters(player: PoolPlayer, filters: PoolFilters): boolean {
   if (filters.region !== '' && player.region !== filters.region) return false;
   if (filters.role !== '' && !player.roles.includes(Number(filters.role))) return false;
-  if (filters.account !== '' && player.account !== filters.account) return false;
-  return matchesSearch(`${player.name} ${player.dotaNick ?? ''} ${player.email ?? ''} ${player.accountId ?? ''}`, filters.q);
+  return matchesSearch(`${player.name} ${player.dotaNick ?? ''} ${player.email} ${player.accountId ?? ''}`, filters.q);
 }
 
 /** The tournament whose registrations the list shows: the one being worked on, else one taking them. */
@@ -35,9 +33,9 @@ function listTournament(c: Context<AdminEnv>, deps: Deps) {
   return working && working.registration !== 'sin' ? working : openTournaments(deps.repo, deps.now())[0]?.tournament;
 }
 
-type Extra = Partial<Pick<ListProps, 'typed' | 'invite'>> & { driftError?: ListProps['drift']['error']; status?: 200 | 400 };
+type Extra = Partial<Pick<ListProps, 'typed'>> & { driftError?: ListProps['drift']['error']; status?: 200 | 400 };
 
-export function renderList(c: Context<AdminEnv>, deps: Deps, view: View, extra: Extra = {}) {
+function renderList(c: Context<AdminEnv>, deps: Deps, view: View, extra: Extra = {}) {
   const { repo } = deps;
   const players = repo.listPoolPlayers();
   const cuts = repo.listMedalCuts();
@@ -55,9 +53,9 @@ export function renderList(c: Context<AdminEnv>, deps: Deps, view: View, extra: 
   const waiting = (player: PoolPlayer) => Number(registrations.get(player.id)?.state !== 'revision');
   const lists: Record<View, PoolPlayer[]> = {
     todos: players,
-    porcorroborar: players.filter((player) => player.account === 'con' && !player.checkedAt).sort((a, b) => waiting(a) - waiting(b)),
+    porcorroborar: players.filter((player) => !player.checkedAt).sort((a, b) => waiting(a) - waiting(b)),
     revisar: driftedPlayers(players, cuts),
-    sincuenta: players.filter((player) => player.account !== 'con'),
+    bloqueados: players.filter((player) => player.blocked),
   };
   const zone = adminTimeZone(deps);
   const synced = players.map((player) => player.apiSyncedAt).filter((at): at is string => at !== null).sort().at(-1);
@@ -75,16 +73,14 @@ export function renderList(c: Context<AdminEnv>, deps: Deps, view: View, extra: 
       view={view}
       players={players}
       shown={view === 'todos' ? players.filter((player) => matchesFilters(player, filters)) : lists[view]}
-      counts={{ todos: players.length, porcorroborar: lists.porcorroborar.length, revisar: lists.revisar.length, sincuenta: lists.sincuenta.length }}
+      counts={{ todos: players.length, porcorroborar: lists.porcorroborar.length, revisar: lists.revisar.length, bloqueados: lists.bloqueados.length }}
       filters={filters}
       regions={repo.listPoolRegions()}
       cuts={cuts}
       tournament={tournament}
       registrations={registrations}
-      duplicates={possibleDuplicates(players)}
       typed={extra.typed}
       drift={{ since, lastSync: synced ? shortDateTime(synced, zone) : null, error: extra.driftError }}
-      invite={extra.invite}
     />,
   );
 }
@@ -124,7 +120,6 @@ export function poolRoutes(deps: Deps) {
     const body = await readBody(c);
     const player = repo.getPoolPlayer(Number(c.req.param('id')));
     if (!player) return missing(c, 'porcorroborar', 'Ese jugador no existe.');
-    if (player.account !== 'con') return missing(c, 'porcorroborar', `«${player.name}» no tiene cuenta: no hay nada que corroborar aquí.`);
     if (player.checkedAt) return missing(c, 'porcorroborar', `«${player.name}» ya estaba corroborado.`);
     const typed = { accountId: str(body, 'accountId'), mmr: str(body, 'mmr'), region: str(body, 'region'), roles: strList(body, 'roles') };
     const parsed = parseRecord(repo, { ...valuesOf(player), ...typed }, { ownId: player.id, dotaRequired: 'Falta el ID de Dota. Es obligatorio para corroborar.' });

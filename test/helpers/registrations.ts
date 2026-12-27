@@ -3,6 +3,7 @@ import type { PoolPlayer, Repository, Tournament } from '../../src/db/repository
 import type { RegistrationRow } from '../../src/db/registrations.js';
 import { savePaymentMethod } from '../../src/services/payment-methods.js';
 import { submitRegistration, type Payment } from '../../src/services/registrations.js';
+import { newPlayer } from './players.js';
 
 /** Yape, BCP, Bizum and IBAN with invented accounts. */
 export function setUpMethods(repo: Repository): void {
@@ -27,7 +28,7 @@ export function openTournament(repo: Repository, over: Partial<Tournament> & { n
 }
 
 export const addToRegistry = (repo: Repository, name: string, over: Partial<PoolPlayer> = {}): PoolPlayer =>
-  repo.createPoolPlayer({ name, region: 'PE', mmr: 4000, accountId: null, status: 'confirmado', notes: null, roles: [], ...over }, { declared: over.mmrDeclared ?? false });
+  newPlayer(repo, { name, ...over });
 
 /** Plays a small league to its champion, whatever its registrations say. */
 export function finish(repo: Repository, tournament: Tournament): void {

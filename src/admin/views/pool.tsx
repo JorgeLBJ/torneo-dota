@@ -4,9 +4,8 @@ import type { PlayerSummary } from '../../dota/players.js';
 import { DEFAULT_REGION, MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, starsApart, type Medal } from '../../domain/pool.js';
 import type { Lookup } from '../../services/player-admin.js';
 import { Select } from './parts.js';
-import { InviteDialog, type InviteShown } from './player-record.js';
 import {
-  AccountTag,
+  BlockedTag,
   CheckTag,
   FieldError,
   MatchNote,
@@ -22,17 +21,16 @@ import {
   num,
 } from './player-parts.js';
 
-export const VIEWS = ['todos', 'porcorroborar', 'revisar', 'sincuenta'] as const;
+export const VIEWS = ['todos', 'porcorroborar', 'revisar', 'bloqueados'] as const;
 export type View = (typeof VIEWS)[number];
 
 export interface PoolFilters {
   q: string;
   region: string;
   role: string;
-  account: string;
 }
 
-const VIEW_LABELS: Record<View, string> = { todos: 'Todos', porcorroborar: 'Por corroborar', revisar: 'MMR por revisar', sincuenta: 'Sin cuenta' };
+const VIEW_LABELS: Record<View, string> = { todos: 'Todos', porcorroborar: 'Por corroborar', revisar: 'MMR por revisar', bloqueados: 'Bloqueados' };
 
 export const viewPath = (view: View): string => (view === 'todos' ? '/admin/jugadores' : `/admin/jugadores?ver=${view}`);
 
@@ -57,10 +55,8 @@ export interface ListProps {
   cuts: MedalCutRow[];
   tournament: Tournament | undefined;
   registrations: Map<number, RegistrationRow>;
-  duplicates: { fresh: PoolPlayer; old: PoolPlayer }[];
   typed?: CheckRow | undefined;
   drift: { since: Map<number, string>; lastSync: string | null; error?: { id: number; text: string; value: string } | undefined };
-  invite?: InviteShown | undefined;
 }
 
 const filtersQuery = (filters: PoolFilters, patch: Partial<PoolFilters>): string => {
@@ -103,27 +99,20 @@ const Filters: FC<{ filters: PoolFilters; regions: PoolRegion[] }> = ({ filters,
           ))}
         </div>
       </div>
-      <label class="f">
-        Cuenta
-        <Select name="account">
-          {[
-            ['', 'Todas'],
-            ['con', 'Con cuenta'],
-            ['invitado', 'Invitado'],
-            ['sin', 'Sin cuenta'],
-          ].map(([value, label]) => (
-            <option value={value} selected={filters.account === value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      </label>
       {filters.role ? <input type="hidden" name="role" value={filters.role} /> : null}
       <button class="btn sm" type="submit">
         Filtrar
       </button>
     </form>
   </section>
+);
+
+/** Who the row is about, and whether they are blocked. */
+const Who: FC<{ player: PoolPlayer }> = ({ player }) => (
+  <div class="pl-who">
+    <PlayerWho player={player} />
+    <BlockedTag player={player} />
+  </div>
 );
 
 const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, registrations }) => (
@@ -134,7 +123,7 @@ const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, re
         <thead>
           <tr>
             <th scope="col">Jugador</th>
-            <th scope="col">Cuenta e ID de Dota</th>
+            <th scope="col">ID de Dota</th>
             <th scope="col">Región</th>
             <th scope="col" class="num">
               MMR
@@ -151,10 +140,10 @@ const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, re
           {shown.length === 0 ? (
             <tr>
               <td colspan={tournament ? '8' : '7'} class="muted">
-                {players.length === 0
-                  ? 'Todavía no hay jugadores. Usa «Nuevo jugador» para cargar el primero.'
-                  : view === 'sincuenta'
-                    ? 'Todos los jugadores ya tienen cuenta.'
+                {view === 'bloqueados'
+                  ? 'Nadie está bloqueado.'
+                  : players.length === 0
+                    ? 'Todavía no hay jugadores. Cada persona aparece aquí cuando crea su cuenta.'
                     : 'Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».'}
               </td>
             </tr>
@@ -162,16 +151,14 @@ const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, re
             shown.map((player) => (
               <tr>
                 <td data-label="Jugador">
-                  <PlayerWho player={player} />
+                  <Who player={player} />
                 </td>
-                <td data-label="Cuenta e ID de Dota">
+                <td data-label="ID de Dota">
                   <div>
-                    <AccountTag account={player.account} />
-                    {player.account === 'con' ? (
-                      <span class="id-tag">
-                        <CheckTag player={player} />
-                      </span>
-                    ) : null}
+                    {player.accountId ?? '—'}
+                    <span class="id-tag">
+                      <CheckTag player={player} />
+                    </span>
                   </div>
                 </td>
                 <td data-label="Región">
@@ -194,14 +181,6 @@ const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, re
                 ) : null}
                 <td data-label="Acciones">
                   <div class="pool-actions">
-                    {view === 'sincuenta' ? (
-                      <form method="post" action={`/admin/jugadores/${player.id}/invitar`}>
-                        <input type="hidden" name="desde" value="lista" />
-                        <button class="btn sm" type="submit">
-                          {player.account === 'invitado' ? 'Reenviar invitación' : 'Invitar'}
-                        </button>
-                      </form>
-                    ) : null}
                     <a class="btn sm ghost" href={`/admin/jugadores/${player.id}`} aria-label={`Ficha de ${player.name}`}>
                       Ficha
                     </a>
@@ -253,7 +232,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
               <form method="post" action={`/admin/jugadores/${player.id}/corroborar`}>
                 <input type="hidden" name="ver" value="porcorroborar" />
                 <div class="who-col">
-                  <PlayerWho player={player} />
+                  <Who player={player} />
                   <span>
                     <RegionFlag code={player.region} /> <RegistrationPill state={registrations.get(player.id)?.state} />
                   </span>
@@ -334,7 +313,7 @@ const DriftList: FC<ListProps> = ({ shown, cuts, drift }) => (
             <li>
               <form method="post" action={`/admin/jugadores/${player.id}/mmr`}>
                 <div class="who-col">
-                  <PlayerWho player={player} />
+                  <Who player={player} />
                   <span class="small muted">ID de Dota {player.accountId}</span>
                 </div>
                 <div class="sides">
@@ -384,7 +363,7 @@ const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
         <span class="pool-counters">
           <span>
             Mostrando <b>{shown.length}</b> de <b>{players.length}</b> jugadores: <b>{count((p) => medalForMmr(p.mmr, cuts)?.medal === 'immortal')}</b> Inmortal,{' '}
-            <b>{count((p) => p.account === 'con' && !p.checkedAt)}</b> por corroborar.
+            <b>{count((p) => !p.checkedAt)}</b> por corroborar.
           </span>
         </span>
       ) : (
@@ -393,7 +372,7 @@ const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
             ? 'Cada jugador se corrobora por separado.'
             : view === 'revisar'
               ? 'Cada cambio queda en el historial de MMR de su ficha.'
-              : 'La invitación le permite crear su cuenta; sus datos competitivos se conservan.'}
+              : 'No pueden entrar hasta que los desbloquees en su ficha. Sus inscripciones no cambian.'}
         </span>
       )}
     </div>
@@ -401,19 +380,19 @@ const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
 };
 
 export const PoolView: FC<ListProps> = (props) => {
-  const { view, players, counts, filters, regions, duplicates, invite } = props;
-  const withAccount = players.filter((player) => player.accountId !== null);
+  const { view, players, counts, filters, regions } = props;
+  const withDotaId = players.filter((player) => player.accountId !== null);
   return (
     <>
       <div class="head">
         <div>
           <h1>Jugadores</h1>
-          <p class="sub">Todas las personas registradas, con o sin cuenta. El jugador indica su MMR al crear su cuenta; después solo lo cambias tú.</p>
+          <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.</p>
         </div>
         <div class="actions">
-          {withAccount.length > 0 ? (
+          {withDotaId.length > 0 ? (
             <form method="post" action="/admin/jugadores/actualizar" data-busy-on-submit>
-              {withAccount.map((player) => (
+              {withDotaId.map((player) => (
                 <input type="hidden" name="ids" value={String(player.id)} />
               ))}
               <button class="btn" type="submit">
@@ -424,24 +403,8 @@ export const PoolView: FC<ListProps> = (props) => {
           <a class="btn" href="/admin/jugadores/medallas">
             Medallas
           </a>
-          <a class="btn pri" href="/admin/jugadores/nuevo">
-            Nuevo jugador
-          </a>
         </div>
       </div>
-
-      {view === 'todos' || view === 'sincuenta'
-        ? duplicates.map(({ fresh, old }) => (
-            <div class="note dup" role="status">
-              <span>
-                <b>{fresh.name}</b> podría ser <b>{old.name}</b>, que ya estaba en la lista.
-              </span>
-              <a class="btn sm" href={`/admin/jugadores/unir?cuenta=${fresh.id}&con=${old.id}`}>
-                Comparar
-              </a>
-            </div>
-          ))
-        : null}
 
       <nav class="qtabs" aria-label="Vistas de la lista">
         {VIEWS.map((item) => (
@@ -454,7 +417,6 @@ export const PoolView: FC<ListProps> = (props) => {
       {view === 'todos' ? <Filters filters={filters} regions={regions} /> : null}
       {view === 'porcorroborar' ? <CheckList {...props} /> : view === 'revisar' ? <DriftList {...props} /> : <PlayerTable {...props} />}
       <Foot {...props} />
-      {invite ? <InviteDialog {...invite} /> : null}
     </>
   );
 };

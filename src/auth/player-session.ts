@@ -3,7 +3,7 @@ import type { PoolPlayer, Repository } from '../db/repository.js';
 
 export const PLAYER_SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
-/** What is stored of any secret handed to a visitor (session cookie, code cookie, activation link): never the secret. */
+/** What is stored of any secret handed to a visitor (session cookie, code cookie): never the secret. */
 export const tokenHash = (token: string): string => createHash('sha256').update(token).digest('hex');
 export const newToken = (bytes = 32): string => randomBytes(bytes).toString('base64url');
 

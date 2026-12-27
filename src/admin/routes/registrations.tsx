@@ -40,7 +40,7 @@ export function registrationRoutes(deps: Deps) {
     const twin = r.operation ? repo.findConfirmedOperation(r.operation, r.id) : undefined;
     if (twin) found.push(`La operación ${r.operation} ya la usó ${twin.playerName}.`);
     if (r.amount < r.fee) found.push(`Envió ${formatMoney(r.amount, r.currency)} y el costo es ${formatMoney(r.fee, r.currency)}.`);
-    if (player.account === 'con' && !player.checkedAt) found.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
+    if (!player.checkedAt) found.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
     return found;
   }
 

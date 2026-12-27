@@ -9,16 +9,13 @@ import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKin
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 import type { Position } from '../domain/double-elimination.js';
 import type { Seed } from '../domain/seeding.js';
-import type { AccountState } from '../domain/accounts.js';
 import { isPayMethod, type PayMethod, type RegistrationMode } from '../domain/registrations.js';
-import { createAccountStore } from './accounts.js';
+import { createAccountStore, type NewAccount } from './accounts.js';
 import { captainRenamer } from './captain-names.js';
-import { createMergeStore } from './player-merge.js';
 import { createPaymentMethodStore } from './payment-methods.js';
 import { createRegistrationStore } from './registrations.js';
 
-export type { CodePurpose, EmailCode, MmrEntry, PlayerAccount, PlayerInvite } from './accounts.js';
-export type { MergeConflicts, MergedPlayer } from './player-merge.js';
+export type { CodePurpose, EmailCode, MmrEntry, NewAccount, PlayerAccount } from './accounts.js';
 export type { PaymentChange, PaymentLogEntry, PaymentMethod } from './payment-methods.js';
 export type {
   NewRegistration,
@@ -30,8 +27,8 @@ export type {
   TeamPlayer,
 } from './registrations.js';
 
-// All SQL of the application lives in src/db: here, in accounts.ts (player accounts), registrations.ts,
-// payment-methods.ts and player-merge.ts.
+// All SQL of the application lives in src/db: here, in accounts.ts (player accounts), registrations.ts and
+// payment-methods.ts.
 
 export type Phase = 'group' | 'semifinal' | 'final';
 export type TiebreakerKey = 'kd' | 'kills' | 'h2h' | 'extra';
@@ -203,6 +200,7 @@ const gameCols = (p: string, snapshot = true) => `${p}id, ${p}match_id AS matchI
   ${p}radiant_team_id AS radiantTeamId, ${p}dota_match_id AS dotaMatchId, ${snapshot ? `${p}dota_snapshot` : 'NULL'} AS dotaSnapshot, ${p}imported_at AS importedAt,
   CASE WHEN ${p}dota_snapshot IS NULL THEN NULL WHEN json_valid(${p}dota_snapshot) AND json_extract(${p}dota_snapshot, '$.source') = 'gsi' THEN 'gsi' ELSE 'opendota' END AS dotaSource`;
 
+/** A registered player: there is one because the person created their account. */
 export interface PoolPlayer {
   id: number;
   name: string;
@@ -215,9 +213,8 @@ export interface PoolPlayer {
   /** When and who corroborated the Dota ID and the MMR; null: still «Por corroborar». */
   checkedAt: string | null;
   checkedBy: string | null;
-  account: AccountState;
-  /** The login address, null without an account. */
-  email: string | null;
+  /** The login address. */
+  email: string;
   /** False after an admin changed the address and until the player proves it. */
   emailVerified: boolean;
   /** An admin blocked the account: it cannot sign in. */
@@ -484,12 +481,10 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
 const POOL_SELECT = `SELECT p.id, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.checked_at AS checkedAt,
   p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.status, p.notes,
   p.api_rank_tier AS apiRankTier, p.api_leaderboard_rank AS apiLeaderboardRank, p.api_synced_at AS apiSyncedAt,
-  CASE WHEN a.player_id IS NOT NULL THEN 'con' WHEN i.player_id IS NOT NULL THEN 'invitado' ELSE 'sin' END AS account,
   a.email, a.email_verified_at IS NOT NULL AS emailVerified, a.blocked_at IS NOT NULL AS blocked,
   p.created_at AS createdAt, p.updated_at AS updatedAt
   FROM pool_players p
-  LEFT JOIN player_accounts a ON a.player_id = p.id
-  LEFT JOIN player_invites i ON i.player_id = p.id`;
+  JOIN player_accounts a ON a.player_id = p.id`;
 
 type PoolFlag = 'mmrDeclared' | 'emailVerified' | 'blocked';
 type PoolPlayerRow = Omit<PoolPlayer, 'roles' | PoolFlag> & Record<PoolFlag, 0 | 1>;
@@ -548,7 +543,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
        FROM schedule_days WHERE tournament_id = ? ORDER BY position`,
     ),
 
-    // Bolsa de jugadores
+    // Registered players
     insertPoolPlayer: db.prepare(
       `INSERT INTO pool_players (name, region, mmr, mmr_declared, account_id, dota_nick, status, notes, created_at, updated_at)
        VALUES (@name, @region, @mmr, @mmrDeclared, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
@@ -1101,7 +1096,6 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     ...accounts.api,
     ...registrations,
     ...createPaymentMethodStore(db, now),
-    ...createMergeStore(db, now),
 
     // Jugadores (a global registry: it belongs to no tournament)
     listPoolPlayers(): PoolPlayer[] {
@@ -1118,14 +1112,15 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
       const row = q.poolPlayerByAccount.get(accountId) as PoolPlayerRow | undefined;
       return row && toPoolPlayer(row, q.listRolesOfPlayer.all(row.id) as number[]);
     },
-    /** `by.declared`: the player gave the MMR when creating the account. `by.author`: the admin who writes the record. */
-    createPoolPlayer(input: PoolPlayerInput, by: { author?: string; declared?: boolean } = {}): PoolPlayer {
+    /** Somebody creates their account, the only way into the registry: the MMR is the one they declared. */
+    createPoolPlayer(input: PoolPlayerInput, account: NewAccount): PoolPlayer {
       const stamp = now().toISOString();
       return inTransaction(() => {
-        const info = q.insertPoolPlayer.run({ ...input, mmrDeclared: by.declared ? 1 : 0, dotaNick: null, createdAt: stamp, updatedAt: stamp });
+        const info = q.insertPoolPlayer.run({ ...input, mmrDeclared: 1, dotaNick: null, createdAt: stamp, updatedAt: stamp });
         const id = Number(info.lastInsertRowid);
+        accounts.addAccount(id, account);
         saveRoles(id, input.roles);
-        if (input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: by.declared ? 'player' : 'admin', author: by.author ?? null });
+        if (input.mmr !== null) accounts.logMmr(id, { mmr: input.mmr, origin: 'player', author: null });
         return requireRow(poolPlayerById(id), 'PoolPlayer');
       });
     },

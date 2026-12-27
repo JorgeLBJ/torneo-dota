@@ -15,6 +15,7 @@ import { assignPositions, ensureBracketMatches, recordBracketResult } from '../s
 import { loadState } from '../src/services/state.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
 import { LATEST_SCHEMA } from './helpers/schema.js';
+import { newPlayer } from './helpers/players.js';
 
 const NOW = new Date('2026-11-07T16:00:00Z');
 const raw = (winner: number) => ({ winner: String(winner), t1Kills: '20', t1Deaths: '10', t2Kills: '10', t2Deaths: '20' });
@@ -156,7 +157,7 @@ describe('seeding a previa of any size into its bracket', () => {
     url = `/admin/t/${tournament.id}/previa`;
     seedUrl = `${url}/siembra`;
     players = Array.from({ length: 80 }, (_, index) =>
-      t.repo.createPoolPlayer({ name: `P${index + 1}`, region: 'PE', mmr: 3000 + index * 10, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${index + 1}`, region: 'PE', mmr: 3000 + index * 10, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
     );
   });
   afterEach(() => {

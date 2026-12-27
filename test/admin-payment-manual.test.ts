@@ -1,8 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
 import { flashText } from './helpers/app.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
-import { endRegistration, submitRegistration } from '../src/services/registrations.js';
+import { askCorrection, endRegistration, submitRegistration } from '../src/services/registrations.js';
 import { addToRegistry, openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
@@ -15,8 +15,6 @@ beforeEach(async () => {
   setUpMethods(t.repo);
   tour = openTournament(t.repo, { format: 'draft_league' });
 });
-
-afterEach(() => vi.restoreAllMocks());
 
 const html = async (path: string) => (await t.get(path, sid)).text();
 const text = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -61,13 +59,20 @@ describe('the form', () => {
     expect(t.repo.getLiveRegistration(tour.id, free.id)?.state).toBe('confirmado');
   });
 
-  it('asks Dota for the nickname of a new player, keeping what was typed', async () => {
-    t.dota.answers.set(555, { nick: 'MoonRaider', rankTier: 62 });
-    const page = await html(`/admin/pagos/manual?consultar=1&torneo=${tour.id}&player=new&dota=555&mmr=3200&note=Hola`);
-    expect(text(page)).toContain('Dota dice: MoonRaider');
-    expect(page).toContain('value="MoonRaider"');
-    expect(page).toContain('value="3200"');
-    expect(page).toContain('Hola');
+  it('says that the person needs an account when there is nobody to choose', async () => {
+    const nobody = 'Todavía no hay jugadores registrados. Comparte el enlace de inscripción para que creen su cuenta.';
+    const noMatch = 'Ningún jugador coincide con esa búsqueda. Solo aparecen quienes ya crearon su cuenta.';
+    const page = async (q = '') => text(await html(`/admin/pagos/manual?torneo=${tour.id}&q=${q}`));
+    expect(await page()).toContain('Para quien ya tiene cuenta y pagó fuera de la web, o no tiene que pagar.');
+    expect(await page()).toContain(nobody);
+    // Nobody to find is not a search that went wrong.
+    expect(await page('papu')).toContain(nobody);
+    addToRegistry(t.repo, 'Hunter');
+    const searched = await page('papu');
+    expect(searched).toContain(noMatch);
+    expect(searched).not.toContain(nobody);
+    t.repo.updateTournament(tour.id, { registration: 'sin' });
+    expect(text(await html(`/admin/t/${tour.id}/inscritos`))).toContain('se apunten desde la web, o inscribe a mano a quien ya tenga cuenta.');
   });
 });
 
@@ -133,7 +138,7 @@ describe('registering by hand', () => {
     addToRegistry(t.repo, 'Omi');
     endRegistration(t.repo, sendPayment(t.repo, tour.id, nayra.id).id, 'rechazar', { reason: 'No llegó', refund: 'no' }, 'admin', new Date('2026-12-24T16:00:00.000Z'));
     const list = text(await html(`/admin/pagos/manual?torneo=${tour.id}`));
-    expect(list).toMatch(/Nayra Perú, 4,000 MMR\. Inscripción anulada/);
+    expect(list).toContain(`Nayra ${nayra.email}. Perú, 4,000 MMR. Inscripción anulada`);
     expect(list.match(/Inscripción anulada/g)).toHaveLength(1);
   });
 
@@ -144,7 +149,7 @@ describe('registering by hand', () => {
     expect(only()).toBeUndefined();
     await send({ player: String(who.id), kind: 'exonerado', reason: 'Ganador anterior' });
     expect(only()).toMatchObject({ method: 'exonerado', amount: 0, paidOn: null, note: 'Ganador anterior' });
-    expect(t.mail.sent).toEqual([]);
+    expect(t.mail.sent.map((message) => message.to)).toEqual([who.email]);
   });
 
   it('refuses no player, a wrong amount, a future date, a wrong method, a bad file and an unknown tournament', async () => {
@@ -160,42 +165,64 @@ describe('registering by hand', () => {
     expect(only()).toBeUndefined();
   });
 
-  it('creates a new player with Dota ID, name and MMR', async () => {
-    const fields = { player: 'new', dota: '555', name: 'MoonRaider', mmr: '3200' };
-    await send(fields);
-    const player = t.repo.findPoolPlayerByAccount(555)!;
-    expect(player).toMatchObject({ name: 'MoonRaider', mmr: 3200, region: 'PE', mmrDeclared: false, account: 'sin' });
-    expect(only()?.playerId).toBe(player.id);
-  });
-
-  it('asks for every field of a new player and never repeats a Dota ID', async () => {
-    addToRegistry(t.repo, 'Otro', { accountId: 42 });
-    const say = async (fields: Record<string, string>) => text(await (await send({ player: 'new', dota: '7', name: 'Nuevo', mmr: '0', ...fields })).text());
-    expect(await say({ dota: '' })).toContain('Falta el ID de Dota. Es obligatorio para registrar a un jugador.');
-    expect(await say({ dota: '42' })).toContain('Ese ID de Dota ya es de Otro. Búscalo en la lista.');
-    expect(await say({ name: ' ' })).toContain('Falta el nombre en el torneo.');
-    expect(await say({ mmr: '' })).toContain('Falta el MMR. Es obligatorio; si no tiene, pon 0.');
-    expect(await say({ amount: '' })).toContain('Escribe el monto que recibiste, en números.');
-    expect(t.repo.listPoolPlayers().map((p) => p.name)).toEqual(['Otro']);
-  });
-
-  it('leaves no player behind when the registration is refused', async () => {
-    const real = t.repo.getTournamentById;
-    let asked = 0;
-    // Deleted by somebody else while the form was being read.
-    vi.spyOn(t.repo, 'getTournamentById').mockImplementation((id) => (t.repo.listPoolPlayers().length > 0 && ++asked > 0 ? undefined : real(id)));
-    const res = await send({ player: 'new', dota: '7', name: 'Nuevo', mmr: '0' });
-    expect([res.status, asked > 0]).toEqual([400, true]);
-    expect(text(await res.text())).toContain('Ese torneo ya no existe.');
+  it('creates nobody: a form that still asks for a new player has to choose one', async () => {
+    const res = await send({ player: 'new', dota: '555', name: 'MoonRaider', mmr: '3200' });
+    expect(res.status).toBe(400);
+    expect(text(await res.text())).toContain('Elige un jugador de la lista.');
     expect(t.repo.listPoolPlayers()).toEqual([]);
+    expect(only()).toBeUndefined();
   });
 
-  it('registers with Enter instead of asking Dota', async () => {
-    const page = await html(`/admin/pagos/manual?torneo=${tour.id}`);
-    const form = page.slice(page.indexOf('<form class="manual"'));
-    // The browser presses the first submit button of the form.
-    const first = /<button(?![^>]*form="manual-find")[^>]*type="submit"[^>]*>/.exec(form)![0];
-    expect(first).not.toContain('formaction');
+  it('warns the admin whenever the player was not told', async () => {
+    const [nayra, omi] = [await t.addPlayer(), await t.addPlayer({ name: 'Omi' })];
+    t.repo.setPlayerEmail(nayra.id, nayra.email, false);
+    const unverified = await flashText(t, await send({ player: String(nayra.id) }), sid);
+    expect(unverified).toMatch(/class="flash warn"[^>]*>Nayra quedó inscrito en Relámpago Enero\. Nayra no tiene un correo verificado: avísale tú\.</);
+    t.mail.fail = true;
+    const failed = await flashText(t, await send({ player: String(omi.id) }), sid);
+    expect(failed).toMatch(/class="flash warn"[^>]*>Omi quedó inscrito en Relámpago Enero\. No pudimos enviar el correo: avísale tú\.</);
+    expect(t.repo.countRegistrations(tour.id).confirmado).toBe(2);
+    expect(t.mail.sent).toEqual([]);
+  });
+});
+
+describe('a blocked player', () => {
+  const MARK = '<span class="pill off">Bloqueado</span>';
+
+  it('is marked in the list, and can be registered by hand', async () => {
+    const nayra = await t.addPlayer();
+    addToRegistry(t.repo, 'Omi');
+    const list = `/admin/pagos/manual?torneo=${tour.id}`;
+    expect(await html(list)).not.toContain(MARK);
+    t.repo.setPlayerBlocked(nayra.id, true);
+    const rows = (await html(list)).split('<li').filter((row) => row.includes(MARK));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toContain('<b>Nayra</b>');
+    expect((await send({ player: String(nayra.id) })).status).toBe(303);
+    expect(only()?.playerId).toBe(nayra.id);
+  });
+
+  it('is marked in the inbox and in the review, and their payment can be confirmed', async () => {
+    const nayra = await t.addPlayer();
+    const paid = sendPayment(t.repo, tour.id, nayra.id);
+    const pages = [`/admin/pagos?torneo=${tour.id}`, `/admin/pagos/${paid.id}`];
+    for (const path of pages) expect(await html(path), path).not.toContain(MARK);
+    t.repo.setPlayerBlocked(nayra.id, true);
+    for (const path of pages) expect(await html(path), path).toContain(MARK);
+    const seen = /name="seen" value="([^"]+)"/.exec(await html(pages[1]!))![1]!;
+    const ack = /name="ack" value="([^"]*)"/.exec(await html(pages[1]!))?.[1] ?? '';
+    await t.post(`/admin/pagos/${paid.id}/confirmar`, { seen, ack }, sid);
+    expect(t.repo.getRegistration(paid.id)!.state).toBe('confirmado');
+  });
+
+  it('is marked among the observed payments, which can be confirmed there too', async () => {
+    const nayra = await t.addPlayer();
+    askCorrection(t.repo, sendPayment(t.repo, tour.id, nayra.id).id, 'Falta el número de operación', 'admin', new Date('2026-12-24T16:00:00.000Z'));
+    const queue = `/admin/pagos?estado=observado&torneo=${tour.id}`;
+    expect(await html(queue)).toContain('<b>Nayra</b>');
+    expect(await html(queue)).not.toContain(MARK);
+    t.repo.setPlayerBlocked(nayra.id, true);
+    expect(await html(queue)).toContain(MARK);
   });
 });
 

@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { issueCode } from '../src/auth/email-code.js';
-import { newToken, tokenHash } from '../src/auth/player-session.js';
 import { CODES_PER_EMAIL, CODES_PER_VISITOR } from '../src/domain/accounts.js';
 import { cookiesOf, makePlayerApp, PLAYER_PASSWORD, type PlayerApp } from './helpers/player.js';
 import { confirmRegistration } from '../src/services/registrations.js';
+import { newPlayer } from './helpers/players.js';
 import { finish, openTournament, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
@@ -41,7 +41,7 @@ describe('creating an account', () => {
     const done = await verify(cookie, t.mail.codeFor('nayra@correo.example'));
     expect(done.headers.get('location')).toBe('/cuenta/lista');
     expect(t.repo.listPoolPlayers()).toMatchObject([
-      { name: 'Nayra', region: 'PE', mmr: 4310, mmrDeclared: true, accountId: 123456789, dotaNick: 'Nayra', apiRankTier: 63, checkedAt: null, account: 'con', email: 'nayra@correo.example', emailVerified: true },
+      { name: 'Nayra', region: 'PE', mmr: 4310, mmrDeclared: true, accountId: 123456789, dotaNick: 'Nayra', apiRankTier: 63, checkedAt: null, email: 'nayra@correo.example', emailVerified: true },
     ]);
     const signedIn = cookiesOf(done, cookie);
     expect(await (await t.get('/cuenta/lista', signedIn)).text()).toContain('Tu correo está verificado');
@@ -89,26 +89,33 @@ describe('creating an account', () => {
     expect(t.repo.listPoolPlayers()[0]!.name).toBe('Nayra');
   });
 
-  it('sends whoever is already registered to sign in, recover or ask for the link', async () => {
+  it('sends whoever is already registered to sign in, recover or write to the organizer', async () => {
     await t.addPlayer({ accountId: 55 });
-    t.repo.createPoolPlayer({ name: 'Papuchini', region: 'PE', mmr: 5000, accountId: 77, status: 'confirmado', notes: null, roles: [] });
+    newPlayer(t.repo, { name: 'Papuchini', accountId: 77 });
     const taken = await t.post('/cuenta/crear', form());
     expect(taken.status).toBe(409);
     expect(await taken.text()).toMatch(/Ese correo ya tiene una cuenta\..*recupera tu contraseña/s);
     const known = await t.post('/cuenta/crear', form({ email: 'otro@correo.example', dota: '77' }));
     const html = await known.text();
     expect(html).toContain('Ese ID de Dota ya está registrado');
+    expect(html).toContain('Ese ID ya tiene una cuenta. Entra o recupera tu contraseña.');
+    expect(html).toContain('Si es tu ID y no puedes entrar, escribe al organizador.');
     // Nothing about whose it is, and no WhatsApp button without a number.
     expect(html).not.toContain('Papuchini');
     expect(html).not.toContain('wa.me');
     t.repo.setHelpWhatsapp('+51 900 000 001');
-    expect(await (await t.post('/cuenta/crear', form({ email: 'otro@correo.example', dota: '77' }))).text()).toContain('https://wa.me/51900000001?text=Hola%2C%20quiero%20activar');
+    expect(await (await t.post('/cuenta/crear', form({ email: 'otro@correo.example', dota: '77' }))).text()).toContain('https://wa.me/51900000001?text=Hola%2C%20no%20puedo%20entrar%20a%20mi%20cuenta');
     expect(t.mail.sent).toEqual([]);
+  });
+
+  it('takes no activation link: everybody creates their own account', async () => {
+    const res = await t.get('/cuenta/activar/cualquiera');
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/cuenta/entrar']);
   });
 
   it('refuses to finish when somebody took the ID meanwhile', async () => {
     const cookie = await signUp();
-    t.repo.createPoolPlayer({ name: 'Rexo', region: 'PE', mmr: 5000, accountId: 123456789, status: 'confirmado', notes: null, roles: [] });
+    newPlayer(t.repo, { name: 'Rexo', accountId: 123456789 });
     const res = await verify(cookie, t.mail.codeFor('nayra@correo.example'));
     expect(res.headers.get('location')).toBe('/cuenta/crear');
     expect(await (await t.get('/cuenta/crear', cookiesOf(res, cookie))).text()).toContain('Ese ID de Dota ya está en otra cuenta.');
@@ -313,74 +320,6 @@ describe('a forgotten password', () => {
   });
 });
 
-describe('the activation link', () => {
-  const invite = (over: { mmr?: number | null; accountId?: number | null } = {}) => {
-    const player = t.repo.createPoolPlayer({ name: 'Papuchini', region: 'PE', mmr: 5000, accountId: null, status: 'confirmado', notes: 'zurdo', roles: [2], ...over });
-    const token = newToken();
-    t.repo.savePlayerInvite({ playerId: player.id, tokenHash: tokenHash(token), createdBy: 'admin', expiresAt: new Date(t.clock.now.getTime() + 48 * 60 * MINUTE).toISOString() });
-    return { id: player.id, url: `/cuenta/activar/${token}` };
-  };
-
-  it('gives an old player their account and keeps what the organizer knew', async () => {
-    const { id, url } = invite();
-    const page = await (await t.get(url)).text();
-    expect(page).toContain('Hola, Papuchini');
-    expect(page).toContain('Son tres datos');
-    expect(page).not.toContain('name="mmr"');
-    const res = await t.post(url, form({ email: 'papu@correo.example', mmr: '9999' }));
-    expect(res.headers.get('location')).toBe('/cuenta/codigo');
-    const done = await verify(cookiesOf(res), t.mail.codeFor('papu@correo.example'));
-    expect(done.headers.get('location')).toBe('/cuenta');
-    expect(t.repo.getPoolPlayer(id)).toMatchObject({ name: 'Papuchini', mmr: 5000, mmrDeclared: false, notes: 'zurdo', roles: [2], accountId: 123456789, dotaNick: 'Nayra', account: 'con' });
-    // Used once.
-    expect((await t.get(url)).status).toBe(410);
-  });
-
-  it('asks for the MMR only when the record has none, and marks it as the player\'s', async () => {
-    const { id, url } = invite({ mmr: null });
-    expect(await (await t.post(url, form({ mmr: '' }))).text()).toContain('Escribe tu MMR.');
-    const res = await t.post(url, form({ mmr: '3900' }));
-    await verify(cookiesOf(res), t.mail.codeFor('nayra@correo.example'));
-    expect(t.repo.getPoolPlayer(id)).toMatchObject({ mmr: 3900, mmrDeclared: true });
-    expect(t.repo.listMmrHistory(id)).toMatchObject([{ mmr: 3900, origin: 'player' }]);
-  });
-
-  it('refuses the ID of somebody else and one the organizer did not corroborate', async () => {
-    await t.addPlayer({ accountId: 55 });
-    const { id, url } = invite({ accountId: 88 });
-    const res = await t.post(url, form({ email: 'nayra@correo.example', dota: '55' }));
-    const html = await res.text();
-    expect(html).toContain('Ese ID de Dota ya está en otra cuenta. Revísalo o escribe al organizador.');
-    expect(html).toContain('Ese correo ya tiene una cuenta.');
-    t.repo.setPlayerChecked(id, 'admin');
-    expect(await (await t.post(url, form({ email: 'papu@correo.example' }))).text()).toContain('No es el ID que el organizador corroboró.');
-    expect((await t.post(url, form({ email: 'papu@correo.example', dota: '88' }))).status).toBe(303);
-  });
-
-  it('keeps an ID the organizer corroborated while the code travelled', async () => {
-    const { id, url } = invite({ accountId: 88 });
-    const res = await t.post(url, form());
-    t.repo.setPlayerChecked(id, 'admin');
-    const late = await verify(cookiesOf(res), t.mail.codeFor('nayra@correo.example'));
-    expect(late.headers.get('location')).toBe('/cuenta/entrar');
-    expect(await (await t.get('/cuenta/entrar', cookiesOf(late))).text()).toContain('No es el ID que el organizador corroboró. Revísalo o escríbele.');
-    expect(t.repo.getPoolPlayer(id)).toMatchObject({ accountId: 88, checkedBy: 'admin' });
-    expect(t.repo.getPlayerAccount(id)).toBeUndefined();
-    expect((await t.post(url, form({ dota: '88' }))).status).toBe(303);
-  });
-
-  it('stops working after 48 hours, even for a code already asked for', async () => {
-    const { id, url } = invite();
-    t.wait(48 * 60 * MINUTE - 5 * MINUTE);
-    const res = await t.post(url, form());
-    t.wait(6 * MINUTE);
-    expect((await t.get(url)).status).toBe(410);
-    const late = await verify(cookiesOf(res), t.mail.codeFor('nayra@correo.example'));
-    expect(late.headers.get('location')).toBe('/cuenta/entrar');
-    expect(t.repo.getPlayerAccount(id)).toBeUndefined();
-  });
-});
-
 describe('without a mailbox', () => {
   it('says accounts are not available yet and still lets players in', async () => {
     const off = await makePlayerApp({ mailer: null });
@@ -582,16 +521,10 @@ describe('limits a stranger cannot turn against the players', () => {
   it('tells whether an address has an account only a limited number of times', async () => {
     const { email } = await t.addPlayer();
     const cookie = await signUp({ email: 'otra@correo.example' });
-    const token = newToken();
-    const invited = t.repo.createPoolPlayer({ name: 'Papuchini', region: 'PE', mmr: 5000, accountId: null, status: 'confirmado', notes: null, roles: [] });
-    t.repo.savePlayerInvite({ playerId: invited.id, tokenHash: tokenHash(token), createdBy: 'admin', expiresAt: new Date(t.clock.now.getTime() + 60 * MINUTE).toISOString() });
     let page = '';
     for (let i = 0; i < 12; i += 1) page = await (await t.post('/cuenta/codigo/correo', { email }, cookie)).text();
     expect(page).toContain('Demasiados intentos.');
     expect(page).not.toContain('Ese correo ya tiene una cuenta');
-    const activation = await t.post(`/cuenta/activar/${token}`, form({ email, dota: '999' }));
-    expect(activation.status).toBe(429);
-    expect(await activation.text()).not.toContain('Ese correo ya tiene una cuenta');
   });
 });
 

@@ -11,13 +11,7 @@ export const CODES_PER_EMAIL = 10;
 export const CODES_PER_DAY = 300;
 /** From one connection: a third of the day, so nobody alone leaves the others without codes. */
 export const CODES_PER_VISITOR = 100;
-export const INVITE_TTL_MS = 48 * 60 * MINUTE;
 export const EMAIL_MAX = 254;
-
-/** Whether the player of the registry can sign in: has an account, only an activation link, or nothing yet. */
-export type AccountState = 'con' | 'invitado' | 'sin';
-
-export const ACCOUNT_LABELS: Record<AccountState, string> = { con: 'Con cuenta', invitado: 'Invitado', sin: 'Sin cuenta' };
 
 /** The login address, in the only form it is stored and compared: trimmed and lower case. */
 export function parseEmail(raw: string): Checked<string> {

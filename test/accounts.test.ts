@@ -1,4 +1,4 @@
-import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -6,8 +6,9 @@ import type Database from 'better-sqlite3';
 import { issueCode, redeemCode, reissueCode } from '../src/auth/email-code.js';
 import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession, tokenHash } from '../src/auth/player-session.js';
 import { CODES_PER_DAY, CODES_PER_EMAIL, maskEmail, parseCode, parseEmail, parseNewPassword } from '../src/domain/accounts.js';
-import { MIGRATIONS_DIR, openDatabase } from '../src/db/open.js';
+import { openDatabase } from '../src/db/open.js';
 import { createRepository, type PoolPlayerInput, type Repository } from '../src/db/repository.js';
+import { migrationsUpTo } from './helpers/schema.js';
 
 let db: Database.Database;
 let repo: Repository;
@@ -27,9 +28,7 @@ const input = (over: Partial<PoolPlayerInput> = {}): PoolPlayerInput => ({
   ...over,
 });
 const withAccount = (email = 'nayra@correo.example', over: Partial<PoolPlayerInput> = {}) => {
-  const player = repo.createPoolPlayer(input(over), { declared: true });
-  repo.createPlayerAccount({ playerId: player.id, email, passwordHash: 'hash-1' });
-  return player.id;
+  return repo.createPoolPlayer(input(over), { email, passwordHash: 'hash-1' }).id;
 };
 
 beforeEach(() => {
@@ -60,32 +59,18 @@ describe('what the player types', () => {
 });
 
 describe('player accounts', () => {
-  it('shows who can sign in: without account, invited, with account', () => {
-    const { id } = repo.createPoolPlayer(input());
-    expect(repo.getPoolPlayer(id)).toMatchObject({ account: 'sin', email: null, mmrDeclared: false, checkedAt: null });
-    repo.savePlayerInvite({ playerId: id, tokenHash: 'h1', createdBy: 'admin', expiresAt: '2026-12-27T15:00:00.000Z' });
-    expect(repo.getPoolPlayer(id)!.account).toBe('invitado');
-    repo.createPlayerAccount({ playerId: id, email: 'nayra@correo.example', passwordHash: 'x' });
-    expect(repo.getPoolPlayer(id)).toMatchObject({ account: 'con', email: 'nayra@correo.example', emailVerified: true, blocked: false });
-    expect(repo.findPlayerInvite('h1')).toBeUndefined();
+  it('puts somebody in the registry together with their account', () => {
+    const id = withAccount();
+    expect(repo.getPoolPlayer(id)).toMatchObject({ email: 'nayra@correo.example', emailVerified: true, blocked: false, mmrDeclared: true, checkedAt: null });
+    expect(repo.getPlayerAccount(id)).toMatchObject({ email: 'nayra@correo.example', passwordHash: 'hash-1', emailVerifiedAt: '2026-12-25T15:00:00.000Z' });
   });
 
   it('never gives one email or one Dota ID to two players', () => {
     withAccount();
-    const other = repo.createPoolPlayer(input({ name: 'Otra', accountId: 5 }));
-    expect(() => repo.createPlayerAccount({ playerId: other.id, email: 'nayra@correo.example', passwordHash: 'x' })).toThrow(/UNIQUE/);
-    expect(() => repo.createPoolPlayer(input({ name: 'Copia' }))).toThrow(/UNIQUE/);
-  });
-
-  it('replaces the activation link and stops taking it after 48 hours', () => {
-    const { id } = repo.createPoolPlayer(input());
-    const expiresAt = '2026-12-27T15:00:00.000Z';
-    repo.savePlayerInvite({ playerId: id, tokenHash: 'old', createdBy: 'admin', expiresAt });
-    repo.savePlayerInvite({ playerId: id, tokenHash: 'new', createdBy: 'admin', expiresAt });
-    expect(repo.findPlayerInvite('old')).toBeUndefined();
-    expect(repo.findPlayerInvite('new')).toMatchObject({ playerId: id });
-    wait(48 * 60 * 60_000);
-    expect(repo.findPlayerInvite('new')).toBeUndefined();
+    expect(() => withAccount('nayra@correo.example', { name: 'Otra', accountId: 5 })).toThrow(/UNIQUE/);
+    expect(() => withAccount('otra@correo.example', { name: 'Copia' })).toThrow(/UNIQUE/);
+    // Neither attempt leaves half a player behind.
+    expect(db.prepare('SELECT name FROM pool_players').pluck().all()).toEqual(['Nayra']);
   });
 
   it('keeps a session until it ends, is closed or the account is blocked', () => {
@@ -123,7 +108,7 @@ describe('player accounts', () => {
 
 describe('MMR history and corroborating', () => {
   it('marks the MMR given at sign-up until an admin changes it', () => {
-    const { id } = repo.createPoolPlayer(input(), { declared: true });
+    const id = withAccount();
     expect(repo.getPoolPlayer(id)).toMatchObject({ mmrDeclared: true, checkedAt: null });
     repo.updatePoolPlayer(id, input({ name: 'Nayra Q' }), { author: 'admin' });
     expect(repo.getPoolPlayer(id)!.mmrDeclared).toBe(true);
@@ -137,7 +122,7 @@ describe('MMR history and corroborating', () => {
   });
 
   it('corroborates with author and date, and asks again when the Dota ID is another', () => {
-    const { id } = repo.createPoolPlayer(input(), { declared: true });
+    const id = withAccount();
     repo.setPlayerChecked(id, 'admin');
     expect(repo.getPoolPlayer(id)).toMatchObject({ checkedAt: '2026-12-25T15:00:00.000Z', checkedBy: 'admin', mmrDeclared: false });
     repo.updatePoolPlayer(id, input({ mmr: 4400 }), { author: 'admin' });
@@ -226,10 +211,8 @@ describe('email codes', () => {
 
 describe('migration 027', () => {
   it('keeps every player, previa and pick, and starts the MMR history with the value they had', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mig026-'));
-    for (const f of readdirSync(MIGRATIONS_DIR)) if (/^0([01]\d|2[0-6])_/.test(f)) copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
     const file = join(mkdtempSync(join(tmpdir(), 'db026-')), 'x.db');
-    let old = openDatabase(file, dir);
+    let old = openDatabase(file, migrationsUpTo(26));
     old.exec(`
       INSERT INTO pool_players (name, region, mmr, account_id, status, created_at, updated_at) VALUES
         ('Vonn', 'EU', 5260, 86745912, 'confirmado', '2026-10-05T00:00:00.000Z', '2026-10-06T00:00:00.000Z'),
@@ -241,15 +224,16 @@ describe('migration 027', () => {
       INSERT INTO draft_captains VALUES (1, 1, 1);
     `);
     old.close();
-    old = openDatabase(file);
-    const migrated = createRepository(old, now);
-    expect(migrated.listPoolPlayers()).toMatchObject([
-      { name: 'Sin MMR', mmr: null, account: 'sin', mmrDeclared: false, checkedAt: null },
-      { name: 'Vonn', mmr: 5260, accountId: 86745912, roles: [2], account: 'sin' },
+    old = openDatabase(file, migrationsUpTo(27));
+    expect(old.prepare('SELECT name, mmr, mmr_declared, checked_at, account_id FROM pool_players ORDER BY id').all()).toEqual([
+      { name: 'Vonn', mmr: 5260, mmr_declared: 0, checked_at: null, account_id: 86745912 },
+      { name: 'Sin MMR', mmr: null, mmr_declared: 0, checked_at: null, account_id: null },
     ]);
-    expect(migrated.getDraftState(1)).toMatchObject({ participants: [{ id: 1 }], captains: [{ playerId: 1 }] });
-    expect(migrated.listMmrHistory(1)).toEqual([{ mmr: 5260, origin: 'admin', author: null, createdAt: '2026-10-06T00:00:00.000Z' }]);
-    expect(migrated.listMmrHistory(2)).toEqual([]);
+    expect(old.prepare('SELECT player_id FROM draft_participants').pluck().all()).toEqual([1]);
+    expect(old.prepare('SELECT player_id FROM draft_captains').pluck().all()).toEqual([1]);
+    expect(old.prepare('SELECT player_id, mmr, origin, author, created_at FROM mmr_history').all()).toEqual([
+      { player_id: 1, mmr: 5260, origin: 'admin', author: null, created_at: '2026-10-06T00:00:00.000Z' },
+    ]);
     old.close();
   });
 });

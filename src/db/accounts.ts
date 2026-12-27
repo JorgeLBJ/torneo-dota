@@ -1,6 +1,6 @@
 import type Database from 'better-sqlite3';
 
-// SQL of the player accounts: access, sessions, email codes, activation links and MMR history.
+// SQL of the player accounts: access, sessions, email codes and MMR history.
 
 export interface PlayerAccount {
   playerId: number;
@@ -14,7 +14,10 @@ export interface PlayerAccount {
   createdAt: string;
 }
 
-export type CodePurpose = 'signup' | 'activate' | 'login' | 'reset' | 'email';
+/** What a new player signs in with. */
+export type NewAccount = Pick<PlayerAccount, 'email' | 'passwordHash'>;
+
+export type CodePurpose = 'signup' | 'login' | 'reset' | 'email';
 
 export interface EmailCode {
   /** SHA-256 of the token kept in the visitor's cookie. */
@@ -30,13 +33,6 @@ export interface EmailCode {
   expiresAt: string;
 }
 
-export interface PlayerInvite {
-  playerId: number;
-  createdBy: string;
-  createdAt: string;
-  expiresAt: string;
-}
-
 export interface MmrEntry {
   mmr: number;
   origin: 'admin' | 'player';
@@ -49,7 +45,6 @@ const ACCOUNT_COLS = `player_id AS playerId, email, email_verified_at AS emailVe
   blocked_at AS blockedAt, last_login_at AS lastLoginAt, created_at AS createdAt`;
 const CODE_COLS = `id, purpose, email, player_id AS playerId, payload, code_hash AS codeHash, attempts,
   sent_at AS sentAt, expires_at AS expiresAt`;
-const INVITE_COLS = 'player_id AS playerId, created_by AS createdBy, created_at AS createdAt, expires_at AS expiresAt';
 
 export function createAccountStore(db: Database.Database, now: () => Date) {
   const q = {
@@ -98,16 +93,6 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
     countSends: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE sent_at > ? AND mailed = 1').pluck(),
     countSendsTo: db.prepare('SELECT COUNT(*) FROM email_code_sends WHERE email = ? AND sent_at > ?').pluck(),
 
-    saveInvite: db.prepare(
-      `INSERT INTO player_invites (player_id, token_hash, created_by, created_at, expires_at)
-       VALUES (@playerId, @tokenHash, @createdBy, @createdAt, @expiresAt)
-       ON CONFLICT(player_id) DO UPDATE SET token_hash = excluded.token_hash, created_by = excluded.created_by,
-         created_at = excluded.created_at, expires_at = excluded.expires_at`,
-    ),
-    inviteByToken: db.prepare(`SELECT ${INVITE_COLS} FROM player_invites WHERE token_hash = ? AND expires_at > ?`),
-    inviteOfPlayer: db.prepare(`SELECT ${INVITE_COLS} FROM player_invites WHERE player_id = ?`),
-    deleteInvite: db.prepare('DELETE FROM player_invites WHERE player_id = ?'),
-
     insertMmr: db.prepare('INSERT INTO mmr_history (player_id, mmr, origin, author, created_at) VALUES (?, ?, ?, ?, ?)'),
     listMmr: db.prepare('SELECT mmr, origin, author, created_at AS createdAt FROM mmr_history WHERE player_id = ? ORDER BY id DESC'),
   };
@@ -125,15 +110,12 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
       q.insertMmr.run(playerId, entry.mmr, entry.origin, entry.author, now().toISOString());
     },
 
+    /** The account of a player being created, with the email already proven. */
+    addAccount(playerId: number, account: NewAccount): void {
+      q.insertAccount.run({ ...account, playerId, stamp: now().toISOString() });
+    },
+
     api: {
-      /** Gives an existing player their account, with the email already proven; an activation link stops working. */
-      createPlayerAccount(input: { playerId: number; email: string; passwordHash: string }): PlayerAccount {
-        return db.transaction(() => {
-          q.insertAccount.run({ ...input, stamp: now().toISOString() });
-          q.deleteInvite.run(input.playerId);
-          return accountOf(input.playerId)!;
-        })();
-      },
       getPlayerAccount: accountOf,
       getPlayerAccountByEmail: (email: string) => q.accountByEmail.get(email) as PlayerAccount | undefined,
       /** A new password signs every device out. */
@@ -200,17 +182,6 @@ export function createAccountStore(db: Database.Database, now: () => Date) {
       },
       countCodeSends: (since: string, email?: string) =>
         (email === undefined ? q.countSends.get(since) : q.countSendsTo.get(email, since)) as number,
-
-      savePlayerInvite(input: { playerId: number; tokenHash: string; createdBy: string; expiresAt: string }): void {
-        q.saveInvite.run({ ...input, createdAt: now().toISOString() });
-      },
-      getPlayerInvite: (playerId: number) => q.inviteOfPlayer.get(playerId) as PlayerInvite | undefined,
-      /** Cancels the activation link. */
-      deletePlayerInvite(playerId: number): void {
-        q.deleteInvite.run(playerId);
-      },
-      /** The invite behind a link, only while it is still valid. */
-      findPlayerInvite: (tokenHash: string) => q.inviteByToken.get(tokenHash, now().toISOString()) as PlayerInvite | undefined,
 
       /** Newest first. */
       listMmrHistory: (playerId: number) => q.listMmr.all(playerId) as MmrEntry[],

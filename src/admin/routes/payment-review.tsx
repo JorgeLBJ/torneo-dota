@@ -35,7 +35,7 @@ export function doneFrom(deps: Deps, c: Context<AdminEnv>): Done | undefined {
     registration,
     confirmed: deps.repo.countRegistrations(registration.tournamentId).confirmado,
     seats: deps.repo.getTournamentById(registration.tournamentId)!.seats,
-    told: deliveryText(deps.repo, registration, delivery),
+    told: deliveryText(registration, delivery),
   };
 }
 
@@ -83,7 +83,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const review = paymentCase(repo, registration);
     const { player, tournament } = review;
     const box: CorroborateBox | undefined =
-      player.account === 'con' && !registration.checked && isPending(registration.state)
+      !registration.checked && isPending(registration.state)
         ? {
             values: { dota: String(player.accountId ?? ''), mmr: String(player.mmr ?? ''), region: player.region ?? '', roles: player.roles },
             ...corroborate,
@@ -190,7 +190,7 @@ export function paymentReviewRoutes(deps: Deps) {
   async function tell(c: Context<AdminEnv>, registration: RegistrationRow, notice: Notice, happened: string, to: string) {
     changed(registration);
     const delivery = await notify({ repo, mailer: deps.mailer }, registration, notice, playerUrl(c, registration.id));
-    setFlash(c, delivery === 'sent' ? 'ok' : 'warn', `${happened} ${deliveryText(repo, registration, delivery)}`);
+    setFlash(c, delivery === 'sent' ? 'ok' : 'warn', `${happened} ${deliveryText(registration, delivery)}`);
     return c.redirect(to, 303);
   }
 

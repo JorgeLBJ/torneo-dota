@@ -1,12 +1,12 @@
 import type { FC } from 'hono/jsx';
-import type { MedalCutRow, MmrEntry, PlayerAccount, PlayerInvite, PoolPlayer, PoolRegion } from '../../db/repository.js';
+import type { MedalCutRow, MmrEntry, PlayerAccount, PoolPlayer, PoolRegion } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
 import { NAME_MAX, NOTES_MAX, medalForMmr, medalFromRankTier } from '../../domain/pool.js';
 import type { RegistrationState } from '../../domain/registrations.js';
 import type { Lookup, RecordErrors, RecordValues } from '../../services/player-admin.js';
 import { Select } from './parts.js';
 import {
-  AccountTag,
+  BlockedTag,
   CheckTag,
   FieldError,
   MatchNote,
@@ -18,71 +18,6 @@ import {
   invalid,
   num,
 } from './player-parts.js';
-
-/** The activation link right after it was made: the only time it can be read. */
-export interface InviteShown {
-  playerId: number;
-  name: string;
-  token: string;
-  link: string;
-  /** Where «Cerrar» goes back to. */
-  back: string;
-  from: 'lista' | 'ficha';
-  email: string;
-  result?: { ok: boolean; text: string } | undefined;
-}
-
-export const inviteText = (name: string, link: string): string =>
-  `Hola, ${name}. Ya estás en la lista de jugadores de Torneos Dota. Crea tu cuenta para ver los torneos e inscribirte: ${link} (vale por 48 horas).`;
-
-export const InviteDialog: FC<InviteShown> = ({ playerId, name, token, link, back, from, email, result }) => (
-  <dialog class="confirm-modal wide" id="invite" open data-open-modal aria-labelledby="invite-title">
-    <h2 id="invite-title">Invitar a {name}</h2>
-    <p>Con este enlace crea su cuenta y entra como el mismo jugador. Vale por 48 horas.</p>
-    <div class="dlg-field">
-      <label class="wa-label" for="invite-link">
-        Enlace de activación
-      </label>
-      <div class="copyline">
-        <input id="invite-link" readonly value={link} />
-        <button class="btn" type="button" data-copy="invite-link" data-copied="Enlace copiado">
-          Copiar enlace
-        </button>
-      </div>
-    </div>
-    <span class="wa-label">Mensaje para pegar donde conversen</span>
-    <p class="wa-msg" id="invite-msg">
-      Hola, <span>{name}</span>
-      {inviteText(name, link).slice(`Hola, ${name}`.length)}
-    </p>
-    <div class="actions dlg-field">
-      <button class="btn" type="button" data-copy="invite-msg" data-copied="Mensaje copiado">
-        Copiar mensaje
-      </button>
-    </div>
-    <form method="post" action={`/admin/jugadores/${playerId}/invitar/correo`} class="dlg-field" novalidate>
-      <input type="hidden" name="token" value={token} />
-      <input type="hidden" name="desde" value={from} />
-      <label class="wa-label" for="invite-mail">
-        Correo (opcional)
-      </label>
-      <div class="copyline">
-        <input id="invite-mail" name="email" type="email" value={email} placeholder="nombre@correo.example" {...invalid('invite-mail', result && !result.ok ? result.text : undefined)} />
-        <button class="btn" type="submit">
-          Enviar invitación
-        </button>
-      </div>
-      <span class={result && !result.ok ? 'err-text' : 'small muted'} id="invite-mail-error" role="status">
-        {result?.text}
-      </span>
-    </form>
-    <div class="actions">
-      <a class="btn pri" href={back} data-confirm-cancel>
-        Cerrar
-      </a>
-    </div>
-  </dialog>
-);
 
 export interface EnrolRow {
   tournament: string;
@@ -101,18 +36,15 @@ export interface RecordProps {
   lookup?: Lookup | undefined;
   /** What happened with «No es su cuenta». */
   rejected?: string | undefined;
-  account: (PlayerAccount & { createdText: string; lastLoginText: string }) | undefined;
-  invite: (PlayerInvite & { expiresText: string; expired: boolean }) | undefined;
+  account: PlayerAccount & { createdText: string; lastLoginText: string };
   history: (MmrEntry & { dateText: string })[];
   enrol: EnrolRow[];
   /** A payment waiting for review; a request for a free tournament has no amount. */
   pending: { id: number; amount: string | null; tournament: string } | undefined;
-  duplicate: { fresh: PoolPlayer; old: PoolPlayer } | undefined;
   /** Why it cannot be deleted; empty when it can. */
   reasons: string[];
   open?: 'correo' | undefined;
   mail: { value: string; error?: string | undefined };
-  shown?: InviteShown | undefined;
 }
 
 const who = (player: PoolPlayer, entry: MmrEntry) => (entry.origin === 'player' ? `${player.name}, al crear su cuenta` : (entry.author ?? 'admin'));
@@ -216,19 +148,11 @@ const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, reject
 const EmailPill: FC<{ verified: boolean }> = ({ verified }) =>
   verified ? <span class="pill ok">Verificado</span> : <span class="pill next">Por verificar</span>;
 
-/** The competitive data: the form of the record, and of a new player. */
-const DataForm: FC<{
-  player?: PoolPlayer | undefined;
-  values: RecordValues;
-  errors: RecordErrors;
-  regions: PoolRegion[];
-  cuts: MedalCutRow[];
-  lookup?: Lookup | undefined;
-}> = ({ player, values, errors, regions, cuts, lookup }) => {
-  const action = player ? `/admin/jugadores/${player.id}` : '/admin/jugadores';
-  const unchecked = player?.account === 'con' && !player.checkedAt;
+/** The competitive data: the form of the record. */
+const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, lookup }) => {
+  const action = `/admin/jugadores/${player.id}`;
+  const unchecked = !player.checkedAt;
   const own = unchecked && player.mmrDeclared;
-  const hasAccount = player?.account === 'con';
   return (
     <form id="ficha" method="post" action={action} class="card stack" novalidate>
       <div>
@@ -241,16 +165,16 @@ const DataForm: FC<{
             <label for="accountId">ID de Dota (amigo)</label>
             <span class="row-inline">
               <DotaInput values={values} error={errors.accountId} />
-              <ConsultButton action={player ? action : '/admin/jugadores/nuevo'} />
+              <ConsultButton action={action} />
             </span>
             <FieldError id="accountId" error={errors.accountId} />
           </div>
         )}
         <div class="f">
-          <label for="name">{hasAccount ? 'Nombre en el torneo' : 'Nombre'}</label>
+          <label for="name">Nombre en el torneo</label>
           <input id="name" name="name" value={values.name} maxlength={NAME_MAX} required {...invalid('name', errors.name)} />
           <FieldError id="name" error={errors.name} />
-          {hasAccount ? <span class="small muted">Al registrarse es su apodo de Dota. Puedes cambiarlo.</span> : null}
+          <span class="small muted">Al registrarse es su apodo de Dota. Puedes cambiarlo.</span>
         </div>
         {!unchecked && lookup ? (
           <div class={`flash full lookup ${'error' in lookup ? 'error' : 'ok'}`} role="status">
@@ -285,7 +209,7 @@ const DataForm: FC<{
         </div>
         <div class="f full">
           <label for="notes">Nota</label>
-          <textarea id="notes" name="notes" rows={2} maxlength={NOTES_MAX} placeholder="Contacto, disponibilidad, quién lo invitó…" {...invalid('notes', errors.notes)}>
+          <textarea id="notes" name="notes" rows={2} maxlength={NOTES_MAX} placeholder="Contacto, disponibilidad, acuerdos…" {...invalid('notes', errors.notes)}>
             {values.notes}
           </textarea>
           <FieldError id="notes" error={errors.notes} />
@@ -294,7 +218,7 @@ const DataForm: FC<{
       <div class="actions">
         {/* First submit button of the form, so Enter saves instead of consulting Dota. */}
         <button class="btn pri" type="submit" name="accion" value={unchecked ? 'corroborar' : 'guardar'}>
-          {!player ? 'Añadir jugador' : unchecked ? 'Corroborar' : 'Guardar cambios'}
+          {unchecked ? 'Corroborar' : 'Guardar cambios'}
         </button>
         {unchecked && lookup && 'summary' in lookup ? (
           <button class="btn" type="submit" formaction={`${action}/rechazar-id`}>
@@ -306,103 +230,68 @@ const DataForm: FC<{
   );
 };
 
-const AccountBox: FC<RecordProps> = ({ player, account, invite }) => {
+const AccountBox: FC<RecordProps> = ({ player, account }) => {
   const base = `/admin/jugadores/${player.id}`;
-  const unchecked = !player.checkedAt;
   return (
     <section class="card stack account">
       <h2>Cuenta</h2>
       <dl class="kv">
-        {account ? (
+        {player.checkedAt ? (
           <>
-            {unchecked ? null : (
-              <>
-                <div>
-                  <dt>Correo</dt>
-                  <dd>
-                    {account.email} <EmailPill verified={player.emailVerified} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>ID de Dota</dt>
-                  <dd>
-                    {player.accountId} <CheckTag player={player} />
-                  </dd>
-                </div>
-              </>
-            )}
             <div>
-              <dt>Registrado</dt>
-              <dd>{account.createdText}</dd>
+              <dt>Correo</dt>
+              <dd>
+                {account.email} <EmailPill verified={player.emailVerified} />
+              </dd>
             </div>
             <div>
-              <dt>Último ingreso</dt>
-              <dd>{account.lastLoginText}</dd>
+              <dt>ID de Dota</dt>
+              <dd>
+                {player.accountId} <CheckTag player={player} />
+              </dd>
             </div>
           </>
-        ) : (
-          <div>
-            <dt>Cuenta</dt>
-            <dd>{invite ? 'Invitado, aún sin usar el enlace' : 'Sin cuenta'}</dd>
-          </div>
-        )}
+        ) : null}
+        <div>
+          <dt>Registrado</dt>
+          <dd>{account.createdText}</dd>
+        </div>
+        <div>
+          <dt>Último ingreso</dt>
+          <dd>{account.lastLoginText}</dd>
+        </div>
       </dl>
-      {account ? (
-        <>
-          <div class="actions">
-            <a class="btn" href={`${base}?abrir=correo`} data-confirm-open="email">
-              Cambiar correo
-            </a>
-            {player.blocked ? (
-              <form method="post" action={`${base}/desbloquear`}>
-                <button class="btn" type="submit">
-                  Desbloquear cuenta
-                </button>
-              </form>
-            ) : (
-              <form method="post" action={`${base}/bloquear`} id="block-form">
-                <button class="btn danger" type="submit" data-confirm-open="block">
-                  Bloquear cuenta
-                </button>
-                <dialog class="confirm-modal" id="block" aria-labelledby="block-title">
-                  <h2 id="block-title">Bloquear la cuenta de {player.name}</h2>
-                  <p>No podrá entrar hasta que la desbloquees. Sus datos y sus inscripciones no cambian.</p>
-                  <div class="actions">
-                    <button class="btn" type="button" data-confirm-cancel>
-                      Cancelar
-                    </button>
-                    <button class="btn danger" type="submit">
-                      Bloquear cuenta
-                    </button>
-                  </div>
-                </dialog>
-              </form>
-            )}
-          </div>
-          <p class="muted small note-line">Si olvida su contraseña, la recupera con su correo.</p>
-        </>
-      ) : (
-        <div class="stack">
-          <p class="muted note-line">Está en la lista, pero todavía no puede entrar ni inscribirse desde la web.</p>
-          {invite ? (
-            <p class="muted small note-line">
-              El enlace {invite.expired ? 'venció' : 'vence'} el {invite.expiresText}.
-            </p>
-          ) : null}
-          <form method="post" action={`${base}/invitar`}>
-            <button class="btn pri" type="submit">
-              {invite ? 'Reenviar invitación' : 'Invitar a crear su cuenta'}
+      <div class="actions">
+        <a class="btn" href={`${base}?abrir=correo`} data-confirm-open="email">
+          Cambiar correo
+        </a>
+        {player.blocked ? (
+          <form method="post" action={`${base}/desbloquear`}>
+            <button class="btn" type="submit">
+              Desbloquear cuenta
             </button>
           </form>
-          {invite ? (
-            <form method="post" action={`${base}/invitar/anular`}>
-              <button class="btn" type="submit">
-                Cancelar invitación
-              </button>
-            </form>
-          ) : null}
-        </div>
-      )}
+        ) : (
+          <form method="post" action={`${base}/bloquear`} id="block-form">
+            <button class="btn danger" type="submit" data-confirm-open="block">
+              Bloquear cuenta
+            </button>
+            <dialog class="confirm-modal" id="block" aria-labelledby="block-title">
+              <h2 id="block-title">Bloquear la cuenta de {player.name}</h2>
+              <p>No podrá entrar hasta que la desbloquees. Sus datos y sus inscripciones no cambian.</p>
+              <div class="actions">
+                <button class="btn" type="button" data-confirm-cancel>
+                  Cancelar
+                </button>
+                <button class="btn danger" type="submit">
+                  Bloquear cuenta
+                </button>
+              </div>
+            </dialog>
+          </form>
+        )}
+      </div>
+      <p class="muted small note-line">Si olvida su contraseña, la recupera con su correo.</p>
     </section>
   );
 };
@@ -489,42 +378,39 @@ const Registrations: FC<{ rows: EnrolRow[] }> = ({ rows }) => (
   </section>
 );
 
-const DangerZone: FC<RecordProps> = ({ player, reasons }) => {
-  const hasAccount = player.account === 'con';
-  return (
-    <section class="card danger-zone pool-delete">
-      <div>
-        <h2>Eliminar jugador</h2>
-        <p>
-          {reasons.length
-            ? `No se puede eliminar a ${player.name} porque ${reasons.join(', y ')}.${
-                !hasAccount ? '' : player.blocked ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'
-              }`
-            : `${player.name} no tiene pagos ni equipo. Se borran sus datos${hasAccount ? ', sus roles y su cuenta' : ' y sus roles'}.`}
-        </p>
-      </div>
-      {reasons.length === 0 ? (
-        <details>
-          <summary class="btn danger">Eliminar a {player.name}</summary>
-          <form method="post" action={`/admin/jugadores/${player.id}/eliminar`}>
-            <p class="err-text">No se puede deshacer.</p>
-            <button class="btn danger" type="submit">
-              Sí, eliminar del todo
-            </button>
-          </form>
-        </details>
-      ) : hasAccount && !player.blocked ? (
-        <button class="btn danger" type="submit" form="block-form" data-confirm-open="block">
-          Bloquear cuenta
-        </button>
-      ) : null}
-    </section>
-  );
-};
+const DangerZone: FC<RecordProps> = ({ player, reasons }) => (
+  <section class="card danger-zone pool-delete">
+    <div>
+      <h2>Eliminar jugador</h2>
+      <p>
+        {reasons.length
+          ? `No se puede eliminar a ${player.name} porque ${reasons.join(', y ')}.${
+              player.blocked ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'
+            }`
+          : `${player.name} no tiene pagos ni equipo. Se borran sus datos, sus roles y su cuenta.`}
+      </p>
+    </div>
+    {reasons.length === 0 ? (
+      <details>
+        <summary class="btn danger">Eliminar a {player.name}</summary>
+        <form method="post" action={`/admin/jugadores/${player.id}/eliminar`}>
+          <p class="err-text">No se puede deshacer.</p>
+          <button class="btn danger" type="submit">
+            Sí, eliminar del todo
+          </button>
+        </form>
+      </details>
+    ) : player.blocked ? null : (
+      <button class="btn danger" type="submit" form="block-form" data-confirm-open="block">
+        Bloquear cuenta
+      </button>
+    )}
+  </section>
+);
 
 export const RecordView: FC<RecordProps> = (props) => {
-  const { player, values, errors, account, pending, duplicate, mail, open, shown } = props;
-  const unchecked = player.account === 'con' && !player.checkedAt;
+  const { player, values, errors, account, pending, mail, open } = props;
+  const unchecked = !player.checkedAt;
   return (
     <>
       <div class="head">
@@ -534,7 +420,7 @@ export const RecordView: FC<RecordProps> = (props) => {
           </div>
           <h1>{player.name}</h1>
           <div class="who-line">
-            <AccountTag account={player.account} /> <RegionFlag code={player.region} />
+            <BlockedTag player={player} /> <RegionFlag code={player.region} />
           </div>
         </div>
         <div class="actions">
@@ -560,16 +446,6 @@ export const RecordView: FC<RecordProps> = (props) => {
           </a>
         </div>
       ) : null}
-      {duplicate ? (
-        <div class="note alert-line" role="status">
-          <span>
-            <b>{duplicate.fresh.name}</b> se registró hace poco y podría ser esta misma persona.
-          </span>
-          <a class="btn sm" href={`/admin/jugadores/unir?cuenta=${duplicate.fresh.id}&con=${duplicate.old.id}`}>
-            Comparar
-          </a>
-        </div>
-      ) : null}
       {player.blocked ? (
         <div class="note alert-line" role="status">
           <span>
@@ -588,55 +464,30 @@ export const RecordView: FC<RecordProps> = (props) => {
       <Registrations rows={props.enrol} />
       <DangerZone {...props} />
 
-      {account ? (
-        <dialog class="confirm-modal wide" id="email" open={open === 'correo'} data-open-modal={open === 'correo' ? '' : undefined} aria-labelledby="email-title">
-          <h2 id="email-title">Cambiar el correo de {player.name}</h2>
-          <p>
-            Úsalo si perdió el acceso a <b>{account.email}</b>. El correo nuevo se aplica al guardar y queda como «Por verificar»: {player.name} lo verifica con un
-            código la próxima vez que entre.
-          </p>
-          <form method="post" action={`/admin/jugadores/${player.id}/correo`} novalidate>
-            <div class="dlg-field">
-              <label class="wa-label" for="new-mail">
-                Correo nuevo
-              </label>
-              <input id="new-mail" name="email" type="email" value={mail.value} placeholder="nombre@correo.example" required {...invalid('new-mail', mail.error)} />
-              <FieldError id="new-mail" error={mail.error} />
-            </div>
-            <div class="actions">
-              <a class="btn" href={`/admin/jugadores/${player.id}`} data-confirm-cancel>
-                Cerrar
-              </a>
-              <button class="btn pri" type="submit">
-                Cambiar correo
-              </button>
-            </div>
-          </form>
-        </dialog>
-      ) : null}
-      {shown ? <InviteDialog {...shown} /> : null}
+      <dialog class="confirm-modal wide" id="email" open={open === 'correo'} data-open-modal={open === 'correo' ? '' : undefined} aria-labelledby="email-title">
+        <h2 id="email-title">Cambiar el correo de {player.name}</h2>
+        <p>
+          Úsalo si perdió el acceso a <b>{account.email}</b>. El correo nuevo se aplica al guardar y queda como «Por verificar»: {player.name} lo verifica con un
+          código la próxima vez que entre.
+        </p>
+        <form method="post" action={`/admin/jugadores/${player.id}/correo`} novalidate>
+          <div class="dlg-field">
+            <label class="wa-label" for="new-mail">
+              Correo nuevo
+            </label>
+            <input id="new-mail" name="email" type="email" value={mail.value} placeholder="nombre@correo.example" required {...invalid('new-mail', mail.error)} />
+            <FieldError id="new-mail" error={mail.error} />
+          </div>
+          <div class="actions">
+            <a class="btn" href={`/admin/jugadores/${player.id}`} data-confirm-cancel>
+              Cerrar
+            </a>
+            <button class="btn pri" type="submit">
+              Cambiar correo
+            </button>
+          </div>
+        </form>
+      </dialog>
     </>
   );
 };
-
-export const NewPlayerView: FC<{ values: RecordValues; errors: RecordErrors; regions: PoolRegion[]; cuts: MedalCutRow[]; lookup?: Lookup | undefined }> = (props) => (
-  <>
-    <div class="head">
-      <div>
-        <div class="crumb">
-          <a href="/admin/jugadores">Jugadores</a> <span aria-hidden="true">/</span> <span>Nuevo</span>
-        </div>
-        <h1>Nuevo jugador</h1>
-        <p class="sub">Consulta el ID de Dota primero: trae el apodo y la medalla, y evita duplicados.</p>
-      </div>
-      <div class="actions">
-        <a class="btn" href="/admin/jugadores">
-          Volver a Jugadores
-        </a>
-      </div>
-    </div>
-    <div class="new-player">
-      <DataForm {...props} />
-    </div>
-  </>
-);

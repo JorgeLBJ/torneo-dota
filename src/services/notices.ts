@@ -18,18 +18,16 @@ export interface NoticeDeps {
   mailer: Mailer | null;
 }
 
+const UNVERIFIED = 'no tiene un correo verificado';
+
 /** Why the player gets no email, as the screens say it, or null when they do. */
-export function unreachable(repo: Repository, playerId: number): string | null {
-  const account = repo.getPlayerAccount(playerId);
-  if (!account) return 'no tiene correo';
-  return account.emailVerifiedAt ? null : 'no tiene un correo verificado';
-}
+export const unreachable = (repo: Repository, playerId: number): string | null => (repo.getPlayerAccount(playerId)?.emailVerifiedAt ? null : UNVERIFIED);
 
 /** What the admin reads about the email: whether it left, and if not, what to do. */
-export function deliveryText(repo: Repository, registration: RegistrationRow, delivery: Delivery): string {
+export function deliveryText(registration: RegistrationRow, delivery: Delivery): string {
   if (delivery === 'sent') return 'Le avisamos por correo.';
   if (delivery === 'failed') return 'No pudimos enviar el correo: avísale tú.';
-  return `${registration.playerName} ${unreachable(repo, registration.playerId) ?? 'no tiene correo'}: avísale tú.`;
+  return `${registration.playerName} ${UNVERIFIED}: avísale tú.`;
 }
 
 function refundLine(registration: RegistrationRow): string[] {
@@ -84,7 +82,7 @@ export async function sendReminder(deps: NoticeDeps, id: number, url: string, ad
   reminding.add(id);
   try {
     const delivery = await notify(deps, found.value, 'recordatorio', url);
-    const told = deliveryText(deps.repo, found.value, delivery);
+    const told = deliveryText(found.value, delivery);
     if (delivery !== 'sent') return fail(told);
     deps.repo.logRegistrationEvent(id, 'recordatorio', { author: admin });
     return ok(`Recordatorio enviado a ${found.value.playerName}.`);

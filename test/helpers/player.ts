@@ -4,6 +4,7 @@ import { DotaLookupError } from '../../src/dota/source.js';
 import type { Mailer, MailMessage } from '../../src/mail/mailer.js';
 import { hashPassword } from '../../src/auth/password.js';
 import { makeApp, type TestApp } from './app.js';
+import { newPlayer } from './players.js';
 
 /** Keeps every message instead of sending it. `fail` makes the next ones bounce. */
 export class MemoryMailer implements Mailer {
@@ -61,8 +62,7 @@ export async function makePlayerApp(config: Partial<AppConfig> = {}): Promise<Pl
     clock,
     wait: (ms) => void (clock.now = new Date(clock.now.getTime() + ms)),
     async addPlayer({ name = 'Nayra', email = `${name.toLowerCase()}@correo.example`, mmr = 4310, accountId = null, region = 'PE' } = {}) {
-      const player = t.repo.createPoolPlayer({ name, region, mmr, accountId, status: 'confirmado', notes: null, roles: [] }, { declared: true });
-      t.repo.createPlayerAccount({ playerId: player.id, email, passwordHash: await (passwordHash ??= hashPassword(PLAYER_PASSWORD)) });
+      const player = newPlayer(t.repo, { name, region, mmr, accountId, mmrDeclared: true }, { email, passwordHash: await (passwordHash ??= hashPassword(PLAYER_PASSWORD)) });
       return { id: player.id, email };
     },
     async enter(email, password = PLAYER_PASSWORD) {

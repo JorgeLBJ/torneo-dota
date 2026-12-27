@@ -1,7 +1,7 @@
 import type { Child, FC } from 'hono/jsx';
 import { maskEmail } from '../../domain/accounts.js';
-import { medalForMmr, medalLabel, MEDAL_ORDER, MMR_MAX, type MedalCut } from '../../domain/pool.js';
-import type { EmailCode, PoolPlayer } from '../../db/repository.js';
+import { medalLabel, MEDAL_ORDER, MMR_MAX, type MedalCut } from '../../domain/pool.js';
+import type { EmailCode } from '../../db/repository.js';
 import { Icon } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { Flash } from '../flash.js';
@@ -37,8 +37,8 @@ const LABELS: Record<SignupField, string> = { email: 'Correo', dota: 'ID de Dota
 /** What Dota answered about the ID, when it could not give a nickname. */
 export type DotaProblem = 'missing' | 'down';
 
-const DotaBox: FC<{ found: string; problem?: DotaProblem | undefined }> = ({ found, problem }) => (
-  <div class={`dota-is${problem ? ' off' : ''}`} id="dota-is" role="status" data-found={found} hidden={!problem}>
+const DotaBox: FC<{ problem?: DotaProblem | undefined }> = ({ problem }) => (
+  <div class={`dota-is${problem ? ' off' : ''}`} id="dota-is" role="status" hidden={!problem}>
     {problem ? (
       <>
         <span>{problem === 'down' ? 'Dota no responde ahora.' : 'Dota no encuentra ese ID.'}</span>
@@ -69,7 +69,7 @@ const MmrField: FC<{ value?: string | undefined; error?: Child; cuts: readonly M
 
 const COUNT_WORDS = ['', 'un dato', '2 datos', '3 datos', '4 datos', '5 datos'];
 /** The wrong fields of a form, each one a link to it. */
-const WrongFields: FC<{ errors: FieldErrors<SignupField>; to: string }> = ({ errors, to }) => {
+const WrongFields: FC<{ errors: FieldErrors<SignupField> }> = ({ errors }) => {
   const wrong = (Object.keys(LABELS) as SignupField[]).filter((id) => errors[id]);
   if (wrong.length === 0) return null;
   return (
@@ -77,7 +77,7 @@ const WrongFields: FC<{ errors: FieldErrors<SignupField>; to: string }> = ({ err
       <Icon name="alert" size={20} />
       <div>
         <b>
-          Revisa {COUNT_WORDS[wrong.length]} para {to}
+          Revisa {COUNT_WORDS[wrong.length]} para crear tu cuenta
         </b>
         <ul>
           {wrong.map((id) => (
@@ -108,12 +108,12 @@ export const SignupPage: FC<Common & { values?: Partial<SignupValues>; errors?: 
       ¿Ya tienes una? <a href={withTournament('/cuenta/entrar', torneo)}>Entrar</a>
     </p>
     {alert ? <Alert kind="error">{alert}</Alert> : null}
-    {Object.keys(errors).length > 0 ? <WrongFields errors={errors} to="crear tu cuenta" /> : <p class="required">Son cuatro datos y todos son obligatorios.</p>}
+    {Object.keys(errors).length > 0 ? <WrongFields errors={errors} /> : <p class="required">Son cuatro datos y todos son obligatorios.</p>}
     <form class="pt-form" method="post" action="/cuenta/crear" novalidate>
       <Carry torneo={torneo} />
       <Field id="email" label={LABELS.email} error={errors.email} help="Con él entras a tu cuenta. Te enviaremos un código para verificarlo." input={{ ...EMAIL_INPUT, value: values.email, autocomplete: 'username', required: true }} />
       <Field id="dota" label={LABELS.dota} error={errors.dota} help={DOTA_HELP} input={{ value: values.dota, inputmode: 'numeric', maxlength: 20, autocomplete: 'off', required: true }}>
-        <DotaBox found="Así aparecerás en el torneo. Si no eres tú, revisa el número." problem={problem} />
+        <DotaBox problem={problem} />
       </Field>
       <div id="nick-field" hidden={!problem && !errors.nick}>
         {problem ? <input type="hidden" name="sin_apodo" value="1" /> : null}
@@ -144,11 +144,11 @@ export const NoMailPage: FC<Common & { title: string }> = ({ card, title }) => (
   </AuthPage>
 );
 
-/** That Dota ID is already in the registry. It is never linked by itself: the organizer gives the activation link. */
+/** That Dota ID belongs to an account. The page never says whose, and nobody takes it over from here. */
 export const AlreadyRegisteredPage: FC<Common & { values: SignupValues; message: string; help: string | null }> = ({ card, torneo, values, message, help }) => (
   <AuthPage title="Crear cuenta" card={card}>
     <h1>Ese ID de Dota ya está registrado</h1>
-    <p>Puede que ya hayas jugado un torneo con nosotros. No necesitas registrarte otra vez.</p>
+    <p>Ese ID ya tiene una cuenta. Entra o recupera tu contraseña.</p>
     <div class="pt-actions">
       <a class="pt-btn pri block" href={withTournament('/cuenta/entrar', torneo)}>
         Entrar
@@ -158,7 +158,7 @@ export const AlreadyRegisteredPage: FC<Common & { values: SignupValues; message:
       </a>
     </div>
     <p>
-      Si nunca creaste tu cuenta, pide al organizador tu enlace de activación.
+      Si es tu ID y no puedes entrar, escribe al organizador.
       {help ? ' Este es el mensaje que se enviará:' : ''}
     </p>
     {help ? <p class="wa-msg">{message}</p> : null}
@@ -374,82 +374,6 @@ export const ResetPage: FC<Common & { pending: EmailCode; wait: number; errors?:
     </form>
     <div class="code-help">
       <Resend wait={wait} />
-    </div>
-  </AuthPage>
-);
-
-export type ActivationField = 'email' | 'dota' | 'mmr' | 'pass';
-export const ActivatePage: FC<
-  Common & { player: PoolPlayer; values?: Partial<Record<ActivationField, string>>; errors?: FieldErrors<ActivationField>; cuts: readonly MedalCut[]; alert?: string | undefined }
-> = ({ card, player, values = {}, errors = {}, cuts, alert }) => {
-  const medal = medalForMmr(player.mmr, cuts);
-  return (
-    <AuthPage title="Activar cuenta" card={card}>
-      <h1>Hola, {player.name}</h1>
-      <p>Ya estás en el registro de jugadores. Activa tu cuenta para inscribirte y pagar desde aquí.</p>
-      {medal || player.region ? (
-        <div class="known pv">
-          <dl class="pt-kv">
-            {medal ? (
-              <div>
-                <dt>Medalla</dt>
-                <dd>
-                  <span class="medal hi">
-                    <img src={`/assets/ranks/rank-${MEDAL_ORDER.indexOf(medal.medal) + 1}.png`} alt="" width="18" height="18" />
-                    <span>{medal.label}</span>
-                  </span>
-                </dd>
-              </div>
-            ) : null}
-            {player.region ? (
-              <div>
-                <dt>Región</dt>
-                <dd>
-                  <span class="flag">{player.region}</span>
-                </dd>
-              </div>
-            ) : null}
-          </dl>
-          <p>Solo el organizador puede cambiar estos datos. Si algo no coincide, avísale.</p>
-        </div>
-      ) : null}
-      {alert ? <Alert kind="error">{alert}</Alert> : null}
-      {Object.keys(errors).length > 0 ? <WrongFields errors={errors} to="activar tu cuenta" /> : <p class="required">Son {player.mmr === null ? 'cuatro' : 'tres'} datos y todos son obligatorios.</p>}
-      <form class="pt-form" method="post" novalidate>
-        <Field id="email" label="Correo" error={errors.email} help="Con él entras a tu cuenta. Te enviaremos un código para verificarlo." input={{ ...EMAIL_INPUT, value: values.email, autocomplete: 'username', required: true }} />
-        <Field id="dota" label="ID de Dota" error={errors.dota} help={DOTA_HELP} input={{ value: values.dota, inputmode: 'numeric', maxlength: 20, autocomplete: 'off', required: true }}>
-          <DotaBox found="Si no eres tú, revisa el número." />
-        </Field>
-        {player.mmr === null ? <MmrField value={values.mmr} error={errors.mmr} cuts={cuts} /> : null}
-        <PasswordField id="pass" label="Contraseña" error={errors.pass} help={PASSWORD_HELP} input={NEW_PASSWORD} />
-        <button type="submit" class="pt-btn pri block">
-          Activar mi cuenta
-        </button>
-        <p class="note-line">Al activar tu cuenta aceptas que el organizador vea tu correo y las capturas de tus pagos.</p>
-      </form>
-    </AuthPage>
-  );
-};
-
-export const ExpiredInvitePage: FC<Common & { message: string; help: string | null }> = ({ card, message, help }) => (
-  <AuthPage title="Este enlace ya no sirve" card={card}>
-    <h1>Este enlace ya no sirve</h1>
-    <p>Ya se usó o pasaron más de 48 horas desde que te lo enviaron. Pide uno nuevo al organizador.</p>
-    {help ? (
-      <>
-        <p class="wa-label">Mensaje que se enviará</p>
-        <p class="wa-msg">{message}</p>
-      </>
-    ) : null}
-    <div class="pt-actions">
-      {help ? (
-        <a class="pt-btn pri block" href={help} target="_blank" rel="noopener">
-          Escribir por WhatsApp
-        </a>
-      ) : null}
-      <a class="pt-btn block" href="/cuenta/entrar">
-        Ya tengo contraseña, entrar
-      </a>
     </div>
   </AuthPage>
 );

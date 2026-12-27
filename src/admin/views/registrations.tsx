@@ -358,7 +358,7 @@ const Empty: FC<Pick<RosterProps, 'tournament' | 'link'>> = ({ tournament, link 
     <h2>Todavía no hay inscritos</h2>
     <p>
       {tournament.registration === 'sin'
-        ? 'Abre las inscripciones en Configuración para que los jugadores se apunten desde la web, o inscríbelos a mano.'
+        ? 'Abre las inscripciones en Configuración para que los jugadores se apunten desde la web, o inscribe a mano a quien ya tenga cuenta.'
         : tournament.registration === 'cerrada'
           ? 'Las inscripciones están cerradas: ábrelas para que los jugadores puedan inscribirse.'
           : `Comparte el enlace con los jugadores. Cuando envíen su ${isFree(tournament) ? 'solicitud' : 'pago'} lo verás en Pagos, y aparecerán aquí cuando lo confirmes.`}{' '}

@@ -6,25 +6,12 @@ import { shortDateTime } from '../../format/human.js';
 import { compose } from '../../mail/messages.js';
 import { sendQuietly } from '../../mail/send.js';
 import { publicOrigin } from '../../security.js';
-import {
-  checkNewEmail,
-  createInvite,
-  isInviteOf,
-  lookupDota,
-  parseRecord,
-  possibleDuplicates,
-  saveRecord,
-  valuesOf,
-  type Lookup,
-  type RecordErrors,
-  type RecordValues,
-} from '../../services/player-admin.js';
+import { checkNewEmail, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { rawStr, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
 import { adminTimeZone, renderPage } from '../render.js';
-import { NewPlayerView, RecordView, type EnrolRow, type InviteShown, type RecordProps } from '../views/player-record.js';
-import { renderList } from './pool.js';
+import { RecordView, type EnrolRow, type RecordProps } from '../views/player-record.js';
 
 const ASSETS = ['players.css', 'players.js'];
 
@@ -102,7 +89,6 @@ interface Extra {
   rejected?: string;
   open?: 'correo';
   mail?: RecordProps['mail'];
-  shown?: InviteShown;
   status?: 200 | 400;
 }
 
@@ -110,8 +96,7 @@ function renderRecord(c: Context<AdminEnv>, deps: Deps, player: PoolPlayer, extr
   const { repo } = deps;
   const zone = adminTimeZone(deps);
   const date = (iso: string) => shortDateTime(iso, zone);
-  const account = repo.getPlayerAccount(player.id);
-  const invite = repo.getPlayerInvite(player.id);
+  const account = repo.getPlayerAccount(player.id)!;
   const waiting = repo.listRegistrations({ playerId: player.id, state: 'revision' })[0];
   return renderPage(
     c,
@@ -125,16 +110,13 @@ function renderRecord(c: Context<AdminEnv>, deps: Deps, player: PoolPlayer, extr
       cuts={repo.listMedalCuts()}
       lookup={extra.lookup}
       rejected={extra.rejected}
-      account={account && { ...account, createdText: date(account.createdAt), lastLoginText: account.lastLoginAt ? date(account.lastLoginAt) : 'Todavía no entró' }}
-      invite={invite && { ...invite, expiresText: date(invite.expiresAt), expired: invite.expiresAt <= deps.now().toISOString() }}
+      account={{ ...account, createdText: date(account.createdAt), lastLoginText: account.lastLoginAt ? date(account.lastLoginAt) : 'Todavía no entró' }}
       history={repo.listMmrHistory(player.id).map((entry) => ({ ...entry, dateText: date(entry.createdAt) }))}
       enrol={enrolRows(deps, player)}
       pending={waiting && { id: waiting.id, amount: waiting.method === 'gratis' ? null : formatMoney(waiting.amount, waiting.currency), tournament: waiting.tournamentName }}
-      duplicate={player.account === 'con' ? undefined : possibleDuplicates(repo.listPoolPlayers()).find(({ old }) => old.id === player.id)}
       reasons={keptBy(deps, player)}
       open={extra.open}
       mail={extra.mail ?? { value: '' }}
-      shown={extra.shown}
     />,
   );
 }
@@ -142,30 +124,6 @@ function renderRecord(c: Context<AdminEnv>, deps: Deps, player: PoolPlayer, extr
 export function playerRecordRoutes(deps: Deps) {
   const app = new Hono<AdminEnv>();
   const { repo } = deps;
-
-  const renderNew = (c: Context<AdminEnv>, values: RecordValues, errors: RecordErrors, lookup?: Lookup) =>
-    renderPage(
-      c,
-      deps,
-      { title: 'Nuevo jugador', active: 'jugadores', assets: ASSETS, status: Object.keys(errors).length ? 400 : 200 },
-      <NewPlayerView values={values} errors={errors} regions={repo.listPoolRegions()} cuts={repo.listMedalCuts()} lookup={lookup} />,
-    );
-
-  app.get('/jugadores/nuevo', async (c) => {
-    const values = queryValues(c, { name: '', accountId: '', mmr: '', region: 'PE', notes: '', roles: [] });
-    const lookup = c.req.query('consultar') || values.accountId ? await lookupDota(repo, deps.player, values.accountId) : undefined;
-    if (lookup && 'summary' in lookup && values.name === '') values.name = lookup.summary.nick ?? '';
-    return renderNew(c, values, {}, lookup);
-  });
-
-  app.post('/jugadores', async (c) => {
-    const values = bodyValues(await readBody(c));
-    const parsed = parseRecord(repo, values, { dotaRequired: 'Falta el ID de Dota. Es obligatorio.' });
-    if (!parsed.ok) return renderNew(c, values, parsed.errors);
-    repo.createPoolPlayer({ ...parsed.value, status: 'confirmado' }, { author: c.get('admin').username });
-    setFlash(c, 'ok', `«${parsed.value.name}» se añadió a la lista de jugadores.`);
-    return c.redirect('/admin/jugadores', 303);
-  });
 
   app.get('/jugadores/:id{[0-9]+}/editar', (c) => c.redirect(`/admin/jugadores/${c.req.param('id')}`, 301));
 
@@ -197,10 +155,9 @@ export function playerRecordRoutes(deps: Deps) {
     withPlayer(async (c, player) => {
       const body = await readBody(c);
       const values = bodyValues(body);
-      const hasAccount = player.account === 'con';
-      const check = hasAccount && str(body, 'accion') === 'corroborar';
-      const required = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
-      const parsed = parseRecord(repo, values, { ownId: player.id, ...(hasAccount ? { dotaRequired: required } : {}) });
+      const check = str(body, 'accion') === 'corroborar';
+      const dotaRequired = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
+      const parsed = parseRecord(repo, values, { ownId: player.id, dotaRequired });
       if (!parsed.ok) return renderRecord(c, deps, player, { values, errors: parsed.errors, status: 400 });
       saveRecord(repo, player, parsed.value, c.get('admin').username, check);
       // The public pages show the name and the MMR.
@@ -213,13 +170,13 @@ export function playerRecordRoutes(deps: Deps) {
   app.post(
     '/jugadores/:id{[0-9]+}/rechazar-id',
     withPlayer(async (c, player) => {
-      if (player.account !== 'con' || player.checkedAt) return back(c, player, 'error', `«${player.name}» ya está corroborado o no tiene cuenta.`);
+      if (player.checkedAt) return back(c, player, 'error', `«${player.name}» ya está corroborado.`);
       const body = await readBody(c);
       const updated = repo.updatePoolPlayer(player.id, { ...player, accountId: null });
       const sent = await sendQuietly(
         deps.mailer,
         compose(
-          player.email!,
+          player.email,
           'Escribe otra vez tu ID de Dota',
           [`Hola, ${player.name}.`, 'El ID de Dota que indicaste no parece ser tu cuenta. Escríbelo otra vez en tu ficha: es el número de «amigo» del juego.'],
           { label: 'Ir a mi ficha', url: `${publicOrigin(c, deps.config)}/cuenta/ficha` },
@@ -235,72 +192,9 @@ export function playerRecordRoutes(deps: Deps) {
     }),
   );
 
-  const invitation = (c: Context<AdminEnv>, player: PoolPlayer, token: string, from: 'lista' | 'ficha'): InviteShown => ({
-    playerId: player.id,
-    name: player.name,
-    token,
-    link: `${publicOrigin(c, deps.config)}/cuenta/activar/${token}`,
-    back: from === 'lista' ? '/admin/jugadores?ver=sincuenta' : `/admin/jugadores/${player.id}`,
-    from,
-    email: '',
-  });
-
-  const showInvite = (c: Context<AdminEnv>, player: PoolPlayer, shown: InviteShown) =>
-    shown.from === 'lista' ? renderList(c, deps, 'sincuenta', { invite: shown }) : renderRecord(c, deps, player, { shown });
-
-  app.post(
-    '/jugadores/:id{[0-9]+}/invitar',
-    withPlayer(async (c, player) => {
-      if (player.account === 'con') return back(c, player, 'error', `«${player.name}» ya tiene cuenta.`);
-      const from = str(await readBody(c), 'desde') === 'lista' ? 'lista' : 'ficha';
-      const token = createInvite(repo, player.id, c.get('admin').username, deps.now());
-      // Read again: the player is «Invitado» now.
-      const invited = repo.getPoolPlayer(player.id)!;
-      return showInvite(c, invited, invitation(c, invited, token, from));
-    }),
-  );
-
-  app.post(
-    '/jugadores/:id{[0-9]+}/invitar/correo',
-    withPlayer(async (c, player) => {
-      const body = await readBody(c);
-      const token = str(body, 'token');
-      if (!isInviteOf(repo, player.id, token)) return back(c, player, 'error', 'Ese enlace ya no sirve. Genera uno nuevo.');
-      const shown = invitation(c, player, token, str(body, 'desde') === 'lista' ? 'lista' : 'ficha');
-      const typed = str(body, 'email');
-      const parsed = parseEmail(typed);
-      const email = parsed.ok ? checkNewEmail(repo, player.id, parsed.value) : parsed;
-      if (!email.ok) return showInvite(c, player, { ...shown, email: typed, result: { ok: false, text: email.error } });
-      const sent = await sendQuietly(
-        deps.mailer,
-        compose(
-          email.value,
-          'Crea tu cuenta de Torneos Dota',
-          [`Hola, ${player.name}. Ya estás en la lista de jugadores de Torneos Dota.`, 'Crea tu cuenta para ver los torneos e inscribirte. El enlace vale por 48 horas.'],
-          { label: 'Crear mi cuenta', url: shown.link },
-        ),
-      );
-      const result = sent
-        ? { ok: true, text: `Invitación enviada a ${email.value}.` }
-        : { ok: false, text: 'No se pudo enviar el correo. Copia el enlace y envíaselo por donde conversen.' };
-      return showInvite(c, player, { ...shown, email: email.value, result });
-    }),
-  );
-
-  app.post(
-    '/jugadores/:id{[0-9]+}/invitar/anular',
-    withPlayer((c, player) => {
-      repo.deletePlayerInvite(player.id);
-      return back(c, player, 'ok', 'Invitación anulada.');
-    }),
-  );
-
-  const onAccount = (handle: (c: Context<AdminEnv>, player: PoolPlayer) => Response | Promise<Response>) =>
-    withPlayer((c, player) => (player.account === 'con' ? handle(c, player) : back(c, player, 'error', `«${player.name}» no tiene cuenta.`)));
-
   app.post(
     '/jugadores/:id{[0-9]+}/correo',
-    onAccount(async (c, player) => {
+    withPlayer(async (c, player) => {
       const typed = str(await readBody(c), 'email');
       const parsed = parseEmail(typed);
       const email = parsed.ok ? checkNewEmail(repo, player.id, parsed.value) : parsed;
@@ -312,7 +206,7 @@ export function playerRecordRoutes(deps: Deps) {
 
   app.post(
     '/jugadores/:id{[0-9]+}/bloquear',
-    onAccount((c, player) => {
+    withPlayer((c, player) => {
       repo.setPlayerBlocked(player.id, true);
       return back(c, player, 'ok', `La cuenta de ${player.name} quedó bloqueada.`);
     }),
@@ -320,7 +214,7 @@ export function playerRecordRoutes(deps: Deps) {
 
   app.post(
     '/jugadores/:id{[0-9]+}/desbloquear',
-    onAccount((c, player) => {
+    withPlayer((c, player) => {
       repo.setPlayerBlocked(player.id, false);
       return back(c, player, 'ok', `La cuenta de ${player.name} quedó desbloqueada.`);
     }),

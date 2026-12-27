@@ -40,7 +40,7 @@ export interface RegistrationRow extends Registration {
   accountId: number | null;
   /** The admin corroborated the Dota ID and the MMR. */
   checked: boolean;
-  email: string | null;
+  email: string;
   tournamentName: string;
   tournamentSlug: string;
   /** The latest screenshot, or null. */
@@ -102,7 +102,7 @@ const ROW_SELECT = `SELECT r.id, r.tournament_id AS tournamentId, r.player_id AS
   FROM registrations r
   JOIN pool_players p ON p.id = r.player_id
   JOIN tournaments t ON t.id = r.tournament_id
-  LEFT JOIN player_accounts a ON a.player_id = r.player_id`;
+  JOIN player_accounts a ON a.player_id = r.player_id`;
 
 type RawRow = Omit<RegistrationRow, 'mmrDeclared' | 'checked'> & { mmrDeclared: 0 | 1; checked: 0 | 1 };
 const toRow = (row: RawRow): RegistrationRow => ({ ...row, mmrDeclared: row.mmrDeclared === 1, checked: row.checked === 1 });

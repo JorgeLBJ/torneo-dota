@@ -116,8 +116,6 @@ main>*,main>[data-live]>*{min-width:0}
 .tournament{margin-bottom:10px}
 .manual .copyline{flex-wrap:wrap}
 .manual .copyline input[type=search]{flex:1 1 220px}
-#p-new:checked+label{border-color:var(--gold);background:var(--gold-soft)}
-#p-new:focus-visible+label{outline:2px solid var(--gold);outline-offset:2px}
 .results{list-style:none;margin:10px 0 0;padding:0;display:grid;max-height:420px;border:1px solid var(--line);border-radius:12px;overflow-y:auto}
 .results li+li{border-top:1px solid var(--line)}
 .results li[hidden]{display:none}
@@ -131,12 +129,6 @@ main>*,main>[data-live]>*{min-width:0}
 .tags{display:grid;gap:4px;justify-items:end}
 .tags .pill{margin:0;white-space:nowrap}
 .hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
-.newp{display:none;margin-top:12px;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-.manual:has(#p-new:checked) .newp{display:grid}
-.newp .copyline{flex-wrap:nowrap}
-.newp .copyline input{flex:1;min-width:0}
-.newp p{margin:5px 0 0}
-.newp .said{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0;font-size:13px}
 .pair-opts{grid-template-columns:1fr 1fr;margin-bottom:16px}
 .fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
 .fields .all{grid-column:1 / -1}
@@ -189,7 +181,7 @@ main>*,main>[data-live]>*{min-width:0}
   .panel .decide>*,.panel .decide form .btn{flex:1 1 140px}
   .panel .decide form{display:flex}
   .panel .decide>.quiet{flex-basis:100%;height:auto;padding-top:4px;padding-bottom:4px}
-  .pair-opts,.newp{grid-template-columns:1fr}
+  .pair-opts{grid-template-columns:1fr}
   .fields{grid-template-columns:1fr 1fr}
   /* On the phone the notice stays in the page, so it never covers the decision. */
   .toast.done{position:static;max-width:none}

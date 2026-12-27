@@ -9,22 +9,17 @@ import { checkUsername } from '../../admin/validate.js';
 import { clientKey } from '../../security.js';
 import {
   askDota,
-  DOTA_CORROBORATED,
-  DOTA_TAKEN,
   EMAIL_TAKEN,
   finishWithCode,
-  inviteOf,
   parseOwnDotaId,
   parseOwnMmr,
   playerWithDotaId,
   profileOf,
   resetPassword,
-  type ActivationPayload,
   type SignupPayload,
 } from '../../services/accounts.js';
 import { helpLink } from '../../services/help-contact.js';
 import { openTournaments, tournamentCard, type TournamentCard } from '../../services/tournament-card.js';
-import { tokenHash } from '../../auth/player-session.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { OwnJoinBlock } from '../../public/registration.js';
 import type { PlayerDeps, PlayerEnv } from '../context.js';
@@ -32,18 +27,15 @@ import { setFlash, takeFlash } from '../flash.js';
 import { anotherCodeFor, deliver, newCodeFor, sendAnotherCode, sendNewCode } from '../mail.js';
 import { cancelVerification, currentPlayer, endPlayerSession, forgetCode, registrationId, rememberCode, startPlayerSession, tournamentSlug, verificationOf } from '../session.js';
 import {
-  ActivatePage,
   AlreadyRegisteredPage,
   AskPage,
   CodePage,
-  ExpiredInvitePage,
   ForgotPage,
   LoginPage,
   NoMailPage,
   ReadyPage,
   ResetPage,
   SignupPage,
-  type ActivationField,
   type FieldErrors,
   type HalfDone,
   type SignupField,
@@ -58,7 +50,7 @@ const TOO_MANY = 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo
 /** Passwords are never trimmed. */
 const secret = (body: Body, key: string): string => (typeof body[key] === 'string' ? (body[key] as string) : '');
 
-/** Sign-up, sign-in, email codes, activation and recovery: everything a visitor without a session can open. */
+/** Sign-up, sign-in, email codes and recovery: everything a visitor without a session can open. */
 export function accessRoutes(deps: PlayerDeps) {
   const app = new Hono<PlayerEnv>();
   const { repo, limits, now } = deps;
@@ -116,7 +108,7 @@ export function accessRoutes(deps: PlayerDeps) {
       return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={{ email: emailTaken(torneo) }} cuts={cuts} />, 409);
     }
     if (playerWithDotaId(repo, dota.value)) {
-      const message = `Hola, quiero activar mi cuenta de Torneos Dota. Mi ID de Dota es ${dota.value}.`;
+      const message = `Hola, no puedo entrar a mi cuenta de Torneos Dota. Mi ID de Dota es ${dota.value}.`;
       return c.html(<AlreadyRegisteredPage card={card} torneo={torneo} values={values} message={message} help={helpLink(repo, message)} />, 409);
     }
     const answer = await askDota(deps.dota, dota.value);
@@ -184,7 +176,6 @@ export function accessRoutes(deps: PlayerDeps) {
     }
     startPlayerSession(c, deps, done.playerId);
     if (done.pending.purpose === 'signup') return c.redirect(torneo ? `/cuenta/lista?torneo=${torneo}` : '/cuenta/lista', 303);
-    if (done.pending.purpose === 'activate') setFlash(c, 'ok', 'Tu cuenta está activa. Ya puedes inscribirte.');
     return c.redirect(homeFor(torneo, registrationOf(done.pending.payload)), 303);
   });
 
@@ -361,59 +352,6 @@ export function accessRoutes(deps: PlayerDeps) {
     limits.loginEmail.reset(pending.email);
     setFlash(c, 'ok', 'Contraseña guardada. Ya puedes entrar con ella.');
     return c.redirect(withDestination('/cuenta/entrar', slugOf(pending.payload), registrationOf(pending.payload)), 303);
-  });
-
-  // ---------- Activation link ----------
-  const expired = (c: Context) => {
-    const message = 'Hola, mi enlace de activación de Torneos Dota ya no sirve. ¿Me envías uno nuevo?';
-    return c.html(<ExpiredInvitePage card={cardFor('')} message={message} help={helpLink(repo, message)} />, 410);
-  };
-
-  app.get('/activar/:token', (c) => {
-    const invite = inviteOf(repo, c.req.param('token'));
-    const player = invite && repo.getPoolPlayer(invite.playerId);
-    if (!player) return expired(c);
-    if (!deps.mailer) return c.html(<NoMailPage title="Activa tu cuenta" card={cardFor('')} />);
-    return c.html(<ActivatePage card={cardFor('')} player={player} cuts={repo.listMedalCuts()} />);
-  });
-
-  app.post('/activar/:token', async (c) => {
-    const invite = inviteOf(repo, c.req.param('token'));
-    const player = invite && repo.getPoolPlayer(invite.playerId);
-    if (!player) return expired(c);
-    const body = await readBody(c);
-    const values = { email: str(body, 'email'), dota: str(body, 'dota'), mmr: str(body, 'mmr') };
-    const page = { card: cardFor(''), player, values, cuts: repo.listMedalCuts() };
-    const email = parseEmail(values.email);
-    const dota = parseOwnDotaId(values.dota);
-    // The MMR is only asked when the old record has none.
-    const mmr = player.mmr === null ? parseOwnMmr(values.mmr) : null;
-    const password = parseNewPassword(secret(body, 'pass'));
-    const errors: FieldErrors<ActivationField> = {};
-    if (!email.ok) errors.email = email.error;
-    // Counted before looking the address up: the answer tells whether it has an account.
-    else if (!limits.codes.consume(address(c))) return c.html(<ActivatePage {...page} alert={TOO_MANY} />, 429);
-    else if (repo.getPlayerAccountByEmail(email.value)) errors.email = EMAIL_TAKEN;
-    if (!dota.ok) errors.dota = dota.error;
-    else {
-      const owner = playerWithDotaId(repo, dota.value);
-      if (owner && owner.id !== player.id) errors.dota = DOTA_TAKEN;
-      else if (player.checkedAt && player.accountId !== dota.value) errors.dota = DOTA_CORROBORATED;
-    }
-    if (mmr && !mmr.ok) errors.mmr = mmr.error;
-    if (!password.ok) errors.pass = password.error;
-    if (!email.ok || !dota.ok || !password.ok || Object.keys(errors).length > 0) return c.html(<ActivatePage {...page} errors={errors} />, 400);
-    const payload: ActivationPayload = {
-      inviteHash: tokenHash(c.req.param('token')),
-      accountId: dota.value,
-      mmr: mmr?.ok ? mmr.value : null,
-      passwordHash: await hashPassword(password.value),
-      profile: profileOf(await askDota(deps.dota, dota.value)),
-    };
-    const sent = await sendNewCode(deps, address(c), { purpose: 'activate', email: email.value, playerId: player.id, payload: { ...payload } });
-    if (!sent.ok) return c.html(<ActivatePage {...page} alert={sent.error} />, 503);
-    rememberCode(c, deps, sent.value);
-    return c.redirect('/cuenta/codigo', 303);
   });
 
   return app;

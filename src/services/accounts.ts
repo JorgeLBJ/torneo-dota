@@ -1,7 +1,6 @@
 import { fail, ok, type Checked } from '../checked.js';
 import { redeemCode } from '../auth/email-code.js';
-import { tokenHash } from '../auth/player-session.js';
-import type { EmailCode, PlayerInvite, PoolPlayer, Repository } from '../db/repository.js';
+import type { EmailCode, PoolPlayer, Repository } from '../db/repository.js';
 import type { PlayerSource, PlayerSummary } from '../dota/players.js';
 import { DotaLookupError } from '../dota/source.js';
 import { DEFAULT_REGION, parseAccountId, parseMmrInput } from '../domain/pool.js';
@@ -10,8 +9,6 @@ import { DEFAULT_REGION, parseAccountId, parseMmrInput } from '../domain/pool.js
 
 export const EMAIL_TAKEN = 'Ese correo ya tiene una cuenta.';
 export const DOTA_TAKEN = 'Ese ID de Dota ya está en otra cuenta. Revísalo o escribe al organizador.';
-/** A corroborated ID is the organizer's: a different one would silently undo that check. */
-export const DOTA_CORROBORATED = 'No es el ID que el organizador corroboró. Revísalo o escríbele.';
 
 interface DotaProfile {
   nick: string | null;
@@ -23,15 +20,6 @@ export interface SignupPayload {
   name: string;
   accountId: number;
   mmr: number;
-  passwordHash: string;
-  profile: DotaProfile | null;
-}
-
-export interface ActivationPayload {
-  inviteHash: string;
-  accountId: number;
-  /** Only asked when the old record has none. */
-  mmr: number | null;
   passwordHash: string;
   profile: DotaProfile | null;
 }
@@ -75,29 +63,11 @@ function finishSignup(repo: Repository, pending: EmailCode, now: Date): Checked<
   // Somebody may have taken either of them while the code travelled.
   if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
   if (playerWithDotaId(repo, accountId)) return fail(DOTA_TAKEN);
-  const player = repo.createPoolPlayer({ name, region: DEFAULT_REGION, mmr, accountId, status: 'confirmado', notes: null, roles: [] }, { declared: true });
+  const player = repo.createPoolPlayer(
+    { name, region: DEFAULT_REGION, mmr, accountId, status: 'confirmado', notes: null, roles: [] },
+    { email: pending.email, passwordHash },
+  );
   saveProfile(repo, player.id, profile, now);
-  repo.createPlayerAccount({ playerId: player.id, email: pending.email, passwordHash });
-  return ok(player.id);
-}
-
-export const inviteOf = (repo: Repository, token: string): PlayerInvite | undefined => repo.findPlayerInvite(tokenHash(token));
-
-function finishActivation(repo: Repository, pending: EmailCode, now: Date): Checked<number> {
-  const { inviteHash, accountId, mmr, passwordHash, profile } = JSON.parse(pending.payload) as ActivationPayload;
-  const invite = repo.findPlayerInvite(inviteHash);
-  const player = invite && repo.getPoolPlayer(invite.playerId);
-  if (!player) return fail('Este enlace ya no sirve. Pide uno nuevo al organizador.');
-  if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
-  const owner = playerWithDotaId(repo, accountId);
-  if (owner && owner.id !== player.id) return fail(DOTA_TAKEN);
-  if (player.checkedAt && player.accountId !== accountId) return fail(DOTA_CORROBORATED);
-  const { name, region, status, notes, roles } = player;
-  if (player.accountId !== accountId || (player.mmr === null && mmr !== null)) {
-    repo.updatePoolPlayer(player.id, { name, region, status, notes, roles, accountId, mmr: player.mmr ?? mmr }, { declared: true });
-  }
-  saveProfile(repo, player.id, profile, now);
-  repo.createPlayerAccount({ playerId: player.id, email: pending.email, passwordHash });
   return ok(player.id);
 }
 
@@ -121,7 +91,7 @@ export function finishWithCode(repo: Repository, token: string, code: string, no
     const checked = redeemCode(repo, token, code, now);
     if (!checked.ok) return { ok: false, error: checked.error, ended: false };
     const { pending } = checked;
-    const done = pending.purpose === 'signup' ? finishSignup(repo, pending, now) : pending.purpose === 'activate' ? finishActivation(repo, pending, now) : finishEmail(repo, pending);
+    const done = pending.purpose === 'signup' ? finishSignup(repo, pending, now) : finishEmail(repo, pending);
     return done.ok ? { ok: true, playerId: done.value, pending } : { ok: false, error: done.error, ended: true };
   });
 }

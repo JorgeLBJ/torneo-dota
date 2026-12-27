@@ -8,7 +8,7 @@ import { Icon, MethodTag } from '../../icons.js';
 import { versionOf, type PaymentCase } from '../../services/registrations.js';
 import { Checks, CompareNote, ConfirmControl, DoneToast, Hidden, proofUrl, RefundButton, RemindButton, when, type Done } from './payment-review.js';
 import { PageHead, Select } from './parts.js';
-import { AccountTag, StatePill } from './player-parts.js';
+import { BlockedTag, StatePill } from './player-parts.js';
 
 // The payment inbox: one queue per state.
 
@@ -86,7 +86,7 @@ const Detail: FC<{ open: NonNullable<InboxProps['open']>; now: Date; timeZone: s
       <div class="who">
         <h2>{r.playerName}</h2>
         <StatePill state={r.state} />
-        <AccountTag account={player.account} />
+        <BlockedTag player={player} />
       </div>
       <div class={`review${free ? ' solo' : ''}`}>
         {r.proofId === null ? null : (
@@ -105,7 +105,9 @@ const Detail: FC<{ open: NonNullable<InboxProps['open']>; now: Date; timeZone: s
             </div>
             <div>
               <dt>Correo</dt>
-              <dd>{r.email ? <a href={`mailto:${r.email}`}>{r.email}</a> : <span class="muted">Sin correo</span>}</dd>
+              <dd>
+                <a href={`mailto:${r.email}`}>{r.email}</a>
+              </dd>
             </div>
             <div>
               <dt>Medio</dt>
@@ -163,6 +165,7 @@ const Observed: FC<InboxProps> = ({ observed, timeZone }) => (
           <div>
             <div class="who">
               <b>{r.playerName}</b>
+              <BlockedTag player={item.player} />
               <span class="num">{amountText(r)}</span>
               <span class="muted">
                 <MethodTag method={r.method} size={18} />

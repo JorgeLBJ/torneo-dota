@@ -121,7 +121,8 @@ docker compose build --pull && docker compose up -d
 ```
 
 - Docker recrea el contenedor con la imagen nueva; el volumen y sus datos no se tocan.
-- Las migraciones de la base se aplican solas al arrancar (solo hacia adelante).
+- Las migraciones de la base se aplican solas al arrancar (solo hacia adelante) y no hacen ninguna copia. **Antes de actualizar, haz una** (ver *Copias de seguridad*).
+- **La migración 031 borra datos.** Desde ella solo existen los jugadores que crearon su cuenta: al actualizar desde una versión sin cuentas de jugadores se borran todos los que se habían cargado a mano. Los torneos ya sembrados o jugados conservan sus equipos, partidas y resultados, pero no la lista de jugadores que eligió cada equipo en la previa. Una previa abierta, o confirmada sin sembrar, vuelve a empezar vacía. Solo se recupera restaurando la copia.
 - La imagen se construye desde la rama `main` de GitHub; para construir una versión concreta, ver *Volver a una versión anterior*.
 
 ## Volver a una versión anterior

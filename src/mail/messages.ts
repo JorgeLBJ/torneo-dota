@@ -14,7 +14,6 @@ export function compose(to: string, subject: string, paragraphs: string[], actio
 
 const WHY: Record<CodePurpose, string> = {
   signup: 'Escríbelo en la página para crear tu cuenta.',
-  activate: 'Escríbelo en la página para activar tu cuenta.',
   login: 'Escríbelo en la página para verificar tu correo y entrar.',
   reset: 'Escríbelo en la página para crear una contraseña nueva.',
   email: 'Escríbelo en la página para cambiar el correo de tu cuenta.',

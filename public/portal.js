@@ -77,10 +77,10 @@
       try {
         const answer = await (await fetch(`/cuenta/dota/${id}`, { headers: { Accept: 'application/json' } })).json();
         if (asked !== id) return;
-        if (answer.nick) write(false, 'Dota dice:', answer.nick, says.dataset.found);
-        else if (answer.reason === 'missing') write(true, 'Dota no encuentra ese ID.', '', nickField ? 'Revisa el número. Si está bien, escribe tu apodo y sigue.' : 'Revisa el número. Si está bien, puedes seguir.');
-        else write(true, 'Dota no responde ahora.', '', nickField ? 'Escribe tu apodo y sigue. El organizador revisará tu ID después.' : 'Puedes seguir. El organizador revisará tu ID después.');
-        if (nickField) nickField.hidden = Boolean(answer.nick);
+        if (answer.nick) write(false, 'Dota dice:', answer.nick, 'Así aparecerás en el torneo. Si no eres tú, revisa el número.');
+        else if (answer.reason === 'missing') write(true, 'Dota no encuentra ese ID.', '', 'Revisa el número. Si está bien, escribe tu apodo y sigue.');
+        else write(true, 'Dota no responde ahora.', '', 'Escribe tu apodo y sigue. El organizador revisará tu ID después.');
+        nickField.hidden = Boolean(answer.nick);
       } catch {
         if (asked === id) says.hidden = true;
       }

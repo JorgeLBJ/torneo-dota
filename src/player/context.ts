@@ -28,7 +28,7 @@ export interface PlayerLimits {
   codesPerEmail: LoginRateLimiter;
   /** Codes one visitor gets in a day, for any email. */
   codesPerVisitor: LoginRateLimiter;
-  /** Sign-ups, activations and every request of a code. */
+  /** Sign-ups and every request of a code. */
   codes: LoginRateLimiter;
   /** «Dota dice…» while the ID is being typed. */
   lookup: LoginRateLimiter;

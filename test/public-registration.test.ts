@@ -127,7 +127,6 @@ describe('list of registered players', () => {
     confirm('Mayor', 6000);
     const waiting = addToRegistry(t.repo, 'Pendiente', { mmr: 5000 });
     sendPayment(t.repo, tournament.id, waiting.id, { operation: '555' });
-    t.repo.createPlayerAccount({ playerId: waiting.id, email: 'pendiente@correo.example', passwordHash: 'x' });
     const html = await page();
     expect(html).toMatch(/aria-selected="true" data-tab="inscritos">\s*Inscritos/);
     expect(html.indexOf('data-tab="inscritos"')).toBeLessThan(html.indexOf('data-tab="previa"'));

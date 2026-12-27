@@ -28,8 +28,8 @@ export interface TestApp {
   login(username?: string, password?: string): Promise<string>;
 }
 
-export async function makeApp(config: Partial<AppConfig> = {}, options: { withAdmin?: boolean } = {}): Promise<TestApp> {
-  const db = openDatabase(':memory:');
+export async function makeApp(config: Partial<AppConfig> = {}, options: { withAdmin?: boolean; db?: Database.Database } = {}): Promise<TestApp> {
+  const db = options.db ?? openDatabase(':memory:');
   const created = createApp({ db, config: { secureCookies: false, trustProxy: false, ...config } });
   if (options.withAdmin !== false) await ensureInitialAdmin(created.repo, PASSWORD);
 

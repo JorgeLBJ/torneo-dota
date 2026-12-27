@@ -1,16 +1,16 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, RegistrationRow, Tournament } from '../../db/repository.js';
 import { NOT_ARRIVED } from '../../domain/payment-review.js';
-import { medalForMmr, medalFromRankTier, type MedalCut } from '../../domain/pool.js';
+import { medalForMmr, type MedalCut } from '../../domain/pool.js';
 import { amountText, currencyOf, formatMoney, MESSAGE_MAX, METHOD_NAMES } from '../../domain/registrations.js';
 import { FILTER_METHODS } from './payments.js';
 import { PageHead, Select } from './parts.js';
-import { AccountTag, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
+import { BlockedTag, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
 
 // Registering by hand: somebody who paid outside the web, or plays without paying.
 
 export interface ManualValues {
-  /** A player id, `new`, or '' while nobody is chosen. */
+  /** A player id, or '' while nobody is chosen. */
   player: string;
   kind: 'efectivo' | 'exonerado';
   method: string;
@@ -18,14 +18,11 @@ export interface ManualValues {
   paidOn: string;
   note: string;
   reason: string;
-  dota: string;
-  name: string;
-  mmr: string;
   /** Whether the money of the payment this one replaces arrived; '' until somebody answers. */
   arrived: string;
 }
 
-export type ManualErrors = Partial<Record<'player' | 'method' | 'amount' | 'paidOn' | 'proof' | 'note' | 'reason' | 'dota' | 'name' | 'mmr', string>>;
+export type ManualErrors = Partial<Record<'player' | 'method' | 'amount' | 'paidOn' | 'proof' | 'note' | 'reason', string>>;
 
 export interface ListedPlayer {
   player: PoolPlayer;
@@ -42,14 +39,14 @@ export interface ManualProps {
   tournaments: Tournament[];
   tournament: Tournament;
   players: ListedPlayer[];
+  /** Nobody has an account yet, so there is nobody to look for either. */
+  empty: boolean;
   q: string;
   values: ManualValues;
   errors: ManualErrors;
   confirmed: number;
   today: string;
   cuts: MedalCut[];
-  /** What «Consultar» got from Dota. */
-  answer?: { nick: string | null; rankTier: number | null } | { problem: string } | undefined;
 }
 
 const replaces = (live: RegistrationRow | undefined): string =>
@@ -74,7 +71,7 @@ const Problem: FC<{ errors: ManualErrors; field: keyof ManualErrors }> = ({ erro
 const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ item: { player, live, cancelled, regionLabel }, checked, cuts }) => {
   const inside = live?.state === 'confirmado';
   return (
-    <li data-search={`${player.name} ${player.email ?? ''} ${player.accountId ?? ''}`}>
+    <li data-search={`${player.name} ${player.email} ${player.accountId ?? ''}`}>
       <label>
         <input
           type="radio"
@@ -89,14 +86,13 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
         <span>
           <b>{player.name}</b>
           <small>
-            {player.email ? `${player.email}. ` : ''}
-            {regionLabel}, {num(player.mmr)} MMR{cancelled ? '. Inscripción anulada' : ''}
+            {player.email}. {regionLabel}, {num(player.mmr)} MMR{cancelled ? '. Inscripción anulada' : ''}
           </small>
           <OwnMmr declared={player.mmrDeclared} />
         </span>
         <span class="tags">
           {live ? <StatePill state={live.state} /> : null}
-          <AccountTag account={player.account} />
+          <BlockedTag player={player} />
         </span>
       </label>
       <span hidden class="row-mmr">
@@ -107,19 +103,18 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
   );
 };
 
-export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, players, q, values, errors, confirmed, today, cuts, answer }) => {
+export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, players, empty, q, values, errors, confirmed, today, cuts }) => {
   const chosen = players.find((item) => String(item.player.id) === values.player && item.live?.state !== 'confirmado');
-  const creating = values.player === 'new';
   const full = confirmed >= tournament.seats;
   const inscritos = `/admin/t/${tournament.id}/inscritos`;
   const replaced = chosen ? replaces(chosen.live) : '';
   const asks = chosen ? arrivedOf(chosen.live) : null;
   const arrived = values.arrived === 'no' || values.arrived === 'si' ? values.arrived : (asks ?? 'si');
-  const name = creating ? values.name : (chosen?.player.name ?? '');
+  const name = chosen?.player.name ?? '';
   const prices = `${formatMoney(tournament.feePen, 'PEN')} o ${formatMoney(tournament.feeEur, 'EUR')}`;
   return (
     <>
-      <PageHead title="Inscribir a mano" sub="Para quien pagó fuera de la web o no tiene que pagar.">
+      <PageHead title="Inscribir a mano" sub="Para quien ya tiene cuenta y pagó fuera de la web, o no tiene que pagar.">
         <a class="btn" href={inscritos}>
           Volver a Inscritos
         </a>
@@ -130,8 +125,6 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
       <form class="manual" method="post" action="/admin/pagos/manual" enctype="multipart/form-data" novalidate data-full={full ? '1' : undefined}>
         <input type="hidden" name="torneo" value={String(tournament.id)} />
         <input type="hidden" name="seen" value={String(seen)} />
-        {/* Enter presses the first submit button of a form: without this one, it would be «Consultar». */}
-        <button class="sr-only" type="submit" tabindex={-1} aria-hidden="true" />
         <div class="forms">
           <section class="card">
             <h2>Jugador</h2>
@@ -153,63 +146,21 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
               <button class="btn" type="submit" form="manual-find" data-filter-submit>
                 Buscar
               </button>
-              <input class="sr-only" type="radio" id="p-new" name="player" value="new" checked={creating} />
-              <label class="btn" for="p-new">
-                Nuevo jugador
-              </label>
             </div>
             <ul class="results">
               {players.map((item) => (
                 <Row item={item} checked={item === chosen} cuts={cuts} />
               ))}
               <li class="none" hidden={players.length > 0}>
-                <p>Ningún jugador coincide con esa búsqueda. Créalo con «Nuevo jugador».</p>
+                <p>
+                  {empty
+                    ? 'Todavía no hay jugadores registrados. Comparte el enlace de inscripción para que creen su cuenta.'
+                    : 'Ningún jugador coincide con esa búsqueda. Solo aparecen quienes ya crearon su cuenta.'}
+                </p>
               </li>
             </ul>
             <Problem errors={errors} field="player" />
             <p class="hint">También puedes elegir a quien tiene un pago por revisar u observado, por si te pagó en efectivo. Ese pago pendiente se reemplaza por este.</p>
-            <div class="newp">
-              <div class="f">
-                <label for="new-dota">ID de Dota</label>
-                <div class="copyline">
-                  <input id="new-dota" name="dota" inputmode="numeric" maxlength={12} data-digits autocomplete="off" value={values.dota} {...invalid(errors, 'dota')} />
-                  <button class="btn" type="submit" name="consultar" value="1" formmethod="get" formaction="/admin/pagos/manual">
-                    Consultar
-                  </button>
-                </div>
-                <Problem errors={errors} field="dota" />
-              </div>
-              <div>
-                <label class="f">
-                  Nombre en el torneo
-                  <input name="name" autocomplete="off" maxlength={60} value={values.name} {...invalid(errors, 'name')} />
-                </label>
-                <Problem errors={errors} field="name" />
-              </div>
-              <div>
-                <label class="f">
-                  MMR
-                  <input name="mmr" inputmode="numeric" maxlength={5} data-digits placeholder="Ej. 3200" value={values.mmr} {...invalid(errors, 'mmr')} />
-                </label>
-                <p class="small muted">Si no tiene, pon 0.</p>
-                <Problem errors={errors} field="mmr" />
-              </div>
-              {answer ? (
-                <p class="said" role="status">
-                  {'problem' in answer ? (
-                    answer.problem
-                  ) : (
-                    <>
-                      <span>
-                        Dota dice: <b>{answer.nick ?? 'sin apodo'}</b>
-                      </span>
-                      <MedalBadge medal={medalFromRankTier(answer.rankTier)} />
-                      <span class="muted">No publica el MMR, escríbelo tú.</span>
-                    </>
-                  )}
-                </p>
-              ) : null}
-            </div>
           </section>
 
           <section class="card">
@@ -299,7 +250,7 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
         </div>
 
         <section class="card sum" aria-live="polite">
-          <h2 data-sum="who">{creating ? name || 'Nuevo jugador' : name || 'Elige un jugador'}</h2>
+          <h2 data-sum="who">{name || 'Elige un jugador'}</h2>
           <div data-sum="data">
             {chosen ? (
               <>
