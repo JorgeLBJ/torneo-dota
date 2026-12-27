@@ -61,8 +61,10 @@ a { color: var(--gold-hi); }
 }
 .kicker::before, .kicker::after { content: ""; width: 42px; height: 1px; background: linear-gradient(90deg, transparent, var(--gold)); }
 .kicker::after { transform: scaleX(-1); }
+/* The gradient paints only the box of the title: the padding covers the accents and the tails that stick out of it. */
 h1 {
-  margin: 0; font: 900 clamp(34px, 8vw, 78px)/.95 var(--fd); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere;
+  margin: 0; padding-top: .14em; margin-top: -.14em; padding-bottom: .08em; margin-bottom: -.08em;
+  font: 900 clamp(34px, 8vw, 78px)/1.12 var(--fd); letter-spacing: .04em; text-transform: uppercase; overflow-wrap: anywhere;
   background: linear-gradient(180deg, #fff 20%, var(--gold-hi) 60%, var(--gold) 100%);
   -webkit-background-clip: text; background-clip: text; color: transparent;
   text-shadow: 0 2px 30px rgba(0,0,0,.4);
@@ -206,7 +208,8 @@ footer .credit { margin-top: 8px; font-size: 11px; letter-spacing: .2em; color: 
 .side.win .portrait { border-color: var(--gold); }
 .crown { position: absolute; top: 4px; left: 4px; padding: 3px 6px; font: 700 10px/1 var(--fl); letter-spacing: .18em; text-transform: uppercase; background: var(--gold); color: #1b1408; }
 .side.b .crown { left: auto; right: 4px; }
-.who strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 15px/1.15 var(--fd); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
+/* Names cut with an ellipsis: the padding on top keeps the accents of their capitals (also in the table, the bracket and the previa). */
+.who strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-top: .15em; margin-top: -.15em; font: 700 15px/1.15 var(--fd); letter-spacing: .03em; text-transform: uppercase; overflow-wrap: anywhere; }
 .who small { display: block; min-height: 13px; font: 500 13px/1 var(--fl); letter-spacing: .06em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .side.lose .who strong { color: var(--muted); }
 .mid { grid-column: 2; grid-row: 1; align-self: center; display: grid; justify-items: center; gap: 6px; padding: 12px 4px 0; min-width: 70px; }
@@ -228,7 +231,7 @@ tr.q td.pos { color: var(--gold-hi); }
 tr.q td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 tr.cut td { border-bottom: 1px solid var(--gold); }
 .team { display: flex; align-items: center; gap: 12px; text-align: left; }
-.team strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 15px/1.1 var(--fd); letter-spacing: .03em; text-transform: uppercase; }
+.team strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-top: .15em; margin-top: -.15em; font: 700 15px/1.1 var(--fd); letter-spacing: .03em; text-transform: uppercase; }
 .team small { display: block; margin-top: 3px; font: 500 12px/1.2 var(--fl); color: var(--muted); letter-spacing: .06em; }
 .team small.st { font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 .st.qualified { color: var(--radiant); } .st.tiebreak, .st.extra-pending { color: var(--gold-hi); }
@@ -249,7 +252,7 @@ td.pts { font: 800 22px/1 var(--fd); color: var(--gold-hi); }
 .bm header b { color: var(--gold); font-weight: 600; }
 .slot { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
 .slot + .slot { border-top: 1px solid var(--line); }
-.slot strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font: 700 14px/1.1 var(--fd); text-transform: uppercase; letter-spacing: .03em; overflow-wrap: anywhere; }
+.slot strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; padding-top: .15em; margin-top: -.15em; font: 700 14px/1.1 var(--fd); text-transform: uppercase; letter-spacing: .03em; overflow-wrap: anywhere; }
 .slot small { display: block; font: 500 12px/1.2 var(--fl); color: var(--muted); letter-spacing: .08em; }
 .slot.tbd strong { color: var(--muted); }
 .slot.win strong, .slot.win small { color: var(--gold-hi); }
@@ -533,7 +536,7 @@ dialog.promo[open]::backdrop { animation: promo-fade .28s ease-out; }
 .pv .tc header { padding: 14px 16px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: end; border-bottom: 1px solid var(--line-2); }
 .pv .tc .ttl { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .pv .tc .ttl > div { min-width: 0; }
-.pv .tc h3 { margin: 0; font: 700 21px/1.1 var(--fd); color: var(--gold-hi); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv .tc h3 { margin: 0; padding-top: .15em; margin-top: -.15em; font: 700 21px/1.1 var(--fd); color: var(--gold-hi); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pv .tc .tsub { display: block; margin-top: 4px; font: 700 12px/1 var(--fl); letter-spacing: .2em; text-transform: uppercase; color: var(--tc); }
 .pv .tc .tot { text-align: right; font: 700 13px/1 var(--fl); letter-spacing: .06em; color: var(--muted); white-space: nowrap; }
 .pv .tc .tot b { font: 700 24px/1 var(--fd); color: var(--fg); letter-spacing: 0; margin-right: 3px; }
@@ -626,8 +629,6 @@ dialog.promo[open]::backdrop { animation: promo-fade .28s ease-out; }
 }
 
 /* ---------- Registrations (mockup 01): the block of the hero and the meter of the «Inscritos» tab ---------- */
-/* Room for the accents of the gradient-clipped title. */
-.hero-join h1 { padding-top: .22em; margin-top: -.22em; }
 .phases.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .join { width: min(720px, 100%); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 26px; align-items: center; padding: 18px 20px; border: 1px solid var(--line-2); background: rgba(7,8,10,.78); backdrop-filter: blur(8px); text-align: left; }
 .join p { margin: 0; font: 500 15px/1.35 var(--fl); color: #c4c0b6; }

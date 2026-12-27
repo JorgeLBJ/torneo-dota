@@ -2169,6 +2169,16 @@
   var stage = turn.querySelector('.draft-stage');
   var roundNo = Number(turn.getAttribute('data-round')) || 1;
   var turnNo = Number(turn.getAttribute('data-turn-no')) || 1;
+  // On a short window the round grid scrolls inside its card, and it gets shorter when the picker appears: the
+  // round in play stays in sight, under the names of the teams.
+  var rounds = turn.querySelector('.draft-gridcard .draft-gridwrap');
+  var inPlay = rounds && rounds.querySelector('tr.cur');
+  if (inPlay && window.ResizeObserver) {
+    new ResizeObserver(function () {
+      var under = inPlay.getBoundingClientRect().top - rounds.querySelector('thead th').getBoundingClientRect().bottom;
+      if (under < 0 || inPlay.getBoundingClientRect().bottom > rounds.getBoundingClientRect().bottom) rounds.scrollTop += under;
+    }).observe(rounds);
+  }
   var spins = Number(turn.getAttribute('data-spins')) || 1;
   // Sound, confetti and the spin itself come from the shared wheel kit (the seeding of the playoff uses it too).
   var kit = window.draftWheelKit;

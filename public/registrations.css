@@ -28,11 +28,12 @@ main>*{min-width:0}
 .pay-head .switch{font-weight:600}
 .pay-card .flash,.pay-card .note{margin:0}
 .fields{display:grid;gap:14px;align-items:start}
-.signup .fields{grid-template-columns:repeat(5,minmax(0,1fr))}
-.pay-card .fields{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(0,1.4fr)}
+/* The closing date carries its time, and «p. m.» where the browser writes it. */
+.signup .fields{grid-template-columns:repeat(4,minmax(0,1fr)) minmax(236px,1.2fr)}
+.pay-card .fields{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(290px,1.4fr)}
 .fields input{min-width:0;width:100%}
 .fields .hint{display:block;font-size:12px}
-.pair-in{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px}
+.pair-in{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:8px}
 .pair-in input{color:var(--fg);font:14px var(--fb)}
 .methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .methods .opt{font-size:14px;color:var(--fg)}
@@ -60,6 +61,7 @@ main>*{min-width:0}
 @media (max-width:1240px){.roster:not(.pend) .opt-col{display:none}}
 @media (max-width:1100px){
   .signup .fields{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .signup .fields>:last-child{grid-column:span 2}
   .pay-card .fields,.methods{grid-template-columns:repeat(2,minmax(0,1fr))}
   .share{grid-template-columns:1fr}
 }
