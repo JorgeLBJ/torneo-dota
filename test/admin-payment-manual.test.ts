@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Tournament } from '../src/db/repository.js';
 import { flashText } from './helpers/app.js';
 import { makePlayerApp, type PlayerApp } from './helpers/player.js';
-import { askCorrection, endRegistration, submitRegistration } from '../src/services/registrations.js';
+import { askCorrection, confirmRegistration, endRegistration, submitRegistration } from '../src/services/registrations.js';
 import { addToRegistry, openTournament, screenshot, sendPayment, setUpMethods } from './helpers/registrations.js';
 
 let t: PlayerApp;
@@ -27,6 +27,8 @@ const send = async (fields: Record<string, string>, file?: { bytes: Uint8Array; 
   if (file) form.set('proof', new File([new Uint8Array(file.bytes)], 'x', { type: file.type }));
   return t.upload('/admin/pagos/manual', form, sid);
 };
+/** The opening tag of a player's row in the list. */
+const rowOf = (page: string, name: string) => page.split('<li').find((row) => row.includes(`<b>${name}</b>`))!.split('>')[0]!;
 const only = () => t.repo.listRegistrations({ tournamentId: tour.id, state: 'confirmado' })[0];
 
 describe('the form', () => {
@@ -46,8 +48,22 @@ describe('the form', () => {
     expect(shown).toContain('ocupa el cupo 2 de');
     expect(text(await html(`/admin/pagos/manual?torneo=${tour.id}&jugador=${waiting.id}`))).toContain('Su pago por revisar de S/ 30.00 (Yape) se reemplaza por este. ¿Llegó ese dinero?');
     const searched = await html(`/admin/pagos/manual?torneo=${tour.id}&q=papu`);
-    expect(searched).toContain('Papuchini');
-    expect(searched).not.toContain('<b>Zippo</b>');
+    expect(rowOf(searched, 'Papuchini')).not.toContain('hidden');
+    expect(rowOf(searched, 'Zippo')).toContain('hidden');
+  });
+
+  it('keeps the whole registry within reach of the search after another tournament is chosen', async () => {
+    const zippo = addToRegistry(t.repo, 'Zippo');
+    const papu = addToRegistry(t.repo, 'Papuchini');
+    // Changing the tournament sends what was typed; the browser filters over the rows it was given.
+    const page = await html(`/admin/pagos/manual?torneo=${tour.id}&q=papu&jugador=${zippo.id}`);
+    const radio = (id: number) => new RegExp(`<input type="radio" name="player" value="${id}"[^>]*>`).exec(page)?.[0];
+    expect(radio(papu.id)).toBeDefined();
+    // Whoever is out of sight is not the one being registered.
+    expect(radio(zippo.id)).toBeDefined();
+    expect(radio(zippo.id)).not.toContain('checked');
+    expect(page).toMatch(/<li class="none" hidden/);
+    expect(await html(`/admin/pagos/manual?torneo=${tour.id}&q=nadie`)).toMatch(/<li class="none"><p>/);
   });
 
   it('warns over the places without stopping', async () => {
@@ -223,6 +239,25 @@ describe('a blocked player', () => {
     expect(await html(queue)).not.toContain(MARK);
     t.repo.setPlayerBlocked(nayra.id, true);
     expect(await html(queue)).toContain(MARK);
+  });
+
+  it('is marked in the rows of every other queue and in «Inscritos»', async () => {
+    const nayra = await t.addPlayer();
+    const omi = await t.addPlayer({ name: 'Omi' });
+    const paid = sendPayment(t.repo, tour.id, nayra.id);
+    sendPayment(t.repo, tour.id, omi.id, { operation: '777' });
+    t.repo.setPlayerBlocked(nayra.id, true);
+    // Up to the name of the next row: the mark is by this one.
+    const marked = async (path: string) => new RegExp(`<b>Nayra</b>\\s*${MARK}`).test(await html(path));
+    const others = async (path: string) => new RegExp(`<b>Omi</b>\\s*${MARK}`).test(await html(path));
+    expect(await marked(`/admin/pagos?torneo=${tour.id}&ver=${omi.id}`)).toBe(true);
+    expect(await marked(`/admin/t/${tour.id}/inscritos?ver=pendientes`)).toBe(true);
+    confirmRegistration(t.repo, paid.id, 'admin', t.clock.now);
+    expect(await marked(`/admin/pagos?estado=confirmado&torneo=${tour.id}`)).toBe(true);
+    expect(await marked(`/admin/t/${tour.id}/inscritos`)).toBe(true);
+    endRegistration(t.repo, paid.id, 'anular', { reason: 'No juega', refund: 'no' }, 'admin', t.clock.now);
+    expect(await marked(`/admin/pagos?estado=anulado&torneo=${tour.id}`)).toBe(true);
+    for (const path of [`/admin/pagos?torneo=${tour.id}`, `/admin/t/${tour.id}/inscritos?ver=pendientes`]) expect(await others(path), path).toBe(false);
   });
 });
 

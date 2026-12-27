@@ -63,6 +63,7 @@ const Queue: FC<InboxProps & { cases: (r: RegistrationRow) => string }> = ({ row
           <Thumb registration={r} />
           <span>
             <b>{r.playerName}</b>
+            <BlockedTag player={r} />
           </span>
           <span class="amt">{amountText(r)}</span>
           <small>{r.method === 'gratis' ? 'Sin costo' : <MethodTag method={r.method} size={16} />}</small>
@@ -227,6 +228,7 @@ const Table: FC<InboxProps> = ({ rows, filters, tournaments, timeZone }) => {
             <tr>
               <td data-label="Jugador">
                 <b>{r.playerName}</b>
+                <BlockedTag player={r} />
               </td>
               {all ? <td data-label="Torneo">{tournaments.find((t) => t.id === r.tournamentId)?.name}</td> : null}
               {cancelled ? (

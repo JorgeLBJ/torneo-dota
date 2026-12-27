@@ -22,7 +22,6 @@ const input = (over: Partial<PoolPlayerInput> = {}): PoolPlayerInput => ({
   region: 'PE',
   mmr: 4310,
   accountId: 123456789,
-  status: 'confirmado',
   notes: null,
   roles: [],
   ...over,

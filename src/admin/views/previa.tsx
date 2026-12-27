@@ -37,6 +37,7 @@ import {
 import { formatMoney, METHOD_NAMES } from '../../domain/registrations.js';
 import { listText } from '../../format/human.js';
 import { Select } from './parts.js';
+import { BlockedTag } from './player-parts.js';
 
 const fmt = (value: number) => value.toLocaleString('es-PE');
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
@@ -585,6 +586,7 @@ export const PreviaView: FC<{
                 {participants.map((player) => {
                   const captainOf = captains.find((captain) => captain.playerId === player.id);
                   const picked = state.picks.find((pick) => pick.playerId === player.id);
+                  const registration = registrations.get(player.id);
                   const medal = medalOf(player.mmr);
                   return (
                     <li class="draft-prow" {...filterAttrs(player, medal)}>
@@ -600,6 +602,7 @@ export const PreviaView: FC<{
                               Equipo de {teamLabel(state, picked.slot)}
                             </span>
                           ) : null}
+                          {registration ? <BlockedTag player={registration} /> : null}
                         </span>
                         <span class="meta">
                           <MedalPill medal={medal} />

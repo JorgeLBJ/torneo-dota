@@ -12,7 +12,7 @@ export function newPlayer(
   account: Partial<NewAccount> = {},
 ): PoolPlayer {
   const player = repo.createPoolPlayer(
-    { region: 'PE', mmr: 4000, accountId: null, status: 'confirmado', notes: null, roles: [], ...record },
+    { region: 'PE', mmr: 4000, accountId: null, notes: null, roles: [], ...record },
     { email: `jugador-${++count}@correo.example`, passwordHash: 'x', ...account },
   );
   if (mmrDeclared) return player;

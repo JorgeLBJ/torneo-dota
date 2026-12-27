@@ -23,7 +23,6 @@ beforeEach(async () => {
       region: 'PE',
       mmr: 3000 + n * 100,
       accountId: null,
-      status: 'confirmado',
       notes: null,
       roles: [2],
     }),
@@ -60,7 +59,7 @@ describe('previa: setup', () => {
 
   it('takes a confirmed player at once, and never one without MMR', async () => {
     register(players[0]!);
-    const noMmr = newPlayer(t.repo, { name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, status: 'por_contactar', notes: null, roles: [] });
+    const noMmr = newPlayer(t.repo, { name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, notes: null, roles: [] });
     expect(() => register(noMmr)).toThrow('Falta el MMR');
     const bad = await t.post(`${url}/participantes`, { playerId: String(noMmr.id) }, cookie);
     expect(await flashText(t, bad, cookie)).toContain('no tiene una inscripción confirmada');
@@ -287,7 +286,7 @@ describe('previa: hardening', () => {
     await setup();
     t.repo.addDraftPick(tournament.id, 1, players[2]!.id);
     t.repo.updateDraftSettings(tournament.id, { pendingSlot: 2 });
-    const extra = newPlayer(t.repo, { name: 'Extra', region: 'PE', mmr: 4000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+    const extra = newPlayer(t.repo, { name: 'Extra', region: 'PE', mmr: 4000, accountId: null, notes: null, roles: [2] });
     register(extra);
     t.repo.removeDraftParticipant(tournament.id, extra.id);
     t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
@@ -506,7 +505,7 @@ describe('previa: Judgment Day round 1 fixes', () => {
 
   it('JD-C-001: two overlapping assigns for one turn land only once, the loser gets a flash, never a 500', async () => {
     await setup();
-    const extra = newPlayer(t.repo, { name: 'P11', region: 'PE', mmr: 3000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+    const extra = newPlayer(t.repo, { name: 'P11', region: 'PE', mmr: 3000, accountId: null, notes: null, roles: [2] });
     t.repo.addDraftParticipant(tournament.id, extra.id);
     for (const index of [2, 3, 4, 5]) pick(1, index); // Team A complete
     for (const index of [6, 7, 8]) pick(2, index); // Team B 4/5: direct turn
@@ -751,7 +750,7 @@ describe('previa: rounds, reverse queue and SALTAR (S5)', () => {
   // Three teams led by P1, P2, P3; P4-P10 plus five extras are free to pick.
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));
@@ -1048,7 +1047,7 @@ describe('previa: the kind of each round is chosen (T23)', () => {
   // Three teams led by P1, P2, P3; P4-P10 plus five extras are free to pick.
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));
@@ -1190,7 +1189,7 @@ describe('previa: invalidating the latest round (T23)', () => {
   const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));

@@ -54,8 +54,12 @@ main>*{min-width:0}
 .roster td{white-space:nowrap}
 .roster td.who .pool-flag{margin-left:8px}
 .roster td .actions{justify-content:flex-end;flex-wrap:nowrap}
+/* The actions stay in sight, against the edge of the card and over its padding, while a narrow window scrolls the table. */
+.roster th:last-child,.roster td:last-child{position:sticky;right:-18px;background:var(--panel)}
+.roster td.who{white-space:normal;overflow-wrap:anywhere;min-width:150px}
+.roster td.who .pill{display:inline-block;white-space:nowrap}
 .roster .money{font-variant-numeric:tabular-nums}
-.pend .missing{white-space:normal;max-width:340px}
+.pend .missing{white-space:normal;min-width:200px;max-width:340px}
 .pend .missing span{display:block}
 .pend .missing .warn{color:var(--gold)}
 .empty-box .copyline{width:min(640px,100%);margin-top:8px}
@@ -87,7 +91,8 @@ main>*{min-width:0}
   .roster td{white-space:normal}
   .roster td.who,.roster td.missing,.roster td:last-child{grid-column:1 / -1}
   .roster td.who{font-size:16px;min-width:0;overflow-wrap:anywhere}
-  .pend .missing{max-width:none}
+  .pend .missing{min-width:0;max-width:none}
   .roster td .actions{justify-content:flex-start}
+  .roster td:last-child{position:static;background:none}
   .empty-box{padding:32px 16px}
 }

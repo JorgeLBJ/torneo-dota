@@ -366,7 +366,7 @@ const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
             <b>{count((p) => !p.checkedAt)}</b> por corroborar.
           </span>
         </span>
-      ) : (
+      ) : view === 'bloqueados' && shown.length === 0 ? null : (
         <span>
           {view === 'porcorroborar'
             ? 'Cada jugador se corrobora por separado.'

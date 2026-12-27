@@ -25,6 +25,8 @@ export interface ManualValues {
 export type ManualErrors = Partial<Record<'player' | 'method' | 'amount' | 'paidOn' | 'proof' | 'note' | 'reason', string>>;
 
 export interface ListedPlayer {
+  /** It answers to what was searched; the others are sent hidden. */
+  match: boolean;
   player: PoolPlayer;
   /** Their registration that is not cancelled in this tournament. */
   live: RegistrationRow | undefined;
@@ -68,10 +70,10 @@ const Problem: FC<{ errors: ManualErrors; field: keyof ManualErrors }> = ({ erro
     </span>
   ) : null;
 
-const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ item: { player, live, cancelled, regionLabel }, checked, cuts }) => {
+const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ item: { player, match, live, cancelled, regionLabel }, checked, cuts }) => {
   const inside = live?.state === 'confirmado';
   return (
-    <li data-search={`${player.name} ${player.email} ${player.accountId ?? ''}`}>
+    <li data-search={`${player.name} ${player.email} ${player.accountId ?? ''}`} hidden={!match}>
       <label>
         <input
           type="radio"
@@ -104,7 +106,7 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
 };
 
 export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, players, empty, q, values, errors, confirmed, today, cuts }) => {
-  const chosen = players.find((item) => String(item.player.id) === values.player && item.live?.state !== 'confirmado');
+  const chosen = players.find((item) => item.match && String(item.player.id) === values.player && item.live?.state !== 'confirmado');
   const full = confirmed >= tournament.seats;
   const inscritos = `/admin/t/${tournament.id}/inscritos`;
   const replaced = chosen ? replaces(chosen.live) : '';
@@ -151,7 +153,7 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
               {players.map((item) => (
                 <Row item={item} checked={item === chosen} cuts={cuts} />
               ))}
-              <li class="none" hidden={players.length > 0}>
+              <li class="none" hidden={players.some((item) => item.match)}>
                 <p>
                   {empty
                     ? 'Todavía no hay jugadores registrados. Comparte el enlace de inscripción para que creen su cuenta.'

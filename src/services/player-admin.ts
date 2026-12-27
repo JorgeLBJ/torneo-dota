@@ -103,7 +103,7 @@ export function checkNewEmail(repo: Repository, playerId: number, email: string)
 export function saveRecord(repo: Repository, player: PoolPlayer, input: Omit<RecordInput, 'accountId' | 'mmr'> & Pick<PoolPlayer, 'accountId' | 'mmr'>, admin: string, check: boolean): void {
   repo.transaction(() => {
     const { name, accountId, mmr, region, notes, roles } = input;
-    repo.updatePoolPlayer(player.id, { name, accountId, mmr, region, notes, roles, status: player.status }, { author: admin });
+    repo.updatePoolPlayer(player.id, { name, accountId, mmr, region, notes, roles }, { author: admin });
     if (check) repo.setPlayerChecked(player.id, admin);
   });
 }

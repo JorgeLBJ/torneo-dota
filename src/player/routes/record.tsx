@@ -64,8 +64,8 @@ export function recordRoutes(deps: PlayerDeps) {
     const owner = playerWithDotaId(repo, dota.value);
     if (owner && owner.id !== id) return wrong(DOTA_TAKEN);
     if (answer) {
-      const { name, region, status, notes, roles, mmr } = player;
-      repo.updatePoolPlayer(id, { name, region, status, notes, roles, mmr, accountId: dota.value });
+      const { name, region, notes, roles, mmr } = player;
+      repo.updatePoolPlayer(id, { name, region, notes, roles, mmr, accountId: dota.value });
       // The nickname and medal of the previous ID say nothing about this one.
       const profile = profileOf(answer);
       repo.syncPoolPlayer(id, {

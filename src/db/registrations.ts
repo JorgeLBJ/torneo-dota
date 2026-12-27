@@ -40,6 +40,8 @@ export interface RegistrationRow extends Registration {
   accountId: number | null;
   /** The admin corroborated the Dota ID and the MMR. */
   checked: boolean;
+  /** An admin blocked the account: it cannot sign in. */
+  blocked: boolean;
   email: string;
   tournamentName: string;
   tournamentSlug: string;
@@ -97,15 +99,15 @@ const ROW_SELECT = `SELECT r.id, r.tournament_id AS tournamentId, r.player_id AS
   r.currency, r.amount, r.fee, r.operation, r.paid_on AS paidOn, r.note, r.message, r.refund, r.sent_at AS sentAt,
   r.decided_at AS decidedAt, r.decided_by AS decidedBy, r.created_at AS createdAt, r.updated_at AS updatedAt,
   p.name AS playerName, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.account_id AS accountId, p.checked_at IS NOT NULL AS checked,
-  a.email, t.name AS tournamentName, t.slug AS tournamentSlug,
+  a.blocked_at IS NOT NULL AS blocked, a.email, t.name AS tournamentName, t.slug AS tournamentSlug,
   (SELECT MAX(f.id) FROM registration_proofs f WHERE f.registration_id = r.id) AS proofId
   FROM registrations r
   JOIN pool_players p ON p.id = r.player_id
   JOIN tournaments t ON t.id = r.tournament_id
   JOIN player_accounts a ON a.player_id = r.player_id`;
 
-type RawRow = Omit<RegistrationRow, 'mmrDeclared' | 'checked'> & { mmrDeclared: 0 | 1; checked: 0 | 1 };
-const toRow = (row: RawRow): RegistrationRow => ({ ...row, mmrDeclared: row.mmrDeclared === 1, checked: row.checked === 1 });
+type RawRow = Omit<RegistrationRow, 'mmrDeclared' | 'checked' | 'blocked'> & { mmrDeclared: 0 | 1; checked: 0 | 1; blocked: 0 | 1 };
+const toRow = (row: RawRow): RegistrationRow => ({ ...row, mmrDeclared: row.mmrDeclared === 1, checked: row.checked === 1, blocked: row.blocked === 1 });
 
 export function createRegistrationStore(db: Database.Database, now: () => Date) {
   const q = {

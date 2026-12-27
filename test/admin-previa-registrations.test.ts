@@ -51,6 +51,16 @@ const drop = (player: PoolPlayer) => t.post(`${url}/participantes/${player.id}/e
 const include = (playerId: number | string) => t.post(`${url}/participantes`, { playerId: String(playerId) }, cookie);
 
 describe('previa: participants come from confirmed registrations', () => {
+  it('marks who is blocked, who still plays unless they are left out', async () => {
+    const vonn = byHand('Vonn');
+    byHand('Elfo');
+    expect(await page()).not.toContain('Bloqueado</span>');
+    t.repo.setPlayerBlocked(vonn.id, true);
+    const list = between(await page(), 'aria-label="Participantes ordenados por MMR"', '</ul>');
+    expect(list.split('<li').filter((row) => row.includes('<span class="pill off">Bloqueado</span>')).map((row) => /<b>([^<]+)</.exec(row)![1])).toEqual(['Vonn']);
+    expect(participants()).toEqual(['Elfo', 'Vonn']);
+  });
+
   it('loads the confirmed players and offers no other way to add somebody', async () => {
     addToRegistry(t.repo, 'Suelto');
     paid('Pagado');

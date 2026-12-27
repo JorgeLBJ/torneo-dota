@@ -73,13 +73,6 @@ describe('record (S3)', () => {
     expect(get(player.id)).toEqual(player);
   });
 
-  it('keeps the stored status, which is no longer shown nor asked', async () => {
-    const player = add('Vonn', { status: 'en_duda', accountId: 111 });
-    await save(player, { mmr: '100', status: 'descartado' });
-    expect(get(player.id)).toMatchObject({ status: 'en_duda', mmr: 100 });
-    expect(await page(url(player.id))).not.toMatch(/En duda|name="status"/);
-  });
-
   it('writes the MMR history with who changed it, only when it changes', async () => {
     const player = add('Vonn', { mmr: 5100, accountId: 111 });
     await save(player, { mmr: '5260' });
@@ -210,9 +203,14 @@ describe('account box (S5)', () => {
     expect(t.repo.getPoolPlayer(nayra.id)?.blocked).toBe(true);
     expect(t.db.prepare('SELECT COUNT(*) AS n FROM player_sessions').get()).toEqual({ n: 0 });
     expect(await page(url(nayra.id))).toContain('<b>Cuenta bloqueada.</b> Nayra no puede entrar hasta que la desbloquees.');
+    // A blocked account gets no recovery code either, and deleting it lets the person sign up again.
+    expect(await page(url(nayra.id))).not.toContain('la recupera con su correo');
+    expect(await page(url(nayra.id))).toContain('Está bloqueada: si la eliminas, podrá registrarse otra vez.');
     expect(await t.enter('nayra@correo.example')).not.toContain('psid=');
     await t.post(`${url(nayra.id)}/desbloquear`, {}, cookie);
     expect(get(nayra.id)?.blocked).toBe(false);
+    expect(await page(url(nayra.id))).toContain('la recupera con su correo');
+    expect(await page(url(nayra.id))).not.toContain('podrá registrarse otra vez');
     expect(await t.enter('nayra@correo.example')).toContain('psid=');
   });
 

@@ -47,10 +47,10 @@ export function paymentManualRoutes(deps: Deps) {
     const live = new Map(registrations.filter((r) => r.state !== 'anulado').map((r) => [r.playerId, r]));
     const known = new Set(registrations.map((r) => r.playerId));
     const registry = repo.listPoolPlayers();
-    // Those who can be chosen first; whoever is already in, last.
+    // Those who can be chosen first; whoever is already in, last. Whoever the search leaves out is sent hidden: the
+    // browser filters over these rows, also after another tournament is chosen with something typed.
     const players = registry
-      .filter((player) => matchesSearch(`${player.name} ${player.email} ${player.accountId ?? ''}`, q))
-      .map((player) => ({ player, live: live.get(player.id), cancelled: known.has(player.id) && !live.has(player.id), regionLabel: regions.get(player.region ?? '') ?? 'Sin región' }))
+      .map((player) => ({ player, match: matchesSearch(`${player.name} ${player.email} ${player.accountId ?? ''}`, q), live: live.get(player.id), cancelled: known.has(player.id) && !live.has(player.id), regionLabel: regions.get(player.region ?? '') ?? 'Sin región' }))
       .sort((a, b) => Number(a.live?.state === 'confirmado') - Number(b.live?.state === 'confirmado'));
     return renderPage(
       c,

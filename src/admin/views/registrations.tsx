@@ -7,7 +7,7 @@ import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodTag } from '../../icons.js';
 import { MethodsMissing } from './config.js';
 import { PageHead } from './parts.js';
-import { MedalBadge, num, OwnMmr, RegionFlag, RoleTags, StatePill } from './player-parts.js';
+import { BlockedTag, MedalBadge, num, OwnMmr, RegionFlag, RoleTags, StatePill } from './player-parts.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 
 /** `10 ene, 23:59` on the tournament's clock. */
@@ -204,6 +204,7 @@ const Figures: FC<Pick<RosterProps, 'tournament' | 'counts'>> = ({ tournament, c
 const Who: FC<{ player: PoolPlayer }> = ({ player }) => (
   <td data-label="Jugador" class="who">
     <b>{player.name}</b>
+    <BlockedTag player={player} />
     <RegionFlag code={player.region} />
   </td>
 );

@@ -64,7 +64,7 @@ function finishSignup(repo: Repository, pending: EmailCode, now: Date): Checked<
   if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
   if (playerWithDotaId(repo, accountId)) return fail(DOTA_TAKEN);
   const player = repo.createPoolPlayer(
-    { name, region: DEFAULT_REGION, mmr, accountId, status: 'confirmado', notes: null, roles: [] },
+    { name, region: DEFAULT_REGION, mmr, accountId, notes: null, roles: [] },
     { email: pending.email, passwordHash },
   );
   saveProfile(repo, player.id, profile, now);

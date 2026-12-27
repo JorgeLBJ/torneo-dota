@@ -187,23 +187,6 @@ export function normalizeRoles(values: readonly string[]): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
-export type PoolStatus = 'por_contactar' | 'confirmado' | 'en_duda' | 'descartado';
-
-export const POOL_STATUSES: readonly PoolStatus[] = ['por_contactar', 'confirmado', 'en_duda', 'descartado'];
-
-const STATUS_LABELS: Record<PoolStatus, string> = {
-  por_contactar: 'Por contactar',
-  confirmado: 'Confirmado',
-  en_duda: 'En duda',
-  descartado: 'Descartado',
-};
-
-export function statusLabel(status: string): string {
-  return STATUS_LABELS[status as PoolStatus] ?? status;
-}
-
-export const isPoolStatus = (value: string): value is PoolStatus => POOL_STATUSES.includes(value as PoolStatus);
-
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;
 /** Region a new player starts with, until an admin changes it. */

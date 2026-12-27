@@ -31,8 +31,8 @@ const rows = (html: string) => /<tbody>([\s\S]*?)<\/tbody>/.exec(html)![1]!;
 const tab = (html: string, label: string) => new RegExp(`${label} <b>(\\d+)</b>`).exec(html)?.[1];
 
 describe('jugadores: the list (S2)', () => {
-  it('is a global section called Jugadores, of people who created their account, with no trace of the old name or status', async () => {
-    add('Vonn', { status: 'por_contactar' });
+  it('is a global section called Jugadores, of people who created their account, with no trace of the old name', async () => {
+    add('Vonn');
     const html = await page();
     expect(html).toContain('<h1>Jugadores</h1>');
     expect(html).toContain('Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.');
@@ -135,6 +135,7 @@ describe('jugadores: who is blocked (S11)', () => {
     const none = await page(url);
     expect(rows(none)).toContain('Nadie está bloqueado.');
     expect(tab(none, 'Bloqueados')).toBe('0');
+    expect(none).not.toContain('No pueden entrar');
     await t.post(`${poolUrl}/${vonn.id}/bloquear`, {}, cookie);
     const html = await page(url);
     expect(rows(html)).toContain('<b>Vonn</b>');

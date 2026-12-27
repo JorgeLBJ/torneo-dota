@@ -291,7 +291,7 @@ const AccountBox: FC<RecordProps> = ({ player, account }) => {
           </form>
         )}
       </div>
-      <p class="muted small note-line">Si olvida su contraseña, la recupera con su correo.</p>
+      {player.blocked ? null : <p class="muted small note-line">Si olvida su contraseña, la recupera con su correo.</p>}
     </section>
   );
 };
@@ -387,7 +387,7 @@ const DangerZone: FC<RecordProps> = ({ player, reasons }) => (
           ? `No se puede eliminar a ${player.name} porque ${reasons.join(', y ')}.${
               player.blocked ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'
             }`
-          : `${player.name} no tiene pagos ni equipo. Se borran sus datos, sus roles y su cuenta.`}
+          : `${player.name} no tiene pagos ni equipo. Se borran sus datos, sus roles y su cuenta.${player.blocked ? ' Está bloqueada: si la eliminas, podrá registrarse otra vez.' : ''}`}
       </p>
     </div>
     {reasons.length === 0 ? (

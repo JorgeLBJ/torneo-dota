@@ -28,7 +28,6 @@ beforeEach(async () => {
       region: 'PE',
       mmr: 3000 + index * 10,
       accountId: null,
-      status: 'confirmado',
       notes: null,
       roles: [2],
     }),

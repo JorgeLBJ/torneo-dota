@@ -4,7 +4,7 @@ import { bannerState, type BannerTab } from '../domain/banners.js';
 import { initialSeriesLengths, isTournamentFormat, type TournamentFormat } from '../domain/formats.js';
 import { liveEligibility, type LiveMark } from '../domain/live.js';
 import { resolveSeries, seriesLengthFor, type GameScore, type SeriesLength } from '../domain/series.js';
-import type { MedalKey, PoolStatus } from '../domain/pool.js';
+import type { MedalKey } from '../domain/pool.js';
 import { DRAFT_CAP_DEFAULT, type DraftPlayer, type DraftPick, type DraftRoundKind, type DraftSettings, type DraftSkip, type DraftState } from '../domain/draft.js';
 import { isValidTimeZone, utcToZoned, zonedToUtc } from '../format/timezone.js';
 import type { Position } from '../domain/double-elimination.js';
@@ -223,7 +223,6 @@ export interface PoolPlayer {
   accountId: number | null;
   /** Nickname reported by Dota, kept as an alias: the admin's name is never overwritten. */
   dotaNick: string | null;
-  status: PoolStatus;
   notes: string | null;
   /** Medal of the player's last parsed matches (rank_tier), for reference only. */
   apiRankTier: number | null;
@@ -236,7 +235,7 @@ export interface PoolPlayer {
   updatedAt: string;
 }
 
-export type PoolPlayerInput = Pick<PoolPlayer, 'name' | 'region' | 'mmr' | 'accountId' | 'status' | 'notes' | 'roles'>;
+export type PoolPlayerInput = Pick<PoolPlayer, 'name' | 'region' | 'mmr' | 'accountId' | 'notes' | 'roles'>;
 
 export interface PoolRegion {
   code: string;
@@ -479,7 +478,7 @@ function toGsiRow(r: RawGsiRow): GsiCaptureRow {
 }
 
 const POOL_SELECT = `SELECT p.id, p.name, p.region, p.mmr, p.mmr_declared AS mmrDeclared, p.checked_at AS checkedAt,
-  p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.status, p.notes,
+  p.checked_by AS checkedBy, p.account_id AS accountId, p.dota_nick AS dotaNick, p.notes,
   p.api_rank_tier AS apiRankTier, p.api_leaderboard_rank AS apiLeaderboardRank, p.api_synced_at AS apiSyncedAt,
   a.email, a.email_verified_at IS NOT NULL AS emailVerified, a.blocked_at IS NOT NULL AS blocked,
   p.created_at AS createdAt, p.updated_at AS updatedAt
@@ -546,7 +545,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
     // Registered players
     insertPoolPlayer: db.prepare(
       `INSERT INTO pool_players (name, region, mmr, mmr_declared, account_id, dota_nick, status, notes, created_at, updated_at)
-       VALUES (@name, @region, @mmr, @mmrDeclared, @accountId, @dotaNick, @status, @notes, @createdAt, @updatedAt)`,
+       VALUES (@name, @region, @mmr, @mmrDeclared, @accountId, @dotaNick, 'confirmado', @notes, @createdAt, @updatedAt)`,
     ),
     poolPlayerById: db.prepare(`${POOL_SELECT} WHERE p.id = ?`),
     poolPlayerByAccount: db.prepare(`${POOL_SELECT} WHERE p.account_id = ?`),
@@ -557,7 +556,7 @@ export function createRepository(db: Database.Database, now: () => Date = () => 
          -- What Dota said belongs to the ID it was asked about.
          api_rank_tier = CASE WHEN account_id IS @accountId THEN api_rank_tier END,
          api_leaderboard_rank = CASE WHEN account_id IS @accountId THEN api_leaderboard_rank END,
-         status = @status, notes = @notes, updated_at = @updatedAt WHERE id = @id`,
+         notes = @notes, updated_at = @updatedAt WHERE id = @id`,
     ),
     setPoolCheck: db.prepare(
       `UPDATE pool_players SET checked_at = @checkedAt, checked_by = @checkedBy,

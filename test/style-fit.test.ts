@@ -127,3 +127,31 @@ describe('the previa on a laptop', () => {
     expect(rule(admin, '.draft-spinbtn:disabled:hover')).toContain('color:var(--muted)');
   });
 });
+
+describe('the list of players and the inbox', () => {
+  const players = sheet('players.css');
+
+  it('keeps «Ficha» in sight while the table scrolls inside its card', () => {
+    const last = rule(players, '.pl-table td:last-child');
+    expect(last).toContain('position:sticky');
+    expect(last).toContain('right:0');
+    expect(last).toContain('background:var(--panel)');
+    // On a tablet the columns get closer, so the state in the tournament is not left under it.
+    expect(rule(players, '.pl-table td', '(max-width:1100px)')).toMatch(/padding-inline:[45]px/);
+    for (const cell of ['.roster td:last-child', '.roster th:last-child']) expect(rule(registrations, cell), cell).toMatch(/position:sticky;right:-\d+px;background:var\(--panel\)/);
+    // A nickname of 40 letters takes its own lines, not the width of what is missing.
+    expect(rule(registrations, '.roster td.who')).toContain('white-space:normal;overflow-wrap:anywhere');
+    // The mark beside it is never broken in two.
+    for (const [name, css] of [['.roster td.who .pill', registrations], ['.pl-who .pill', players]] as const) expect(rule(css, name), name).toContain('white-space:nowrap');
+    expect(rule(registrations, '.pend .missing')).toMatch(/min-width:\d{3}px/);
+  });
+
+  it('shows the four tabs on a phone', () => {
+    expect(rule(players, '.qtabs', '(max-width:760px)')).toContain('grid-template-columns:1fr 1fr');
+  });
+
+  it('breaks a nickname without spaces instead of writing it over what is next to it', () => {
+    for (const [name, body] of [['.req b', rule(sheet('payments.css'), '.req b')], ['.verify .who-col', rule(players, '.verify .who-col')]] as const) expect(body, name).toContain('overflow-wrap:anywhere');
+    expect(rule(players, '.verify .who-col')).toContain('min-width:0');
+  });
+});

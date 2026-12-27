@@ -32,7 +32,7 @@ let clock: Date;
 const now = () => clock;
 
 const player = (name = 'Nayra', mmr: number | null = 4310): PoolPlayer =>
-  newPlayer(repo, { name, region: 'PE', mmr, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+  newPlayer(repo, { name, region: 'PE', mmr, accountId: null, notes: null, roles: [2] });
 const open = (patch: TournamentPatch = {}, format: TournamentFormat = 'draft_league'): Tournament =>
   repo.updateTournament(repo.createTournament({ name: 'Relámpago', slug: 'relampago', format }).id, {
     registration: 'abierta',

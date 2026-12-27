@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEDAL_NAMES,
-  POOL_STATUSES,
   POSITIONS,
   medalBand,
   medalForMmr,
@@ -18,7 +17,6 @@ import {
   positionLabel,
   roleFromText,
   starsApart,
-  statusLabel,
   type MedalCut,
 } from '../src/domain/pool.js';
 
@@ -174,14 +172,6 @@ describe('roles', () => {
   it('keeps only valid positions, sorted and unique', () => {
     expect(normalizeRoles(['4', '1', '4', '9', 'x'])).toEqual([1, 4]);
     expect(normalizeRoles([])).toEqual([]);
-  });
-});
-
-describe('statuses', () => {
-  it('offers the four states with Spanish labels', () => {
-    expect(POOL_STATUSES).toEqual(['por_contactar', 'confirmado', 'en_duda', 'descartado']);
-    expect(statusLabel('por_contactar')).toBe('Por contactar');
-    expect(statusLabel('en_duda')).toBe('En duda');
   });
 });
 
