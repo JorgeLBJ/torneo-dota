@@ -29,7 +29,6 @@ import {
   MEDAL_ORDER,
   POSITIONS,
   medalForMmr,
-  mmrMark,
   positionShort,
   type Medal,
   type MedalCut,
@@ -393,7 +392,7 @@ const UncheckedNote: FC<{ players: DraftPlayer[]; href: string }> = ({ players, 
 };
 
 /** Confirmed registrations that are not in the draw. They keep the registration, so they can always come back. */
-const LeftOut: FC<{ players: RegistrationRow[]; base: string; open: boolean }> = ({ players, base, open }) => {
+const LeftOut: FC<{ players: RegistrationRow[]; unchecked: ReadonlyMap<number, string>; base: string; open: boolean }> = ({ players, unchecked, base, open }) => {
   const paid = players.filter((player) => player.amount > 0).length;
   return (
     <details class="draft-fold left-out" id="leftOut">
@@ -412,7 +411,7 @@ const LeftOut: FC<{ players: RegistrationRow[]; base: string; open: boolean }> =
           <li>
             <span>
               <b>{player.playerName}</b> <span class="muted">{player.mmr === null ? 'Sin MMR' : `${fmt(player.mmr)} MMR`}</span>
-              <OwnMark mark={mmrMark(player)} />
+              <OwnMark mark={unchecked.get(player.playerId)} />
             </span>
             {player.mmr === null ? (
               <a class="btn sm" href={`/admin/jugadores/${player.playerId}`}>
@@ -629,7 +628,7 @@ export const PreviaView: FC<{
                 Nadie coincide con el filtro.
               </p>
               <UncheckedNote players={unsure} href={unsureHref} />
-              <LeftOut players={leftOut} base={base} open={open} />
+              <LeftOut players={leftOut} unchecked={unchecked} base={base} open={open} />
             </>
           )}
           <div class="draft-totals" role="status" data-draft-live="ptotals">
