@@ -51,7 +51,7 @@ export function parseOwnDotaId(raw: string): Checked<number> {
 }
 
 export const parseOwnMmr = (raw: string): Checked<number> =>
-  raw.trim() === '' ? fail('Escribe tu MMR. Si todavía no tienes, escribe 0.') : parseMmrInput(raw);
+  raw.trim() === '' ? fail('Escribe tu MMR.') : parseMmrInput(raw);
 
 function saveProfile(repo: Repository, playerId: number, profile: DotaProfile | null, now: Date): void {
   if (!profile) return;

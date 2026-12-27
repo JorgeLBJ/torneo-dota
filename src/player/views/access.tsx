@@ -53,7 +53,7 @@ const MmrField: FC<{ value?: string | undefined; error?: Child; cuts: readonly M
     id="mmr"
     label="MMR"
     error={error}
-    help="Obligatorio. Si todavía no tienes, escribe 0. Después solo lo cambia el organizador."
+    help="Obligatorio. Después solo lo cambia el organizador."
     input={{ value, inputmode: 'numeric', maxlength: 6, autocomplete: 'off', required: true }}
   >
     <span
