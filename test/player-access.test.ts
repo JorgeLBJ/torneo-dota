@@ -198,6 +198,29 @@ describe('signing in', () => {
     expect(await (await t.post('/cuenta/entrar', { email, pass: PLAYER_PASSWORD })).text()).toContain('Tu cuenta está bloqueada');
   });
 
+  it('leaves no session behind when the account is blocked or deleted while the password is being checked', async () => {
+    const [nayra, omi] = [await t.addPlayer(), await t.addPlayer({ name: 'Omi' })];
+    const read = t.repo.getPlayerAccountByEmail;
+    /** Signs in while `meanwhile` happens right after the account was read. */
+    const enterDuring = async (email: string, meanwhile: () => void) => {
+      let first = true;
+      t.repo.getPlayerAccountByEmail = (address) => {
+        const account = read(address);
+        if (first) meanwhile();
+        first = false;
+        return account;
+      };
+      return t.post('/cuenta/entrar', { email, pass: PLAYER_PASSWORD });
+    };
+    const blocked = await enterDuring(nayra.email, () => t.repo.setPlayerBlocked(nayra.id, true));
+    expect(blocked.status).toBe(403);
+    expect(await blocked.text()).toContain('Tu cuenta está bloqueada');
+    const deleted = await enterDuring(omi.email, () => void t.repo.deletePoolPlayer(omi.id));
+    expect(deleted.status).toBe(401);
+    expect(await deleted.text()).toContain('Datos incorrectos');
+    expect(t.db.prepare('SELECT COUNT(*) FROM player_sessions').pluck().get()).toBe(0);
+  });
+
   it('proves an address an admin changed before letting the player in', async () => {
     const { id } = await t.addPlayer();
     t.repo.setPlayerEmail(id, 'nueva@correo.example', false);

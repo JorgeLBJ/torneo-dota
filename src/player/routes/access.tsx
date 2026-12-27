@@ -275,9 +275,11 @@ export function accessRoutes(deps: PlayerDeps) {
     }
     // Counted before the slow hash check, so parallel guesses cannot all slip past the limit.
     if (!limits.login.consume(address(c)) || !limits.loginEmail.consume(email.value)) return c.html(<LoginPage {...page} problem="wait" />, 429);
-    const account = repo.getPlayerAccountByEmail(email.value);
-    const valid = await verifyPassword(password, account?.passwordHash ?? (await getDummyHash()));
-    if (!account || !valid) return c.html(<LoginPage {...page} problem="wrong" />, 401);
+    const known = repo.getPlayerAccountByEmail(email.value);
+    const valid = await verifyPassword(password, known?.passwordHash ?? (await getDummyHash()));
+    // The check takes a while: the account may have been blocked, deleted or changed meanwhile.
+    const account = valid ? repo.getPlayerAccountByEmail(email.value) : undefined;
+    if (!account || account.playerId !== known?.playerId || account.passwordHash !== known.passwordHash) return c.html(<LoginPage {...page} problem="wrong" />, 401);
     if (account.blockedAt) return c.html(<LoginPage {...page} problem="blocked" />, 403);
     limits.login.reset(address(c));
     limits.loginEmail.reset(email.value);
