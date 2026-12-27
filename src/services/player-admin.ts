@@ -1,7 +1,7 @@
 import { fail, ok, type Checked } from '../checked.js';
 import type { MedalCutRow, PoolPlayer, Repository } from '../db/repository.js';
 import type { PlayerSource, PlayerSummary } from '../dota/players.js';
-import { MEDAL_GAP, normalizeRoles, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, starsApart } from '../domain/pool.js';
+import { MEDAL_GAP, mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, starsApart } from '../domain/pool.js';
 import { askDota } from './accounts.js';
 
 // What an admin does with a player of the registry.
@@ -27,10 +27,11 @@ export interface RecordInput {
   roles: number[];
 }
 
+/** What a form starts with: the MMR is the latest the player said, for the admin to corroborate or correct. */
 export const valuesOf = (player: PoolPlayer): RecordValues => ({
   name: player.name,
   accountId: player.accountId === null ? '' : String(player.accountId),
-  mmr: player.mmr === null ? '' : String(player.mmr),
+  mmr: String(mmrToCheck(player) ?? ''),
   region: player.region ?? '',
   notes: player.notes ?? '',
   roles: player.roles.map(String),
@@ -49,6 +50,13 @@ export function keepChoices<T extends Pick<RecordValues, 'region' | 'roles'>>(ty
     roles: normalizeRoles(typed.roles).join(',') === roles ? player.roles.map(String) : typed.roles,
   };
 }
+
+/**
+ * The MMR of a form that is shown again without saving. `asked` is the `recheckAt` it was drawn with: a number typed about
+ * that registration gives way to the one the player gave in a later one.
+ */
+export const keepMmr = (typed: string, asked: string | undefined, player: PoolPlayer): string =>
+  asked === undefined || asked === (player.recheckAt ?? '') ? typed : String(mmrToCheck(player) ?? '');
 
 /** `ownId`: the player the record is about. `dotaRequired`: the message for an empty Dota ID. */
 export function parseRecord(
@@ -95,12 +103,14 @@ export async function lookupDota(repo: Repository, source: PlayerSource, raw: st
 
 /**
  * Corroborated players whose medal in Dota has moved away from their MMR. Whoever an admin reviewed after the last
- * consultation («Corroborar», «Guardar MMR», «Dejar igual») waits for the next one.
+ * consultation («Corroborar», «Guardar MMR», «Dejar igual») waits for the next one, and whoever registered again is
+ * decided in «Por corroborar».
  */
 export const driftedPlayers = (players: PoolPlayer[], cuts: MedalCutRow[]): PoolPlayer[] =>
   players.filter(
     (player) =>
       player.checkedAt !== null &&
+      player.recheckAt === null &&
       player.apiSyncedAt !== null &&
       player.checkedAt < player.apiSyncedAt &&
       Math.abs(starsApart(player.mmr, player.apiRankTier, cuts) ?? 0) >= MEDAL_GAP,
@@ -113,11 +123,20 @@ export function checkNewEmail(repo: Repository, playerId: number, email: string)
   return fail(`Ese correo ya lo usa la cuenta de ${repo.getPoolPlayer(owner.playerId)!.name}.`);
 }
 
-/** Writes what the admin typed; `check` also marks the Dota ID and the MMR as corroborated by them. */
-export function saveRecord(repo: Repository, player: PoolPlayer, input: Omit<RecordInput, 'accountId' | 'mmr'> & Pick<PoolPlayer, 'accountId' | 'mmr'>, admin: string, check: boolean): void {
+/**
+ * Writes what the admin typed; `check` also marks the Dota ID and the MMR as corroborated by them, `asked` being the
+ * `recheckAt` their form was drawn with.
+ */
+export function saveRecord(
+  repo: Repository,
+  player: PoolPlayer,
+  input: Omit<RecordInput, 'accountId' | 'mmr'> & Pick<PoolPlayer, 'accountId' | 'mmr'>,
+  admin: string,
+  check?: { asked: string | null },
+): void {
   repo.transaction(() => {
     const { name, accountId, mmr, region, notes, roles } = input;
     repo.updatePoolPlayer(player.id, { name, accountId, mmr, region, notes, roles }, { author: admin });
-    if (check) repo.setPlayerChecked(player.id, admin);
+    if (check) repo.setPlayerChecked(player.id, admin, check.asked);
   });
 }

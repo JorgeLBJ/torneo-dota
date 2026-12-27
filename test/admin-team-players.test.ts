@@ -71,7 +71,7 @@ describe('bench and team cards', () => {
     expect(card(html, a)).toContain('MMR promedio <b>4,000</b>');
     expect(card(html, a)).toContain('Faltan 3');
     expect(card(html, a)).toContain('Falta marcar capitán');
-    expect(card(html, a)).toContain('Indicado al crear la cuenta');
+    expect(card(html, a)).toContain('Indicado por el jugador');
     expect(card(html, b)).toContain('Completo');
     expect(card(html, b)).toContain('Capitán: <b>C1</b>');
   });
@@ -79,7 +79,7 @@ describe('bench and team cards', () => {
   it('asks to corroborate a bench player who declared the MMR', async () => {
     const ana = confirmed('Ana', { mmrDeclared: true });
     const html = await page();
-    expect(bench(html)).toContain('Indicado al crear la cuenta');
+    expect(bench(html)).toContain('Indicado por el jugador');
     expect(bench(html)).toContain(`href="/admin/jugadores/${ana.id}"`);
   });
 

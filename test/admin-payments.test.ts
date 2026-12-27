@@ -25,7 +25,8 @@ beforeEach(async () => {
 
 const fresh = (id = reg.id) => t.repo.getRegistration(id)!;
 const seen = (id = reg.id) => `${fresh(id).state}.${fresh(id).proofId ?? 0}`;
-const act = (verb: string, form: Record<string, string | string[]> = {}, id = reg.id) => t.post(`/admin/pagos/${id}/${verb}`, { seen: seen(id), ...form }, sid);
+const act = (verb: string, form: Record<string, string | string[]> = {}, id = reg.id) =>
+  t.post(`/admin/pagos/${id}/${verb}`, { seen: seen(id), ...(verb === 'corroborar' ? { asked: fresh(id).recheckAt ?? '' } : {}), ...form }, sid);
 const html = async (path: string) => (await t.get(path, sid)).text();
 const text = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 const kinds = (id = reg.id) => t.repo.listRegistrationEvents(id).map((event) => event.kind);
@@ -50,7 +51,7 @@ describe('the inbox', () => {
     expect(shown).toContain('Relámpago Enero: 0 de');
     expect(shown).toContain('El monto coincide');
     expect(shown).toContain('MMR por corroborar');
-    expect(shown).toContain('Indicado al crear la cuenta');
+    expect(shown).toContain('Indicó 4,310 MMR.');
     expect(shown).toContain('Revisa tu Yape (Marco Salas) antes de confirmar.');
     expect(await html(`/admin/pagos?ver=${reg.id}`)).toContain(`src="/admin/pagos/${reg.id}/captura/${reg.proofId}"`);
   });
@@ -148,7 +149,7 @@ describe('the review', () => {
 
   it('shows a request without cost, with no screenshot to look at', async () => {
     const free = openTournament(t.repo, { name: 'Gratis', slug: 'gratis', feePen: 0, feeEur: 0 });
-    const request = submitRegistration(t.repo, free.id, nayra.id, null, t.clock.now);
+    const request = submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, payment: null }, t.clock.now);
     if (!request.ok) throw new Error(request.error);
     const page = await html(`/admin/pagos/${request.value.id}`);
     expect(text(page)).toContain('Sin costo');

@@ -1,6 +1,7 @@
 import type { Child, FC } from 'hono/jsx';
 import type { PaymentMethod, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
 import { bare, METHOD_INFO } from '../../domain/payment-methods.js';
+import type { MedalCut } from '../../domain/pool.js';
 import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, OPERATION_MAX, PAY_METHODS, type PayMethod, seatsLeftText } from '../../domain/registrations.js';
 import { shortDate, shortDateTime, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
@@ -8,7 +9,7 @@ import { Icon, MethodIcon, MethodTag, type IconName } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
-import { Alert, Field, PanelPage } from './layout.js';
+import { Alert, Field, MmrField, PanelPage } from './layout.js';
 
 export const registrationPath = (id: number) => `/cuenta/inscripciones/${id}`;
 export const registerPath = (slug: string) => `/cuenta/torneos/${slug}/inscribirme`;
@@ -259,7 +260,15 @@ const Account: FC<{ account: PaymentMethod; tournament: Tournament }> = ({ accou
   );
 };
 
+/** The MMR of the form: every registration asks for it again. */
+export interface OwnMmrValue {
+  value: string;
+  error?: string | undefined;
+}
+
 export interface PayPageProps extends RegisterData {
+  mmr: OwnMmrValue;
+  cuts: readonly MedalCut[];
   methods: PaymentMethod[];
   values: PayValues;
   errors?: PayErrors;
@@ -267,22 +276,31 @@ export interface PayPageProps extends RegisterData {
   help: string | null;
 }
 
-export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, methods, values, errors = {}, alert, help }) => {
+export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, mmr, cuts, methods, values, errors = {}, alert, help }) => {
   const { tournament } = card;
   const free = card.price === 'Gratis';
   const action = registerPath(tournament.slug);
+  const today = (step?: number) => (
+    <section class="pt-card">
+      <h2 class="pt-h2">
+        {step ? <i>{step}</i> : null} Tu MMR de hoy
+      </h2>
+      <MmrField value={mmr.value} error={mmr.error} help="Es el último que tenemos. Si cambió, escribe el de hoy: el organizador lo corrobora en cada torneo." cuts={cuts} />
+    </section>
+  );
   return (
     <PanelPage title="Inscribirme" active="panel" player={player} flash={flash} scripts={['portal-pay.js']}>
       <Back />
       <Head title="Inscribirme">
         {free
-          ? 'Este torneo no tiene costo. Envía tu solicitud y el organizador la confirma.'
-          : 'Paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.'}
+          ? 'Este torneo no tiene costo. Indica tu MMR y envía tu solicitud: el organizador la confirma.'
+          : 'Indica tu MMR, paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.'}
       </Head>
       {alert ? <Alert kind="error">{alert}</Alert> : null}
       <div class="pay">
         {free ? (
-          <form class="pay-steps" method="post" action={action}>
+          <form class="pay-steps" method="post" action={action} novalidate>
+            {today()}
             <section class="pt-card">
               <h2 class="pt-h2">Sin costo</h2>
               <p class="muted">No tienes que pagar ni adjuntar ninguna captura.</p>
@@ -309,9 +327,10 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, methods, v
           </div>
         ) : (
           <form class="pay-steps pay-form" method="post" action={action} enctype="multipart/form-data" novalidate>
+            {today(1)}
             <section class="pt-card">
               <h2 class="pt-h2">
-                <i>1</i>
+                <i>2</i>
                 {methods.map(({ method }) => {
                   const amount = formatMoney(feeOf(tournament, currencyOf(method)), currencyOf(method));
                   return <span data-for={method}>{method === 'iban' ? `Paga ${amount} por transferencia` : `Paga ${amount} con ${METHOD_NAMES[method]}`}</span>;
@@ -340,7 +359,7 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, methods, v
             </section>
             <section class="pt-card">
               <h2 class="pt-h2">
-                <i>2</i> Adjunta la captura
+                <i>3</i> Adjunta la captura
               </h2>
               <Alert kind="warn" title="Mensaje del organizador">
                 {tournament.payMessage || PAY_MESSAGE}

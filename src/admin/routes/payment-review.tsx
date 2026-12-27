@@ -1,12 +1,12 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer, RegistrationRow } from '../../db/repository.js';
 import { askingWarnings, correctionMessage, correctionReasons, isPending } from '../../domain/payment-review.js';
-import { normalizeRoles, parseAccountId, parseMmrInput } from '../../domain/pool.js';
+import { mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput } from '../../domain/pool.js';
 import { isPayMethod } from '../../domain/registrations.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify, sendReminder, unreachable, type Delivery, type Notice } from '../../services/notices.js';
-import { keepChoices, saveRecord } from '../../services/player-admin.js';
+import { keepChoices, keepMmr, saveRecord } from '../../services/player-admin.js';
 import {
   askCorrection,
   checkSeen,
@@ -90,7 +90,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const box: CorroborateBox | undefined =
       !registration.checked && isPending(registration.state)
         ? {
-            values: { dota: String(player.accountId ?? ''), mmr: String(player.mmr ?? ''), region: player.region ?? '', roles: player.roles },
+            values: { dota: String(player.accountId ?? ''), mmr: String(mmrToCheck(player) ?? ''), region: player.region ?? '', roles: player.roles },
             ...corroborate,
             regions: repo.listPoolRegions(),
             cuts: repo.listMedalCuts(),
@@ -137,7 +137,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const dota = (c.req.query('dota') ?? '').trim();
     const valuesFor = (player: PoolPlayer) => ({
       dota,
-      mmr: (c.req.query('mmr') ?? '').trim(),
+      mmr: keepMmr((c.req.query('mmr') ?? '').trim(), c.req.query('asked'), player),
       ...choices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', player),
     });
     const id = parseAccountId(dota);
@@ -273,7 +273,8 @@ export function paymentReviewRoutes(deps: Deps) {
   decision('corroborar', (c, registration, body) => {
     const player = repo.getPoolPlayer(registration.playerId)!;
     const values = { dota: str(body, 'dota'), mmr: str(body, 'mmr'), ...choices({ region: str(body, 'region'), roles: strList(body, 'roles') }, str(body, 'was'), player) };
-    const wrong = (field: 'dota' | 'mmr', text: string) => show(c, registration, { corroborate: { values, error: { field, text } }, status: 400 });
+    const wrong = (field: 'dota' | 'mmr', text: string) =>
+      show(c, registration, { corroborate: { values: { ...values, mmr: keepMmr(values.mmr, str(body, 'asked'), player) }, error: { field, text } }, status: 400 });
     const dota = parseAccountId(values.dota);
     if (!dota.ok) return wrong('dota', dota.error);
     if (dota.value === null) return wrong('dota', 'Falta el ID de Dota. Es obligatorio para corroborar.');
@@ -283,9 +284,10 @@ export function paymentReviewRoutes(deps: Deps) {
     if (!mmr.ok) return wrong('mmr', mmr.error);
     const region = repo.listPoolRegions().some((item) => item.code === values.region) ? values.region : null;
     const { name, notes } = player;
-    saveRecord(repo, player, { name, notes, region, roles: values.roles, accountId: dota.value, mmr: mmr.value }, adminName(c), true);
+    saveRecord(repo, player, { name, notes, region, roles: values.roles, accountId: dota.value, mmr: mmr.value }, adminName(c), { asked: str(body, 'asked') || null });
     changed(registration);
-    const was = registration.mmrDeclared && registration.mmr !== mmr.value ? ` (al crear su cuenta indicó ${registration.mmr?.toLocaleString('es-PE')})` : '';
+    const said = registration.mmrDeclared ? registration.mmr : registration.mmrStated;
+    const was = said !== null && said !== mmr.value ? ` (el jugador indicó ${said.toLocaleString('es-PE')})` : '';
     setFlash(c, 'ok', `Corroboraste a ${player.name}: ID de Dota ${dota.value}, ${mmr.value.toLocaleString('es-PE')} MMR${was}.`);
     return c.redirect(reviewUrl(registration.id), 303);
   });

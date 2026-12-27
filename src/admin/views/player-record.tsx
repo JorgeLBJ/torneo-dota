@@ -1,14 +1,14 @@
 import type { FC } from 'hono/jsx';
 import type { MedalCutRow, MmrEntry, PlayerAccount, PoolPlayer, PoolRegion } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
-import { NAME_MAX, NOTES_MAX, medalForMmr, medalFromRankTier } from '../../domain/pool.js';
+import { NAME_MAX, NOTES_MAX, isUnchecked, medalForMmr, medalFromRankTier, mmrPending, mmrStory, mmrToCheck } from '../../domain/pool.js';
 import type { RegistrationState } from '../../domain/registrations.js';
 import type { Lookup, RecordErrors, RecordValues } from '../../services/player-admin.js';
 import { Select } from './parts.js';
 import {
   BlockedTag,
   CheckTag,
-  DrawnChoices,
+  Drawn,
   FieldError,
   MatchNote,
   MedalBadge,
@@ -48,7 +48,9 @@ export interface RecordProps {
   mail: { value: string; error?: string | undefined };
 }
 
-const who = (player: PoolPlayer, entry: MmrEntry) => (entry.origin === 'player' ? `${player.name}, al crear su cuenta` : (entry.author ?? 'admin'));
+/** Who gave each MMR. The oldest line is the sign-up; any other of the player came with a registration. */
+const who = (player: PoolPlayer, entry: MmrEntry, oldest: boolean) =>
+  entry.origin === 'player' ? `${player.name}, ${oldest ? 'al crear su cuenta' : 'al inscribirse'}` : (entry.author ?? 'admin');
 
 const Says: FC<{ summary: PlayerSummary; mmr: string; cuts: MedalCutRow[] }> = ({ summary, mmr, cuts }) => (
   <>
@@ -74,7 +76,7 @@ const DotaInput: FC<{ values: RecordValues; error: string | undefined; form?: st
 const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, rejected }) => (
   <section class="compare">
     <div>
-      <h2>Lo que indicó al crear su cuenta</h2>
+      <h2>Lo que indicó el jugador</h2>
       <dl class="kv">
         <div>
           <dt>Correo</dt>
@@ -94,7 +96,7 @@ const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, reject
               </>
             ) : (
               <>
-                {player.accountId}
+                {player.accountId} {player.checkedAt ? <CheckTag player={player} /> : null}
                 <input type="hidden" name="accountId" value={values.accountId} form="ficha" />
               </>
             )}
@@ -104,8 +106,8 @@ const Compare: FC<RecordProps> = ({ player, values, errors, cuts, lookup, reject
         <div>
           <dt>MMR</dt>
           <dd class="mmr-line">
-            <b class="num">{num(player.mmr)}</b>
-            <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
+            <b class="num">{num(mmrToCheck(player))}</b>
+            <MedalBadge medal={medalForMmr(mmrToCheck(player), cuts)} />
           </dd>
         </div>
       </dl>
@@ -152,14 +154,14 @@ const EmailPill: FC<{ verified: boolean }> = ({ verified }) =>
 /** The competitive data: the form of the record. */
 const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, lookup }) => {
   const action = `/admin/jugadores/${player.id}`;
-  const unchecked = !player.checkedAt;
-  const own = unchecked && player.mmrDeclared;
+  const unchecked = isUnchecked(player);
+  const own = mmrPending(player);
   return (
     <form id="ficha" method="post" action={action} class="card stack" novalidate>
       <div>
         <h2>Datos competitivos</h2>
         <p class="muted lead">El nombre y el MMR solo los cambia un administrador. El jugador elige sus roles y su región en su ficha; aquí también puedes corregirlos.</p>
-        <DrawnChoices player={player} />
+        <Drawn player={player} />
       </div>
       <div class="fields">
         {unchecked ? null : (
@@ -194,7 +196,7 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
           <FieldError id="mmr" error={errors.mmr} />
           {own ? (
             <p>
-              <b>Indicado al crear la cuenta: {num(player.mmr)}.</b> Corrígelo si no va con su medalla en Dota.
+              <b>{mmrStory(player)}</b> Corrígelo si no va con su medalla en Dota.
             </p>
           ) : null}
         </div>
@@ -222,7 +224,7 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
         <button class="btn pri" type="submit" name="accion" value={unchecked ? 'corroborar' : 'guardar'}>
           {unchecked ? 'Corroborar' : 'Guardar cambios'}
         </button>
-        {unchecked && lookup && 'summary' in lookup ? (
+        {!player.checkedAt && lookup && 'summary' in lookup ? (
           <button class="btn" type="submit" formaction={`${action}/rechazar-id`}>
             No es su cuenta
           </button>
@@ -238,7 +240,7 @@ const AccountBox: FC<RecordProps> = ({ player, account }) => {
     <section class="card stack account">
       <h2>Cuenta</h2>
       <dl class="kv">
-        {player.checkedAt ? (
+        {isUnchecked(player) ? null : (
           <>
             <div>
               <dt>Correo</dt>
@@ -253,7 +255,7 @@ const AccountBox: FC<RecordProps> = ({ player, account }) => {
               </dd>
             </div>
           </>
-        ) : null}
+        )}
         <div>
           <dt>Registrado</dt>
           <dd>{account.createdText}</dd>
@@ -314,7 +316,7 @@ const History: FC<RecordProps> = ({ player, history, cuts }) => (
           </tr>
         </thead>
         <tbody>
-          {history.map((entry) => (
+          {history.map((entry, at) => (
             <tr>
               <td data-label="Fecha">{entry.dateText}</td>
               <td data-label="MMR">
@@ -323,7 +325,7 @@ const History: FC<RecordProps> = ({ player, history, cuts }) => (
               <td data-label="Medalla">
                 <MedalBadge medal={medalForMmr(entry.mmr, cuts)} />
               </td>
-              <td data-label="Quién">{who(player, entry)}</td>
+              <td data-label="Quién">{who(player, entry, at === history.length - 1)}</td>
             </tr>
           ))}
         </tbody>
@@ -412,7 +414,7 @@ const DangerZone: FC<RecordProps> = ({ player, reasons }) => (
 
 export const RecordView: FC<RecordProps> = (props) => {
   const { player, values, errors, account, pending, mail, open } = props;
-  const unchecked = !player.checkedAt;
+  const unchecked = isUnchecked(player);
   return (
     <>
       <div class="head">

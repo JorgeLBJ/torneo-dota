@@ -30,6 +30,12 @@ export interface Payment {
   proof: Uint8Array;
 }
 
+/** What a player sends to register: the MMR they have now and the payment, null in a tournament without cost. */
+export interface SignUp {
+  mmr: number;
+  payment: Payment | null;
+}
+
 /** Where the registration left the player: what the screens tell the admin. */
 export interface Decision {
   registration: RegistrationRow;
@@ -86,14 +92,13 @@ export function checkCanRegister(repo: Repository, tournament: Tournament, playe
   return repo.getLiveRegistration(tournament.id, playerId) ? fail('Ya tienes una inscripción en este torneo.') : ok(true);
 }
 
-/** The player's request: with its payment, or null in a tournament without cost. */
-export function submitRegistration(
-  repo: Repository,
-  tournamentId: number,
-  playerId: number,
-  payment: Payment | null,
-  now: Date,
-): Checked<RegistrationRow> {
+/** The player's request. Whatever was corroborated for an earlier tournament, their MMR has to be corroborated for this one. */
+export function submitRegistration(repo: Repository, tournamentId: number, playerId: number, { mmr, payment }: SignUp, now: Date): Checked<RegistrationRow> {
+  const sent = (id: number): Checked<RegistrationRow> => {
+    repo.logRegistrationEvent(id, 'enviado', { message: `Indicó ${mmr.toLocaleString('es-PE')} MMR.` });
+    repo.askMmrCheck(playerId, mmr);
+    return ok(repo.getRegistration(id)!);
+  };
   return repo.transaction(() => {
     // Read again inside the transaction: the price or the places may have changed since the page was opened.
     const tournament = repo.getTournamentById(tournamentId);
@@ -103,8 +108,7 @@ export function submitRegistration(
     if (!payment) {
       if (!isFree(tournament)) return fail('Este torneo ahora tiene costo. Vuelve a abrir la página para pagar.');
       const registration = repo.createRegistration({ tournamentId, playerId, state: 'revision', source: 'web', method: 'gratis', currency: 'PEN', amount: 0, fee: 0 });
-      repo.logRegistrationEvent(registration.id, 'enviado');
-      return ok(registration);
+      return sent(registration.id);
     }
     if (isFree(tournament)) return fail('Este torneo ahora es gratis: no tienes que pagar.');
     if (!tournament.payMethods.includes(payment.method) || feeOf(tournament, currencyOf(payment.method)) === 0) return fail('Este torneo ya no acepta ese medio de pago. Elige otro.');
@@ -112,8 +116,7 @@ export function submitRegistration(
     const currency = currencyOf(paid.method);
     const registration = repo.createRegistration({ tournamentId, playerId, state: 'revision', source: 'web', ...paid, currency, fee: feeOf(tournament, currency) });
     repo.addRegistrationProof(registration.id, proof);
-    repo.logRegistrationEvent(registration.id, 'enviado');
-    return ok(repo.getRegistration(registration.id)!);
+    return sent(registration.id);
   });
 }
 
@@ -285,6 +288,8 @@ export function registerByHand(repo: Repository, tournamentId: number, player: P
     const created = repo.createRegistration({ ...rest, tournamentId, playerId: player.id, state: 'confirmado', source: 'manual', method, currency, amount, fee: feeOf(tournament, currency), admin });
     if (proof) repo.addRegistrationProof(created.id, proof);
     repo.logRegistrationEvent(created.id, 'confirmado', { author: admin });
+    // One that takes the place of what the player sent keeps the MMR they gave there, corroborated or not.
+    if (!live) repo.askMmrCheck(player.id, null);
     return ok({ registration: repo.getRegistration(created.id)!, moved: joinTournament(repo, tournamentId, player.id), keptInTeam: false });
   });
 }

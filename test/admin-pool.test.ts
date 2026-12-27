@@ -35,7 +35,7 @@ describe('jugadores: the list (S2)', () => {
     add('Vonn');
     const html = await page();
     expect(html).toContain('<h1>Jugadores</h1>');
-    expect(html).toContain('Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.');
+    expect(html).toContain('Todas las personas que crearon su cuenta. Cada una indica su MMR en cada torneo y tú lo corroboras.');
     expect(html).not.toMatch(/bolsa|Por contactar|name="status"/i);
     expect(html).toContain('href="/admin/jugadores/medallas"');
   });
@@ -75,9 +75,9 @@ describe('jugadores: the list (S2)', () => {
     const [first, second] = rows(html).split('</tr>');
     expect(html).toContain('<th scope="col">ID de Dota</th>');
     expect(html).not.toContain('Cuenta e ID');
-    for (const text of ['nayra@correo.example', '86745912', 'Por corroborar', 'Indicado al crear la cuenta', 'Por revisar', `href="/admin/jugadores/${nayra.id}"`]) expect(first).toContain(text);
+    for (const text of ['nayra@correo.example', '86745912', 'Por corroborar', 'Indicado por el jugador', 'Por revisar', `href="/admin/jugadores/${nayra.id}"`]) expect(first).toContain(text);
     for (const text of ['111222', '>Corroborado<', 'Divino IV', 'No inscrito']) expect(second).toContain(text);
-    expect(second).not.toMatch(/Por corroborar|Indicado al crear/);
+    expect(second).not.toMatch(/Por corroborar|Indicado por/);
     expect(html).toContain('Relámpago Enero</th>');
     expect(html).toContain('Mostrando <b>2</b> de <b>2</b> jugadores: <b>0</b> Inmortal, <b>1</b> por corroborar.');
   });
@@ -175,7 +175,7 @@ describe('jugadores: por corroborar (S3, S5)', () => {
     const html = await page(url);
     expect(html.indexOf('<b>Zed</b>')).toBeLessThan(html.indexOf('<b>Abel</b>'));
     expect(html).not.toContain('<b>Sinelli</b>');
-    expect(html).toContain('Indicado al crear la cuenta: 4,310');
+    expect(html).toContain('Indicó 4,310 MMR.');
     expect(html).toContain('Cada jugador se corrobora por separado.');
   });
 

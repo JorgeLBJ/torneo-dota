@@ -2,6 +2,7 @@ import { raw } from 'hono/html';
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import { assetUrl } from '../../assets.js';
 import { Icon, type IconName } from '../../icons.js';
+import { medalLabel, MEDAL_ORDER, MMR_MAX, type MedalCut, type MmrStanding } from '../../domain/pool.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
@@ -167,6 +168,31 @@ export const Field: FC<PropsWithChildren<FieldProps>> = ({ id, label, error, hel
     {help ? <small id={`${id}-help`}>{help}</small> : null}
   </div>
 );
+
+/** The MMR as typed, with the medal it gives beside it (portal.js): a quick way to notice a mistyped number. */
+export const MmrField: FC<{ value?: string | undefined; error?: Child; help: string; cuts: readonly MedalCut[] }> = ({ value, error, help, cuts }) => (
+  <Field id="mmr" label="MMR" error={error} help={help} input={{ value, inputmode: 'numeric', maxlength: 6, autocomplete: 'off', required: true }}>
+    <span
+      class="mmr-medal"
+      id="mmr-medal"
+      role="status"
+      hidden
+      data-max={MMR_MAX}
+      data-cuts={JSON.stringify(cuts.map((cut) => ({ from: cut.minMmr, tier: MEDAL_ORDER.indexOf(cut.medal) + 1, label: medalLabel(cut.medal, cut.star) })))}
+    ></span>
+  </Field>
+);
+
+/** What a player reads about their own MMR while it waits to be corroborated; empty when nothing else needs saying. */
+export function ownMmrNote({ mmr, mmrDeclared, recheckAt, mmrStated }: MmrStanding): string {
+  if (mmrDeclared) return 'Es el que indicaste. El organizador lo revisa y puede corregirlo.';
+  if (recheckAt === null) return '';
+  const every = 'El organizador lo corrobora en cada torneo.';
+  if (mmrStated === null) return every;
+  const said = `Indicaste ${mmrStated.toLocaleString('en-US')} MMR.`;
+  if (mmrStated === mmr || mmr === null) return `${said} ${every}`;
+  return `${said} Hasta que el organizador lo corrobore cuenta el de antes, ${mmr.toLocaleString('en-US')}.`;
+}
 
 /** A password that can be read with «Mostrar», which the script brings in because it does nothing without it. */
 export const PasswordField: FC<FieldProps> = ({ id, label, error, help, input }) => (

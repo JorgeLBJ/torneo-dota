@@ -90,12 +90,12 @@ describe('record (S3)', () => {
     const nayra = await signUp();
     const paid = sendPayment(t.repo, tournament.id, nayra.id);
     const html = await page(url(nayra.id));
-    expect(html).toContain('Lo que indicó al crear su cuenta');
-    expect(html).toContain('<b>Indicado al crear la cuenta: 4,310.</b>');
+    expect(html).toContain('Lo que indicó el jugador');
+    expect(html).toContain('<b>Indicó 4,310 MMR.</b>');
     expect(html).toContain('Su pago de <b>S/ 30.00</b> por Relámpago Enero está por revisar.');
     expect(html).toContain(`href="/admin/pagos/${paid.id}"`);
     expect(html).toContain('>Corroborar</button>');
-    const res = await save(nayra, { mmr: '4400', accion: 'corroborar' });
+    const res = await save(nayra, { mmr: '4400', accion: 'corroborar', asked: get(nayra.id)!.recheckAt! });
     expect(await flashText(t, res, cookie)).toContain('Datos corroborados.');
     expect(get(nayra.id)).toMatchObject({ mmr: 4400, checkedBy: 'admin', mmrDeclared: false });
     const after = await page(url(nayra.id));
@@ -103,7 +103,7 @@ describe('record (S3)', () => {
     expect(after).toContain('Nayra, al crear su cuenta');
     expect(after).toContain('nayra@correo.example');
     expect(after).toContain('Verificado');
-    expect(after).not.toContain('Lo que indicó al crear su cuenta');
+    expect(after).not.toContain('Lo que indicó el jugador');
   });
 
   it('keeps the roles and region the player chose while the admin had the record open', async () => {
@@ -304,7 +304,7 @@ describe('a free request waiting', () => {
   it('is not called a payment of zero', async () => {
     const free = openTournament(t.repo, { name: 'Copa Libre', slug: 'copa-libre', feePen: 0, feeEur: 0 });
     const nayra = await signUp();
-    expect(submitRegistration(t.repo, free.id, nayra.id, null, new Date()).ok).toBe(true);
+    expect(submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, payment: null }, new Date()).ok).toBe(true);
     const html = (await page(url(nayra.id))).replace(/<[^>]+>/g, '');
     expect(html).toContain('Su solicitud para Copa Libre está por revisar.');
     expect(html).not.toContain('0.00');

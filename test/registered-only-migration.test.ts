@@ -141,6 +141,10 @@ describe('migration 031: only registered players', () => {
       DELETE FROM tournaments WHERE id <> 5;`);
     const before = [draw(5), all('SELECT * FROM pool_players'), all('SELECT * FROM registrations'), all('SELECT * FROM tournaments')];
     upgrade();
+    // What migration 032 adds, empty.
+    const added = ['mmr_recheck_at', 'mmr_stated'];
+    for (const row of all('SELECT * FROM pool_players') as Record<string, unknown>[]) expect(added.map((name) => row[name])).toEqual([null, null]);
+    for (const name of added) db.exec(`ALTER TABLE pool_players DROP COLUMN ${name}`);
     expect([draw(5), all('SELECT * FROM pool_players'), all('SELECT * FROM registrations'), all('SELECT * FROM tournaments')]).toEqual(before);
   });
 

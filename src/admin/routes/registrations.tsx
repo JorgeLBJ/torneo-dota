@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Tournament } from '../../db/repository.js';
-import { medalForMmr, positionShort } from '../../domain/pool.js';
+import { isUnchecked, medalForMmr, mmrMark, positionShort } from '../../domain/pool.js';
 import { formatMoney, METHOD_NAMES } from '../../domain/registrations.js';
 import { shortDateTime } from '../../format/human.js';
 import { publicOrigin } from '../../security.js';
@@ -40,7 +40,7 @@ export function registrationRoutes(deps: Deps) {
     const twin = r.operation ? repo.findConfirmedOperation(r.operation, r.id) : undefined;
     if (twin) found.push(`La operación ${r.operation} ya la usó ${twin.playerName}.`);
     if (r.amount < r.fee) found.push(`Envió ${formatMoney(r.amount, r.currency)} y el costo es ${formatMoney(r.fee, r.currency)}.`);
-    if (!player.checkedAt) found.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
+    if (isUnchecked(player)) found.push(`${player.checkedAt ? 'MMR' : 'ID de Dota y MMR'} por corroborar. No frena su inscripción.`);
     return found;
   }
 
@@ -71,7 +71,7 @@ export function registrationRoutes(deps: Deps) {
       player.name,
       player.region ?? '',
       player.mmr === null ? '' : String(player.mmr),
-      player.mmrDeclared ? 'Indicado al crear la cuenta' : '',
+      mmrMark(player),
       medalForMmr(player.mmr, cuts)?.label ?? 'Sin medalla',
       player.roles.map(positionShort).join(' '),
       METHOD_NAMES[r.method],

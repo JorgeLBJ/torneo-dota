@@ -384,7 +384,7 @@ Toby Q|PE|2480||tobyq|sin|||||`;
    * carries this mark on every admin screen, always with the same words. An MMR set by an admin has no mark.
    */
   MOCK.isOwnMmr = (p) => !p.checked;
-  MOCK.ownMmr = (p, text = 'Indicado al crear la cuenta') => (MOCK.isOwnMmr(p) ? `<small class="mmr-own">${text}</small>` : '');
+  MOCK.ownMmr = (p, text = 'Indicado por el jugador') => (MOCK.isOwnMmr(p) ? `<small class="mmr-own">${text}</small>` : '');
 
   // Small forms: nothing goes on with a field empty or wrong. The message goes under the field and leaves when it is edited.
   MOCK.RULES = {

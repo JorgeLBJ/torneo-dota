@@ -149,7 +149,7 @@ describe('previa: the «Dejar fuera» dialog', () => {
     const player = paid('Hunter', { mmr: 4310, mmrDeclared: true });
     const dialog = dialogOf(await page(), player);
     expect(dialog).toContain('¿Dejar fuera a Hunter de la previa?');
-    expect(dialog).toContain('4,310 MMR, indicado al crear la cuenta. Pagó S/ 30.00 con Yape.');
+    expect(dialog).toContain('4,310 MMR, indicado por el jugador. Pagó S/ 30.00 con Yape.');
     expect(dialog).toContain('No entra en el sorteo de esta previa.');
     expect(dialog).toContain('Su inscripción sigue confirmada y su pago queda registrado.');
     expect(dialog).toContain('Sigue ocupando su cupo en el torneo.');
@@ -163,7 +163,7 @@ describe('previa: the «Dejar fuera» dialog', () => {
   it('says an exempt player did not pay and offers no refund', async () => {
     const player = byHand('Exento', { mmr: 3000 });
     const dialog = dialogOf(await page(), player);
-    expect(dialog).toContain('3,000 MMR. Está exonerado: no pagó.');
+    expect(dialog).toContain('3,000 MMR, por corroborar. Está exonerado: no pagó.');
     expect(dialog).not.toContain('devolverle');
   });
 
@@ -202,17 +202,19 @@ describe('previa: payments, unchecked players and the empty state', () => {
 
   it('marks the MMR nobody has checked and asks to corroborate it', async () => {
     const player = byHand('Nayra', { mmr: 4310, mmrDeclared: true });
-    byHand('Omi');
+    // Corroborated for this tournament: not asked for.
+    const omi = byHand('Omi');
+    t.repo.setPlayerChecked(omi.id, 'admin', t.repo.getPoolPlayer(omi.id)!.recheckAt);
     const html = await page();
     expect(html).toContain('Por corroborar: Nayra');
-    expect(html).toContain('Entra al sorteo con 4,310, el MMR que indicó al crear su cuenta. Conviene revisarlo antes de girar.');
+    expect(html).toContain('Entra al sorteo con 4,310. Conviene corroborarlo antes de girar.');
     expect(html).toContain('MMR por corroborar: 1 inscrito');
     expect(html).toContain(`href="/admin/jugadores/${player.id}"`);
-    expect(between(html, 'data-name="Nayra"', '</li>')).toContain('MMR indicado al crear la cuenta');
+    expect(between(html, 'data-name="Nayra"', '</li>')).toContain('MMR indicado por el jugador');
     await drop(player);
     const without = await page();
     expect(without).not.toContain('Por corroborar: Nayra');
-    expect(leftOut(without)).toContain('MMR indicado al crear la cuenta');
+    expect(leftOut(without)).toContain('MMR indicado por el jugador');
   });
 
   it('lists several unchecked players together', async () => {

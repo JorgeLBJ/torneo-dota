@@ -1,13 +1,13 @@
 import type { FC } from 'hono/jsx';
 import type { MedalCutRow, PoolPlayer, PoolRegion, RegistrationRow, Tournament } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
-import { DEFAULT_REGION, MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, starsApart, type Medal } from '../../domain/pool.js';
+import { DEFAULT_REGION, MEDAL_NAMES, MEDAL_ORDER, POSITIONS, medalBand, medalForMmr, medalFromRankTier, medalLabel, mmrPending, mmrStory, mmrToCheck, isUnchecked, starsApart, type Medal } from '../../domain/pool.js';
 import type { Lookup } from '../../services/player-admin.js';
 import { Select } from './parts.js';
 import {
   BlockedTag,
   CheckTag,
-  DrawnChoices,
+  Drawn,
   FieldError,
   MatchNote,
   MedalBadge,
@@ -167,7 +167,7 @@ const PlayerTable: FC<ListProps> = ({ view, shown, players, cuts, tournament, re
                 </td>
                 <td data-label="MMR" class="num">
                   {num(player.mmr)}
-                  <OwnMmr declared={player.mmrDeclared} />
+                  <OwnMmr player={player} />
                 </td>
                 <td data-label="Medalla">
                   <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
@@ -208,7 +208,7 @@ const Says: FC<{ summary: PlayerSummary; mmr: string; cuts: MedalCutRow[] }> = (
 
 const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }) => (
   <section class="card verify-card">
-    <p class="verify-lead">El jugador indicó su ID de Dota y su MMR al crear su cuenta. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
+    <p class="verify-lead">El jugador indica su ID de Dota al crear su cuenta y su MMR en cada inscripción. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
     <ul class="verify" aria-label="Cuentas por corroborar">
       {shown.length === 0 ? (
         <li>
@@ -222,7 +222,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
               : {
                   id: player.id,
                   accountId: player.accountId === null ? '' : String(player.accountId),
-                  mmr: player.mmr === null ? '' : String(player.mmr),
+                  mmr: String(mmrToCheck(player) ?? ''),
                   region: player.region ?? DEFAULT_REGION,
                   roles: player.roles.map(String),
                 };
@@ -232,7 +232,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
             <li id={`jugador-${player.id}`}>
               <form method="post" action={`/admin/jugadores/${player.id}/corroborar`}>
                 <input type="hidden" name="ver" value="porcorroborar" />
-                <DrawnChoices player={{ ...player, region: player.region ?? DEFAULT_REGION }} />
+                <Drawn player={{ ...player, region: player.region ?? DEFAULT_REGION }} />
                 <div class="who-col">
                   <Who player={player} />
                   <span>
@@ -262,9 +262,9 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
                   </label>
                   <input id={mmr} name="mmr" class="wide-input" value={row.mmr} inputmode="numeric" data-digits maxlength="5" placeholder="Ej. 3200" {...invalid(mmr, row.errors?.mmr)} />
                   <FieldError id={mmr} error={row.errors?.mmr} />
-                  {player.mmrDeclared ? <small class="mmr-own">Indicado al crear la cuenta: {num(player.mmr)}</small> : null}
+                  {mmrPending(player) ? <small class="mmr-own">{mmrStory(player)}</small> : null}
                   <div class="verify-medal">
-                    <MedalBadge medal={medalForMmr(player.mmr, cuts)} />
+                    <MedalBadge medal={medalForMmr(mmrToCheck(player), cuts)} />
                   </div>
                   <label class="f" for={`region-${player.id}`}>
                     Región
@@ -365,7 +365,7 @@ const Foot: FC<ListProps> = ({ view, shown, players, cuts }) => {
         <span class="pool-counters">
           <span>
             Mostrando <b>{shown.length}</b> de <b>{players.length}</b> jugadores: <b>{count((p) => medalForMmr(p.mmr, cuts)?.medal === 'immortal')}</b> Inmortal,{' '}
-            <b>{count((p) => !p.checkedAt)}</b> por corroborar.
+            <b>{count(isUnchecked)}</b> por corroborar.
           </span>
         </span>
       ) : view === 'bloqueados' && shown.length === 0 ? null : (
@@ -389,7 +389,7 @@ export const PoolView: FC<ListProps> = (props) => {
       <div class="head">
         <div>
           <h1>Jugadores</h1>
-          <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.</p>
+          <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR en cada torneo y tú lo corroboras.</p>
         </div>
         <div class="actions">
           {withDotaId.length > 0 ? (

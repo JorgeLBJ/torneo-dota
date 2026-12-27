@@ -90,7 +90,7 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
           <small>
             {player.email}. {regionLabel}, {num(player.mmr)} MMR{cancelled ? '. Inscripción anulada' : ''}
           </small>
-          <OwnMmr declared={player.mmrDeclared} />
+          <OwnMmr player={player} />
         </span>
         <span class="tags">
           {live ? <StatePill state={live.state} /> : null}
@@ -99,7 +99,7 @@ const Row: FC<{ item: ListedPlayer; checked: boolean; cuts: MedalCut[] }> = ({ i
       </label>
       <span hidden class="row-mmr">
         <MedalBadge medal={medalForMmr(player.mmr, cuts)} /> <span class="num">{num(player.mmr)} MMR</span>
-        <OwnMmr declared={player.mmrDeclared} />
+        <OwnMmr player={player} />
       </span>
     </li>
   );
@@ -257,7 +257,7 @@ export const ManualView: FC<ManualProps> = ({ seen, tournaments, tournament, pla
             {chosen ? (
               <>
                 <MedalBadge medal={medalForMmr(chosen.player.mmr, cuts)} /> <span class="num">{num(chosen.player.mmr)} MMR</span>
-                <OwnMmr declared={chosen.player.mmrDeclared} />
+                <OwnMmr player={chosen.player} />
               </>
             ) : null}
           </div>

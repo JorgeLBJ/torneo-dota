@@ -42,7 +42,7 @@ interface Picture {
 
 async function pay(path: string, fields: Record<string, string> = {}, picture: Picture | null | undefined = undefined, as = cookie) {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
+  for (const [key, value] of Object.entries({ mmr: '4310', method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
   const file = picture === undefined ? { bytes: new Uint8Array(await screenshot()), name: 'captura.png', type: 'image/png' } : picture;
   if (file) form.set('proof', new Blob([file.bytes as BlobPart], { type: file.type }), file.name);
   return t.upload(path, form, as);
@@ -82,7 +82,7 @@ describe('the panel', () => {
     confirm(id);
     html = await page('/cuenta');
     for (const text of ['Inscrito', 'Tu cupo está confirmado.', 'Ver mi inscripción', 'Por corroborar']) expect(html).toContain(text);
-    t.repo.setPlayerChecked(me.id, 'admin');
+    t.repo.setPlayerChecked(me.id, 'admin', t.repo.getPoolPlayer(me.id)!.recheckAt);
     expect(await page('/cuenta')).not.toContain('Por corroborar');
   });
 
@@ -239,7 +239,7 @@ describe('registering and paying', () => {
     expect(html).not.toContain('name="proof"');
     expect(html).not.toContain('name="method"');
     const seen = listen();
-    const res = await t.post(PAY, {}, cookie);
+    const res = await t.post(PAY, { mmr: '4310' }, cookie);
     expect(res.headers.get('location')).toBe(`${PAY}?enviada=1`);
     expect(registrations()).toMatchObject([{ state: 'revision', method: 'gratis', amount: 0 }]);
     expect(seen).toHaveBeenCalledTimes(1);
@@ -376,7 +376,7 @@ describe('my payments', () => {
     expect(await page('/cuenta/pagos')).toContain('Todavía no tienes pagos');
     const tournament = open();
     const free = open({ name: 'Gratis', slug: 'gratis', feePen: 0, feeEur: 0 });
-    submitRegistration(t.repo, free.id, me.id, null, now());
+    submitRegistration(t.repo, free.id, me.id, { mmr: 4310, payment: null }, now());
     sendPayment(t.repo, tournament.id, other.id);
     expect(await page('/cuenta/pagos')).toContain('Todavía no tienes pagos');
     const { id } = sendPayment(t.repo, tournament.id, me.id);
@@ -391,7 +391,7 @@ describe('my record', () => {
 
   it('shows the competitive data as read only and the Dota ID form while it is not corroborated', async () => {
     let html = await page('/cuenta/ficha');
-    for (const text of ['Mi ficha', 'Solo lo cambia el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el MMR que indicaste al crear tu cuenta.', 'action="/cuenta/ficha/roles"', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
+    for (const text of ['Mi ficha', 'Solo lo cambia el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el que indicaste. El organizador lo revisa y puede corregirlo. No frena tu inscripción ni tu pago.', 'Tu MMR lo actualizas cada vez que te inscribes a un torneo.', 'action="/cuenta/ficha/roles"', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
     expect(html).not.toContain('name="mmr"');
     expect(html).not.toContain('wa.me');
     t.repo.setHelpWhatsapp('+51 900 000 001');

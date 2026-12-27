@@ -1,11 +1,11 @@
 import type { Child, FC } from 'hono/jsx';
 import { maskEmail } from '../../domain/accounts.js';
-import { medalLabel, MEDAL_ORDER, MMR_MAX, type MedalCut } from '../../domain/pool.js';
+import type { MedalCut } from '../../domain/pool.js';
 import type { EmailCode } from '../../db/repository.js';
 import { Icon } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { Flash } from '../flash.js';
-import { Alert, AuthPage, EMAIL_INPUT, Field, PasswordField } from './layout.js';
+import { Alert, AuthPage, EMAIL_INPUT, Field, MmrField, PasswordField } from './layout.js';
 
 /** Every screen of this file sits beside the tournament the visitor came for. */
 interface Common {
@@ -46,25 +46,6 @@ const DotaBox: FC<{ problem?: DotaProblem | undefined }> = ({ problem }) => (
       </>
     ) : null}
   </div>
-);
-
-const MmrField: FC<{ value?: string | undefined; error?: Child; cuts: readonly MedalCut[] }> = ({ value, error, cuts }) => (
-  <Field
-    id="mmr"
-    label="MMR"
-    error={error}
-    help="Obligatorio. Después solo lo cambia el organizador."
-    input={{ value, inputmode: 'numeric', maxlength: 6, autocomplete: 'off', required: true }}
-  >
-    <span
-      class="mmr-medal"
-      id="mmr-medal"
-      role="status"
-      hidden
-      data-max={MMR_MAX}
-      data-cuts={JSON.stringify(cuts.map((cut) => ({ from: cut.minMmr, tier: MEDAL_ORDER.indexOf(cut.medal) + 1, label: medalLabel(cut.medal, cut.star) })))}
-    ></span>
-  </Field>
 );
 
 const COUNT_WORDS = ['', 'un dato', '2 datos', '3 datos', '4 datos', '5 datos'];
@@ -119,7 +100,7 @@ export const SignupPage: FC<Common & { values?: Partial<SignupValues>; errors?: 
         {problem ? <input type="hidden" name="sin_apodo" value="1" /> : null}
         <Field id="nick" label={LABELS.nick} error={errors.nick} help="Con este nombre aparecerás en el torneo." input={{ value: values.nick, maxlength: 40, autocomplete: 'off' }} />
       </div>
-      <MmrField value={values.mmr} error={errors.mmr} cuts={cuts} />
+      <MmrField value={values.mmr} error={errors.mmr} help="Obligatorio. Te lo pediremos otra vez en cada torneo." cuts={cuts} />
       <PasswordField id="pass" label={LABELS.pass} error={errors.pass} help={PASSWORD_HELP} input={NEW_PASSWORD} />
       <button type="submit" class="pt-btn pri block">
         Crear cuenta

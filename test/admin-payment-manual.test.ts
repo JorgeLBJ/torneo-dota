@@ -143,7 +143,7 @@ describe('registering by hand', () => {
   it('has nothing to return when the replaced request was free', async () => {
     const gratis = openTournament(t.repo, { name: 'Copa Libre', slug: 'copa-libre', feePen: 0, feeEur: 0 });
     const nayra = addToRegistry(t.repo, 'Nayra');
-    const asked = submitRegistration(t.repo, gratis.id, nayra.id, null, new Date('2026-12-24T15:00:00.000Z'));
+    const asked = submitRegistration(t.repo, gratis.id, nayra.id, { mmr: 4310, payment: null }, new Date('2026-12-24T15:00:00.000Z'));
     if (!asked.ok) throw new Error(asked.error);
     await send({ torneo: String(gratis.id), player: String(nayra.id), amount: '0' });
     expect(t.repo.getRegistration(asked.value.id)).toMatchObject({ state: 'anulado', refund: 'no' });

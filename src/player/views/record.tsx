@@ -1,10 +1,10 @@
 import type { FC } from 'hono/jsx';
 import type { PoolRegion } from '../../db/repository.js';
 import type { SignedInPlayer } from '../context.js';
-import { MEDAL_ORDER, POSITIONS, type Medal } from '../../domain/pool.js';
+import { MEDAL_ORDER, mmrPending, POSITIONS, type Medal } from '../../domain/pool.js';
 import { Icon } from '../../icons.js';
 import type { Flash } from '../flash.js';
-import { EMAIL_INPUT, Field, PanelPage, PasswordField } from './layout.js';
+import { EMAIL_INPUT, Field, ownMmrNote, PanelPage, PasswordField } from './layout.js';
 
 export type RecordErrors = Partial<Record<'dota' | 'region' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
 
@@ -40,9 +40,9 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player,
         <span>{medal?.label ?? 'Sin medalla'}</span>
       </div>
     </div>
-    {!player.checkedAt && player.mmrDeclared ? (
+    {mmrPending(player) ? (
       <p class="plate-note">
-        <span class="pt-tag wait">Por corroborar</span> Es el MMR que indicaste al crear tu cuenta. El organizador lo revisa y puede corregirlo. No frena tu inscripción ni tu pago.
+        <span class="pt-tag wait">Por corroborar</span> {ownMmrNote(player)} No frena tu inscripción ni tu pago.
       </p>
     ) : null}
     <dl class="pt-kv">
@@ -60,7 +60,7 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player,
       ) : null}
     </dl>
     <div class="plate-fix">
-      <p>Tu nombre en el torneo es el apodo que tenías en Dota al registrarte. Para cambiarlo, o si algo no está bien, pídelo al organizador.</p>
+      <p>Tu nombre en el torneo es el apodo que tenías en Dota al registrarte. Para cambiarlo, o si algo no está bien, pídelo al organizador. Tu MMR lo actualizas cada vez que te inscribes a un torneo.</p>
       {help ? (
         <a class="pt-btn" href={help} target="_blank" rel="noopener">
           Pedir corrección por WhatsApp
