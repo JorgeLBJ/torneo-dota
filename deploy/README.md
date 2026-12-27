@@ -115,7 +115,7 @@ La aplicación envía códigos de 6 dígitos y avisos sobre los pagos con [Resen
 
 7. **Reinicia** con `docker compose up -d`, crea una cuenta de prueba en `/cuenta/crear` y comprueba que llega el código, y que no llega a spam.
 
-- `MAIL_FROM` es solo la dirección, sin nombre, y su dominio tiene que ser el verificado. No hace falta que exista como buzón, pero entonces nadie leerá las respuestas de los jugadores.
+- `MAIL_FROM` es la dirección que envía, y su dominio tiene que ser el verificado. Puede llevar nombre, como lo muestra Resend: `Torneos Dota <torneos@correo.jpsolutions.app>`; sin él, los correos salen como «Torneos Dota». No hace falta que exista como buzón, pero entonces nadie leerá las respuestas de los jugadores.
 - Los códigos usan como mucho 75 de los 100 correos diarios, y 25 desde una misma conexión, para dejar al menos 25 a los avisos de pago. Si un día se acaban, no sale ningún correo hasta la medianoche UTC (las 19:00 en Perú): los avisos siguen viéndose en el panel del jugador. Los límites están en `src/domain/accounts.ts`.
 - El servidor habla con `api.resend.com` por HTTPS (puerto 443): no necesita ningún puerto de correo abierto.
 - `PUBLIC_BASE_URL` debe ser la URL pública real: los avisos llevan un enlace a la inscripción.

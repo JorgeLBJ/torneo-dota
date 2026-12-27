@@ -27,9 +27,10 @@ export interface Mailer {
 
 const TIMEOUT_MS = 10_000;
 
-const FROM_NAME = 'Torneos Dota';
+/** Who the messages come from when the settings give no name. */
+export const FROM_NAME = 'Torneos Dota';
 
-/** Resend over HTTPS. `from` is an address of a domain verified there: that signature is what keeps the messages out of spam. */
+/** Resend over HTTPS. `from` is `Name <address>`, the address of a domain verified there: that signature is what keeps the messages out of spam. */
 export class ResendMailer implements Mailer {
   constructor(private readonly apiKey: string, private readonly from: string) {}
 
@@ -39,7 +40,7 @@ export class ResendMailer implements Mailer {
       // Resend turns away requests that do not say what sends them.
       headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'User-Agent': 'node' },
       body: JSON.stringify({
-        from: `${FROM_NAME} <${this.from}>`,
+        from: this.from,
         to: [to],
         subject,
         text,

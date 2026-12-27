@@ -1,11 +1,20 @@
 import { parseEmail } from '../domain/accounts.js';
-import { ConsoleMailer, ResendMailer, TestMailer, type Mailer } from './mailer.js';
+import { ConsoleMailer, FROM_NAME, ResendMailer, TestMailer, type Mailer } from './mailer.js';
 
 export type MailerChoice =
   | { kind: 'resend'; mailer: Mailer; message: string }
   | { kind: 'test'; mailer: Mailer; message: string }
   | { kind: 'console'; mailer: Mailer; message: string }
   | { kind: 'disabled'; mailer: null; message: string };
+
+/** The sender as `Name <address>`, from an address alone or already written that way; null when it is neither. */
+function senderFrom(text: string): string | null {
+  const parts = /^(?:"([^"]*)"\s*|([^"<>]*))<([^<>]*)>$/.exec(text);
+  const name = (parts?.[1] ?? parts?.[2] ?? '').trim() || FROM_NAME;
+  const address = (parts?.[3] ?? text).trim();
+  // Those characters would need quotes or start another header.
+  return parseEmail(address).ok && !/[<>"@,;:\\\r\n]/.test(name) ? `${name} <${address}>` : null;
+}
 
 /**
  * A test mailbox first, so trying the app never writes to real people. Then Resend when both variables are set; without
@@ -23,8 +32,9 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): MailerChoic
   if (key && from) {
     // Said here and not by the first email: a key with a line break would even end in the log.
     if (!/^re_[\w-]+$/.test(key)) throw new Error('RESEND_API_KEY no parece una clave de Resend: empieza por «re_» y no lleva espacios.');
-    if (!parseEmail(from).ok) throw new Error('MAIL_FROM debe ser solo una dirección, como torneos@tu-dominio.com.');
-    return { kind: 'resend', mailer: new ResendMailer(key, from), message: 'Mail: Resend (RESEND_API_KEY)' };
+    const sender = senderFrom(from);
+    if (!sender) throw new Error('MAIL_FROM debe ser una dirección, como torneos@tu-dominio.com, o con nombre: Torneos Dota <torneos@tu-dominio.com>.');
+    return { kind: 'resend', mailer: new ResendMailer(key, sender), message: 'Mail: Resend (RESEND_API_KEY)' };
   }
   // All or nothing: a half-filled configuration is a mistake to fix, never to guess around.
   if (key || from) {
