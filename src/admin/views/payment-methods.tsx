@@ -104,7 +104,7 @@ const AccountCard: FC<{ entry: PaymentMethod; screen: Screen }> = ({ entry, scre
             const error = rejected?.errors[field.id];
             const mode = field.id === 'holder' ? {} : method === 'iban' ? { autocapitalize: 'characters', spellcheck: false } : { inputmode: 'numeric' as const };
             return (
-              <div class={method === 'iban' && field.id === 'account' ? 'f wide' : 'f'}>
+              <div class={method === 'iban' ? 'f wide' : 'f'}>
                 <label for={id}>{field.label}</label>
                 <input
                   id={id}

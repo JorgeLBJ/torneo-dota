@@ -33,8 +33,10 @@ main>*{min-width:0}
 .pay-card .fields{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(290px,1.4fr)}
 .fields input{min-width:0;width:100%}
 .fields .hint{display:block;font-size:12px}
-.pair-in{display:grid;grid-template-columns:minmax(0,1.14fr) minmax(0,1fr);gap:8px}
-.pair-in input{color:var(--fg);font:14px var(--fb)}
+/* Date and time side by side, or one under the other where they would be cut. */
+.pair-in{display:flex;flex-wrap:wrap;gap:8px}
+.pair-in input{flex:1 1 130px;min-width:0;color:var(--fg);font:14px var(--fb)}
+.pair-in input[type=date]{flex-basis:150px}
 .methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .methods .opt{font-size:14px;color:var(--fg)}
 .methods small.warn{color:var(--gold)}

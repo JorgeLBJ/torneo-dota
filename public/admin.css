@@ -671,8 +671,8 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-stepper button:hover:not(:disabled){background:var(--panel-2)}
 .draft-stepper button:disabled{color:var(--muted);opacity:.5;cursor:not-allowed}
 .draft-stepper input{width:34px;height:100%;padding:0;border:0;border-radius:0;background:transparent;text-align:center;font:800 17px/1 var(--fd);font-variant-numeric:tabular-nums}
-/* Three teams per row, or two when a card would be narrower than its content (--card). */
-.draft-tgrid{--card:200px;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(var(--card),(100% - 26px)/3),1fr));gap:12px}
+/* Up to three teams per row: fewer when a card would be too narrow for the name of its captain (--card). */
+.draft-tgrid{--card:224px;display:grid;grid-template-columns:repeat(auto-fill,minmax(max(var(--card),(100% - 26px)/3),1fr));gap:12px}
 .draft-tcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--panel-2);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .draft-tcard.miss{border-color:color-mix(in srgb,var(--loss) 55%,var(--line));background:color-mix(in srgb,var(--loss) 6%,var(--panel-2))}
 .draft-tcard .top{display:flex;align-items:center;gap:8px;min-width:0}
@@ -765,15 +765,14 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-spin-link{height:48px;padding:0 26px;font-size:16px;letter-spacing:.02em}
 .draft-board,.draft-ccols{display:grid;grid-template-columns:minmax(0,1fr) 352px;gap:16px;align-items:start}
 .draft-ccols{grid-template-columns:minmax(0,1fr) 360px}
-.draft-ccols .draft-tgrid{--card:220px}
 .draft-board-main{display:flex;flex-direction:column;gap:12px;min-width:0}
-.draft-tgrid.board{--card:244px;grid-auto-rows:min-content;align-content:start}
+.draft-tgrid.board{--card:250px;grid-auto-rows:min-content;align-content:start}
 .draft-team{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
 .draft-team.over{border-color:color-mix(in srgb,var(--loss) 65%,var(--line));background:color-mix(in srgb,var(--loss) 6%,var(--panel))}
 .draft-team.full{border-style:dashed;background:transparent}
 .draft-team.full h3{color:var(--muted)}
 .draft-team.turn{border-color:var(--gold);box-shadow:inset 0 0 0 1px var(--gold)}
-.draft-team header{display:flex;align-items:center;gap:8px}
+.draft-team header{display:flex;align-items:center;gap:6px}
 .draft-team h3{flex:1;margin:0;font:700 16px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.04em}
 .draft-team ol{list-style:none;margin:0;padding:0;display:grid;gap:3px}
 .draft-slot{display:grid;grid-template-columns:18px minmax(0,1fr) auto;gap:8px;align-items:center;height:30px;padding:0 8px;border-radius:8px;background:var(--panel-2);font-size:13px}
@@ -846,7 +845,7 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
    round grid + picker on the right, budgets at the bottom. */
 .draft-turn{position:fixed;inset:0;width:100vw;max-width:100vw;height:100vh;max-height:100vh;margin:0;padding:0;border:0;z-index:60;color:var(--fg);background:radial-gradient(800px 600px at 16% 50%,var(--gold-soft),transparent 70%),var(--bg)}
 .draft-turn[open]{display:grid;grid-template-rows:60px minmax(0,1fr) auto}
-.draft-turn-top{display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
+.draft-turn-top{box-sizing:border-box;min-height:60px;display:flex;align-items:center;gap:14px;padding:0 28px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
 .draft-turn-top .ttl{margin:0;font:800 22px/1 var(--fd);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 .draft-turn-top .meta{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .draft-turn-top .meta b{color:var(--fg)}
@@ -857,7 +856,8 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 /* Round pill and the R1..R4 strip: done rounds green with ✓, the current one gold. */
 .draft-rnd{display:inline-flex;align-items:center;height:34px;padding:0 16px;border-radius:99px;border:1px solid color-mix(in srgb,var(--gold) 50%,var(--line));background:var(--gold-soft);white-space:nowrap;flex:none}
 .draft-rnd b{font:800 20px/1 var(--fd);text-transform:uppercase;color:var(--gold);letter-spacing:.03em}
-.draft-rs{display:flex;gap:4px;list-style:none;margin:0;padding:0;flex:none}
+/* The pills that do not fit fall to a second line that is not seen. */
+.draft-rs{display:flex;flex-wrap:wrap;gap:4px;height:30px;overflow:hidden;list-style:none;margin:0;padding:0;flex:0 1 auto;min-width:0}
 .draft-rs li{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 11px 0 9px;border:1px solid var(--line);border-radius:99px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
 .draft-rs li b{font:800 15px/1 var(--fd);color:var(--fg);letter-spacing:.02em}
 .draft-rs li svg{flex:none}
@@ -916,18 +916,18 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 /* Round grid: captain row, one row per round, the current one gold. */
 /* On a short window the grid gives up height and scrolls inside its card, with the names of the teams in sight:
    the picker below keeps its list and its buttons. */
-.draft-gridcard{padding:10px 14px 8px;flex:0 1 auto;min-height:118px;display:flex;flex-direction:column}
+.draft-gridcard{padding:10px 14px 8px;flex:0 1 auto;min-height:124px;display:flex;flex-direction:column}
 .draft-gridcard .draft-gridwrap{flex:0 1 auto;min-height:0;overflow:auto}
 .draft-gridcard thead th{position:sticky;top:0;z-index:1;background:var(--panel)}
 .draft-gridcard .grid-h{flex:none;display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:4px}
-.draft-gridcard .grid-h h2{margin:0;font:700 20px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.03em}
+.draft-gridcard .grid-h h2{white-space:nowrap;margin:0;font:700 20px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.03em}
 .draft-gridcard .grid-h p{margin:0;font-size:12px;color:var(--muted);text-align:right}
 .draft-gridwrap{overflow-x:auto;scrollbar-width:thin}
 .draft-rgrid{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed;min-width:calc(120px + var(--n,6) * 96px)}
 .draft-rgrid th,.draft-rgrid td{padding:4px 7px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle;height:39px;min-width:0}
 .draft-rgrid tbody tr:last-child th,.draft-rgrid tbody tr:last-child td{border-bottom:0}
-.draft-rgrid thead th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);height:34px;font-weight:700}
-.draft-rgrid thead th .tn{display:flex;align-items:center;gap:7px;color:var(--fg);font:700 15px/1 var(--fd);letter-spacing:.03em;white-space:nowrap;overflow:hidden}
+.draft-rgrid thead th{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);height:34px;font-weight:700;padding-right:3px}
+.draft-rgrid thead th .tn{display:flex;align-items:center;gap:7px;color:var(--fg);font:700 15px/1 var(--fd);letter-spacing:.03em;white-space:nowrap;overflow:hidden;padding-top:.15em;margin-top:-.15em}
 .draft-rgrid th.rh{width:120px;font:700 15px/1.05 var(--fd);color:var(--fg);letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
 .draft-rgrid thead th.rh{font:700 11px/1 var(--fb);letter-spacing:.08em;color:var(--muted)}
 .draft-rgrid th.rh small{display:block;font:600 11px/1.3 var(--fb);color:var(--muted);text-transform:none;letter-spacing:0;margin-top:2px}
@@ -965,13 +965,14 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-turn-error{margin:0;padding:10px 12px;border-radius:10px;border:1px solid rgba(229,117,128,.45);background:rgba(229,117,128,.1);color:#ffd9dd;font-size:13px}
 .draft-picker{flex:1 0 auto;display:flex;flex-direction:column;gap:8px;padding:12px 16px;margin:0;--tc:inherit}
 .draft-picker[hidden]{display:none}
+.draft-picker .pk-head>:first-child{min-width:0}
 .draft-picker .pk-head{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex:none}
-.draft-picker .pk-name{font:800 40px/.9 var(--fd);text-transform:uppercase;color:var(--tc);display:flex;align-items:baseline;gap:12px;white-space:nowrap}
+.draft-picker .pk-name{font:800 40px/.9 var(--fd);text-transform:uppercase;color:var(--tc);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;white-space:nowrap}
 .draft-picker .pk-name small{font:600 14px/1 var(--fb);color:var(--muted);text-transform:none}
 .draft-picker .pk-name small b{color:var(--fg);font-size:16px}
 .draft-picker .pk-name.reveal{animation:draft-popin .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes draft-popin{from{transform:scale(.92);opacity:.2}}
-.draft-picker .pk-nums{display:flex;gap:8px}
+.draft-picker .pk-nums{display:flex;gap:8px;flex:none}
 .draft-picker .pk-nums div{border:1px solid var(--line);border-radius:10px;padding:4px 10px;background:var(--panel-2);min-width:88px}
 .draft-picker .pk-nums b{display:block;font:800 20px/1 var(--fd);font-variant-numeric:tabular-nums}
 .draft-picker .pk-nums b.rem{color:var(--tc)}
@@ -992,7 +993,7 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-picker .cnt{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
 .draft-picker .cnt b{color:var(--fg);font-variant-numeric:tabular-nums}
 .draft-pklist{display:grid;gap:4px;align-content:start;overflow-y:auto;min-height:80px;flex:1 1 84px;border-top:1px solid var(--line);padding:6px 4px 2px 2px;overscroll-behavior:contain;scrollbar-color:var(--line) transparent}
-.draft-pkrow{display:grid;grid-template-columns:minmax(0,1fr) 108px 96px 62px 158px;gap:10px;align-items:center;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);cursor:pointer;min-width:0}
+.draft-pkrow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 108px 96px 62px 158px;gap:10px;align-items:center;height:36px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel-2);cursor:pointer;min-width:0}
 .draft-pkrow:hover{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
 .draft-pkrow:has(input:checked){border-color:var(--gold);background:var(--gold-soft);box-shadow:inset 3px 0 0 var(--gold)}
 .draft-pkrow:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
@@ -1011,9 +1012,9 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-picker .pk-foot{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding-top:8px;flex:none}
 .draft-picker .pk-foot .eq{display:block;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
 .draft-picker .pk-foot .eq b{color:var(--fg)}
-.draft-picker .pk-foot .verdict{display:block;font:800 19px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.02em;white-space:nowrap}
+.draft-picker .pk-foot .verdict{display:block;font:800 19px/1.1 var(--fd);text-transform:uppercase;letter-spacing:.02em}
 .draft-picker .pk-foot .verdict.ok-text{font-size:19px}
-.draft-picker .pk-foot .acts{display:flex;gap:10px;align-items:center}
+.draft-picker .pk-foot .acts{flex:none;display:flex;gap:10px;align-items:center}
 .draft-picker .pk-foot .btn.pri{height:46px;padding:0 22px;font-size:15px}
 .draft-picker .f.check{font-size:13px}
 
@@ -1110,8 +1111,8 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .draft-avg{font-size:12px;font-weight:700;color:var(--fg);font-variant-numeric:tabular-nums;white-space:nowrap}
 .draft-tcard .budget .draft-avg{justify-self:start}
 .draft-tt .tq .draft-avg{font-size:11px;letter-spacing:.02em;text-transform:none;color:var(--fg)}
-.draft-rgrid thead th .tn .tl{display:grid;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.draft-rgrid thead th .tn .tl small{font:600 10px/1 var(--fb);letter-spacing:.04em;color:var(--muted);text-transform:none}
+.draft-rgrid thead th .tn .tl{display:grid;gap:2px;min-width:0;overflow:hidden;text-overflow:ellipsis;padding-top:.15em;margin-top:-.15em}
+.draft-rgrid thead th .tn .tl small{font:600 10px/1 var(--fb);letter-spacing:0;color:var(--muted);text-transform:none}
 .draft-rgrid th.rh.q{white-space:normal}
 .draft-rgrid th.rh .kq{font:700 12px/1.1 var(--fb);letter-spacing:.04em;color:var(--gold)}
 .draft-gridwrap.compact .draft-rgrid thead th .tn .tl small{white-space:normal;line-height:1.15}
@@ -1207,18 +1208,24 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 @media (max-width:1180px){
   .draft-config{grid-template-columns:1fr}
   .draft-parts{position:static;max-height:560px}
-  .draft-tgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .draft-board,.draft-ccols{grid-template-columns:1fr}
   .draft-side-col{position:static}
   .draft-stage{grid-template-columns:minmax(0,1fr)}
   .draft-lcol{justify-content:flex-start}
 }
-@media (max-height:700px){.draft-wheel{min-width:200px}}
+@media (max-height:700px){.draft-wheel{min-width:200px} .draft-gridcard .grid-h p{display:none}}
 /* The wheel screen scrolls whole where its two columns stack or the window is too short for them. */
 @media (max-width:1180px),(max-height:640px){
-  .draft-turn[open]{overflow:auto;grid-template-rows:60px max-content max-content}
-  .draft-pklist{max-height:330px}
+  .draft-turn[open]{overflow:auto;grid-template-rows:max-content max-content max-content}
+  .draft-pklist{flex:0 1 auto;max-height:330px}
 }
+/* With more than eight teams the strip takes two rows. */
+@media (max-height:740px){
+  .draft-turn[open]:has(.draft-strip .st:nth-child(9)){overflow:auto;grid-template-rows:max-content max-content max-content}
+  .draft-turn:has(.draft-strip .st:nth-child(9)) .draft-pklist{flex:0 1 auto;max-height:330px}
+}
+@media (max-width:960px){.draft-turn-top{flex-wrap:wrap;padding-block:8px}}
+@media (max-width:1180px){.draft-strip{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 @media (max-width:760px){
   .draft-steps{grid-template-columns:repeat(2,minmax(0,1fr))}
   .draft-tgrid,.draft-lower{grid-template-columns:1fr}
@@ -1226,9 +1233,12 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
   .draft-stage{padding:16px}
   .draft-picker .pk-name,.draft-dteam h2{font-size:34px}
   .draft-picker .pk-head,.draft-picker .trow{flex-wrap:wrap}
+  .draft-picker .pk-foot,.draft-picker .pk-foot .acts{flex-wrap:wrap}
+  .draft-picker .pk-foot .acts{flex:0 1 auto}
+  .draft-picker .pk-foot .btn.pri{height:auto;min-height:46px;white-space:normal}
   .draft-pkrow{grid-template-columns:minmax(0,1fr) 62px 140px}
   .draft-pkrow>.draft-medal,.draft-pkrow>.draft-roles{display:none}
-  .draft-turn-top{flex-wrap:wrap;height:auto;padding:8px 16px}
+  .draft-turn-top{padding:8px 16px}
   .draft-rs{display:none}
   .draft-overcap h2{font-size:34px}
   .draft-overcap .math{grid-template-columns:1fr 1fr}

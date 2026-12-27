@@ -48,8 +48,8 @@
 .contact .f{flex:1 1 220px}
 .contact [role=status]{color:var(--win)}
 @media (max-width:1180px){.account .fields{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.accounts{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:760px){
-  .accounts{grid-template-columns:minmax(0,1fr)}
   .log td:first-child,.log td:last-child{white-space:normal}
   .log table.cards tr{grid-template-columns:1fr 1fr}
   .log td:nth-child(2){grid-column:1 / -1;grid-row:1}
