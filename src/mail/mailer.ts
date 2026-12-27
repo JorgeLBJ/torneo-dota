@@ -1,12 +1,23 @@
 import { createTransport, type Transporter } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 
+/** A file inside a message; the page shows it as `cid:<cid>`. */
+export interface MailAttachment {
+  filename: string;
+  content: Buffer;
+  contentType: string;
+  contentDisposition: 'inline';
+  cid: string;
+}
+
 export interface MailMessage {
   to: string;
   subject: string;
-  /** Plain text; `html` says the same with a little format. */
+  /** Plain text; `html` says the same with the look of the site. */
   text: string;
   html: string;
+  /** What `html` shows. */
+  attachments: MailAttachment[];
 }
 
 /** Port: how a message leaves the application. `send` rejects when it could not be handed over. */

@@ -14,6 +14,8 @@ import { adminTimeZone, renderPage } from '../render.js';
 import { RecordView, type EnrolRow, type RecordProps } from '../views/player-record.js';
 
 const ASSETS = ['players.css', 'players.js'];
+/** Subject and headline of the email that asks for the ID again. */
+const ID_AGAIN = 'Escribe otra vez tu ID de Dota';
 
 const bodyValues = (body: Body): RecordValues => ({
   name: str(body, 'name'),
@@ -175,12 +177,12 @@ export function playerRecordRoutes(deps: Deps) {
       const updated = repo.updatePoolPlayer(player.id, { ...player, accountId: null });
       const sent = await sendQuietly(
         deps.mailer,
-        compose(
-          player.email,
-          'Escribe otra vez tu ID de Dota',
-          [`Hola, ${player.name}.`, 'El ID de Dota que indicaste no parece ser tu cuenta. Escríbelo otra vez en tu ficha: es el número de «amigo» del juego.'],
-          { label: 'Ir a mi ficha', url: `${publicOrigin(c, deps.config)}/cuenta/ficha` },
-        ),
+        compose(player.email, ID_AGAIN, {
+          title: ID_AGAIN,
+          greeting: `Hola, ${player.name}.`,
+          lines: ['El ID de Dota que indicaste no parece ser tu cuenta. Escríbelo otra vez en tu ficha: es el número de «amigo» del juego.'],
+          action: { label: 'Ir a mi ficha', url: `${publicOrigin(c, deps.config)}/cuenta/ficha` },
+        }),
       );
       const typed = bodyValues(body);
       // What the admin had typed stays on screen, unsaved.

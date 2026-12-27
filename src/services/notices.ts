@@ -1,6 +1,7 @@
 import type { Repository } from '../db/repository.js';
 import type { RegistrationRow } from '../db/registrations.js';
-import { formatMoney } from '../domain/registrations.js';
+import { formatMoney, METHOD_NAMES } from '../domain/registrations.js';
+import type { Letter } from '../mail/layout.js';
 import type { Mailer } from '../mail/mailer.js';
 import { compose } from '../mail/messages.js';
 import { sendQuietly } from '../mail/send.js';
@@ -38,25 +39,40 @@ function refundLine(registration: RegistrationRow): string[] {
 
 const AGAIN = 'Puedes inscribirte otra vez mientras queden cupos y las inscripciones sigan abiertas.';
 
-function write(notice: Notice, registration: RegistrationRow): { subject: string; lines: string[] } {
+/** The payment as the player remembers it. */
+function paymentFacts({ method, amount, currency, operation }: RegistrationRow): [string, string][] {
+  if (method === 'gratis') return [['Inscripción', METHOD_NAMES.gratis]];
+  if (method === 'exonerado') return [['Inscripción', 'Exonerado del pago']];
+  const how = method === 'efectivo' ? 'en efectivo' : `con ${METHOD_NAMES[method]}`;
+  return [['Pago', `${formatMoney(amount, currency)} ${how}`], ...(operation ? [['Operación', operation] as [string, string]] : [])];
+}
+
+/** The stamps read as the states of the player's panel. */
+const STAMPS = {
+  confirmado: { label: 'Inscrito', tone: 'ok' },
+  observado: { label: 'Necesita corrección', tone: 'wait' },
+  recordatorio: { label: 'Necesita corrección', tone: 'wait' },
+  rechazado: { label: 'Rechazado', tone: 'bad' },
+  anulado: { label: 'Anulada', tone: 'bad' },
+  reabierto: { label: 'En revisión', tone: 'wait' },
+} as const satisfies Record<Notice, Letter['stamp']>;
+
+function write(notice: Notice, registration: RegistrationRow): { subject: string } & Pick<Letter, 'lines' | 'quote' | 'after'> {
   const { tournamentName: tournament, message } = registration;
   const free = registration.method === 'gratis';
   const what = free ? 'solicitud' : 'pago';
   const reason = message ?? '';
   switch (notice) {
     case 'confirmado':
-      return {
-        subject: `Estás inscrito en ${tournament}`,
-        lines: [free ? `Confirmamos tu solicitud: ya estás inscrito en ${tournament}.` : `Confirmamos tu inscripción: ya estás inscrito en ${tournament}.`],
-      };
+      return { subject: `Estás inscrito en ${tournament}`, lines: [`Confirmamos tu ${free ? 'solicitud' : 'inscripción'}: ya estás inscrito en ${tournament}.`] };
     case 'observado':
-      return { subject: `Corrige tu pago de ${tournament}`, lines: ['El organizador pide una corrección:', reason] };
+      return { subject: `Corrige tu pago de ${tournament}`, lines: ['El organizador revisó tu pago y pide una corrección.'], quote: { label: 'Qué corregir', text: reason } };
     case 'recordatorio':
-      return { subject: `Recordatorio: falta corregir tu pago de ${tournament}`, lines: ['Todavía esperamos tu captura nueva. Esto te pidió el organizador:', reason] };
+      return { subject: `Recordatorio: falta corregir tu pago de ${tournament}`, lines: ['Todavía esperamos tu captura nueva.'], quote: { label: 'Qué corregir', text: reason } };
     case 'rechazado':
-      return { subject: `No aceptamos tu ${what} de ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), AGAIN] };
+      return { subject: `No aceptamos tu ${what} de ${tournament}`, lines: [`No aceptamos tu ${what}.`], quote: { label: 'Motivo', text: reason }, after: [...refundLine(registration), AGAIN] };
     case 'anulado':
-      return { subject: `Anulamos tu inscripción en ${tournament}`, lines: [`Motivo: ${reason}`, ...refundLine(registration), AGAIN] };
+      return { subject: `Anulamos tu inscripción en ${tournament}`, lines: ['Anulamos tu inscripción.'], quote: { label: 'Motivo', text: reason }, after: [...refundLine(registration), AGAIN] };
     case 'reabierto':
       return { subject: `Tu ${what} de ${tournament} volvió a revisión`, lines: ['Todavía no está confirmada tu inscripción. Te avisaremos cuando la revisemos.'] };
   }
@@ -66,8 +82,16 @@ function write(notice: Notice, registration: RegistrationRow): { subject: string
 export async function notify({ repo, mailer }: NoticeDeps, registration: RegistrationRow, notice: Notice, url: string): Promise<Delivery> {
   if (unreachable(repo, registration.playerId)) return 'none';
   const to = repo.getPlayerAccount(registration.playerId)!.email;
-  const { subject, lines } = write(notice, registration);
-  const message = compose(to, subject, [`Hola, ${registration.playerName}.`, ...lines], { label: 'Ver mi inscripción', url });
+  const { subject, lines, ...rest } = write(notice, registration);
+  const message = compose(to, subject, {
+    ...rest,
+    title: registration.tournamentName,
+    stamp: STAMPS[notice],
+    greeting: `Hola, ${registration.playerName}.`,
+    lines,
+    facts: paymentFacts(registration),
+    action: { label: 'Ver mi inscripción', url },
+  });
   return (await sendQuietly(mailer, message)) ? 'sent' : 'failed';
 }
 

@@ -262,7 +262,7 @@ src/
   auth/               contraseñas, sesiones, limitador de inicio de sesión
   format/             formato de fechas y aritmética de zonas horarias
   data/               lista de héroes
-  mail/               puerto Mailer: Gmail por SMTP, consola en desarrollo
+  mail/               puerto Mailer: Gmail por SMTP, consola en desarrollo; textos y diseño de los correos
   storage/            puerto ImageStore y adaptadores (Cloudflare R2 con SigV4, carpeta local)
   images/             validación y conversión de imágenes con sharp
   dota/               puertos DotaMatchSource y PlayerSource, adaptadores de OpenDota, mapeo de la partida
@@ -289,6 +289,7 @@ docs/screenshots/     imágenes usadas en este README
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run seed:oct2026` | Carga el torneo de octubre de 2026 (idempotente) |
 | `npm run render:og` | Regenera `public/img/og.jpg` y `apple-touch-icon.png` con Chrome (necesita Chrome instalado o `CHROME_PATH`) |
+| `npm run render:mail` | Regenera `public/img/mail-head.jpg`, la imagen de cabecera que llevan dentro los correos (también necesita Chrome) |
 | `npm run fetch:heroes` | Descarga los retratos de héroes que falten en `public/heroes/` (ya están incluidos en el repositorio; usa `-- --force` para volver a descargarlos) |
 | `npm run fetch:ranks` | Descarga los iconos de medalla que falten en `public/ranks/` (ya están incluidos; usa `-- --force` para volver a descargarlos) |
 
