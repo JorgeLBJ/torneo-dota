@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jugadores · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.pl-table td{vertical-align:middle}
+.pl-table th:first-child,.pl-table td:first-child{padding-left:18px}
+.pl-table th:last-child{width:auto}
+.pl-table td:last-child{padding-right:14px}
+.pl-table .num{text-align:right}
+.pl-table tbody tr:last-child td{border-bottom:0}
+.verify-lead{margin:0;padding:14px 18px;border-bottom:1px solid var(--line)}
+.verify-done{display:block;padding:12px 18px;border-bottom:1px solid var(--line);color:var(--win)}
+.verify-empty{margin:0;padding:24px 18px;color:var(--muted)}
+.verify{list-style:none;margin:0;padding:0}
+.verify>li{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(220px,1.2fr) minmax(150px,.8fr);gap:14px 18px;align-items:start;padding:16px 18px}
+.verify>li+li{border-top:1px solid var(--line)}
+.verify .who-col{display:grid;gap:8px;justify-items:start}
+.verify .f input{font-size:14px;color:var(--fg);min-width:0;width:100%;font-variant-numeric:tabular-nums}
+.verify .region{width:100%;min-width:0}
+.verify .row-inline{display:flex;gap:8px}
+.verify .dota-says{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:13px}
+.verify .roles-col{grid-column:1 / 3}
+.verify .pool-checks{display:flex;flex-wrap:wrap;gap:6px}
+.verify .pool-actions{align-self:end;justify-content:flex-end}
+.verify .err-text{display:block;margin-top:4px;font-size:12px}
+.drift .sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drift .sides>div{display:grid;gap:6px;align-content:start;justify-items:start}
+.foot{padding:0 4px}
+@media (max-width:760px){
+  table.cards.pl-table tr{grid-template-columns:1fr 1fr}
+  table.cards.pl-table td{padding:0;text-align:left}
+  table.cards.pl-table td:first-child,table.cards.pl-table td.wide{grid-column:1 / -1}
+  table.cards.pl-table td:first-child::before{display:none}
+  table.cards.pl-table td:last-child{padding:0}
+  table.cards.pl-table td[data-label="Acciones"]{grid-column:1 / -1}
+  table.cards.pl-table td[data-label="Acciones"]::before{display:none}
+  .pl-table .pool-actions .btn{flex:1}
+  .pl-table .pool-actions{gap:8px}
+  .verify>li{grid-template-columns:1fr;padding:16px 14px}
+  .verify .roles-col{grid-column:auto}
+  .verify .pool-actions .btn{flex:1}
+  .verify-card{border:1px solid var(--line)!important;background:var(--panel)!important}
+  .pl-card{border:0;background:none}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="jugadores" data-tournament="previa" data-mock="14">
+<main>
+  <div class="head">
+    <div data-new="Cambia: antes Bolsa de jugadores">
+      <h1>Jugadores</h1>
+      <p class="sub">Todas las personas que crearon su cuenta. Cada una indica su MMR al registrarse; después solo lo cambias tú.</p>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" data-goto="revisar">Actualizar desde Dota</button>
+      <a class="btn" href="#">Medallas</a>
+    </div>
+  </div>
+
+  <nav class="qtabs" aria-label="Vistas de la lista" data-new="Nuevo">
+    <button type="button" data-goto="todos" data-tab="todos">Todos <b data-count="todos"></b></button>
+    <button type="button" data-goto="porcorroborar" data-tab="porcorroborar" class="hot">Por corroborar <b data-count="porcorroborar"></b></button>
+    <button type="button" data-goto="revisar" data-tab="revisar">MMR por revisar <b data-count="revisar"></b></button>
+    <button type="button" data-goto="bloqueados" data-tab="bloqueados">Bloqueados <b data-count="bloqueados"></b></button>
+  </nav>
+
+  <section class="card" style="padding:14px 18px" data-state="todos" data-new="Cambia: busca por correo y ya no filtra por estado">
+    <form class="pool-filters" id="filters">
+      <label class="f grow">Buscar
+        <input name="q" placeholder="Nombre, correo o ID de Dota" maxlength="60">
+      </label>
+      <label class="f">Región
+        <select name="region">
+          <option value="">Todas</option>
+          <option value="PE">PE · Perú</option>
+          <option value="EU">EU · Europa</option>
+          <option value="US">US · Estados Unidos</option>
+        </select>
+      </label>
+      <div class="f">
+        <span>Rol</span>
+        <div class="chips" role="group" aria-label="Filtrar por rol" id="roles"></div>
+      </div>
+      <button class="btn sm" type="submit">Filtrar</button>
+    </form>
+  </section>
+
+  <section class="card pl-card" style="padding:0" data-state="todos bloqueados" data-new="Cambia: la inscripción reemplaza al estado manual">
+    <div class="scroll-x">
+      <table class="cards pl-table">
+        <caption class="sr-only">Jugadores</caption>
+        <thead><tr>
+          <th scope="col">Jugador</th><th scope="col">ID de Dota</th><th scope="col">Región</th><th scope="col" class="num">MMR</th>
+          <th scope="col">Medalla</th><th scope="col">Roles</th><th scope="col">Relámpago Enero 2027</th><th scope="col"><span class="sr-only">Acciones</span></th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card verify-card" style="padding:0" data-state="porcorroborar" data-new="Nuevo">
+    <p class="verify-lead">El jugador indicó su ID de Dota y su MMR al crear su cuenta. Consulta el ID, compara la medalla y corrige lo que haga falta.</p>
+    <span class="verify-done" role="status" id="done" hidden></span>
+    <ul class="verify" id="verify" aria-label="Cuentas por corroborar"></ul>
+  </section>
+
+  <section class="card verify-card" style="padding:0" data-state="revisar" data-new="Nuevo">
+    <p class="verify-lead">Dota no publica el MMR, pero sí la medalla. Aquí están los jugadores cuya medalla en Dota ya se alejó 2 estrellas o más de su MMR. <span class="muted">Última consulta: 24 dic 2026, 09:00.</span></p>
+    <span class="verify-done" role="status" id="drift-done" hidden></span>
+    <ul class="verify drift" id="drift" aria-label="MMR por revisar"></ul>
+  </section>
+
+  <div class="foot">
+    <span class="pool-counters" data-state="todos" id="counters"></span>
+    <span data-state="porcorroborar">Cada jugador se corrobora por separado.</span>
+    <span data-state="revisar">Cada cambio queda en el historial de MMR de su ficha.</span>
+    <span data-state="bloqueados">No pueden entrar hasta que los desbloquees en su ficha. Sus inscripciones no cambian.</span>
+  </div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const all = [...MOCK.players].sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  const unchecked = () => all.filter((p) => !p.checked).sort((a, b) => (a.state === 'revision' ? 0 : 1) - (b.state === 'revision' ? 0 : 1));
+  const blocked = all.filter((p) => p.blocked);
+  const settled = new Set();
+  const drifted = () => all.filter((p) => p.checked && !settled.has(p) && Math.abs(MOCK.starsApart(p.mmr, MOCK.lookup(p).rank)) > 1);
+  function renderCounts() {
+    const counts = { todos: all.length, porcorroborar: unchecked().length, revisar: drifted().length, bloqueados: blocked.length };
+    document.querySelectorAll('[data-count]').forEach((el) => { el.textContent = counts[el.dataset.count]; });
+  }
+  renderCounts();
+
+  const who = (p) => `<span class="pool-who"><span><b>${p.name}</b>${MOCK.blockedTag(p)}</span><small>${p.email}</small></span>`;
+  const row = (p) => `<tr>
+    <td data-label="Jugador">${who(p)}</td>
+    <td data-label="ID de Dota">${MOCK.checkTag(p)}</td>
+    <td data-label="Región">${MOCK.flag(p.region)}</td>
+    <td data-label="MMR" class="num">${MOCK.num(p.mmr)}${MOCK.ownMmr(p)}</td>
+    <td data-label="Medalla">${MOCK.medalBadge(p.mmr)}</td>
+    <td data-label="Roles">${MOCK.roleTags(p.roles)}</td>
+    <td data-label="${MOCK.T1.name}">${MOCK.pill(p.state)}</td>
+    <td data-label="Acciones"><div class="pool-actions"><a class="btn sm ghost" href="${MOCK.recordOf(p)}">Ficha</a></div></td>
+  </tr>`;
+
+  const filters = document.getElementById('filters');
+  let role = 0;
+  const roleBox = document.getElementById('roles');
+  roleBox.innerHTML = ['Todos', 1, 2, 3, 4, 5].map((label, i) => `<button class="btn sm${i === 0 ? ' on' : ''}" type="button" data-role="${i}" aria-pressed="${i === 0}"${i ? ` title="${MOCK.ROLES[i][1]}"` : ''}>${label}</button>`).join('');
+  roleBox.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-role]');
+    if (!b) return;
+    role = Number(b.dataset.role);
+    roleBox.querySelectorAll('button').forEach((x) => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    render();
+  });
+  filters.addEventListener('input', () => render());
+
+  function render() {
+    const q = filters.q.value.trim().toLowerCase();
+    const list = document.body.dataset.current === 'bloqueados' ? blocked : all.filter((p) =>
+      (!q || [p.name, p.email, p.dotaId].some((v) => v && String(v).toLowerCase().includes(q))) &&
+      (!filters.region.value || p.region === filters.region.value) &&
+      (!role || p.roles.includes(role)));
+    document.getElementById('rows').innerHTML = list.length
+      ? list.map(row).join('')
+      : '<tr><td colspan="8" class="muted">Ningún jugador coincide con esos filtros. Cambia la búsqueda o elige «Todas».</td></tr>';
+    const immortal = list.filter((p) => MOCK.medal(p.mmr)?.tier === 8).length;
+    document.getElementById('counters').innerHTML = `<span>Mostrando <b>${list.length}</b> de <b>${all.length}</b> jugadores: <b>${immortal}</b> Inmortal, <b>${list.filter((p) => !p.checked).length}</b> por corroborar.</span>`;
+  }
+
+  const verify = document.getElementById('verify');
+  const verifyRow = (p) => `<li data-row="${p.id}">
+    <div class="who-col">${who(p)}<span>${MOCK.flag(p.region)} ${MOCK.pill(p.state)}</span></div>
+    <div>
+      <label class="f" for="dota-${p.id}">ID de Dota</label>
+      <div class="row-inline" style="margin-top:5px"><input id="dota-${p.id}" class="dota" inputmode="numeric" maxlength="10" value="${p.dotaId || ''}" placeholder="86745912"><button class="btn sm" type="button" data-lookup>Consultar</button></div>
+      <div class="dota-says" role="status" hidden></div>
+    </div>
+    <div>
+      <label class="f" for="mmr-${p.id}">MMR</label>
+      <input id="mmr-${p.id}" class="mmr" style="margin-top:5px;width:100%" inputmode="numeric" maxlength="5" placeholder="Ej. 3200" value="${p.mmr ?? ''}">
+      ${MOCK.ownMmr(p, `Indicado al crear la cuenta: ${MOCK.num(p.mmr)}`)}
+      <div data-live style="margin-top:8px">${MOCK.medalBadge(p.mmr)}</div>
+      <label class="f" for="region-${p.id}" style="margin-top:10px">Región</label>
+      <select id="region-${p.id}" class="region" style="margin-top:5px">${[['', 'Sin región'], ['PE', 'PE · Perú'], ['EU', 'EU · Europa'], ['US', 'US · Estados Unidos']].map(([code, label]) => `<option value="${code}"${code === (p.region || 'PE') ? ' selected' : ''}>${label}</option>`).join('')}</select>
+    </div>
+    <div class="roles-col"><div class="pool-checks" role="group" aria-label="Roles de ${p.name}">${[1, 2, 3, 4, 5].map((r) => `<label class="pool-check" title="${MOCK.ROLES[r][1]}"><input type="checkbox" value="${r}"${p.roles.includes(r) ? ' checked' : ''}>${MOCK.ROLES[r][0]}</label>`).join('')}</div></div>
+    <div class="pool-actions"><button class="btn sm pri" type="button" data-verify>Corroborar</button><a class="btn sm ghost" href="${MOCK.recordOf(p)}">Ficha</a></div>
+  </li>`;
+  const emptyVerify = '<li><p class="verify-empty">No queda ninguna cuenta por corroborar.</p></li>';
+  verify.innerHTML = unchecked().map(verifyRow).join('') || emptyVerify;
+
+  verify.addEventListener('input', (e) => {
+    const li = e.target.closest('li');
+    if (e.target.matches('.dota')) { e.target.value = e.target.value.replace(/\D/g, ''); li.querySelector('.dota-says').hidden = true; }
+    if (!e.target.matches('.mmr')) return;
+    e.target.value = e.target.value.replace(/\D/g, '');
+    li.querySelector('[data-live]').innerHTML = MOCK.medalBadge(e.target.value === '' ? null : Number(e.target.value));
+    const match = li.querySelector('[data-match]');
+    if (match) match.innerHTML = MOCK.matchNote(e.target.value, MOCK.lookup(all.find((x) => x.id === Number(li.dataset.row))).rank);
+  });
+  verify.addEventListener('click', (e) => {
+    const li = e.target.closest('li');
+    if (!li) return;
+    const p = all.find((x) => x.id === Number(li.dataset.row));
+    const dota = li.querySelector('.dota');
+    const mmr = li.querySelector('.mmr');
+    const fail = (text, input) => { MOCK.markField(input === mmr ? dota : mmr, ''); MOCK.markField(input, text); };
+    if (e.target.closest('[data-lookup]')) {
+      if (!dota.value) { fail('Escribe el ID de Dota para consultarlo.', dota); return; }
+      const { nick, rank } = MOCK.lookup(p);
+      const says = li.querySelector('.dota-says');
+      says.hidden = false;
+      says.innerHTML = `<span>Dota dice: <b>${nick}</b></span>${MOCK.medalBadge(rank)}<span data-match>${MOCK.matchNote(mmr.value, rank)}</span>`;
+    }
+    if (e.target.closest('[data-verify]')) {
+      if (!dota.value) { fail('Falta el ID de Dota. Es obligatorio para corroborar.', dota); return; }
+      const owner = MOCK.ownerOf(dota.value, p);
+      if (owner) { fail(`Ese ID de Dota ya es de ${owner.name}.`, dota); return; }
+      if (MOCK.RULES.mmr(mmr.value)) { fail(MOCK.RULES.mmr(mmr.value), mmr); return; }
+      Object.assign(p, { dotaId: Number(dota.value), region: li.querySelector('.region').value, mmr: Number(mmr.value), roles: [...li.querySelectorAll('.pool-check input:checked')].map((i) => Number(i.value)), checked: true });
+      // Checked right now, so it is not one of the MMRs to review.
+      settled.add(p);
+      li.remove();
+      if (!verify.children.length) verify.innerHTML = emptyVerify;
+      const done = document.getElementById('done');
+      done.textContent = `Datos de ${p.name} corroborados.`;
+      done.hidden = false;
+      renderCounts();
+    }
+  });
+
+  // Checked players whose medal in Dota has moved: the admin writes the new MMR or leaves it as it is.
+  const driftBox = document.getElementById('drift');
+  const driftRow = (p) => {
+    const { rank } = MOCK.lookup(p);
+    return `<li data-row="${p.id}">
+      <div class="who-col">${who(p)}<span class="small muted">ID de Dota ${p.dotaId}</span></div>
+      <div class="sides"><div><span class="f">En tu lista</span><b class="num">${MOCK.num(p.mmr)} MMR</b>${MOCK.medalBadge(p.mmr)}<small class="muted">Desde el ${MOCK.MMR_SINCE[p.name] || '24 dic 2026'}</small></div>
+        <div><span class="f">En Dota</span><b>${MOCK.starsApart(p.mmr, rank) > 0 ? 'Subió' : 'Bajó'} ${Math.abs(MOCK.starsApart(p.mmr, rank))} estrellas</b>${MOCK.medalBadge(rank)}</div></div>
+      <div><label class="f" for="new-${p.id}">MMR nuevo</label><input id="new-${p.id}" class="mmr" style="margin-top:5px;width:100%" inputmode="numeric" maxlength="5" placeholder="Ej. ${rank}">
+        <div class="pool-actions" style="margin-top:10px"><button class="btn sm pri" type="button" data-update>Guardar MMR</button><button class="btn sm" type="button" data-keep-mmr>Dejar igual</button></div></div></li>`;
+  };
+  const renderDrift = () => { driftBox.innerHTML = drifted().map(driftRow).join('') || '<li><p class="verify-empty">Todos los MMR van con su medalla en Dota.</p></li>'; };
+  renderDrift();
+  driftBox.addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); });
+  driftBox.addEventListener('click', (e) => {
+    const save = e.target.closest('[data-update]');
+    if (!save && !e.target.closest('[data-keep-mmr]')) return;
+    const li = e.target.closest('li');
+    const p = all.find((x) => x.id === Number(li.dataset.row));
+    const input = li.querySelector('.mmr');
+    const wrong = !input.value ? 'Escribe el MMR nuevo.' : MOCK.RULES.mmr(input.value);
+    if (save && wrong) { MOCK.markField(input, wrong); return; }
+    const before = p.mmr;
+    if (save) p.mmr = Number(input.value);
+    settled.add(p);
+    const done = document.getElementById('drift-done');
+    done.textContent = save ? `MMR de ${p.name}: de ${MOCK.num(before)} a ${MOCK.num(p.mmr)}.` : `${p.name} se queda con ${MOCK.num(p.mmr)} MMR.`;
+    done.hidden = false;
+    renderDrift();
+    renderCounts();
+  });
+
+  document.addEventListener('mock:state', (e) => {
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === e.detail)));
+    render();
+  });
+})();
+</script>
+</body>
+</html>

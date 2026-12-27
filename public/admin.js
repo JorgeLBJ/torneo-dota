@@ -1855,7 +1855,7 @@
   };
 })();
 
-// Previa: add-participants dialog (no backdrop close), client-side filters, steppers, the config autosave,
+// Previa: client-side filters, steppers, the «Dejar fuera» dialogs, the config autosave,
 // the board helpers, and the full-screen turn (in-place spin, picker, over-cap dialog, invalidation).
 (function () {
   // Same folding as the searchable dropdown: "José" matches "jose" and "JOSE".
@@ -1873,25 +1873,19 @@
     });
   };
 
-  // ---- Filters: every [data-filter-scope] filters its [data-filter-row]s by text, role, region, medal and,
-  // where the scope has status chips (S12), the pool status: a row shows only when its status chip is pressed.
+  // ---- Filters: every [data-filter-scope] filters its [data-filter-row]s by text, role and region.
   function applyFilter(scope) {
     var input = scope.querySelector('[data-filter-q]');
     var needle = fold(input ? input.value : '');
     var role = '';
     scope.querySelectorAll('[data-filter-role][aria-pressed="true"]').forEach(function (chip) { role = chip.getAttribute('data-filter-role'); });
     var regions = Array.prototype.map.call(scope.querySelectorAll('[data-filter-region][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-region'); });
-    var tiers = Array.prototype.map.call(scope.querySelectorAll('[data-filter-tier][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-tier'); });
-    var byStatus = !!scope.querySelector('[data-filter-status]');
-    var statuses = Array.prototype.map.call(scope.querySelectorAll('[data-filter-status][aria-pressed="true"]'), function (chip) { return chip.getAttribute('data-filter-status'); });
     var rows = scope.querySelectorAll('[data-filter-row]');
     var shown = 0;
     rows.forEach(function (row) {
       var hit = (needle === '' || fold(row.getAttribute('data-q')).indexOf(needle) !== -1) &&
         (role === '' || (' ' + row.getAttribute('data-roles') + ' ').indexOf(' ' + role + ' ') !== -1) &&
-        (regions.length === 0 || regions.indexOf(row.getAttribute('data-region')) !== -1) &&
-        (tiers.length === 0 || tiers.indexOf(row.getAttribute('data-tier')) !== -1) &&
-        (!byStatus || statuses.indexOf(row.getAttribute('data-status')) !== -1);
+        (regions.length === 0 || regions.indexOf(row.getAttribute('data-region')) !== -1);
       row.hidden = !hit;
       if (hit) shown += 1;
     });
@@ -1899,38 +1893,20 @@
     if (empty) empty.hidden = shown > 0 || rows.length === 0;
     var count = scope.querySelector('[data-filter-count]');
     if (count) count.textContent = String(shown);
-    if (scope.id === 'addParticipants') syncBulk();
   }
 
-  // «Añadir los N filtrados» counts exactly the rows the filters and search show, minus the ones already added.
-  function bulkRows() {
-    var dialog = document.getElementById('addParticipants');
-    if (!dialog) return [];
-    return Array.prototype.filter.call(dialog.querySelectorAll('[data-filter-row][data-id]'), function (row) {
-      return !row.hidden && !row.classList.contains('added');
-    });
-  }
-  function syncBulk() {
-    var dialog = document.getElementById('addParticipants');
-    var button = dialog && dialog.querySelector('[data-draft-bulk-open]');
-    if (!button) return;
-    var n = bulkRows().length;
-    var label = button.querySelector('[data-draft-bulk-count]');
-    if (label) label.textContent = String(n);
-    button.disabled = n === 0;
-  }
   document.addEventListener('input', function (event) {
     if (!event.target.matches || !event.target.matches('[data-filter-q]')) return;
     var scope = event.target.closest('[data-filter-scope]');
     if (scope) applyFilter(scope);
   });
   document.addEventListener('click', function (event) {
-    var chip = event.target.closest && event.target.closest('[data-filter-role],[data-filter-region],[data-filter-tier],[data-filter-status]');
+    var chip = event.target.closest && event.target.closest('[data-filter-role],[data-filter-region]');
     if (chip) {
       var scope = chip.closest('[data-filter-scope]');
       if (!scope) return;
       if (chip.hasAttribute('data-filter-role')) {
-        // Roles are one-of (Todos or a single position); regions, medals and statuses add up.
+        // Roles are one-of (Todos or a single position); regions add up.
         scope.querySelectorAll('[data-filter-role]').forEach(function (other) { other.setAttribute('aria-pressed', String(other === chip)); });
       } else {
         chip.setAttribute('aria-pressed', String(chip.getAttribute('aria-pressed') !== 'true'));
@@ -1988,215 +1964,29 @@
     syncStepper(box);
   });
 
-  // ---- Add-participants dialog: showModal gives the backdrop and the focus trap; a native modal dialog
-  // only closes with Esc or our buttons, never on a backdrop click, which is what the organizer asked for.
-  var modal = document.getElementById('addParticipants');
-  if (modal) {
-    document.addEventListener('click', function (event) {
-      var opener = event.target.closest && event.target.closest('[data-draft-open]');
-      if (!opener) return;
+  // ---- «Dejar fuera»: each participant has a server-rendered dialog; without JavaScript the row's link opens it
+  // as a page. Delegated because the autosave swaps rows and dialogs.
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest) return;
+    var opener = event.target.closest('[data-out-open]');
+    var dialog = opener && document.getElementById(opener.getAttribute('data-out-open'));
+    if (dialog && dialog.showModal) {
       event.preventDefault();
-      if (!modal.open) modal.showModal();
-      var field = modal.querySelector('[data-filter-q]');
-      if (field) field.focus();
-    });
-    modal.querySelectorAll('[data-draft-close]').forEach(function (button) {
-      button.addEventListener('click', function () { modal.close(); });
-    });
-    // A click on the backdrop lands on the dialog itself: answer with a shake instead of closing.
-    modal.addEventListener('click', function (event) {
-      if (event.target !== modal || reduce) return;
-      modal.classList.remove('shake');
-      void modal.offsetWidth;
-      modal.classList.add('shake');
-    });
-  }
-
-  // Add players in place: the row confirms «Añadido ✓», the footer counts follow, and a refusal shows the
-  // server's reason in the row instead of a reload. The page behind refreshes once the dialog closes.
-  if (modal && window.fetch) {
-    var added = 0;
-    var counter = modal.querySelector('[data-draft-count]');
-    var addedLabel = modal.querySelector('[data-draft-added]');
-    var missingLabel = modal.querySelector('[data-draft-missing]');
-    // The footer follows every add, single or bulk: participants, «N añadidos ahora» and the teams × 5 gap.
-    var countAdded = function (n) {
-      added += n;
-      var total = (Number(counter && counter.textContent) || 0) + n;
-      if (counter) counter.textContent = String(total);
-      if (addedLabel) {
-        addedLabel.textContent = added + (added === 1 ? ' añadido ahora' : ' añadidos ahora');
-        addedLabel.hidden = false;
-      }
-      if (missingLabel) {
-        var needed = Number(missingLabel.getAttribute('data-needed')) || 0;
-        var teams = missingLabel.getAttribute('data-teams');
-        var diff = needed - total;
-        missingLabel.textContent = (diff === 0 ? 'Justo para ' : diff > 0 ? (diff === 1 ? 'Falta 1 para ' : 'Faltan ' + diff + ' para ') : (diff === -1 ? 'Sobra 1 para ' : 'Sobran ' + -diff + ' para ')) + teams + ' × 5';
-        missingLabel.className = diff === 0 ? 'ok-text' : 'gold-text';
-      }
-    };
-    var markAdded = function (row) {
-      row.classList.add('added');
-      var button = row.querySelector('form button');
-      if (button) {
-        button.textContent = 'Añadido ✓';
-        button.disabled = true;
-      }
-      var note = row.querySelector('[data-draft-added-note]');
-      if (note) note.hidden = false;
-      var error = row.querySelector('[data-draft-row-error]');
-      if (error) error.hidden = true;
-    };
-    modal.addEventListener('submit', function (event) {
-      var form = event.target.closest('form[action$="/participantes"]');
-      if (!form) return;
-      event.preventDefault();
-      var row = form.closest('[data-filter-row]');
-      var button = form.querySelector('button');
-      var error = row ? row.querySelector('[data-draft-row-error]') : null;
-      if (button) {
-        if (button.disabled) return;
-        button.disabled = true;
-      }
-      if (error) error.hidden = true;
-      var fail = function (message) {
-        if (button) button.disabled = false;
-        if (error) {
-          error.textContent = message;
-          error.hidden = false;
-        }
-      };
-      postJson(form.getAttribute('action') + '?json=1', new FormData(form))
-        .then(function (result) {
-          var data = result.data;
-          if (!result.ok || !data || !data.ok) {
-            fail((data && data.error) || 'No se pudo añadir. Recarga la página e inténtalo de nuevo.');
-            return;
-          }
-          countAdded(1);
-          if (row) markAdded(row);
-          else if (button) button.textContent = 'Añadido ✓';
-          syncBulk();
-        })
-        .catch(function () { fail('No hay conexión con el servidor. Inténtalo de nuevo.'); });
-    });
-    modal.addEventListener('close', function () {
-      if (added > 0) window.location.reload();
-    });
-
-    // «Añadir los N filtrados» (S12): a confirmation on top of the add dialog lists exactly who will be added;
-    // confirming sends them in ONE request. Added rows say «Añadido ✓» and then leave the list; the ones the
-    // server refused stay with their reason.
-    var bulk = document.getElementById('addBulkConfirm');
-    var bulkOpen = modal.querySelector('[data-draft-bulk-open]');
-    if (bulk && bulkOpen) {
-      var bulkList = bulk.querySelector('[data-bulk-list]');
-      var bulkConfirm = bulk.querySelector('[data-bulk-confirm]');
-      var bulkError = bulk.querySelector('[data-bulk-error]');
-      var pending = [];
-      bulkOpen.addEventListener('click', function () {
-        pending = bulkRows();
-        if (pending.length === 0) return;
-        var n = pending.length;
-        bulk.querySelectorAll('[data-bulk-count]').forEach(function (node) { node.textContent = String(n); });
-        var noun = bulk.querySelector('[data-bulk-noun]');
-        if (noun) noun.textContent = n === 1 ? 'jugador' : 'jugadores';
-        var mmr = 0;
-        bulkList.textContent = '';
-        pending.forEach(function (row) {
-          mmr += Number(row.getAttribute('data-mmr')) || 0;
-          var item = document.createElement('li');
-          var name = document.createElement('span');
-          name.textContent = row.getAttribute('data-name');
-          var value = document.createElement('b');
-          value.textContent = fmt(row.getAttribute('data-mmr'));
-          item.appendChild(name);
-          item.appendChild(value);
-          bulkList.appendChild(item);
-        });
-        var total = bulk.querySelector('[data-bulk-mmr]');
-        if (total) total.textContent = fmt(mmr);
-        bulkError.hidden = true;
-        bulkConfirm.disabled = false;
-        bulk.showModal();
-        bulkConfirm.focus();
-      });
-      bulk.querySelectorAll('[data-bulk-close]').forEach(function (button) {
-        button.addEventListener('click', function () { bulk.close(); });
-      });
-      // Like the add dialog, the backdrop only shakes: Esc, ✕ or Cancelar close it.
-      bulk.addEventListener('click', function (event) {
-        if (event.target !== bulk || reduce) return;
-        bulk.classList.remove('shake');
-        void bulk.offsetWidth;
-        bulk.classList.add('shake');
-      });
-      bulkConfirm.addEventListener('click', function () {
-        if (bulkConfirm.disabled || pending.length === 0) return;
-        bulkConfirm.disabled = true;
-        bulkError.hidden = true;
-        var body = new FormData();
-        pending.forEach(function (row) { body.append('playerId', row.getAttribute('data-id')); });
-        var rowOf = {};
-        pending.forEach(function (row) { rowOf[row.getAttribute('data-id')] = row; });
-        postJson(bulk.getAttribute('data-action') + '?json=1', body)
-          .then(function (result) {
-            var data = result.data;
-            if (!result.ok || !data || !data.ok) {
-              bulkError.textContent = (data && data.error) || 'No se pudo añadir. Recarga la página e inténtalo de nuevo.';
-              bulkError.hidden = false;
-              bulkConfirm.disabled = false;
-              return;
-            }
-            bulk.close();
-            var done = [];
-            (data.added || []).forEach(function (item) {
-              var row = rowOf[String(item.id)];
-              if (!row) return;
-              markAdded(row);
-              done.push(row);
-            });
-            (data.failed || []).forEach(function (item) {
-              var row = rowOf[String(item.id)];
-              var error = row && row.querySelector('[data-draft-row-error]');
-              if (!error) return;
-              error.textContent = item.error;
-              error.hidden = false;
-            });
-            if (done.length > 0) countAdded(done.length);
-            syncBulk();
-            // Leave the confirmation visible for a moment, then drop the added rows from the list.
-            window.setTimeout(function () {
-              done.forEach(function (row) { row.remove(); });
-              applyFilter(modal);
-            }, reduce ? 0 : 1400);
-          })
-          .catch(function () {
-            bulkError.textContent = 'No hay conexión con el servidor. Inténtalo de nuevo.';
-            bulkError.hidden = false;
-            bulkConfirm.disabled = false;
-          });
-      });
+      dialog.showModal();
+      return;
     }
-  }
-
-  // ---- Remove dialog in place: the row's ✕ opens the confirmation without changing the URL.
-  var removeDialog = document.getElementById('removeTemplate');
-  if (removeDialog) {
-    var removeForm = removeDialog.querySelector('[data-remove-form]');
-    document.addEventListener('click', function (event) {
-      var link = event.target.closest && event.target.closest('a[data-remove-player]');
-      if (!link) return;
+    // «Cancelar», or a click on the backdrop (it lands on the dialog element itself).
+    var cancel = event.target.closest('[data-out-cancel]');
+    var shut = cancel ? cancel.closest('dialog') : event.target.matches('dialog.out-dialog') ? event.target : null;
+    if (shut && shut.close) {
       event.preventDefault();
-      removeDialog.querySelectorAll('[data-remove-name]').forEach(function (node) { node.textContent = link.getAttribute('data-remove-name') || ''; });
-      removeDialog.querySelectorAll('[data-remove-where]').forEach(function (node) { node.textContent = link.getAttribute('data-remove-where') || ''; });
-      removeForm.setAttribute('action', '/admin/t/' + link.getAttribute('data-tid') + '/previa/participantes/' + link.getAttribute('data-remove-player') + '/eliminar');
-      removeDialog.showModal();
-    });
-    removeDialog.querySelectorAll('[data-remove-close]').forEach(function (button) {
-      button.addEventListener('click', function () { removeDialog.close(); });
-    });
+      shut.close();
+    }
+  });
+  var asked = document.querySelector('dialog.out-dialog[open]');
+  if (asked && asked.showModal) {
+    asked.removeAttribute('open');
+    asked.showModal();
   }
 
   // ---- Captains: a player can lead one team only, so the other pickers hide whoever is already chosen.
@@ -2314,15 +2104,18 @@
     });
   }
 
-  // ---- Board: copy the public link.
+  // ---- Board and empty previa: copy a public link (a path, or already a full address).
   document.querySelectorAll('[data-draft-copy]').forEach(function (button) {
+    var label = button.textContent;
+    button.hidden = false;
     button.addEventListener('click', function () {
-      var url = window.location.origin + button.getAttribute('data-draft-copy');
+      var path = button.getAttribute('data-draft-copy');
+      var url = path.charAt(0) === '/' ? window.location.origin + path : path;
       var done = function () {
-        button.textContent = 'Copiado ✓';
+        button.textContent = button.getAttribute('data-copied') || 'Copiado ✓';
         button.classList.add('copied');
         window.setTimeout(function () {
-          button.textContent = 'Copiar';
+          button.textContent = label;
           button.classList.remove('copied');
         }, 1600);
       };
@@ -2376,6 +2169,16 @@
   var stage = turn.querySelector('.draft-stage');
   var roundNo = Number(turn.getAttribute('data-round')) || 1;
   var turnNo = Number(turn.getAttribute('data-turn-no')) || 1;
+  // On a short window the round grid scrolls inside its card, and it gets shorter when the picker appears: the
+  // round in play stays in sight, under the names of the teams.
+  var rounds = turn.querySelector('.draft-gridcard .draft-gridwrap');
+  var inPlay = rounds && rounds.querySelector('tr.cur');
+  if (inPlay && window.ResizeObserver) {
+    new ResizeObserver(function () {
+      var under = inPlay.getBoundingClientRect().top - rounds.querySelector('thead th').getBoundingClientRect().bottom;
+      if (under < 0 || inPlay.getBoundingClientRect().bottom > rounds.getBoundingClientRect().bottom) rounds.scrollTop += under;
+    }).observe(rounds);
+  }
   var spins = Number(turn.getAttribute('data-spins')) || 1;
   // Sound, confetti and the spin itself come from the shared wheel kit (the seeding of the playoff uses it too).
   var kit = window.draftWheelKit;

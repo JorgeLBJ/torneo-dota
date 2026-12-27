@@ -11,7 +11,7 @@ let t: TestApp;
 let tournament: Tournament;
 
 beforeEach(async () => {
-  t = await makeApp();
+  t = await makeApp({ now: () => new Date('2026-10-01T12:00:00Z') });
   tournament = t.repo.createTournament({ name: 'Torneo Oct', slug: 'torneo-oct' });
   t.repo.setActiveTournament(tournament.id);
   for (const [code, hero] of [['A', 'axe'], ['B', null], ['C', 'lina'], ['D', null]] as const) {

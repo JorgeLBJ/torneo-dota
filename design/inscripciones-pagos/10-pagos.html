@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pagos · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+.filters{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr) minmax(0,200px);gap:12px}
+.detail{display:grid;gap:14px}
+.detail .kv>div{padding:6px 0}
+.detail .note{padding:8px 12px}
+/* The decision stays in reach while the screenshot and the checks scroll. */
+.detail .decide{position:sticky;bottom:44px;z-index:5;margin:0 -18px -18px;padding:12px 18px;background:var(--panel);border-radius:0 0 14px 14px}
+html.clean .detail .decide{bottom:0}
+.who{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.who h2{margin:0;font-size:26px}
+.who .pill{margin:0}
+.side-col{display:grid;gap:16px;min-width:0}
+.fresh{animation:fresh 1.6s ease-out}
+@keyframes fresh{from{background:var(--gold-soft)}}
+.req .pill{margin-left:6px}
+.none-match{margin:0;padding:20px;color:var(--muted)}
+.obs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.obs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start}
+.obs p{margin:6px 0 0}
+.obs .actions{justify-content:flex-end}
+.list-card{padding:6px 12px}
+.list-card td{padding:10px 8px}
+.list-card tr:last-child td{border-bottom:0}
+.right{text-align:right}
+.btn.quiet{background:none;border-color:transparent;color:var(--muted)}
+.btn.quiet:hover{color:var(--loss)}
+.cancel-list .why{max-width:260px}
+.cancel-list .pill{margin:0;white-space:nowrap}
+@media (max-width:1280px){.detail .review{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .qtabs{gap:0}
+  .qtabs button{gap:3px;padding:10px 3px;font-size:12px}
+  .qtabs b{min-width:16px;padding:3px 4px;font-size:10px}
+  .filters{grid-template-columns:1fr 1fr}
+  .filters label:nth-child(2){grid-column:1 / -1;grid-row:1}
+  .detail{display:none}
+  .obs li{grid-template-columns:auto minmax(0,1fr)}
+  .obs .actions{grid-column:1 / -1;justify-content:flex-start}
+  .list-card{padding:0;border:0;background:none}
+  .scroll-x table.cards tr{grid-template-columns:1fr 1fr}
+  .list-card td:first-child,.list-card td:last-child{grid-column:1 / -1}
+  .right{text-align:left}
+  .cancel-list td.why{grid-column:1 / -1;max-width:none}
+  .toast{left:12px;right:12px;bottom:56px;justify-content:space-between}
+  .empty-box{padding:36px 16px}
+}
+@media (prefers-reduced-motion:reduce){.fresh{animation:none}}
+</style>
+</head>
+<body data-surface="admin" data-active="pagos" data-tournament="previa" data-mock="10">
+<main>
+  <div class="head">
+    <div><h1>Pagos</h1><p class="sub" id="summary"></p></div>
+    <div class="actions"><a class="btn" href="13-medios-de-pago.html">Medios de pago</a><a class="btn" href="12-inscribir-manual.html">Inscribir a mano</a></div>
+  </div>
+
+  <nav class="qtabs" aria-label="Estado de los pagos">
+    <button type="button" data-goto="revisar" data-tab="revision">Por revisar <b></b></button>
+    <button type="button" data-goto="observados" data-tab="observado">Observados <b></b></button>
+    <button type="button" data-goto="confirmados" data-tab="confirmado">Confirmados <b></b></button>
+    <button type="button" data-goto="anulados" data-tab="anulado">Anulados <b></b></button>
+  </nav>
+
+  <div class="filters" data-state="revisar observados confirmados anulados nuevo" id="filters">
+    <label class="f">Torneo<select id="f-t"><option value="">Todos los torneos</option></select></label>
+    <label class="f">Buscar<input id="f-q" type="search" placeholder="Jugador o número de operación" autocomplete="off"></label>
+    <label class="f">Medio<select id="f-m"><option value="">Todos</option></select></label>
+  </div>
+
+  <div class="inbox" data-state="revisar nuevo" id="inbox">
+    <ul class="queue" id="queue" aria-label="Pagos por revisar, del más antiguo al más reciente"></ul>
+    <section class="card detail" id="detail" aria-live="polite"></section>
+  </div>
+
+  <ul class="obs" data-state="observados" id="observed"></ul>
+
+  <div class="card list-card scroll-x" data-state="confirmados" id="confirmed"></div>
+
+  <div class="card list-card cancel-list scroll-x" data-state="anulados" id="cancelled"></div>
+
+  <div class="empty-box" data-state="vacia" id="done">
+    <span data-icon="check" data-size="34" style="color:var(--win)"></span>
+    <h2>Estás al día</h2>
+    <p>No hay pagos por revisar. Los <span id="left-observed">2</span> observados siguen esperando una captura nueva del jugador.</p>
+    <div class="actions"><a class="btn pri" href="19-inscritos.html">Ver inscritos</a><button class="btn" type="button" data-goto="observados">Ver observados</button></div>
+  </div>
+
+  <div class="toast" data-state="nuevo" role="status"><span data-icon="card"></span><span><b>Rexo</b> envió su pago</span><button class="btn sm pri" type="button" id="see-new">Ver</button></div>
+
+  <dialog class="confirm-modal" id="warn" aria-labelledby="warn-title"></dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK, T = M.T1;
+  const $ = (s) => document.querySelector(s);
+  const stamp = (d) => { const [day, time] = d.split(', '); return parseInt(day, 10) * 10000 + Number(time.replace(':', '')); };
+  // A confirmed registration in a league or bracket tournament, same dates as its Inscritos list.
+  const registration = (t, name) => {
+    const b = M.byName(name);
+    const method = b.method === 'exonerado' ? 'efectivo' : b.method;
+    const day = 15 + (b.id % 5);
+    const time = `1${b.id % 9}:${String((b.id * 7) % 60).padStart(2, '0')}`;
+    return { ...b, t: t.key, state: 'confirmado', method, amount: M.feeOf(t, method),
+      op: method === 'efectivo' ? null : `0${1100000 + b.id * 731}`, sent: method === 'efectivo' ? null : `${day - 1} dic, ${time}`, decided: `${day} dic, ${time}`, note: null };
+  };
+  const rosterNames = (t) => [...t.teamsList.flatMap((x) => x.players), ...t.free];
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const params = new URLSearchParams(location.search);
+  // ?anulado=NAME&dev=hecha|pendiente|no&motivo=…; ?pendiente=NAME is the short form of a refund still owed.
+  const annulled = params.get('anulado') || params.get('pendiente');
+  const annul = (p) => {
+    const reason = params.has('anulado') ? (params.get('motivo') || '').trim() || 'Sin motivo' : 'No podrá jugar este torneo.';
+    return Object.assign(p, { state: 'anulado', decided: '24 dic 2026, 13:00', reason, note: esc(reason), refund: params.has('anulado') ? params.get('dev') || 'pendiente' : 'pendiente', viaUrl: true });
+  };
+  // Arriving from a rejection or a cancellation: that player is now cancelled and gone from where they were.
+  const counts = { revision: T.review, observado: T.observed, confirmado: T.confirmed, anulado: T.cancelled };
+  let elsewhere = null; // the cancelled registration of another tournament
+  const gone = M.byName(annulled);
+  if (gone && M.T.key !== 'previa') elsewhere = annul(registration(M.T, gone.name));
+  else if (gone && gone.state !== 'anulado') {
+    if (gone.state in counts) counts[gone.state] -= 1;
+    counts.anulado += 1;
+    annul(gone);
+  }
+  const byKey = { liga: M.T2, doble: M.T3 };
+  const confirmedOf = (t) => rosterNames(t).filter((n) => !(elsewhere && elsewhere.t === t.key && elsewhere.name === n)).map((n) => registration(t, n));
+  const queue = M.inState('revision').sort((a, b) => stamp(a.sent) - stamp(b.sent));
+  const short = (d) => d.replace(' 2026', '');
+  const waiting = (p) => { const d = 24 - parseInt(p.sent, 10); return d === 0 ? 'hoy' : d === 1 ? 'hace 1 día' : `hace ${d} días`; };
+  const fee = (p) => M.feeOf(T, p.method);
+  const money = (p, n) => M.money(p.method, n);
+  const reused = (p) => (p.op ? M.players.find((o) => o !== p && o.op === p.op && o.state === 'confirmado') : null);
+  const issues = (p) => ({ reused: reused(p), low: p.amount < fee(p), unchecked: !p.checked });
+  const noSeats = () => (T.confirmed >= T.seats ? `Ya no quedan cupos: ${T.confirmed} de ${T.seats} ocupados.` : '');
+  // Corroborating is the organizer's duty, but it never stops a registration: only the payment asks twice.
+  const asks = (p) => { const i = issues(p); return Boolean(i.reused || i.low || noSeats()); };
+  const warning = (p) => {
+    const i = issues(p);
+    if (i.reused) return 'Operación repetida';
+    if (i.low) return i.unchecked ? 'Monto menor, por corroborar' : 'Monto menor';
+    return i.unchecked ? 'Por corroborar' : '';
+  };
+  const pageFor = (p) => `11-revisar-pago.html?${p.t ? `t=${p.t}&` : ''}j=${encodeURIComponent(p.name)}`;
+  const thumb = (p) => `<span class="thumbbox">${M.proofFor(p, { thumb: true })}</span>`;
+
+  let state = 'revisar';
+  let selected = queue[0];
+
+  const filters = () => ({ t: $('#f-t').value, q: $('#f-q').value.trim().toLowerCase(), m: $('#f-m').value });
+  // Payments belong to the active tournament; the others only have confirmed registrations.
+  const matches = (p) => { const f = filters(); return (!f.t || f.t === (p.t || T.key)) && (!f.m || p.method === f.m) && (!f.q || p.name.toLowerCase().includes(f.q) || (p.op || '').toLowerCase().includes(f.q)); };
+  const emptyLine = (what) => (byKey[filters().t] && !filters().q && !filters().m ? `No hay ${what} en ${byKey[filters().t].name}.` : `Ningún pago coincide. Cambia la búsqueda o los filtros.`);
+
+  function renderQueue() {
+    const list = queue.filter(matches);
+    if (list.length && !list.includes(selected)) selected = list[0];
+    $('#queue').innerHTML = list.length ? list.map((p) => {
+      const fresh = state === 'nuevo' && p.name === 'Rexo';
+      return `<li${fresh ? ' class="fresh"' : ''}><a class="req" href="${pageFor(p)}" data-id="${p.id}"${p === selected ? ' aria-current="true"' : ''}>${thumb(p)}
+        <span><b>${p.name}</b>${fresh ? '<span class="pill next">Nuevo</span>' : ''}</span><span class="amt">${M.amountText(p)}</span>
+        <small>${M.methodTag(p.method, 16)}</small><time>${waiting(p)}</time>
+        ${warning(p) ? `<small></small><small class="warn" style="grid-column:2 / -1">${M.icon('alert', 13)} ${warning(p)}</small>` : ''}</a></li>`;
+    }).join('') : `<li><p class="none-match">${emptyLine('pagos por revisar')}</p></li>`;
+    $('#queue').querySelectorAll('small:empty').forEach((el) => el.remove());
+    $('#detail').hidden = !list.length;
+    if (list.length) renderDetail();
+  }
+
+  function checks(p) {
+    const i = issues(p);
+    const row = (kind, title, detail) => `<li class="${kind}"><span>${M.icon(kind === 'bad' ? 'x' : kind === 'warn' ? 'alert' : 'check', 14)}</span><span>${title}<small>${detail}</small></span></li>`;
+    return `<ul class="checks">
+      ${i.low ? row('bad', 'El monto no alcanza', `Pagó ${M.amountText(p)} de ${money(p, fee(p))}. Faltan ${money(p, fee(p) - p.amount)}.`) : row('', 'El monto coincide', `${M.amountText(p)}, igual que la inscripción.`)}
+      ${i.reused ? row('bad', 'La operación ya fue usada', `${p.op} está confirmada para ${i.reused.name} desde el ${short(i.reused.decided)}.`) : !p.op ? row('warn', 'Sin número de operación', `Compara la fecha, el monto y el nombre con ${M.accountOf(p.method)}.`) : row('', 'Operación sin usar', 'Ningún otro pago confirmado tiene este número.')}
+      ${row('', 'Enviado antes del cierre', `Las inscripciones cierran el ${T.closes}.`)}
+      ${i.unchecked ? row('warn', 'MMR por corroborar', `Indicó ${M.num(p.mmr)} MMR al crear su cuenta.`) : row('', 'MMR corroborado', `${M.num(p.mmr)} MMR.`)}
+      ${p.checked ? row('', 'ID de Dota corroborado', `Es el ${p.dotaId}.`) : row('warn', 'ID de Dota por corroborar', `Es el ${p.dotaId}. Puedes confirmar y consultarlo después.`)}
+      ${noSeats() ? row('bad', 'No quedan cupos', `${T.confirmed} de ${T.seats} ocupados.`) : row('', `Quedan ${T.seats - T.confirmed} cupos`, `${T.confirmed} de ${T.seats} ocupados.`)}
+    </ul>`;
+  }
+
+  function renderDetail() {
+    const p = selected;
+    const account = `${M.accountOf(p.method)}${M.methodOf(p.method) ? ` (${M.methodOf(p.method).holder})` : ''}`;
+    $('#detail').innerHTML = `
+      <div class="who"><h2>${p.name}</h2>${M.pill(p.state)}${M.blockedTag(p)}</div>
+      <div class="review">
+        <div class="proofbox">${M.proofFor(p)}<a class="btn sm" href="${pageFor(p)}">${M.icon('zoom', 15)} Abrir en grande</a></div>
+        <div class="side-col">
+          <dl class="kv">
+            <div><dt>Torneo</dt><dd>${T.name}</dd></div>
+            <div><dt>Correo</dt><dd><a href="mailto:${p.email}">${p.email}</a></dd></div>
+            <div><dt>Medio</dt><dd>${M.methodTag(p.method)}</dd></div>
+            <div><dt>Monto</dt><dd class="num"><b>${M.amountText(p)}</b></dd></div>
+            <div><dt>N.º de operación</dt><dd class="num">${p.op || '<span class="muted">No aparece</span>'}</dd></div>
+            <div><dt>Enviado</dt><dd>${short(p.sent)}, ${waiting(p)}</dd></div>
+          </dl>
+          ${checks(p)}
+          <p class="note" style="margin:0">Solo tú puedes comprobar que el dinero llegó. Revisa ${account} antes de confirmar.${p.method === 'iban' ? ' Una transferencia puede tardar un día hábil en llegar.' : ''}</p>
+        </div>
+      </div>
+      <div class="decide">
+        ${asks(p) ? '<button class="btn okay" type="button" id="ask">Confirmar inscripción</button>' : `<a class="btn okay" href="11-revisar-pago.html?done=${encodeURIComponent(p.name)}#confirmar">Confirmar inscripción</a>`}
+        <a class="btn" href="${pageFor(p)}#observar">Pedir corrección</a>
+        <a class="btn quiet" href="${pageFor(p)}&accion=rechazar">Rechazar pago</a>
+      </div>`;
+    $('#ask')?.addEventListener('click', () => {
+      const i = issues(p);
+      const list = [noSeats(), i.reused && `La operación ${p.op} ya está confirmada para ${i.reused.name}.`, i.low && `Pagó ${M.amountText(p)} de ${money(p, fee(p))}.`, i.unchecked && 'Falta corroborar su ID de Dota y su MMR. Puedes hacerlo después.'].filter(Boolean);
+      $('#warn').innerHTML = `<h2 id="warn-title">¿Confirmar a ${p.name} con avisos?</h2><ul>${list.map((t) => `<li>${t}</li>`).join('')}</ul>
+        <p>${p.name} recibirá el aviso por correo.</p>
+        <div class="actions"><button class="btn" type="button" data-close>Volver a revisar</button><a class="btn okay" href="11-revisar-pago.html?done=${encodeURIComponent(p.name)}#confirmar">Confirmar inscripción</a></div>`;
+      M.openDialog('warn');
+    });
+  }
+
+  function renderObserved() {
+    const list = M.inState('observado').filter(matches);
+    $('#observed').innerHTML = list.length ? list.map((p) => `<li class="card">${thumb(p)}
+      <div><div class="who"><b>${p.name}</b><span class="num">${M.amountText(p)}</span><span class="muted">${M.methodTag(p.method, 18)}</span></div>
+        <p>${p.note}</p><p class="muted small">Pediste la corrección el ${short(p.decided)}. Esperando una captura nueva.</p></div>
+      <div class="actions"><a class="btn sm" href="${pageFor(p)}">Ver pago</a><button class="btn sm okay" type="button" data-confirm="${p.id}">Confirmar inscripción</button><button class="btn sm" type="button" data-remind>Enviar recordatorio</button><a class="btn sm quiet" href="${pageFor(p)}&accion=rechazar#observado">Rechazar pago</a></div></li>`).join('') : `<li class="card muted">${emptyLine('pagos observados')}</li>`;
+  }
+
+  const nameOf = (p) => (byKey[p.t] || T).name;
+  function table(list, dateLabel) {
+    const all = !filters().t;
+    return `<table class="cards"><thead><tr><th>Jugador</th>${all ? '<th>Torneo</th>' : ''}<th>Medio</th><th>N.º de operación</th><th class="right">Monto</th><th>${dateLabel}</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${list.map((p) => `<tr>
+      <td data-label="Jugador"><b>${p.name}</b></td>${all ? `<td data-label="Torneo">${nameOf(p)}</td>` : ''}<td data-label="Medio">${M.methodTag(p.method)}</td><td data-label="N.º de operación" class="num">${p.op || '—'}</td>
+      <td data-label="Monto" class="right num">${M.amountText(p)}</td><td data-label="${dateLabel}" class="num">${short(p.decided)}</td>
+      <td data-label="" class="right"><a class="btn sm" href="${pageFor(p)}" aria-label="Ver el pago de ${p.name}">Ver pago</a> <a class="btn sm danger" href="${pageFor(p)}#anular" aria-label="Anular la inscripción de ${p.name}">Anular</a></td></tr>`).join('')}</tbody></table>`;
+  }
+  function cancelledTable(list) {
+    return `<table class="cards"><thead><tr><th>Jugador</th><th>Motivo</th><th class="right">Monto</th><th>Anulado</th><th>Devolución</th><th><span class="sr-only">Acciones</span></th></tr></thead><tbody>${list.map((p) => `<tr>
+      <td data-label="Jugador"><b>${p.name}</b></td><td data-label="Motivo" class="why">${p.viaUrl ? p.note : p.note.split(' Se le ')[0]}</td>
+      <td data-label="Monto" class="right num">${M.amountText(p)}</td><td data-label="Anulado" class="num">${short(p.decided)}</td>
+      <td data-label="Devolución">${p.refund === 'pendiente' ? '<span class="pill off">Devolución pendiente</span>' : p.refund === 'no' ? '<span class="pill">Sin devolución</span>' : '<span class="pill ok">Devuelto</span>'}</td>
+      <td data-label="" class="right">${p.refund === 'pendiente' ? `<button class="btn sm pri" type="button" data-refund="${p.id}">Marcar como devuelto</button> ` : ''}<a class="btn sm" href="${pageFor(p)}${p.viaUrl ? `&${new URLSearchParams({ anulado: p.name, dev: p.refund, motivo: p.reason })}` : ''}" aria-label="Ver el pago de ${p.name}">Ver pago</a></td></tr>`).join('')}</tbody></table>`;
+  }
+  function renderConfirmed() {
+    const other = byKey[filters().t];
+    const list = (other ? confirmedOf(other) : filters().t ? M.inState('confirmado') : [...M.inState('confirmado'), ...confirmedOf(M.T2), ...confirmedOf(M.T3)]).sort((a, b) => stamp(b.decided) - stamp(a.decided)).filter(matches);
+    $('#confirmed').innerHTML = list.length ? table(list, 'Confirmado') : `<p class="none-match">${emptyLine('pagos confirmados')}</p>`;
+    const list2 = [...M.inState('anulado'), ...(elsewhere ? [elsewhere] : [])].filter(matches);
+    $('#cancelled').innerHTML = list2.length ? cancelledTable(list2) : `<p class="none-match">${emptyLine('pagos anulados')}</p>`;
+  }
+
+  function renderTabs() {
+    const view = { observados: 'observado', confirmados: 'confirmado', anulados: 'anulado' }[state] || 'revision';
+    const other = byKey[filters().t];
+    const extra = elsewhere && (!other || elsewhere.t === other.key) ? 1 : 0;
+    const shown = other ? { revision: 0, observado: 0, confirmado: confirmedOf(other).length, anulado: extra }
+      : { ...counts, revision: state === 'vacia' ? 0 : counts.revision, confirmado: counts.confirmado + (filters().t ? 0 : confirmedOf(M.T2).length + confirmedOf(M.T3).length), anulado: counts.anulado + (filters().t ? 0 : extra) };
+    document.querySelectorAll('[data-tab]').forEach((b) => {
+      const key = b.dataset.tab;
+      b.querySelector('b').textContent = shown[key];
+      b.classList.toggle('hot', key === 'revision' && shown[key] > 0);
+      b.toggleAttribute('aria-current', key === view);
+    });
+  }
+  function renderSummary() {
+    if (!filters().t) { $('#summary').textContent = 'Pagos de todos los torneos con inscripciones.'; return; }
+    const t = byKey[filters().t] || T;
+    $('#summary').textContent = `${t.name}: ${byKey[t.key] ? confirmedOf(t).length : counts.confirmado} de ${t.seats} cupos ocupados. Cierra el ${t.closes}.`;
+  }
+  function renderAll() { renderSummary(); renderTabs(); renderQueue(); renderObserved(); renderConfirmed(); }
+
+  // The sidebar badge counts every tournament; the list starts in the active one.
+  [M.T1, M.T2, M.T3].forEach((t) => $('#f-t').add(new Option(t.name, t.key)));
+  $('#f-t').value = elsewhere ? elsewhere.t : T.key;
+  M.METHODS.forEach((m) => $('#f-m').add(new Option(m.name, m.key)));
+  ['#f-t', '#f-q', '#f-m'].forEach((s) => $(s).addEventListener('input', renderAll));
+
+  $('#observed').addEventListener('click', (e) => {
+    const remind = e.target.closest('[data-remind]');
+    if (remind) { remind.textContent = 'Recordatorio enviado'; remind.disabled = true; return; }
+    const b = e.target.closest('[data-confirm]');
+    if (!b) return;
+    const p = M.players.find((o) => o.id === Number(b.dataset.confirm));
+    $('#warn').innerHTML = `<h2 id="warn-title">¿Confirmar a ${p.name} con avisos?</h2><ul>${noSeats() ? `<li>${noSeats()}</li>` : ''}<li>Le pediste una corrección el ${short(p.decided)} y no ha enviado otra captura.</li></ul>
+      <p>${p.name} recibirá el aviso por correo.</p>
+      <div class="actions"><button class="btn" type="button" data-close>Volver a revisar</button><a class="btn okay" href="11-revisar-pago.html?done=${encodeURIComponent(p.name)}#confirmar">Confirmar inscripción</a></div>`;
+    M.openDialog('warn');
+  });
+  $('#cancelled').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-refund]');
+    if (!b) return;
+    const id = Number(b.dataset.refund);
+    (elsewhere && elsewhere.id === id ? elsewhere : M.players.find((o) => o.id === id)).refund = 'hecha';
+    renderConfirmed();
+  });
+  const phone = matchMedia('(max-width:760px)');
+  $('#queue').addEventListener('click', (e) => {
+    const row = e.target.closest('.req');
+    if (!row || phone.matches) return; // on the phone the request opens in its own page
+    e.preventDefault();
+    selected = queue.find((p) => p.id === Number(row.dataset.id));
+    renderQueue();
+  });
+  $('#see-new').addEventListener('click', () => {
+    const rexo = M.byName('Rexo');
+    if (phone.matches) { location.href = `${pageFor(rexo)}#porcorroborar`; return; }
+    selected = rexo;
+    renderQueue();
+  });
+
+  document.addEventListener('mock:state', (e) => {
+    state = e.detail;
+    $('#left-observed').textContent = counts.observado;
+    selected = queue[0];
+    renderAll();
+    // The sidebar badge is injected once; only the empty state removes it.
+    const badge = document.querySelector('.nav-top .hot');
+    if (badge) { badge.textContent = counts.revision; badge.hidden = state === 'vacia'; }
+    const places = document.querySelector('nav.side a[href^="19-"] span');
+    if (places) places.textContent = `${M.T === T ? counts.confirmado : confirmedOf(M.T).length}/${M.T.seats}`;
+  });
+})();
+</script>
+</body>
+</html>

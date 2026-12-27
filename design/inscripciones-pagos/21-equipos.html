@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipos · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+aside>*{flex:none}
+.head .sub a{white-space:nowrap}
+main{gap:16px}
+.board{display:grid;grid-template-columns:264px minmax(0,1fr);gap:14px;align-items:start}
+.bench{position:sticky;top:16px;padding:14px 0 0;display:grid;gap:10px;max-height:calc(100vh - 76px);overflow:auto}
+.bench h2,.team h2{margin:0;font:700 17px/1.15 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.bench>h2,.bench>p{padding:0 14px}
+.bench>p{margin:0;font-size:12.5px;color:var(--muted)}
+.bench ul,.team ol{list-style:none;margin:0;padding:0;display:grid}
+.free{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:2px 10px;align-items:center;width:100%;padding:9px 14px;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.free:hover{background:var(--panel-2)}
+.free[aria-pressed="true"]{background:var(--gold-soft);box-shadow:inset 3px 0 0 var(--gold)}
+.free img{grid-row:span 2;width:30px;height:30px;object-fit:contain}
+.free .mmr-own,.opt .mmr-own{color:var(--gold)}
+.slot .mmr-own{grid-column:2 / -1;margin-top:-4px;padding-bottom:4px}
+.bench li>.check{margin:0 14px 10px 54px;justify-self:start}
+.free b{font-weight:600}
+.free small{grid-column:2;color:var(--muted);font-size:11.5px}
+.free .num{grid-column:3;grid-row:1 / span 2;font-weight:700}
+.teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.team{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--tc);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.team>header{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:8px;align-items:center}
+.team .emb{width:44px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--line)}
+.team .emb.none{display:grid;place-items:center;border-style:dashed;color:var(--muted);font-size:11px}
+.team h2{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cap-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.cap-line{margin:0;min-width:0;font-size:12px;color:var(--muted)}
+.cap-line b{color:var(--fg)}
+.cap-line.miss{color:var(--gold)}
+.team ol{gap:4px}
+.slot{display:grid;grid-template-columns:26px minmax(0,1fr) auto 28px 28px;gap:7px;align-items:center;min-height:38px;padding:3px 4px 3px 8px;border-radius:9px;background:var(--panel-2)}
+.slot img{width:26px;height:26px;object-fit:contain}
+.slot .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:13px}
+.slot .num{font-size:13px}
+.round-btn{width:28px;height:28px;padding:0;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;font:800 12px/1 var(--fb)}
+.round-btn:hover{color:var(--fg);border-color:var(--fg)}
+.round-btn[aria-pressed="true"]{background:var(--tc);border-color:var(--tc);color:#14110a}
+.round-btn.rm:hover{color:var(--loss);border-color:var(--loss)}
+.add{width:100%;min-height:38px;border:1px dashed var(--line);border-radius:9px;background:none;color:var(--muted);font:600 12.5px/1 var(--fb);cursor:pointer}
+.add:hover{color:var(--gold);border-color:var(--gold)}
+.add.target{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 60%,var(--line));background:var(--gold-soft)}
+.team footer{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:12px;color:var(--muted);padding-top:8px;border-top:1px solid var(--line)}
+.team footer b{color:var(--fg);font-variant-numeric:tabular-nums}
+.team footer .ok-text{font-size:12px;color:var(--win)}
+.pick-tools{display:grid;gap:10px;margin-bottom:12px}
+.pick-list{display:grid;gap:8px;margin:0 0 16px;max-height:min(300px,38vh);overflow:auto}
+.pick-list .opt{align-items:center}
+.pick-list .opt input{margin:0}
+.pick-list .opt>span{flex:1;min-width:0}
+.pick-list .opt>b{font-variant-numeric:tabular-nums}
+.pick-list img{width:30px;height:30px;object-fit:contain;flex:none}
+.edit-grid{display:grid;grid-template-columns:90px minmax(0,1fr);gap:12px;margin-bottom:16px}
+.edit-grid .full{grid-column:1 / -1}
+@media (max-width:900px){.board{grid-template-columns:1fr}.bench{position:static;max-height:none}}
+@media (max-width:760px){.teams{grid-template-columns:1fr}.round-btn{width:32px;height:32px}.slot{grid-template-columns:26px minmax(0,1fr) auto 32px 32px}}
+</style>
+</head>
+<body data-surface="admin" data-active="equipos" data-tournament="liga" data-mock="21">
+<main>
+  <div class="head">
+    <div>
+      <h1>Equipos</h1>
+      <p class="sub" data-new="Cambia: se cargan solos"><span data-sub>Los 28 inscritos confirmados se cargan solos.</span> <a href="19-inscritos.html?t=liga" data-list>Ver inscritos</a></p>
+    </div>
+    <div class="actions">
+      <span class="draft-saved" role="status">Guardado</span>
+      <button class="btn" type="button" data-edit="new">＋ Agregar equipo</button>
+    </div>
+  </div>
+
+  <div class="board">
+    <section class="card bench" data-new="Nuevo" aria-labelledby="benchTitle">
+      <h2 id="benchTitle">Sin equipo <span class="draft-count" id="freeCount"></span></h2>
+      <p id="benchHelp" role="status"></p>
+      <ul id="bench"></ul>
+    </section>
+    <div class="teams" id="teams" data-new="Cambia: equipos con jugadores"></div>
+  </div>
+
+  <p class="muted small">Toca la C para marcar al capitán. <span data-after>Si cambias equipos después de generar el fixture, hay que regenerarlo.</span></p>
+
+  <dialog class="confirm-modal wide" id="pick" data-open-on="elegir" aria-labelledby="pickTitle">
+    <h2 id="pickTitle"></h2>
+    <p id="pickLead"></p>
+    <div class="pick-tools">
+      <label class="f">Buscar jugador<input type="search" id="pickSearch" placeholder="Nombre"></label>
+      <div class="draft-filters" role="group" aria-label="Filtrar por rol" id="pickRoles"></div>
+    </div>
+    <div class="pick-list" id="pickList"></div>
+    <div class="actions"><button class="btn" type="button" data-close>Cancelar</button><button class="btn pri" type="button" id="pickAdd"></button></div>
+  </dialog>
+
+  <dialog class="confirm-modal wide" id="edit" aria-labelledby="editTitle">
+    <h2 id="editTitle"></h2>
+    <form id="editForm">
+      <div class="edit-grid">
+        <label class="f">Código<input id="editCode" maxlength="3" required></label>
+        <label class="f">Nombre<input id="editName" required></label>
+        <label class="f full">Emblema<select id="editEmblem"><option value="">Sin emblema</option><option value="axe">Axe</option><option value="bane">Bane</option><option value="antimage">Anti-Mage</option><option value="alchemist">Alchemist</option><option value="abaddon">Abaddon</option></select></label>
+      </div>
+      <p class="err-text" id="editError" role="alert" hidden></p>
+      <div class="actions">
+        <button class="btn danger" type="button" id="editDelete">Eliminar equipo</button>
+        <span style="flex:1"></span>
+        <button class="btn" type="button" data-close>Cancelar</button>
+        <button class="btn pri" type="submit" id="editSave"></button>
+      </div>
+    </form>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK;
+  const COLORS = ['#6fa8ff', '#5fd3a2', '#c58cff', '#ff8f6b', '#e57580', '#62d0e0', '#e6b65f', '#f29ad8'];
+  const EMBLEMS = ['axe', 'bane', 'antimage', 'alchemist', 'abaddon'];
+  const SIZE = 5;
+  const $ = (id) => document.getElementById(id);
+  document.title = `Equipos de ${M.T.name} · Mockup`;
+  if (M.T.key === 'doble') document.querySelector('[data-after]').textContent = 'Si cambias equipos después de generar las llaves, hay que regenerarlas.';
+  let teams = [], free = [], selected = null, target = null, editing = null, role = 0;
+  // In the "porcorroborar" example Nayra is confirmed and can be placed; her MMR is still the one she declared.
+  let late = null;
+
+  function reset(state) {
+    teams = M.T.teamsList.map((t, i) => ({ code: t.code, name: t.name, players: [...t.players], color: COLORS[i], emblem: EMBLEMS[i] || '', captain: i < 4 ? t.players[0] : null }));
+    late = state === 'porcorroborar' ? 'Nayra' : null;
+    free = [...(late ? [late] : []), ...M.T.free];
+    const confirmed = M.T.confirmed + (late ? 1 : 0);
+    document.querySelector('[data-sub]').textContent = `Los ${confirmed} inscritos confirmados de ${M.T.name} se cargan solos.`;
+    document.querySelector('[data-list]').href = `19-inscritos.html?t=${M.T.key}${late ? '#porcorroborar' : ''}`;
+    const places = document.querySelector('nav.side a[href^="19-"] span');
+    if (places) places.textContent = `${confirmed}/${M.T.seats}`;
+    if (state === 'asignados') {
+      teams[4].players.push(free.shift());
+      teams[4].captain = 'Dr Constructor';
+      teams[5].players.push(...free.splice(0));
+      teams[5].captain = teams[5].players[0];
+    }
+    selected = null; editing = null;
+    target = teams[4];
+  }
+
+  const medalImg = (p) => { const m = M.medal(p.mmr); return `<img src="../../public/ranks/rank-${m.tier}.png" alt="${m.label}" title="${m.label}">`; };
+  const roleText = (p) => (p.roles.length ? p.roles.map((r) => M.ROLES[r][0]).join(', ') : 'Sin roles');
+  const average = (t) => (t.players.length ? Math.round(t.players.reduce((s, n) => s + M.byName(n).mmr, 0) / t.players.length) : null);
+
+  function render() {
+    const placed = teams.reduce((s, t) => s + t.players.length, 0);
+    const places = teams.length * SIZE;
+    const total = placed + free.length;
+    document.querySelectorAll('nav.side a[href^="21-equipos.html"] span').forEach((s) => { s.textContent = teams.length; });
+    $('freeCount').textContent = free.length;
+    $('benchHelp').textContent = selected ? `Ahora elige el puesto de ${selected}.`
+      : free.length ? 'Elige un jugador y luego el equipo.'
+        : `Todos los inscritos tienen equipo. ${places > total ? `Para llenar los ${places} puestos faltan ${places - total} inscritos.` : ''}`;
+    $('bench').innerHTML = free.map((n) => {
+      const p = M.byName(n);
+      return `<li><button type="button" class="free" data-sel="${n}" aria-pressed="${selected === n}">${medalImg(p)}<b>${n}</b><span class="num">${M.num(p.mmr)}</span>${M.ownMmr(p, 'MMR indicado al crear la cuenta') || `<small>${roleText(p)}</small>`}</button>${n === late ? '<a class="btn sm check" href="15-jugador-ficha.html#nueva">Corroborar</a>' : ''}</li>`;
+    }).join('');
+
+    $('teams').innerHTML = teams.map((t, i) => {
+      const empty = Math.max(0, SIZE - t.players.length);
+      const rows = t.players.map((n) => {
+        const p = M.byName(n);
+        return `<li class="slot">${medalImg(p)}<span class="nm">${n}</span><span class="num">${M.num(p.mmr)}</span>
+          <button type="button" class="round-btn" data-cap="${n}" data-team="${i}" aria-pressed="${t.captain === n}" aria-label="${t.captain === n ? `${n} es el capitán` : `Marcar capitán a ${n}`}" title="${t.captain === n ? 'Capitán' : 'Marcar capitán'}">C</button>
+          <button type="button" class="round-btn rm" data-rm="${n}" data-team="${i}" aria-label="Quitar a ${n} de ${t.name}" title="Quitar del equipo">✕</button>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</li>`;
+      }).join('');
+      const blanks = Array.from({ length: empty }, () => `<li><button type="button" class="add${selected ? ' target' : ''}" data-add="${i}">${selected ? `Colocar a ${selected} aquí` : '＋ Añadir jugador'}</button></li>`).join('');
+      const cap = !t.players.length ? '<p class="cap-line">Sin jugadores todavía</p>' : t.captain ? `<p class="cap-line">Capitán: <b>${t.captain}</b></p>` : '<p class="cap-line miss">Falta marcar capitán</p>';
+      return `<article class="team" style="--tc:${t.color}" aria-label="${t.name}">
+        <header><span class="badge" style="--tc:${t.color}">${t.code}</span>${t.emblem ? `<img class="emb" src="../../public/heroes/${t.emblem}.png" alt="Emblema de ${t.name}">` : '<span class="emb none" title="Sin emblema" aria-label="Sin emblema">—</span>'}<h2>${t.name}</h2></header>
+        <div class="cap-row">${cap}<button type="button" class="btn sm" data-edit="${i}" aria-label="Editar equipo ${t.name}">Editar equipo</button></div><ol>${rows}${blanks}</ol>
+        <footer><span>MMR promedio <b>${M.num(average(t))}</b></span><span class="${empty ? '' : 'ok-text'}">${empty ? `${empty === 1 ? 'Falta' : 'Faltan'} ${empty}` : 'Completo'}</span></footer></article>`;
+    }).join('');
+  }
+
+  const room = () => SIZE - target.players.length;
+  const chosen = () => [...document.querySelectorAll('#pickList input:checked')].map((i) => i.value);
+  function syncPick() {
+    const n = chosen().length;
+    $('pickAdd').disabled = n === 0;
+    $('pickAdd').textContent = `Añadir a ${target.name}`;
+    if (room() > 1) document.querySelectorAll('#pickList input').forEach((i) => { i.disabled = !i.checked && n >= room(); });
+  }
+  function renderPickList() {
+    const query = $('pickSearch').value.trim().toLowerCase();
+    const kept = chosen();
+    const rows = free.filter((n) => n.toLowerCase().includes(query) && (!role || M.byName(n).roles.includes(role)));
+    $('pickList').innerHTML = rows.map((n) => {
+      const p = M.byName(n);
+      return `<label class="opt"><input type="${room() === 1 ? 'radio' : 'checkbox'}" name="pickPlayer" value="${n}"${kept.includes(n) ? ' checked' : ''}>${medalImg(p)}<span>${n}<small>${roleText(p)}</small>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</span><b>${M.num(p.mmr)}</b></label>`;
+    }).join('') || `<p class="muted">${free.length ? 'Nadie coincide con el filtro.' : 'No queda ningún inscrito sin equipo. Quita a alguien de otro equipo para moverlo.'}</p>`;
+    syncPick();
+  }
+  function openPick(team) {
+    target = team; role = 0; $('pickSearch').value = ''; $('pickList').innerHTML = '';
+    $('pickTitle').textContent = `Jugadores para ${team.name}`;
+    $('pickLead').textContent = `${room() === 1 ? 'Queda 1 puesto' : `Quedan ${room()} puestos`}. Aparecen los inscritos sin equipo.`;
+    $('pickRoles').innerHTML = [0, 1, 2, 3, 4, 5].map((r) => `<button type="button" class="draft-filter" data-role="${r}" aria-pressed="${r === 0}">${r ? M.ROLES[r][0] : 'Todos'}</button>`).join('');
+    renderPickList();
+  }
+  function openEdit(index) {
+    editing = index === 'new' ? null : teams[Number(index)];
+    $('editTitle').textContent = editing ? `Editar ${editing.name}` : 'Agregar equipo';
+    $('editCode').value = editing ? editing.code : String.fromCharCode(65 + teams.length);
+    $('editName').value = editing ? editing.name : '';
+    $('editEmblem').value = editing ? editing.emblem : '';
+    $('editSave').textContent = editing ? 'Guardar equipo' : 'Agregar equipo';
+    $('editDelete').hidden = !editing;
+    $('editError').hidden = true;
+    M.openDialog('edit');
+  }
+
+  document.querySelector('main').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const d = b.dataset;
+    if (d.sel) { selected = selected === d.sel ? null : d.sel; render(); }
+    if (d.add !== undefined) {
+      const t = teams[Number(d.add)];
+      if (selected) { t.players.push(selected); free = free.filter((n) => n !== selected); selected = null; render(); }
+      else { openPick(t); M.openDialog('pick'); }
+    }
+    if (d.rm) { const t = teams[Number(d.team)]; t.players = t.players.filter((n) => n !== d.rm); if (t.captain === d.rm) t.captain = null; free.push(d.rm); render(); }
+    if (d.cap) { teams[Number(d.team)].captain = d.cap; render(); }
+    if (d.edit !== undefined) openEdit(d.edit);
+    if (d.role !== undefined) { role = Number(d.role); document.querySelectorAll('[data-role]').forEach((c) => c.setAttribute('aria-pressed', String(c === b))); renderPickList(); }
+    if (b.id === 'pickAdd') {
+      const names = chosen();
+      target.players.push(...names); free = free.filter((n) => !names.includes(n)); selected = null; M.closeDialogs(); render();
+    }
+    if (b.id === 'editDelete') { free.push(...editing.players); teams = teams.filter((t) => t !== editing); selected = null; M.closeDialogs(); render(); }
+  });
+  $('pickSearch').addEventListener('input', renderPickList);
+  $('pickList').addEventListener('change', syncPick);
+  $('editForm').addEventListener('submit', () => {
+    const code = $('editCode').value.trim().toUpperCase(), name = $('editName').value.trim();
+    const clash = teams.find((t) => t !== editing && t.code === code);
+    if (!code || !name || clash) {
+      $('editError').textContent = clash ? `El código ${code} ya lo usa ${clash.name}. Elige otro.` : 'Escribe el código y el nombre del equipo.';
+      $('editError').hidden = false;
+      return;
+    }
+    const data = { code, name, emblem: $('editEmblem').value };
+    if (editing) Object.assign(editing, data);
+    else teams.push({ ...data, players: [], captain: null, color: COLORS[teams.length % COLORS.length] });
+    M.closeDialogs(); render();
+  });
+  document.addEventListener('mock:state', (e) => { reset(e.detail); render(); if (e.detail === 'elegir') openPick(teams[4]); });
+})();
+</script>
+</body>
+</html>

@@ -69,4 +69,10 @@ describe('admin stylesheet', () => {
       expect(depth, `${name}: unclosed {`).toBe(0);
     }
   });
+
+  it('styles the choice rows without touching the optional columns of the standings, which share their class', () => {
+    const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{/g)].flatMap((match) => match[1]!.split(',')).map((selector) => selector.trim());
+    expect(selectors.filter((selector) => /^\.opt(?![\w-])/.test(selector))).toEqual([]);
+    expect(rule(':where(.opts,.tm-pick-list) .opt')).toContain('display:flex');
+  });
 });

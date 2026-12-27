@@ -1,0 +1,42 @@
+/* Mockup chrome only (toolbar, highlight of what is new, sample receipt and QR). None of this ships in the app. */
+body[data-surface]{padding-bottom:52px}
+html.clean body[data-surface]{padding-bottom:0}
+html.clean .mk-bar{display:none}
+[data-state][hidden]{display:none!important}
+.mk-bar{position:fixed;left:0;right:0;bottom:0;z-index:200;display:flex;align-items:center;gap:12px;height:44px;padding:0 12px;background:#f3f4f6;color:#1f2430;border-top:1px solid #c9ccd4;font:500 12px/1 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:0;text-transform:none}
+.mk-bar a,.mk-bar button{flex:none;display:inline-flex;align-items:center;height:28px;padding:0 10px;border:1px solid #c9ccd4;border-radius:6px;background:#fff;color:#1f2430;font:inherit;text-decoration:none;cursor:pointer;white-space:nowrap}
+.mk-bar a:hover,.mk-bar button:hover{border-color:#5b6377}
+.mk-bar :focus-visible{outline:2px solid #2457d6;outline-offset:1px}
+.mk-bar button[aria-pressed="true"]{background:#1f2430;border-color:#1f2430;color:#fff}
+.mk-name{flex:none;font-weight:700;white-space:nowrap}
+.mk-kind{flex:none;padding:4px 7px;border-radius:4px;background:#d9dce3;font-size:11px;font-weight:700}
+.mk-kind.nueva{background:#cfe8d8;color:#12502c}.mk-kind.cambia{background:#fbe3b4;color:#6a4200}.mk-kind.propuesta{background:#d9d6fb;color:#352a8c}
+.mk-states{display:flex;gap:4px;min-width:0;overflow-x:auto;scrollbar-width:none;flex:1}
+.mk-states::-webkit-scrollbar{display:none}
+.mk-nav{display:flex;gap:4px;flex:none}
+@media (max-width:760px){.mk-name,.mk-kind,.mk-new{display:none!important}.mk-bar{gap:6px;padding:0 6px}}
+html.show-new [data-new]{outline:2px dashed #7aa7ff!important;outline-offset:3px;position:relative}
+html.show-new [data-new]::after{content:attr(data-new);position:absolute;right:-3px;top:-3px;transform:translateY(-100%);z-index:60;padding:3px 7px;background:#7aa7ff;color:#07122e;font:700 11px/1 system-ui,sans-serif;letter-spacing:0;text-transform:none;white-space:nowrap;border-radius:4px 4px 0 0;pointer-events:none}
+@media (min-width:761px){html.show-new .pt-admin[data-new]::after{top:100%;transform:none;border-radius:0 0 4px 4px}}
+.mk-backdrop{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.72)}
+dialog.mk-open{position:fixed;inset:0;margin:auto;z-index:100;max-height:calc(100vh - 90px);overflow:auto}
+
+/* Sample receipt: a neutral drawing on purpose, it imitates no real payment app. */
+.proof{--u:1;position:relative;width:calc(270px*var(--u));aspect-ratio:9/17;overflow:hidden;background:#e9ecf2;color:#1d2333;font:500 calc(13px*var(--u))/1.35 system-ui,sans-serif;letter-spacing:0;text-transform:none;text-align:left;border-radius:calc(14px*var(--u));display:grid;grid-template-rows:auto 1fr auto;user-select:none}
+.proof .p-top{display:flex;justify-content:space-between;padding:calc(9px*var(--u)) calc(16px*var(--u));font-size:calc(11px*var(--u));color:#5b6377}
+.proof .p-card{margin:calc(14px*var(--u)) calc(14px*var(--u)) 0;padding:calc(18px*var(--u)) calc(14px*var(--u));background:#fff;border-radius:calc(12px*var(--u));align-self:start;display:grid;gap:calc(9px*var(--u))}
+.proof .p-card h4{margin:0;font:700 calc(15px*var(--u))/1.2 system-ui,sans-serif;text-align:center}
+.proof .p-amt{text-align:center;font:800 calc(34px*var(--u))/1 system-ui,sans-serif;letter-spacing:-.02em}
+.proof dl{margin:calc(6px*var(--u)) 0 0;display:grid;gap:calc(7px*var(--u));font-size:calc(12px*var(--u))}
+.proof dl div{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e4e7ee;padding-top:calc(7px*var(--u))}
+.proof dt{color:#5b6377}.proof dd{margin:0;font-weight:700;text-align:right}
+.proof .p-foot{padding:calc(12px*var(--u));text-align:center;font-size:calc(11px*var(--u));color:#5b6377}
+.proof::after{content:"EJEMPLO";position:absolute;inset:0;display:grid;place-items:center;font:800 calc(44px*var(--u))/1 system-ui,sans-serif;color:rgba(29,35,51,.07);transform:rotate(-32deg);pointer-events:none}
+.proof.blur .p-card dl{filter:blur(calc(3px*var(--u)))}
+.proof.thumb{--u:.2;aspect-ratio:1;border-radius:6px}
+.proof.thumb .p-top,.proof.thumb .p-foot,.proof.thumb::after{display:none}
+.proof.thumb .p-card{margin-top:4px}
+
+/* Payment methods: the icon each app uses, next to its name */
+.pay-ico{flex:none;display:block;border-radius:22%}
+.pay-tag{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}

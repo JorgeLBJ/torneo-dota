@@ -17,9 +17,11 @@ Aplicación web ligera y multitorneo para ligas de Dota 2. Genera un fixture de 
 - **Vista previa al compartir**: cada enlace público muestra en WhatsApp, Telegram o Discord una imagen y un texto que cambian según el estado del torneo (grupos, en vivo, semifinales, campeón). La imagen se regenera con `npm run render:og`.
 - **Imagen propia del equipo**: además de elegir un héroe, cada equipo puede subir una imagen. El panel la recorta a 16:9 (Cropper.js incluido en el proyecto, sin CDN), el servidor la valida y la convierte a WebP optimizado (512×288 y 1024×576), y se guarda en Cloudflare R2 (o en una carpeta local en desarrollo). El emblema es un héroe o la imagen propia, nunca los dos. Los cambios de la pantalla Equipos se preparan en las filas y se guardan todos juntos con «Guardar cambios», así que un héroe puede pasar de un equipo a otro en un solo guardado.
 - **Zonas horarias**: las horas de los partidos se guardan en UTC; cada visitante ve su hora local.
-- **Previa con ruleta (formato Previa + Doble eliminación)**: antes del playoff se arman los equipos: eliges participantes de la bolsa (solo con MMR), cuántos equipos, un capitán por equipo y el tope de MMR. Una ruleta por rondas reparte a los jugadores; al confirmar, otra ruleta siembra la llave (letras A–F) y el torneo se juega en doble eliminación. La previa se publica como pestaña del sitio público. Ver «Previa y draft de equipos» más abajo.
-- **Bolsa de jugadores**: un registro aparte de los torneos para anotar quién está disponible (nombre, región, ID de Dota, roles 1–5, estado) con la **medalla calculada desde el MMR** y actualización del apodo desde Dota cuando tú lo pidas (con confirmación y ayuda visual). Ver «Bolsa de jugadores» más abajo.
-- **Panel de administración** (acceso con contraseña, varios administradores, todos con el mismo rol): torneos, reglas, equipos con emblema de héroe (127 héroes, retratos alojados en el propio proyecto) o con su propia imagen, fixture, resultados, playoffs y usuarios.
+- **Previa con ruleta (formato Previa + Doble eliminación)**: antes del playoff se arman los equipos: los inscritos confirmados entran solos y eliges cuántos equipos, un capitán por equipo y el tope de MMR. Una ruleta por rondas reparte a los jugadores; al confirmar, otra ruleta siembra la llave (letras A–F) y el torneo se juega en doble eliminación. La previa se publica como pestaña del sitio público. Ver «Previa y draft de equipos» más abajo.
+- **Cuentas de jugadores**: cada jugador crea la suya con su correo, su ID de Dota, su MMR y una contraseña; un código de 6 dígitos comprueba que el correo es suyo. Desde su panel ve los torneos abiertos, se inscribe, paga y sigue el estado de su inscripción. Para cambiar de correo le piden su contraseña actual y el código que llega al correo nuevo. Ver «Cuentas, inscripciones y pagos» más abajo.
+- **Inscripciones con pago por torneo, sin pasarela**: el jugador paga por Yape, BCP, Bizum o IBAN y sube su captura; el organizador la revisa en la bandeja **Pagos** y confirma, pide una corrección o rechaza. Cada torneo tiene su precio en soles y en euros, sus cupos y su fecha de cierre, y los confirmados entran solos a la previa o a la lista para armar equipos.
+- **Jugadores**: el registro de las personas que crearon su cuenta (nombre, región, ID de Dota, MMR, roles 1–5), con la **medalla calculada desde el MMR**, el historial de cada cambio de MMR y la consulta a Dota cuando tú la pidas. Ver «Jugadores» más abajo.
+- **Panel de administración** (acceso con contraseña, varios administradores, todos con el mismo rol): torneos, reglas, equipos con emblema de héroe (127 héroes, retratos alojados en el propio proyecto) o con su propia imagen, fixture, resultados, playoffs, pagos, jugadores y administradores.
 
 ## Capturas de pantalla
 
@@ -35,7 +37,7 @@ Aplicación web ligera y multitorneo para ligas de Dota 2. Genera un fixture de 
 
 ```bash
 npm ci
-cp .env.example .env   # opcional: ajustes locales (puerto, contraseña, R2); ver más abajo
+cp env.example .env   # opcional: ajustes locales (puerto, contraseña, R2); ver más abajo
 npm run dev
 ```
 
@@ -55,10 +57,9 @@ Luego abre:
 
 - El código de configuración generado es aleatorio (192 bits), se imprime **una sola vez** en la salida del servidor y cambia en cada arranque. Para usar uno propio, define `ADMIN_SETUP_TOKEN`.
 - `/admin/setup` solo existe mientras no haya administradores; después responde 404. Los intentos tienen límite de frecuencia, igual que el inicio de sesión.
-- Después, gestiona los usuarios en el panel (**Usuarios**). Cada administrador puede cambiar su propia contraseña desde la barra lateral (**Cambiar contraseña**), lo que además cierra sus otras sesiones.
-- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026`, `npm run seed:bolsa` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `.env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
+- Después, gestiona el acceso en el panel (**Administradores**). Cada administrador puede cambiar su propia contraseña desde la barra lateral (**Cambiar contraseña**), lo que además cierra sus otras sesiones.
+- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables `MAIL_*` y `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
 - La base de datos SQLite se crea en `./data/torneos.db` en el primer arranque y se migra automáticamente.
-- Bolsa inicial: `npm run seed:bolsa` carga en la Bolsa de jugadores los 30 jugadores de la hoja de la liga (región, MMR y roles cuando la hoja los trae; la medalla sale del MMR) como «Confirmado» y añade la región US. Pensado para el primer despliegue: solo añade, se salta a quien ya exista con el mismo nombre (sin distinguir mayúsculas) y no modifica lo cargado a mano, así que se puede ejecutar dos veces. En la imagen Docker, que no incluye `tsx`, se ejecuta compilado contra la misma base del servidor: `docker exec <contenedor> node dist/seed-bolsa.js`.
 - Datos de demostración opcionales: `npm run seed:oct2026` crea *Torneo All vs All · Oct 2026* (7 equipos, 21 partidos) y lo deja activo. Se puede ejecutar dos veces sin problema (no hace nada si el torneo ya existe).
 
 Lista de pasos para un torneo nuevo (en el panel):
@@ -66,7 +67,10 @@ Lista de pasos para un torneo nuevo (en el panel):
 - [ ] **Torneos**: crear el torneo y marcarlo como activo
 - [ ] **Configuración**: nombre, slug, juego, zona horaria, días del calendario y horas de inicio
 - [ ] **Reglas**: puntos, criterios de desempate, formato (una o dos vueltas), reglamento con formato
-- [ ] **Equipos**: agregar los equipos y elegir un emblema de héroe para cada uno
+- [ ] **Medios de pago**: tus cuentas, solo la primera vez
+- [ ] **Configuración**: precio, cupos, cierre y abrir las inscripciones
+- [ ] **Pagos**: revisar las capturas y confirmar a cada jugador
+- [ ] **Equipos**: armar los equipos con los inscritos y elegir un emblema de héroe para cada uno
 - [ ] **Fixture**: generarlo y, si hace falta, ajustarlo a mano
 - [ ] **Resultados**: registrar los resultados a medida que terminan los partidos
 
@@ -86,6 +90,8 @@ El servidor lee estas variables de entorno:
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | vacías | Almacenamiento de las imágenes de equipos en Cloudflare R2 (bucket público). Son **todo o nada**: si defines solo algunas, el servidor no arranca y lista las que faltan. Cómo crearlas: `deploy/README.md` |
 | `IMAGE_STORE` | vacío | `local` guarda las imágenes en una carpeta y las sirve la app en `/uploads`. Sin R2 es el comportamiento en desarrollo; en producción, sin R2 y sin `local`, las imágenes personalizadas se desactivan |
 | `IMAGES_DIR` | `./data/uploads` (`/data/uploads` en Docker) | Carpeta del almacenamiento local |
+| `MAIL_USER`, `MAIL_APP_PASSWORD` | vacías | Cuenta de Gmail que envía los códigos y avisos a los jugadores, y su **contraseña de aplicación** (no la contraseña normal). Son **todo o nada**. Sin ellas, en desarrollo los correos se imprimen en la consola y en producción nadie puede crear ni recuperar una cuenta; quien ya la tiene sí puede entrar. Cómo crearlas: `deploy/README.md` |
+| `MAIL_TEST_SMTP` | vacío | Solo desarrollo: bandeja de prueba que guarda los correos en vez de enviarlos, por ejemplo `smtp://127.0.0.1:1025` con [Mailpit](https://mailpit.axllent.org) (`docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit`; se leen en <http://localhost:8025>). Tiene prioridad sobre Gmail. En producción el servidor no arranca con ella |
 | `STREAM_PARENT_HOSTS` | vacío | Hosts, separados por comas, autorizados a incrustar el reproductor de Twitch. Vacío significa el host de la solicitud más `sites.google.com` |
 
 `TRUST_PROXY` supone **exactamente un** proxy de confianza delante (por ejemplo, Caddy en el mismo servidor). El limitador de intentos de inicio de sesión usa entonces la entrada más a la derecha de `X-Forwarded-For`, la que agregó el proxy.
@@ -105,17 +111,28 @@ El servidor lee estas variables de entorno:
 | `/admin` | Panel: abre los resultados del torneo activo |
 | `/admin/setup` | Configuración inicial (solo mientras no haya administradores; después, 404) |
 | `/admin/cuenta` | Cambiar tu propia contraseña |
-| `/admin/torneos`, `/admin/usuarios` | Lista de torneos y usuarios administradores |
-| `/admin/bolsa` | Bolsa de jugadores: tabla del registro, con filtros |
+| `/cuenta` | «Mi cuenta». Con sesión de jugador, su panel: torneos abiertos y sus inscripciones. Solo con sesión de administrador, lleva a `/admin`. Sin sesión, a `/cuenta/entrar` |
+| `/cuenta/entrar` | Entrada única: el jugador escribe su correo y el administrador su usuario. `/admin/login` sigue funcionando |
+| `/cuenta/tienes-cuenta?torneo=:slug` | «¿Ya tienes cuenta?»: aparece al pulsar «Inscribirme» sin haber entrado |
+| `/cuenta/crear`, `/cuenta/recuperar` | Crear cuenta y recuperar la contraseña |
+| `/cuenta/yo?torneo=:slug` | JSON que usa la página pública para mostrar al jugador su nombre y el estado de su inscripción |
+| `/cuenta/torneos/:slug/inscribirme` | Elegir medio, pagar y subir la captura |
+| `/cuenta/inscripciones/:id`, `/cuenta/pagos`, `/cuenta/ficha` | Estado de una inscripción, todos sus pagos y sus datos |
+| `/admin/pagos` | Bandeja de pagos de todos los torneos; `/admin/pagos/:id` revisa uno y `/admin/pagos/manual` inscribe a mano a quien ya tiene cuenta |
+| `/admin/medios-de-pago` | Yape (con QR), BCP, Bizum e IBAN, con su historial de cambios |
+| `/admin/torneos`, `/admin/usuarios` | Lista de torneos y de administradores |
+| `/admin/jugadores` | Registro de jugadores, con filtros; `/admin/jugadores/:id` es la ficha |
 | `/admin/t/:id/previa` | Previa de un torneo con draft: participantes, equipos, capitanes y tope (se guarda solo) |
 | `/admin/t/:id/previa/ruleta` | Tablero y turno a pantalla completa de la ruleta |
 | `/admin/t/:id/previa/confirmar` | Revisión de los equipos antes de confirmar la previa |
 | `/t/:slug/libres` | Redirige a la pestaña «Previa» del sitio público del torneo en vivo |
-| `/admin/bolsa/medallas` | Cortes de MMR por medalla y regiones |
-| `/admin/t/:id/{config,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
+| `/admin/jugadores/medallas` | Cortes de MMR por medalla y regiones |
+| `/admin/t/:id/{config,inscritos,reglas,equipos,fixture,resultados,playoffs}` | Pantallas de cada torneo |
 | `/assets/*` | CSS, JS, imágenes y retratos de héroes |
 
-Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que se muestran dentro de un iframe de Google Sites. El panel envía `X-Frame-Options: DENY` y `frame-ancestors 'none'`.
+Las páginas públicas no envían cabeceras que impidan incrustarlas, por lo que se muestran dentro de un iframe de Google Sites. El panel y el área de jugadores (`/cuenta`) envían `X-Frame-Options: DENY` y `frame-ancestors 'none'`: por eso «Mi cuenta» e «Inscribirme» se abren en una pestaña nueva.
+
+**«Mi cuenta»** está arriba a la derecha en todas las páginas públicas, haya o no inscripciones. A quien ya entró como jugador, la página le muestra su nombre y su inscripción en lugar de «Inscribirme». Dentro de Google Sites eso no se ve, porque el navegador no envía ahí la sesión; el botón sí lo reconoce al abrir la pestaña nueva.
 
 ### Reglas
 
@@ -145,7 +162,7 @@ En **Reglas** el reglamento se escribe con un editor de botones (título, subtí
 
 Un torneo puede crearse con el formato **Previa + Doble eliminación**. Nace en la previa: no tiene equipos, llaves ni resultados hasta que se confirman los equipos y se siembra la llave.
 
-1. **Participantes**: salen de la bolsa y solo se pueden añadir con MMR; el diálogo de añadir filtra por rol, región y medalla y muestra deshabilitados a quienes no tienen MMR. La lista muestra a los elegidos con una ✕; si quitas a un capitán o a alguien ya asignado, pide confirmación y avisa de lo que cambia.
+1. **Participantes**: son los inscritos con el pago confirmado y entran solos mientras la previa está abierta. «Dejar fuera» saca a alguien del sorteo sin tocar su inscripción ni su pago, y se puede volver a incluir; si era capitán o ya estaba asignado, la pantalla avisa de lo que cambia.
 2. **Equipos y capitanes**: eliges la cantidad de equipos (5 jugadores cada uno) y un capitán por equipo con un buscador sobre los participantes. Durante la previa los equipos no tienen letra: se muestran como **«Team ?»** con su color y el **nombre del capitán como título**, porque las letras se reservan para el playoff. Cada equipo muestra su **promedio de MMR** por jugador. La configuración se guarda sola y la lista «Listo para girar» dice qué falta: sin todos los capitanes no se abre la ruleta.
 3. **Tope de MMR**: 24 200 por defecto en los torneos nuevos, editable. Si un pick lo pasa, la pantalla lo avisa en grande con las alternativas que sí entran y se puede confirmar igual; no bloquea.
 4. **Ruleta por rondas**: en cada ronda cada equipo con cupo elige una vez. La **ronda 1** es con ruleta; **desde la 2, antes de la primera elección de cada ronda, eliges «Ruleta» o «Inversa»** y puedes cambiarlo mientras la ronda no tenga elecciones. Con **ruleta** se sortea solo entre los equipos que aún no eligieron en la ronda (los que ya eligieron se ven rayados) y el último elige sin girar; con **inversa** no hay ruleta: se elige en el orden inverso de la ronda anterior, visible como una cola numerada, y un enlace discreto «Contingencia…» pasa el turno al final tras escribir `SALTAR`. **Invalidar ronda N…** borra todas las elecciones de la ronda más reciente (nunca de una anterior) tras escribir `INVALIDAR RONDA N`; sus jugadores vuelven a libres. Una grilla de rondas muestra quién eligió a quién y en qué orden, y la tira inferior el total, lo que queda y el promedio de cada equipo. La ruleta suena mientras gira (un clic por clavija) y al caer, con confeti; se puede silenciar y respeta `prefers-reduced-motion`. El selector de jugadores busca sin tildes, filtra por rol y por «Solo los que entran en el tope», ordena por MMR o nombre e indica si cada uno entra en el tope. Cada giro y cada pick se guarda al instante, así que se puede cerrar y retomar. **Invalidar giro** solo se activa al escribir `INVALIDAR`.
@@ -153,17 +170,41 @@ Un torneo puede crearse con el formato **Previa + Doble eliminación**. Nace en 
 6. **Siembra del playoff**: las letras A–F de la llave de doble eliminación se llenan de a un equipo: pulsando un lugar se elige entre «Girar para el lugar X» (una ruleta solo con los equipos sin lugar, sorteada en el servidor) o «Asignar a mano», y «Girar la siguiente letra» las llena en orden. Cualquier lugar se puede quitar y el último equipo entra solo. Al confirmar, los equipos pasan a llamarse Team A–F, el torneo se convierte en doble eliminación y se abren las **Llaves**: el que gana sube, el que pierde baja a su lugar de la llave inferior y la gran final enfrenta al ganador de arriba con el de abajo, a las partidas que se configuren en Reglas. La llave se adapta de **2 a 16 equipos**: toma la siguiente potencia de 2 (4, 8 o 16) y los lugares que faltan son *byes* (pasan directo a la ronda 2) para las últimas letras, como E y F con 6 equipos; con 2 equipos se juega una final directa. «Reabrir previa» funciona mientras la siembra no esté confirmada. Mientras la previa o la siembra estén abiertas, Equipos, Fixture, Resultados y Playoffs redirigen a ellas incluso por URL directa. Se puede **deshacer la última elección**.
 7. **Pestaña «Previa» en el sitio público**: mientras el torneo con previa esté en vivo y no hayan empezado los playoffs, su página pública abre en la pestaña «Previa» (antes de «Partidos») con **Equipos** (capitán como título, «Team ?», total, promedio y cupos) y **Jugadores libres** (todos, sin paginar; buscador, chips de rol y orden por nombre o MMR). Se actualiza sola con cada cambio de la previa. El enlace antiguo `/t/:slug/libres` redirige a la pestaña.
 
-### Bolsa de jugadores
+### Cuentas, inscripciones y pagos
 
-Un registro global (no pertenece a ningún torneo) de las personas que podrían entrar a uno. Vive en `/admin/bolsa` y sus datos no crean equipos.
+Jugadores y administradores entran por el mismo sitio, **«Mi cuenta»**, y cada uno llega a su panel. Son cuentas distintas: quien organiza y además juega puede tener las dos abiertas en el mismo navegador, y entonces su panel de jugador muestra «Administración». Para entrar a la de jugador desde el panel de administración: **Cambiar contraseña › Abrir mi panel de jugador**. Cada «Salir» cierra solo su propia sesión.
 
-- **La medalla se calcula, nunca se escribe.** Cada jugador guarda su MMR y la medalla sale de la tabla `medal_thresholds`, que es la que la liga ya tenía en su hoja: 0–150, 151–300, … (150 por estrella y la V de cada medalla cubriendo el resto del tramo), Divino de 4 620 a 5 619 e Inmortal desde 5 620. Los cortes se editan en `/admin/bolsa/medallas` sin tocar código; sin MMR el jugador muestra «Sin medalla». Con esa tabla, 5 260 → Divino IV, 5 100 → Divino III y 4 940 → Divino II, igual que la hoja.
-- **Roles y estados.** Cada jugador puede tener varias posiciones (1 Hard Carry, 2 Mid, 3 Off Lane, 4 Support 4, 5 Support 5) y un estado: por contactar, confirmado, en duda o descartado. La tabla filtra por región, rol, estado y texto (nombre, apodo o ID).
-- **ID de Dota opcional y único.** Es el ID de amigo de 32 bits, no el enlace de Steam. Al crearlo o editarlo puedes pulsar **Consultar**: la app pregunta a OpenDota en ese momento (no hay cron), muestra el apodo y la medalla de referencia, y rechaza un ID que ya pertenezca a otro jugador. La fila tiene **Traer** para repetir esa consulta, y la cabecera **Actualizar desde Dota** para hacerla con todos los jugadores visibles que tengan ID.
-- **El MMR registrado manda.** OpenDota no entrega el MMR: `/players/{account_id}` devuelve `rank_tier` (la medalla de sus últimas partidas) y `leaderboard_rank` (puesto de líder, solo Inmortal), mientras que `competitive_rank`, `solo_competitive_rank` y `mmr_estimate` vienen en `null` incluso para una cuenta Inmortal, y `/playersByRank` responde 404. Por eso **Traer** y **Actualizar desde Dota** refrescan el apodo, la medalla de referencia, el puesto de líder (`Líder #N`) y la fecha, y nunca tocan el MMR: se escribe a mano. Si la medalla de la API no coincide con la del MMR, la fila dice «Dota dice …».
-- **El apodo no pisa el nombre.** El apodo que devuelve Dota se guarda como alias y se muestra bajo el nombre; si dejas el nombre vacío y consultas, se usa el apodo.
-- **Medallas y regiones.** `/admin/bolsa/medallas` edita los 36 cortes de la tabla: escribes solo el MMR donde empieza cada estrella y el final se calcula (si Heraldo II empieza en 120, Heraldo I llega hasta 119), así que **ningún MMR puede quedarse sin medalla**. El formulario avisa antes de enviar si un corte no es mayor que el anterior, muestra cuántos jugadores tiene cada medalla, tiene un probador de MMR (responde mientras escribes) y un botón para **restaurar los valores por defecto**.
-- **Búsqueda flexible.** El buscador de la bolsa ignora mayúsculas, tildes y signos: `watsúbro`, `WATSU` y `tradeo-` encuentran a Watsubro y Tradeo; con varias palabras exige que todas aparezcan (`wtf negrito`).
+1. **El jugador crea su cuenta** en `/cuenta/crear` con correo, ID de Dota, MMR y contraseña. La cuenta existe recién cuando escribe el código que le llega al correo. Su nombre en el torneo es el apodo que Dota devuelve para su ID. No se piden nombres, apellidos ni teléfono.
+2. **Paga y sube su captura.** Ve las cuentas del organizador con el titular, y el precio en la moneda del medio que elija. No hay pasarela: la aplicación nunca cobra.
+3. **El organizador revisa** en **Pagos**. La pantalla avisa si la operación ya se usó, si el monto es menor o si no quedan cupos, y aun así deja decidir. El cupo se ocupa al confirmar, no al enviar.
+4. **El jugador se entera** en su panel y por correo. Si un correo no sale, la decisión se mantiene y la pantalla lo dice.
+
+| Estado | Lo ve el organizador | Lo ve el jugador |
+| --- | --- | --- |
+| `revision` | Por revisar | En revisión |
+| `observado` | Observado | Necesita corrección |
+| `confirmado` | Inscrito | Inscrito |
+| `anulado` | Anulado | Anulada |
+
+- Las capturas y el QR de Yape se guardan **dentro de la base de datos**, no en R2: allí todo es público. Solo las ven su dueño y los administradores, y entran en la misma copia de seguridad.
+- Las devoluciones se hacen fuera de la aplicación y se marcan a mano.
+- Cada cambio en **Medios de pago** queda en un historial que nadie puede editar ni borrar.
+- Un torneo sin precio es gratis: el jugador pide su cupo sin captura y el organizador lo confirma.
+
+### Jugadores
+
+Un registro global (no pertenece a ningún torneo) de las personas que crearon su cuenta. Vive en `/admin/jugadores` y sus datos no crean equipos. La única forma de entrar es registrarse: nadie se añade a mano.
+
+- **La medalla se calcula, nunca se escribe.** Cada jugador guarda su MMR y la medalla sale de la tabla `medal_thresholds`, que es la que la liga ya tenía en su hoja: 0–150, 151–300, … (150 por estrella y la V de cada medalla cubriendo el resto del tramo), Divino de 4 620 a 5 619 e Inmortal desde 5 620. Los cortes se editan en `/admin/jugadores/medallas` sin tocar código. Con esa tabla, 5 260 → Divino IV, 5 100 → Divino III y 4 940 → Divino II, igual que la hoja.
+- **Corroborado.** El MMR y el ID que un jugador escribió al crear su cuenta llevan la marca «Indicado al crear la cuenta» hasta que un administrador los corrobora; eso nunca frena una inscripción. «MMR por revisar» junta a quienes tienen en Dota una medalla a 2 estrellas o más de su MMR.
+- **Historial de MMR.** Cada cambio guarda la fecha, el valor y quién lo hizo. Después de crear la cuenta solo un administrador cambia el MMR.
+- **Bloquear.** Desde la ficha, un administrador bloquea una cuenta: se cierran sus sesiones y no puede entrar hasta que la desbloquee. Sus inscripciones no cambian, y ni su correo ni su ID de Dota sirven para crear otra cuenta. La lista marca a los bloqueados y los reúne en «Bloqueados».
+- **Roles.** Cada jugador puede tener varias posiciones (1 Hard Carry, 2 Mid, 3 Off Lane, 4 Support 4, 5 Support 5).
+- **ID de Dota obligatorio y único.** Es el ID de amigo de 32 bits, no el enlace de Steam. Al editar una ficha puedes pulsar **Consultar**: la app pregunta a OpenDota en ese momento (no hay cron), muestra el apodo y la medalla de referencia, y rechaza un ID que ya pertenezca a otro jugador. La cabecera de la lista tiene **Actualizar desde Dota**, que hace esa consulta con todos los jugadores.
+- **El MMR registrado manda.** OpenDota no entrega el MMR: `/players/{account_id}` devuelve `rank_tier` (la medalla de sus últimas partidas) y `leaderboard_rank` (puesto de líder, solo Inmortal), mientras que `competitive_rank`, `solo_competitive_rank` y `mmr_estimate` vienen en `null` incluso para una cuenta Inmortal, y `/playersByRank` responde 404. Por eso **Actualizar desde Dota** refresca el apodo, la medalla de referencia y la fecha, y nunca toca el MMR: se escribe a mano. Si la medalla de la API no coincide con la del MMR, la fila dice «Dota dice …».
+- **El apodo no pisa el nombre.** El apodo que devuelve Dota se guarda aparte y también sirve para buscar al jugador.
+- **Medallas y regiones.** `/admin/jugadores/medallas` edita los 36 cortes de la tabla: escribes solo el MMR donde empieza cada estrella y el final se calcula (si Heraldo II empieza en 120, Heraldo I llega hasta 119), así que **ningún MMR puede quedarse sin medalla**. El formulario avisa antes de enviar si un corte no es mayor que el anterior, muestra cuántos jugadores tiene cada medalla, tiene un probador de MMR (responde mientras escribes) y un botón para **restaurar los valores por defecto**.
+- **Búsqueda flexible.** El buscador ignora mayúsculas, tildes y signos: `watsúbro`, `WATSU` y `tradeo-` encuentran a Watsubro y Tradeo; con varias palabras exige que todas aparezcan (`wtf negrito`).
 - **Regiones por tabla.** `pool_regions` viene con PE y EU; en la pantalla de medallas se agrega otra y no se puede quitar una que tenga jugadores.
 - Los iconos de medalla se sirven desde el propio proyecto (`public/ranks/`, 8 archivos de 64 px) y se descargan con `npm run fetch:ranks`, igual que los retratos de héroes.
 
@@ -216,14 +257,16 @@ src/
   domain/             lógica pura: fixture, posiciones, playoffs, enlaces de transmisión
   services/           casos de uso que combinan repositorio y dominio
   admin/              rutas y vistas del panel
+  player/             rutas y vistas del área de jugadores (/cuenta)
   public/             modelo público (datos de la vista), rutas, vistas, SSE
   auth/               contraseñas, sesiones, limitador de inicio de sesión
   format/             formato de fechas y aritmética de zonas horarias
   data/               lista de héroes
+  mail/               puerto Mailer: Gmail por SMTP, consola en desarrollo; textos y diseño de los correos
   storage/            puerto ImageStore y adaptadores (Cloudflare R2 con SigV4, carpeta local)
   images/             validación y conversión de imágenes con sharp
   dota/               puertos DotaMatchSource y PlayerSource, adaptadores de OpenDota, mapeo de la partida
-migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 018_bolsa_jugadores.sql
+migrations/           archivos SQL solo hacia adelante: 001_init.sql ... 031_only_registered_players.sql
 deploy/               despliegue con Docker: compose, .env de ejemplo, bloque de Caddy y guía
 Dockerfile            imagen de producción (varias etapas, compila a dist/)
 public/               archivos estáticos: CSS, JS del cliente, retratos de héroes, iconos de medalla, imágenes
@@ -245,8 +288,8 @@ docs/screenshots/     imágenes usadas en este README
 | `npm test` | Ejecuta todas las pruebas una vez (`vitest run`) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run seed:oct2026` | Carga el torneo de octubre de 2026 (idempotente) |
-| `npm run seed:bolsa` | Carga la bolsa inicial de jugadores de la liga y la región US (idempotente) |
 | `npm run render:og` | Regenera `public/img/og.jpg` y `apple-touch-icon.png` con Chrome (necesita Chrome instalado o `CHROME_PATH`) |
+| `npm run render:mail` | Regenera `public/img/mail-head.jpg`, la imagen de cabecera que llevan dentro los correos (también necesita Chrome) |
 | `npm run fetch:heroes` | Descarga los retratos de héroes que falten en `public/heroes/` (ya están incluidos en el repositorio; usa `-- --force` para volver a descargarlos) |
 | `npm run fetch:ranks` | Descarga los iconos de medalla que falten en `public/ranks/` (ya están incluidos; usa `-- --force` para volver a descargarlos) |
 
@@ -271,7 +314,7 @@ Guía completa en español, con primer despliegue, actualización, reversión, c
 | `TRUST_PROXY=1` | Dirección de cliente correcta para el límite de inicios de sesión y host correcto para Twitch |
 | `DATABASE_PATH=/data/torneos.db` | El archivo SQLite vive en el volumen `torneo-dota_data` |
 
-> **Los datos están en el volumen `torneo-dota_data`. `docker compose down -v` los borra.** Sobreviven a reinicios, caídas y actualizaciones; usa siempre `docker compose down` sin `-v`.
+> **Los datos están en el volumen `torneo-dota_data`. `docker compose down -v` los borra.** Sobreviven a reinicios y caídas; antes de actualizar haz una copia, porque una migración puede borrar datos (ver `deploy/README.md`). Usa siempre `docker compose down` sin `-v`.
 
 El primer código de configuración inicial aparece en `docker compose logs torneo-dota`; también puedes definir `ADMIN_PASSWORD` o `ADMIN_SETUP_TOKEN` en el `.env`. Para probar la imagen en local: `docker compose -f deploy/compose.local.yml up -d --build` (publica solo en `127.0.0.1:3097`).
 

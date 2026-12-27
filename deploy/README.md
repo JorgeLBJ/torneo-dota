@@ -94,6 +94,25 @@ Cada equipo puede subir su propia imagen, que reemplaza a su héroe en toda la w
 - El token solo puede leer y escribir en ese bucket. Para rotarlo, crea uno nuevo, cambia `R2_ACCESS_KEY_ID` y `R2_SECRET_ACCESS_KEY` y reinicia.
 - **Alternativa sin R2:** `IMAGE_STORE=local` guarda las imágenes en el volumen (`/data/uploads`) y las sirve la propia app. Quedan incluidas en la copia de seguridad del volumen, pero sin CDN.
 
+## Correo para los jugadores (Gmail)
+
+La aplicación envía códigos de 6 dígitos y avisos sobre los pagos. **Sin esta configuración, en producción nadie puede crear ni recuperar una cuenta**; quien ya la tiene sí puede entrar.
+
+1. **Crea una cuenta de Gmail solo para el torneo.** Es mejor que usar la personal: los jugadores ven esa dirección y pueden responderle.
+2. **Activa la verificación en dos pasos** de esa cuenta: *Cuenta de Google > Seguridad*. Google la exige para el paso siguiente.
+3. **Crea una contraseña de aplicación** en <https://myaccount.google.com/apppasswords>. Son 16 letras y se muestran una sola vez. No es la contraseña de la cuenta y se puede anular cuando quieras sin cambiar la otra.
+4. **Rellena `.env`** (las dos juntas; si falta una, el servidor no arranca y dice cuál):
+
+   ```bash
+   MAIL_USER=<la cuenta de Gmail>
+   MAIL_APP_PASSWORD=<las 16 letras>
+   ```
+
+5. **Reinicia** con `docker compose up -d`, crea una cuenta de prueba en `/cuenta/crear` y comprueba que llega el código.
+
+- El servidor se conecta a `smtp.gmail.com` por el puerto 465. Si los correos no salen, comprueba que el proveedor del VPS permita conexiones de salida a ese puerto.
+- `PUBLIC_BASE_URL` debe ser la URL pública real: los avisos llevan un enlace a la inscripción.
+
 ## Actualizar
 
 ```bash
@@ -101,8 +120,9 @@ cd ~/torneo-dota
 docker compose build --pull && docker compose up -d
 ```
 
-- Docker recrea el contenedor con la imagen nueva; el volumen y sus datos no se tocan.
-- Las migraciones de la base se aplican solas al arrancar (solo hacia adelante).
+- Docker recrea el contenedor con la imagen nueva y conserva el volumen; las migraciones sí pueden cambiar o borrar datos.
+- Las migraciones de la base se aplican solas al arrancar (solo hacia adelante) y no hacen ninguna copia. **Antes de actualizar, haz una** (ver *Copias de seguridad*).
+- **La migración 031 borra datos.** Desde ella solo existen los jugadores que crearon su cuenta: al actualizar desde una versión sin cuentas de jugadores se borran todos los que se habían cargado a mano. Con ellos se van sus inscripciones, con los pagos y las capturas, si la versión anterior ya las tenía. Los torneos ya sembrados o jugados conservan sus equipos, partidas y resultados, pero no la lista de jugadores que eligió cada equipo en la previa. Una previa abierta, o confirmada sin sembrar, vuelve a empezar vacía: si un torneo tiene que seguir, termina antes su siembra. Una previa confirmada con la versión antigua, que ya tenía su calendario de liga, conserva equipos y partidas y pasa al formato de liga con playoffs. Lo borrado solo se recupera con la copia **y** la versión anterior a la vez (ver *Volver a una versión anterior*).
 - La imagen se construye desde la rama `main` de GitHub; para construir una versión concreta, ver *Volver a una versión anterior*.
 
 ## Volver a una versión anterior
@@ -113,7 +133,13 @@ Edita `build.context` en `compose.yml` para apuntar a un commit o etiqueta en lu
 context: https://github.com/JorgeLBJ/torneo-dota.git#<sha-del-commit>
 ```
 
-y ejecuta `docker compose build && docker compose up -d`. Ojo: si esa versión es anterior a una migración ya aplicada, la base de datos queda más nueva que el código; restaura antes una copia de seguridad hecha con esa versión.
+y ejecuta `docker compose build && docker compose up -d`.
+
+Si esa versión es anterior a una migración ya aplicada, la base de datos queda más nueva que el código y hace falta además una copia de seguridad hecha con esa versión. **El orden importa**: si la versión nueva arranca una vez sobre la copia restaurada, vuelve a aplicar sus migraciones, y la 031 borra otra vez a los jugadores.
+
+1. Cambia `build.context` y ejecuta `docker compose build`. No arranca nada todavía.
+2. Ejecuta `docker compose stop` y el `docker run` de *Restaurar*, que cambia la base actual por tu copia.
+3. Arranca con `docker compose up -d`, que ya usa la versión anterior. No uses `docker compose start`: arranca otra vez el contenedor de la versión nueva.
 
 ## Seguridad de los datos
 
@@ -122,7 +148,7 @@ y ejecuta `docker compose build && docker compose up -d`. Ojo: si esa versión e
 | `docker compose restart` / `stop` / `start` | Se conservan |
 | `docker compose down` (sin `-v`) y luego `up -d` | Se conservan |
 | Caída del contenedor o del servidor (`kill -9`, corte de luz) | Se conservan: SQLite en modo WAL recupera lo confirmado |
-| Recrear la imagen (`build` + `up -d`) | Se conservan |
+| Recrear la imagen (`build` + `up -d`) | Se conservan, salvo lo que borre una migración nueva (ver *Actualizar*) |
 | **`docker compose down -v`** | **Se pierden** |
 
 - Los datos están en el volumen con nombre `torneo-dota_data`, montado en `/data` (`DATABASE_PATH=/data/torneos.db`).
@@ -148,7 +174,7 @@ docker run --rm -v torneo-dota_data:/data -v ~/backups:/backup alpine tar czf /b
 docker compose start
 ```
 
-**Restaurar** una copia `.db` (borra la base actual):
+**Restaurar** una copia `.db` hecha con la versión instalada (borra la base actual; si la copia es de una versión anterior, ver *Volver a una versión anterior*):
 
 ```bash
 docker compose stop
@@ -179,6 +205,8 @@ Usa proyecto, contenedor y volumen propios (`torneo-dota-local`), así que no to
 | Tras recrear el contenedor Caddy no lo encuentra | Comprueba que sigue conectado a `mbd_edge`; `docker compose up -d` lo vuelve a conectar (la red está declarada en `compose.yml`) |
 | Al compartir el enlace se ve una vista previa vieja | Las redes guardan la vista previa en caché. La imagen lleva `?v=` con su huella, así que cambia sola cuando cambia el archivo; para el texto, vuelve a pedirla con el depurador de Facebook/Meta o espera unos días |
 | La página no se actualiza en vivo | Falta `flush_interval -1` en el bloque de Caddy o hay otro proxy que hace buffering. Recarga Caddy tras corregirlo |
+| Crear cuenta dice «Todavía no está disponible» | Faltan `MAIL_USER` y `MAIL_APP_PASSWORD` en `.env`. Ver *Correo para los jugadores* |
+| No llega el código a nadie | Mira `docker compose logs torneo-dota`: `Invalid login` es una contraseña de aplicación equivocada o anulada; `ETIMEDOUT` es el puerto 465 bloqueado por el proveedor |
 | Twitch no se reproduce dentro de Google Sites | Añade el host que incrusta la página (por ejemplo un subdominio de `googleusercontent.com`) a `STREAM_PARENT_HOSTS` en `.env` y ejecuta `docker compose up -d` |
 | El reproductor no aparece | Un bloqueador de anuncios puede bloquearlo; la pestaña "En vivo" ofrece abrir el canal en su plataforma |
 | No aparece el código de configuración | Solo se imprime mientras no haya administradores. Consulta `docker compose logs torneo-dota` desde el arranque; si ya existe un administrador, `/admin/setup` responde 404 |

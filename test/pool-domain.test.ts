@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEDAL_NAMES,
-  POOL_STATUSES,
   POSITIONS,
   medalBand,
   medalForMmr,
@@ -17,7 +16,7 @@ import {
   parsePlayerName,
   positionLabel,
   roleFromText,
-  statusLabel,
+  starsApart,
   type MedalCut,
 } from '../src/domain/pool.js';
 
@@ -132,6 +131,14 @@ describe('search normalization', () => {
     expect(matchesSearch('Vonn', 'vonn eu')).toBe(false);
     expect(matchesSearch('Vonn', '')).toBe(true);
   });
+
+  it('reads every alphabet, and symbols only as they are', () => {
+    expect(matchesSearch('Дмитрий', 'дмитрии')).toBe(true);
+    expect(matchesSearch('中文 Player', '中')).toBe(true);
+    expect(matchesSearch('Vonn', 'Дмитрий')).toBe(false);
+    expect(matchesSearch('Vonn', '%')).toBe(false);
+    expect(matchesSearch('100%_real', '%_')).toBe(true);
+  });
 });
 
 describe('roles', () => {
@@ -168,20 +175,13 @@ describe('roles', () => {
   });
 });
 
-describe('statuses', () => {
-  it('offers the four states with Spanish labels', () => {
-    expect(POOL_STATUSES).toEqual(['por_contactar', 'confirmado', 'en_duda', 'descartado']);
-    expect(statusLabel('por_contactar')).toBe('Por contactar');
-    expect(statusLabel('en_duda')).toBe('En duda');
-  });
-});
-
 describe('player input', () => {
   it('accepts a MMR written with spaces or dots and rejects nonsense with one message', () => {
     expect(parseMmrInput('5260')).toEqual({ ok: true, value: 5260 });
     expect(parseMmrInput('5 260')).toEqual({ ok: true, value: 5260 });
     expect(parseMmrInput('5.260')).toEqual({ ok: true, value: 5260 });
-    expect(parseMmrInput('')).toEqual({ ok: true, value: null });
+    expect(parseMmrInput('0')).toEqual({ ok: true, value: 0 });
+    expect(parseMmrInput(' ')).toEqual({ ok: false, error: 'Escribe el MMR. Si no tiene, pon 0.' });
     for (const bad of ['-5', 'abc', '20001', '10.5']) {
       const result = parseMmrInput(bad);
       expect(result.ok).toBe(false);
@@ -203,5 +203,19 @@ describe('player input', () => {
     expect(parsePlayerName(' Vonn ')).toEqual({ ok: true, value: 'Vonn' });
     expect(parsePlayerName('').ok).toBe(false);
     expect(parsePlayerName('x'.repeat(61)).ok).toBe(false);
+  });
+});
+
+describe('the medal of Dota against the MMR', () => {
+  it('counts the stars between them, across tiers', () => {
+    // Ancestral IV starts at 4301; 63 is Ancestral III, 71 Divino I, 80 Inmortal.
+    expect([63, 64, 65, 71].map((rank) => starsApart(4310, rank, DEFAULT_MEDAL_CUTS))).toEqual([-1, 0, 1, 2]);
+    expect(starsApart(5700, 80, DEFAULT_MEDAL_CUTS)).toBe(0);
+    expect(starsApart(5300, 80, DEFAULT_MEDAL_CUTS)).toBe(1);
+  });
+
+  it('says nothing when one of them is unknown', () => {
+    expect(starsApart(null, 63, DEFAULT_MEDAL_CUTS)).toBeNull();
+    expect(starsApart(4310, null, DEFAULT_MEDAL_CUTS)).toBeNull();
   });
 });

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.pt-auth main{align-content:start}
+/* Forms can be taller than the screen: the art column stays in view instead of scrolling away. */
+.pt-auth main h1{font-size:clamp(28px,4vw,34px);line-height:1.2}
+@media (min-width:901px){.pt-auth-art{position:sticky;top:0;align-self:start;height:calc(100vh - 52px)}html.clean .pt-auth-art{height:100vh}}
+.forgot{justify-self:start;padding:6px 0;border:0;background:none;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer}
+.sent-to{overflow-wrap:anywhere}
+.ask{display:grid;gap:14px}
+.ask a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 16px;align-items:center;padding:22px 20px;border:1px solid var(--line-2);background:var(--panel);color:var(--fg);text-decoration:none}
+.ask a:hover{border-color:var(--gold);background:var(--panel-2)}
+.ask a:focus-visible{outline:2px solid var(--gold-hi);outline-offset:2px}
+.ask b{font:700 21px/1.2 var(--fl);letter-spacing:.02em;color:var(--gold-hi)}
+.ask small{grid-row:2;color:#c4c0b6;font:400 16px/1.4 var(--fb)}
+.ask span{grid-area:1/2/3/3;color:var(--gold);line-height:0}
+.art-text{display:grid;gap:12px}.art-text[hidden]{display:none}
+</style>
+</head>
+<body data-surface="auth" data-mock="03">
+<div class="pt-auth">
+<div class="pt-auth-art">
+  <a class="pt-brand" href="01-publico-inscripciones.html">Torneos <em>Dota</em></a>
+  <div class="art-text" id="art-site" hidden><h2>Torneos de Dota 2</h2><p>Crea tu cuenta una vez y úsala para inscribirte en cada torneo.</p></div>
+  <div class="art-text" id="art-tournament"><h2>Relámpago Enero 2027</h2><p>Se juega el 16 y 17 de enero. S/ 30.00 por jugador, inscripciones hasta el 10 de enero.</p></div>
+</div>
+<main>
+  <h1><span data-state="entrar jugador administrador error bloqueada sinverificar">Entrar</span><span data-state="pregunta">¿Ya tienes cuenta?</span><span data-state="olvide">Recupera tu contraseña</span></h1>
+
+  <p data-state="pregunta">La necesitas para inscribirte en Relámpago Enero 2027.</p>
+  <nav class="ask" aria-label="¿Ya tienes cuenta?" data-state="pregunta" data-new="Nuevo: se pregunta antes de inscribirse">
+    <a href="03-entrar.html?torneo=1#entrar"><b>Sí, ya tengo cuenta</b><small>Entra y sigue con tu inscripción.</small><span data-icon="right" data-size="22"></span></a>
+    <a href="02-registro.html?torneo=1"><b>No, quiero crearla</b><small>Con tu correo, tu ID de Dota y tu MMR.</small><span data-icon="right" data-size="22"></span></a>
+  </nav>
+
+  <div class="pt-alert bad" role="alert" data-state="error">
+    <span data-icon="alert" data-size="20"></span>
+    <p><b>Datos incorrectos</b><span id="wrong-text"></span></p>
+  </div>
+  <div class="pt-alert bad" role="alert" data-state="bloqueada">
+    <span data-icon="lock" data-size="20"></span>
+    <p><b>Demasiados intentos</b>Espera un minuto y vuelve a intentarlo.</p>
+  </div>
+
+  <form class="pt-form" id="login" novalidate data-state="entrar jugador administrador error bloqueada">
+    <div class="pt-field" data-new="Nuevo: también entra el administrador"><label for="login-email">Correo o usuario</label><input id="login-email" type="text" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="login-help"><small id="login-help">Si juegas, tu correo. Si administras los torneos, tu usuario.</small></div>
+    <div class="pt-field"><label for="pass">Contraseña</label><div class="pass-line"><input id="pass" type="password" autocomplete="current-password"><button type="button" class="show-pass" data-show="pass" aria-pressed="false">Mostrar</button></div></div>
+    <button type="submit" class="pt-btn pri block" id="enter">Entrar</button>
+    <button type="button" class="forgot" data-goto="olvide">Olvidé mi contraseña</button>
+  </form>
+  <p data-state="entrar jugador administrador error bloqueada">¿No tienes cuenta? <a href="02-registro.html" data-carry>Crear cuenta</a></p>
+
+  <p data-state="olvide">Te enviaremos un código para crear una contraseña nueva.</p>
+  <form class="pt-form" id="forgot" novalidate data-state="olvide">
+    <div class="pt-field"><label for="email">Tu correo</label><input id="email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" value="nayra@correo.example"></div>
+    <button type="submit" class="pt-btn pri block">Enviar código</button>
+    <button type="button" class="pt-btn block" data-goto="entrar">Volver a Entrar</button>
+  </form>
+  <p data-state="olvide">Si administras los torneos, pide a otro administrador que te cree un usuario nuevo.</p>
+
+  <div class="pt-alert" role="alert" data-state="sinverificar">
+    <span data-icon="alert" data-size="20"></span>
+    <p><b>Tu correo todavía no está verificado</b>Tu contraseña está bien. Para entrar, verifica <span class="sent-to">n•••a@correo.example</span> con un código.</p>
+  </div>
+  <div class="pt-actions" data-state="sinverificar">
+    <a class="pt-btn pri block" href="02-registro.html?verificar=1#codigo">Enviar código</a>
+    <button type="button" class="pt-btn block" data-goto="entrar">Volver a Entrar</button>
+  </div>
+</main>
+</div>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  // ?torneo=1: came to register, so signing in goes on to pay. ?sin=1: no tournament takes registrations now.
+  const query = new URLSearchParams(location.search);
+  const none = query.has('sin');
+  document.getElementById('art-site').hidden = !none;
+  document.getElementById('art-tournament').hidden = none;
+  const mail = document.getElementById('login-email');
+  const pass = document.getElementById('pass');
+  document.getElementById('login').addEventListener('submit', () => {
+    // Only an email holds «@», so what was typed tells which account it is.
+    const player = mail.value.includes('@');
+    const user = mail.value.trim().toLowerCase();
+    const known = (v) => (!v.trim() ? 'Escribe tu correo o tu usuario.' : player ? MOCK.RULES.mail(v) : /^[a-z0-9._-]{3,32}$/.test(user) ? '' : 'Escribe tu correo completo, con «@».');
+    if (!MOCK.require({ 'login-email': known, pass: (v) => (v ? '' : 'Escribe tu contraseña.') })) return;
+    // The sample wrong password stays wrong until it is changed.
+    if (document.body.dataset.current === 'error' && pass.value === 'radiant2072') { pass.focus(); return; }
+    // Without «@» only the sample admins of page 22 enter.
+    if (!player && !['admin', 'organizador'].includes(user)) { back = mail.value; history.replaceState(null, '', '#error'); dispatchEvent(new HashChangeEvent('hashchange')); return; }
+    location.href = !player ? MOCK.page('20') : query.has('torneo') ? MOCK.page('06') : `${MOCK.page('05')}${none ? '#vacio' : ''}`;
+  });
+  // The address typed to sign in is the one that gets the code. It never travels in the link.
+  let carried = null;
+  let back = null;
+  document.querySelector('#forgot [data-goto="entrar"]').addEventListener('click', () => { back = document.getElementById('email').value.trim(); });
+  document.querySelector('.forgot').addEventListener('click', () => { carried = mail.value.includes('@') ? mail.value.trim() : ''; });
+  document.getElementById('forgot').addEventListener('submit', () => {
+    if (!MOCK.require({ email: MOCK.RULES.mail })) return;
+    try { sessionStorage.setItem('mock-mail', document.getElementById('email').value.trim()); } catch { /* the sample address is shown */ }
+    location.href = MOCK.carry(MOCK.page('04'));
+  });
+  document.addEventListener('mock:state', ({ detail }) => {
+    const filled = ['jugador', 'administrador', 'error', 'bloqueada'].includes(detail) && back === null;
+    mail.value = detail === 'administrador' ? 'admin' : filled ? 'nayra@correo.example' : back ?? '';
+    pass.value = filled ? 'radiant2072' : '';
+    back = null;
+    document.getElementById('wrong-text').textContent = mail.value.includes('@')
+      ? 'Revisa tu correo y las mayúsculas de la contraseña.'
+      : 'Revisa tu usuario y las mayúsculas de la contraseña. Si juegas, entra con tu correo.';
+    document.getElementById('enter').disabled = detail === 'bloqueada';
+    if (detail === 'olvide') { document.getElementById('email').value = carried ?? 'nayra@correo.example'; carried = null; }
+  });
+})();
+</script>
+</body>
+</html>

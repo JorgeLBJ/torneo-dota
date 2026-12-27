@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneos · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.tours td,.tours th{padding-left:6px;padding-right:6px}
+.tours td{padding-top:12px;padding-bottom:12px}
+.tours td small{display:block;color:var(--muted);font-size:12px}
+.tours .pill{white-space:nowrap}
+.tours .name{min-width:150px}
+@media (min-width:761px){.tours td a{white-space:nowrap}}
+.tours .name .pill{display:inline-block;margin:4px 0 0}
+.tours .fill{display:grid;gap:5px;min-width:96px}
+.tours .fill .seats{height:8px}
+.tours .fill a,.tours .fill small{font-size:12px;white-space:nowrap}
+.tours .fill a.num{font-size:inherit;justify-self:start}
+.tours .actions{width:232px}
+.signup{margin:0;padding:16px 0 0;border:0;border-top:1px solid var(--line);min-width:0;display:grid;gap:14px}
+.signup>legend{float:left;width:100%;padding:0;font:700 17px/1.2 var(--fd);text-transform:uppercase;letter-spacing:.04em}
+.signup>legend+*{clear:both}
+.signup .lead{margin:-10px 0 0;color:var(--muted);font-size:13px}
+.fields{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;align-items:start}
+.fields .hint{display:block;font-size:12px}
+.methods{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.methods .opt{font-size:14px;color:var(--fg)}
+@media (max-width:1100px){.fields{grid-template-columns:repeat(3,minmax(0,1fr))}.methods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:760px){
+  .fields{grid-template-columns:repeat(2,minmax(0,1fr))}.methods{grid-template-columns:1fr}
+  .tours tr{grid-template-columns:1fr 1fr!important}
+  .tours td:first-child,.tours td:last-child{grid-column:1 / -1}
+  .tours .actions{width:auto}
+  .tours td,.tours th{padding:0}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="torneos" data-tournament="previa" data-mock="17">
+<main>
+  <div class="head">
+    <div>
+      <h1>Torneos</h1>
+      <p class="sub">Cada torneo tiene su propia URL pública. El torneo activo se muestra en la portada.</p>
+    </div>
+    <button class="btn pri" type="button" data-goto="crear" data-state="lista">+ Nuevo torneo</button>
+  </div>
+
+  <div class="card scroll-x" data-new="Cambia: inscripciones e inscritos">
+    <table class="cards tours">
+      <thead><tr><th>Nombre</th><th>Formato</th><th>Página pública</th><th>Estado</th><th>Inscripciones</th><th>Inscritos</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody data-rows></tbody>
+    </table>
+  </div>
+
+  <form class="card stack" data-state="crear" data-new="Cambia: pide la inscripción">
+    <h2>Nuevo torneo</h2>
+    <div class="grid2">
+      <label class="f">Nombre <input name="name" required maxlength="80" placeholder="Torneo All vs All · Oct 2026"></label>
+      <label class="f">URL pública (slug) <input name="slug" required maxlength="60" placeholder="torneo-oct-2026"></label>
+    </div>
+    <fieldset class="format-cards">
+      <legend>Formato (no se puede cambiar después)</legend>
+      <label class="format-card"><input type="radio" name="format" value="league_playoffs" checked><span><b>Liga + Playoffs</b><small>Todos contra todos con tabla, luego semifinales y final con los 4 mejores.</small></span></label>
+      <label class="format-card"><input type="radio" name="format" value="double_elimination"><span><b>Doble eliminación</b><small>Llaves superior e inferior desde el inicio, posiciones asignadas a mano, gran final BO3.</small></span></label>
+      <label class="format-card"><input type="radio" name="format" value="draft_league"><span><b>Previa + Doble eliminación</b><small>Antes del playoff se arman los equipos: inscritos, capitanes, tope de MMR y ruleta por rondas. Después la ruleta siembra la llave y se juega en doble eliminación.</small></span></label>
+    </fieldset>
+    <fieldset class="signup">
+      <legend>Inscripción</legend>
+      <p class="lead">Vale para los tres formatos. Puedes cambiarla después en Configuración.</p>
+      <div class="fields">
+        <label class="f">Costo en soles (S/) <input name="fee" data-fee inputmode="decimal" value="30.00"><span class="hint">Con 0 es gratis y no se pide captura.</span></label>
+        <label class="f">Costo en euros (€) <input name="fee_eur" data-eur inputmode="decimal" value="8.00"><span class="hint">Para quien paga con Bizum o IBAN.</span></label>
+        <label class="f">Equipos <input name="teams" type="number" min="2" value="6" data-teams><span class="hint">5 jugadores por equipo.</span></label>
+        <label class="f">Cupos <input name="seats" type="number" min="1" value="30" data-seats><span class="hint" data-seats-hint>Sugeridos: 30.</span></label>
+        <label class="f">Cierre de inscripciones <input name="closes" type="datetime-local" value="2027-01-10T23:59"><span class="hint">Hora de Lima.</span></label>
+      </div>
+      <fieldset class="opts">
+        <legend>Medios de pago que aceptas. Sus datos se editan en <a href="13-medios-de-pago.html">Medios de pago</a>.</legend>
+        <div class="methods" data-methods></div>
+      </fieldset>
+    </fieldset>
+    <div class="actions">
+      <button class="btn pri" type="button" data-open="createdDialog">+ Crear torneo</button>
+      <button class="btn" type="button" data-goto="lista">Cancelar</button>
+    </div>
+  </form>
+
+  <dialog class="confirm-modal" id="createdDialog" aria-labelledby="createdTitle">
+    <h2 id="createdTitle">¿Crear el torneo?</h2>
+    <p>El formato no se puede cambiar después. Las inscripciones quedan abiertas hasta la fecha de cierre que pusiste.</p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <a class="btn pri" href="18-configuracion.html?t=liga" data-created>Crear torneo</a>
+    </div>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { T0, T1, T2, T3, METHODS, page } = MOCK;
+  const rows = [
+    { t: T1, open: page('18'), list: page('19'), pub: page('01'), teams: T1.teams, status: ['Sin posiciones', ''], signup: true },
+    { t: T2, open: `${page('21')}?t=liga`, list: `${page('19')}?t=liga`, pub: '#', teams: T2.teams, status: ['Sin fixture', ''], signup: true },
+    { t: T3, open: `${page('21')}?t=doble`, list: `${page('19')}?t=doble`, pub: '#', teams: T3.teams, status: ['Sin posiciones', ''], signup: true },
+    { t: T0, open: '#', pub: '#', teams: T0.teams, status: ['Finalizado', 'ok'], signup: false },
+  ];
+  const fill = (t, list) => `<div class="fill"><a class="num" href="${list}" aria-label="Ver inscritos de ${t.name}: ${t.confirmed} de ${t.seats}"><b>${t.confirmed}/${t.seats}</b></a><div class="seats" aria-hidden="true"><span class="c" style="width:${(t.confirmed / t.seats) * 100}%"></span><span class="r" style="width:${(t.review / t.seats) * 100}%"></span></div>${t.review ? `<a href="${page('10')}">${t.review} por revisar</a>` : '<small>Nada por revisar</small>'}</div>`;
+  document.querySelector('[data-rows]').innerHTML = rows.map(({ t, open, list, pub, teams, status, signup }) => `<tr>
+    <td data-label="Nombre" class="name"><b>${t.name}</b>${t.active ? '<br><span class="pill next">Activo</span>' : ''}</td>
+    <td data-label="Formato">${t.format}<small>${teams} equipos</small></td>
+    <td data-label="Página pública"><a href="${pub}">/t/${t.slug}</a></td>
+    <td data-label="Estado"><span class="pill ${status[1]}">${status[0]}</span></td>
+    <td data-label="Inscripciones">${signup ? `Abiertas<small>Hasta el ${t.closesShort}</small>` : '<span class="muted">Sin inscripciones</span>'}</td>
+    <td data-label="Inscritos">${signup ? fill(t, list) : '<span class="muted">—</span>'}</td>
+    <td><div class="actions"><a class="btn sm" href="${open}">Abrir</a>${t.active ? '' : '<button class="btn sm" type="button">Marcar como activo</button><button class="btn sm" type="button">Archivar</button>'}</div></td>
+  </tr>`).join('');
+  document.querySelector('[data-methods]').innerHTML = METHODS.map((m) => `<label class="opt"><input type="checkbox" checked>${MOCK.methodIcon(m.key, 34)}<span><b>${m.name}</b><small data-charge="${m.key}"></small></span></label>`).join('');
+  // What each method charges follows the two cost fields above.
+  const charge = () => document.querySelectorAll('[data-charge]').forEach((el) => { el.textContent = `Cobra ${MOCK.money(el.dataset.charge, Number(document.querySelector(MOCK.isEuro(el.dataset.charge) ? '[data-eur]' : '[data-fee]').value.replace(',', '.')) || 0)}`; });
+  document.querySelectorAll('[data-fee],[data-eur]').forEach((el) => el.addEventListener('input', charge));
+  charge();
+  // The new tournament opens in the configuration of the chosen format.
+  const FORMATS = { league_playoffs: '?t=liga', double_elimination: '?t=doble', draft_league: '' };
+  document.querySelectorAll('[name=format]').forEach((r) => r.addEventListener('change', () => { document.querySelector('[data-created]').href = `${page('18')}${FORMATS[r.value]}`; }));
+  document.addEventListener('mock:state', () => { document.querySelector('[data-created]').href = `${page('18')}${FORMATS[document.querySelector('[name=format]:checked').value]}`; });
+  const teams = document.querySelector('[data-teams]');
+  teams.addEventListener('input', () => {
+    const n = Math.max(0, Number(teams.value) || 0) * 5;
+    document.querySelector('[data-seats]').value = n;
+    document.querySelector('[data-seats-hint]').textContent = `Sugeridos: ${n}.`;
+  });
+})();
+</script>
+</body>
+</html>

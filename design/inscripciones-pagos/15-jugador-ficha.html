@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ficha del jugador · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.note .btn{border-color:rgba(230,182,95,.55);color:var(--fg)}
+.who-line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+.alert-line{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.ficha{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+.ficha h2,.enrol h2{margin:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fields .full{grid-column:1 / -1}
+.mmr-line{display:flex;gap:14px;align-items:center;min-height:var(--control-h)}
+.mmr-line input{width:130px;font-variant-numeric:tabular-nums}
+.todo{padding:12px 14px;border-radius:12px;border:1px solid var(--gold);background:var(--gold-soft)}
+.todo label{color:var(--fg);font-weight:600}
+.todo p{margin:6px 0 0;font-size:12px;color:#f3dcae}
+#lookup:not([hidden]){display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.compare>div{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);min-width:0;align-content:start;display:grid;gap:10px}
+.compare h2{margin:0}
+.compare input{width:100%;min-width:0}
+.compare .nick{margin:0;font-size:18px}
+.compare .btn{justify-self:start}
+.compare p{margin:0}
+.decide-status{flex-basis:100%}
+.account .actions .btn{flex:1}
+.account .kv .pill{white-space:nowrap}
+.enrol{padding:18px 0 0}
+.enrol h2{padding:0 18px 8px}
+.enrol th:first-child,.enrol td:first-child{padding-left:18px}
+.enrol th{text-align:left;padding:8px 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.enrol td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;height:53px}
+.enrol tr:last-child td{border-bottom:0}
+.enrol td:last-child{text-align:right;padding-right:18px}
+.enrol .num{text-align:right}
+.enrol th.num{text-align:right}
+.enrol th:nth-child(4),.enrol td:nth-child(4){padding-left:32px}
+.enrol .mmr-log td:last-child{text-align:left}
+.danger-zone{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:space-between}
+.danger-zone p{margin:0;max-width:70ch;color:var(--muted)}
+.danger-zone h2{margin:0 0 4px}
+.wa-label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
+.dlg-field{margin-bottom:14px}
+@media (max-width:1100px){.ficha{grid-template-columns:1fr}}
+@media (max-width:760px){.compare{grid-template-columns:1fr}.account .actions .btn{flex-basis:100%}}
+@media (max-width:760px){
+  .fields{grid-template-columns:1fr}
+  .enrol{padding:14px}
+  .enrol h2{padding:0 0 10px}
+  .enrol table.cards td,.enrol table.cards td:first-child,.enrol table.cards td:last-child,.enrol table.cards td:nth-child(4){padding:0;border:0;height:auto;text-align:left}
+  .enrol table.cards tr{grid-template-columns:1fr 1fr}
+  .enrol table.cards td:first-child,.enrol table.cards td:last-child{grid-column:1 / -1}
+  .enrol table.cards td:last-child::before{display:none}
+  .enrol table.cards.mmr-log td:last-child::before{display:block}
+  .enrol table.cards td:last-child .btn{width:100%}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="jugadores" data-tournament="previa" data-mock="15">
+<main>
+  <div class="head">
+    <div data-new="Cambia: antes Editar jugador">
+      <div class="crumb"><a href="14-jugadores.html">Jugadores</a> <span aria-hidden="true">/</span> <span>Ficha</span></div>
+      <h1 data-f="name"></h1>
+      <div class="who-line" id="who-line"></div>
+    </div>
+    <div class="actions"><a class="btn" href="14-jugadores.html">Volver a Jugadores</a></div>
+  </div>
+
+  <div class="note alert-line" data-state="nueva consultada" role="status" id="pay-box">
+    <span id="pay-note"></span>
+    <a class="btn sm" href="11-revisar-pago.html" data-pay>Revisar pago</a>
+  </div>
+
+  <div class="note alert-line" data-state="bloqueada" role="status">
+    <span><b>Cuenta bloqueada.</b> <span data-f="name"></span> no puede entrar hasta que la desbloquees. Sus inscripciones no cambian.</span>
+  </div>
+
+  <section class="compare" data-state="nueva consultada" data-new="Nuevo">
+    <div>
+      <h2>Lo que indicó al crear su cuenta</h2>
+      <dl class="kv" id="declared"></dl>
+    </div>
+    <div>
+      <h2>Lo que dice Dota</h2>
+      <div class="stack" data-state="nueva">
+        <p class="muted">Consulta el ID: mira si reconoces el apodo y si su medalla va con el MMR que indicó.</p>
+        <button class="btn" type="button" data-lookup>Consultar</button>
+        <p class="muted" role="status" id="id-msg" hidden></p>
+      </div>
+      <div class="stack" data-state="consultada">
+        <p class="nick">Dota dice: <b id="nick"></b></p>
+        <div id="nick-medal"></div>
+        <div id="match"></div>
+        <p class="muted">¿Es su cuenta? Si lo es, revisa el MMR y corrobora. Dota solo publica la medalla.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="ficha">
+    <form class="card stack" data-new="Cambia: aquí se corrobora">
+      <div>
+        <h2>Datos competitivos</h2>
+        <p class="muted" style="margin:4px 0 0">Solo los cambia un administrador; el jugador no puede editarlos.</p>
+      </div>
+      <div class="fields">
+        <label class="f" data-state="completa correo bloqueada">ID de Dota (amigo)
+          <span class="row-inline">
+            <input name="dota" inputmode="numeric" maxlength="10" placeholder="86745912">
+            <button class="btn" type="button" data-lookup>Consultar</button>
+          </span>
+        </label>
+        <label class="f">Nombre en el torneo
+          <input name="name" maxlength="60" required>
+          <span class="small muted">Al registrarse es su apodo de Dota. Puedes cambiarlo.</span>
+        </label>
+        <div class="flash ok full" role="status" id="lookup" hidden></div>
+        <div id="mmr-box">
+          <label class="f" for="mmr">MMR</label>
+          <div class="mmr-line" style="margin-top:5px">
+            <input id="mmr" name="mmr" inputmode="numeric" maxlength="5" placeholder="Ej. 3200">
+            <span id="medal"></span>
+          </div>
+          <p id="mmr-from" hidden></p>
+        </div>
+        <label class="f">Región
+          <select name="region">
+            <option value="">Sin región</option>
+            <option value="PE">PE · Perú</option>
+            <option value="EU">EU · Europa</option>
+            <option value="US">US · Estados Unidos</option>
+          </select>
+        </label>
+        <div class="f full">
+          <span>Roles</span>
+          <div class="pool-checks" role="group" aria-label="Roles" id="roles"></div>
+        </div>
+        <label class="f full">Nota
+          <textarea name="note" rows="2" maxlength="500" placeholder="Contacto, disponibilidad, acuerdos…"></textarea>
+        </label>
+      </div>
+      <div class="actions">
+        <button class="btn pri" type="button" data-save>Guardar cambios</button>
+        <button class="btn" type="button" data-state="consultada" data-reject>No es su cuenta</button>
+        <span class="muted" role="status" id="saved"></span>
+      </div>
+    </form>
+
+    <section class="card stack account" data-new="Nuevo">
+      <h2>Cuenta</h2>
+      <dl class="kv" id="account"></dl>
+      <p class="flash ok" role="status" id="mail-done" style="margin:0" hidden></p>
+      <div class="actions">
+        <button class="btn" type="button" data-open="email">Cambiar correo</button>
+        <button class="btn danger" type="button" data-state="completa nueva consultada correo" data-open="block">Bloquear cuenta</button>
+        <button class="btn" type="button" data-state="bloqueada" data-goto="completa" data-keep>Desbloquear cuenta</button>
+      </div>
+      <p class="muted small" style="margin:0">Si olvida su contraseña, la recupera con su correo.</p>
+    </section>
+  </div>
+
+  <section class="card enrol" data-new="Nuevo">
+    <h2>Historial de MMR</h2>
+    <table class="cards mmr-log">
+      <thead><tr><th scope="col">Fecha</th><th scope="col">MMR</th><th scope="col">Medalla</th><th scope="col">Quién</th></tr></thead>
+      <tbody id="mmr-log"></tbody>
+    </table>
+  </section>
+
+  <section class="card enrol" data-new="Nuevo">
+    <h2>Inscripciones</h2>
+    <table class="cards">
+      <thead><tr><th scope="col">Torneo</th><th scope="col">Estado</th><th scope="col" class="num">Monto</th><th scope="col">Fecha</th><th scope="col"><span class="sr-only">Pago</span></th></tr></thead>
+      <tbody id="enrol"></tbody>
+    </table>
+  </section>
+
+  <section class="card danger-zone pool-delete">
+    <div>
+      <h2>Eliminar jugador</h2>
+      <p id="delete-text"></p>
+    </div>
+    <button class="btn danger" type="button" id="delete-block" data-open="block">Bloquear cuenta</button>
+    <details id="delete-box">
+      <summary class="btn danger"><span>Eliminar a <span data-f="name"></span></span></summary>
+      <form>
+        <p class="err-text">No se puede deshacer.</p>
+        <button class="btn danger" type="submit">Sí, eliminar del todo</button>
+      </form>
+    </details>
+  </section>
+
+  <dialog class="confirm-modal wide" id="email" data-open-on="correo" aria-labelledby="email-title">
+    <h2 id="email-title">Cambiar el correo de <span data-f="name"></span></h2>
+    <p>Úsalo si perdió el acceso a <b data-f="email"></b>. El correo nuevo se aplica al guardar y queda como «Por verificar»: <span data-f="name"></span> lo verifica con un código la próxima vez que entre.</p>
+    <div class="dlg-field">
+      <label class="wa-label" for="new-mail">Correo nuevo</label>
+      <input id="new-mail" type="email" placeholder="nombre@correo.example" style="width:100%">
+      <span class="small muted" role="status" id="mail-status"></span>
+    </div>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Cerrar</button>
+      <button class="btn pri" type="button" data-mail>Cambiar correo</button>
+    </div>
+  </dialog>
+
+  <dialog class="confirm-modal" id="block" aria-labelledby="block-title">
+    <h2 id="block-title">Bloquear la cuenta de <span data-f="name"></span></h2>
+    <p>No podrá entrar hasta que la desbloquees. Sus datos y sus inscripciones no cambian.</p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <button class="btn danger" type="button" data-goto="bloqueada" data-keep>Bloquear cuenta</button>
+    </div>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const params = new URLSearchParams(location.search);
+  const DEFAULTS = { completa: 'Vonn', correo: 'Vonn', nueva: 'Nayra', consultada: 'Nayra', bloqueada: 'Pimba' };
+  // Account dates of the sample players; everything else comes from MOCK.
+  const DATES = { Vonn: ['5 oct 2026, 21:02', '23 dic 2026, 18:02'], Nayra: ['24 dic 2026, 10:24', '24 dic 2026, 10:30'],
+    Rexo: ['24 dic 2026, 12:15', '24 dic 2026, 12:50'], 'Toby Q': ['23 dic 2026, 19:40', '23 dic 2026, 19:52'] };
+  const datesOf = (p) => DATES[p.name] || [MOCK.MMR_SINCE[p.name] || '5 oct 2026', '23 dic 2026'];
+  const form = document.querySelector('form.card');
+  const set = (key, value) => document.querySelectorAll(`[data-f="${key}"]`).forEach((el) => { el.textContent = value; });
+  const kv = (rows) => rows.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+  const showMedal = () => {
+    document.getElementById('medal').innerHTML = MOCK.medalBadge(form.mmr.value === '' ? null : Number(form.mmr.value));
+    if (player) document.getElementById('match').innerHTML = MOCK.matchNote(form.mmr.value, MOCK.lookup(player).rank);
+  };
+  // Who set each MMR and when. Rows added on this screen go first.
+  const NOW = '24 dic 2026, 13:00';
+  const added = new Map();
+  const PAST = { Vonn: [['20 dic 2026, 19:20', 5260, 'admin'], ['5 oct 2026, 21:10', 5100, 'admin, al corroborar'], ['5 oct 2026, 21:02', 5100, 'Vonn, al crear su cuenta']] };
+  function mmrLog(p) {
+    const start = original.get(p);
+    const [since] = datesOf(p);
+    const past = PAST[p.name] || [...(start.checked ? [[since, start.mmr, 'admin, al corroborar']] : []), [since, start.mmr, `${p.name}, al crear su cuenta`]];
+    return [...(added.get(p.name) || []), ...past];
+  }
+  const renderLog = (p) => {
+    document.getElementById('mmr-log').innerHTML = mmrLog(p).map(([date, mmr, by]) => `<tr><td data-label="Fecha">${date}</td><td data-label="MMR"><b>${MOCK.num(mmr)}</b></td><td data-label="Medalla">${MOCK.medalBadge(mmr)}</td><td data-label="Quién">${by}</td></tr>`).join('');
+  };
+  const note = (p, mmr, by) => { added.set(p.name, [[NOW, mmr, by], ...(added.get(p.name) || [])]); };
+  form.dota.addEventListener('input', () => { form.dota.value = form.dota.value.replace(/\D/g, ''); });
+  form.mmr.addEventListener('input', () => { form.mmr.value = form.mmr.value.replace(/\D/g, ''); showMedal(); });
+  form.addEventListener('input', () => { document.getElementById('saved').textContent = ''; });
+  let player;
+  let mailChanged = false;
+  // Sample players as they arrived, so choosing a state again starts over.
+  const original = new Map(MOCK.players.map((p) => [p, { ...p }]));
+  let rejected = false;
+  // The name shown in the tournament can change; `name` stays as the key of the sample data.
+  const shownAs = new Map();
+  // What the admin has typed survives asking Dota.
+  let draft = null;
+  const written = () => ({ name: form.querySelector('[name="name"]').value.trim(), mmr: form.mmr.value, region: form.region.value, note: form.note.value, roles: [...document.querySelectorAll('#roles input')].flatMap((input, i) => (input.checked ? [i + 1] : [])) });
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.mk-states button')) return;
+    original.forEach((copy, p) => Object.assign(p, copy, { unverified: false }));
+    added.clear(); shownAs.clear(); draft = null;
+    rejected = false;
+  }, true);
+  // Blocking and unblocking keep the player on screen.
+  let keep = false;
+  document.addEventListener('click', (e) => { if (e.target.closest('[data-keep]')) keep = true; }, true);
+
+  function playerFor(state) {
+    const asked = params.get('jugador') && MOCK.byName(params.get('jugador'));
+    // The query picks who is shown, only when that player fits the state.
+    const fits = asked && (!['nueva', 'consultada'].includes(state) || !original.get(asked).checked);
+    const p = fits ? asked : MOCK.byName((keep && player?.name) || DEFAULTS[state]);
+    keep = false;
+    return p;
+  }
+
+  function enrolRows(p) {
+    const rows = [];
+    const t1Amount = p.state === 'sin' ? '—' : MOCK.amountText(p);
+    const view = p.state === 'sin'
+      ? '<a class="btn sm ghost" href="12-inscribir-manual.html">Inscribir a mano</a>'
+      : `<a class="btn sm ghost" href="11-revisar-pago.html?j=${encodeURIComponent(p.name)}">${p.state === 'revision' ? 'Revisar pago' : 'Ver pago'}</a>`;
+    rows.push([MOCK.T1.name, p.state, t1Amount, p.decided || p.sent || '—', view]);
+    const inT2 = MOCK.T2.free.includes(p.name) || MOCK.T2.teamsList.some((t) => t.players.includes(p.name));
+    // Same date as the league's Inscritos list.
+    const t2Date = `${15 + (p.id % 5)} dic 2026, 1${p.id % 9}:${String((p.id * 7) % 60).padStart(2, '0')}`;
+    const t2Amount = MOCK.money(p.method, MOCK.feeOf(MOCK.T2, p.method));
+    rows.push([MOCK.T2.name, inT2 ? 'confirmado' : 'sin', inT2 ? t2Amount : '—', inT2 ? t2Date : '—',
+      inT2 ? '<a class="btn sm ghost" href="19-inscritos.html?t=liga">Ver inscritos</a>' : '<a class="btn sm ghost" href="12-inscribir-manual.html">Inscribir a mano</a>']);
+    return rows.map(([name, state, amount, date, action]) => `<tr><td data-label="Torneo"><b>${name}</b></td><td data-label="Estado">${MOCK.pill(state)}</td><td data-label="Monto" class="num">${amount}</td><td data-label="Fecha" class="muted">${date}</td><td data-label="Pago">${action}</td></tr>`).join('');
+  }
+
+  function render(state) {
+    const p = player = playerFor(state);
+    const label = shownAs.get(p.name) || p.name;
+    set('name', label);
+    document.querySelector('[data-pay]').href = `11-revisar-pago.html?j=${encodeURIComponent(p.name)}`;
+    set('email', p.email);
+    document.getElementById('who-line').innerHTML = `${MOCK.blockedTag({ blocked: state === 'bloqueada' })}${MOCK.flag(p.region)}`;
+    form.dota.value = p.dotaId || '';
+    form.querySelector('[name="name"]').value = label;
+    form.region.value = p.region;
+    form.mmr.value = p.mmr;
+    form.note.value = p.note || '';
+    showMedal();
+    document.getElementById('saved').textContent = '';
+    document.getElementById('lookup').hidden = true;
+    document.getElementById('roles').innerHTML = [1, 2, 3, 4, 5].map((r) => `<label class="pool-check"><input type="checkbox"${p.roles.includes(r) ? ' checked' : ''}>${r} · ${MOCK.ROLES[r][1]}</label>`).join('');
+    let typedId;
+    if (draft) {
+      // Changing the email keeps the Dota ID being typed too; asking Dota or refusing the ID sets its own.
+      if (draft.dota !== undefined) form.dota.value = draft.dota;
+      typedId = draft.declared;
+      form.querySelector('[name="name"]').value = draft.name; form.mmr.value = draft.mmr; form.region.value = draft.region; form.note.value = draft.note;
+      document.querySelectorAll('#roles input').forEach((input, i) => { input.checked = draft.roles.includes(i + 1); });
+      draft = null;
+      showMedal();
+    }
+    const pending = state === 'nueva' || state === 'consultada';
+    const own = MOCK.isOwnMmr(p);
+    document.getElementById('mmr-box').className = own ? 'todo full' : '';
+    document.getElementById('mmr-from').hidden = !own;
+    document.getElementById('mmr-from').innerHTML = own ? `<b>Indicado al crear la cuenta: ${MOCK.num(p.mmr)}.</b> Corrígelo si no va con su medalla en Dota.` : '';
+    document.querySelector('[data-save]').textContent = p.checked ? 'Guardar cambios' : 'Corroborar';
+
+    const [since, last] = datesOf(p);
+    const mail = `${p.email} ${p.unverified ? '<span class="pill next">Por verificar</span>' : '<span class="pill ok">Verificado</span>'}`;
+    const identity = [['Correo', mail]];
+    const dates = [['Registrado', since], ['Último ingreso', last]];
+    document.getElementById('account').innerHTML = kv(pending ? dates : [...identity, ['ID de Dota', `${p.dotaId || ''} ${MOCK.checkTag(p)}`], ...dates]);
+    const mailDone = document.getElementById('mail-done');
+    mailDone.hidden = !mailChanged;
+    mailDone.textContent = mailChanged ? 'Correo cambiado.' : '';
+    mailChanged = false;
+    document.getElementById('declared').innerHTML = kv([...identity, ['ID de Dota', p.dotaId || '<input id="declared-id" inputmode="numeric" maxlength="10" placeholder="86745912" aria-label="ID de Dota">'], ['MMR', `<span style="display:inline-flex;align-items:center;gap:14px"><b class="num">${MOCK.num(p.mmr)}</b>${MOCK.medalBadge(p.mmr)}</span>`]]);
+    if (typedId && document.getElementById('declared-id')) document.getElementById('declared-id').value = typedId;
+    const { nick, rank } = MOCK.lookup(p);
+    document.getElementById('nick').textContent = nick;
+    document.getElementById('nick-medal').innerHTML = MOCK.medalBadge(rank);
+    const idMsg = document.getElementById('id-msg');
+    idMsg.hidden = !(rejected && state === 'nueva');
+    idMsg.textContent = `Se borró el ID y le pedimos por correo a ${p.name} que lo vuelva a escribir.`;
+    document.getElementById('mail-status').textContent = '';
+    document.getElementById('new-mail').value = '';
+    document.getElementById('pay-box').hidden = !(pending && p.state === 'revision');
+    document.getElementById('pay-note').innerHTML = `Su pago de <b>${MOCK.amountText(p)}</b> por ${MOCK.T1.name} está por revisar.`;
+    document.getElementById('enrol').innerHTML = enrolRows(p);
+    renderLog(p);
+
+    const team = MOCK.T2.teamsList.find((t) => t.players.includes(p.name));
+    // Deletion is refused while the player has payments or a team; blocking the account is offered instead.
+    const paid = [p.state !== 'sin' ? MOCK.T1.name : '', MOCK.T2.free.includes(p.name) || team ? MOCK.T2.name : ''].filter(Boolean);
+    const reasons = [paid.length ? `tiene pagos en ${paid.join(' y ')}` : '', team ? `juega en el ${team.name} de ${MOCK.T2.name}` : ''].filter(Boolean).join(', y ');
+    document.getElementById('delete-text').textContent = reasons
+      ? `No se puede eliminar a ${p.name} porque ${reasons}.${state === 'bloqueada' ? ' Su cuenta ya está bloqueada.' : ' Si no quieres que entre, bloquea su cuenta: sus datos y sus inscripciones no cambian.'}`
+      : `${p.name} no tiene pagos ni equipo. Se borran sus datos, sus roles y su cuenta.`;
+    document.getElementById('delete-box').hidden = Boolean(reasons);
+    document.getElementById('delete-box').open = false;
+    document.getElementById('delete-block').hidden = !(reasons && state !== 'bloqueada');
+  }
+
+  // The email is the login and the Dota ID is the person: neither can belong to two players.
+  const takenMail = (address) => { const o = MOCK.players.find((p) => p.email === address && p !== player); return o ? `Ese correo ya lo usa la cuenta de ${o.name}.` : ''; };
+  const takenId = (id) => { const o = MOCK.ownerOf(id, player); return o ? `Ese ID de Dota ya es de ${o.name}.` : ''; };
+  const clearMarks = () => document.querySelectorAll('[aria-invalid="true"]').forEach((input) => MOCK.markField(input, ''));
+  document.addEventListener('mock:state', clearMarks);
+  const show = (state) => { keep = true; if (location.hash === `#${state}`) render(state); else location.hash = state; };
+  document.addEventListener('click', (e) => {
+    const state = document.body.dataset.current;
+    const status = document.getElementById('saved');
+    if (e.target.closest('[data-lookup]')) {
+      if (state === 'nueva') {
+        const typed = document.getElementById('declared-id');
+        if (typed) {
+          typed.value = typed.value.replace(/\D/g, '');
+          if (!typed.value) {
+            MOCK.markField(typed, 'Escribe el ID de Dota para consultarlo.');
+            return;
+          }
+          player.dotaId = Number(typed.value);
+        }
+        rejected = false;
+        draft = written();
+        show('consultada');
+      } else {
+        const box = document.getElementById('lookup');
+        box.hidden = false;
+        box.className = `flash full ${form.dota.value ? 'ok' : 'error'}`;
+        const { nick, rank } = MOCK.lookup(player);
+        box.innerHTML = form.dota.value ? `<span>Dota dice: <b>${nick}</b></span>${MOCK.medalBadge(rank)}${MOCK.matchNote(form.mmr.value, rank)}` : 'Escribe el ID de Dota para consultarlo: es el número de «amigo» del juego.';
+      }
+    }
+    if (e.target.closest('[data-save]')) {
+      const title = form.querySelector('[name="name"]');
+      const wrong = (input, message) => { status.textContent = ''; MOCK.markField(input, message); };
+      clearMarks();
+      if (player.checked) {
+        const now = written();
+        if (!now.name) { wrong(title, 'Escribe el nombre.'); return; }
+        if (!form.dota.value.trim()) { wrong(form.dota, 'Falta el ID de Dota. Es obligatorio.'); return; }
+        if (takenId(form.dota.value)) { wrong(form.dota, takenId(form.dota.value)); return; }
+        if (MOCK.RULES.mmr(now.mmr)) { wrong(form.mmr, MOCK.RULES.mmr(now.mmr)); return; }
+        if (Number(now.mmr) !== mmrLog(player)[0][1]) { note(player, Number(now.mmr), 'admin'); player.mmr = Number(now.mmr); renderLog(player); }
+        shownAs.set(player.name, now.name);
+        set('name', now.name);
+        Object.assign(player, { dotaId: Number(form.dota.value), region: now.region, note: now.note, roles: now.roles });
+        status.textContent = 'Cambios guardados.';
+        return;
+      }
+      const dota = player.dotaId || Number((document.getElementById('declared-id')?.value || form.dota.value).replace(/\D/g, '')) || null;
+      if (!dota) { wrong(document.getElementById('declared-id') || form.dota, 'Falta el ID de Dota. Es obligatorio para corroborar.'); return; }
+      if (takenId(dota)) { wrong(document.getElementById('declared-id') || form.dota, takenId(dota)); return; }
+      if (MOCK.RULES.mmr(form.mmr.value)) { wrong(form.mmr, MOCK.RULES.mmr(form.mmr.value)); return; }
+      const { name, mmr, region, note: remark, roles } = written();
+      if (!name) { wrong(title, 'Escribe el nombre.'); return; }
+      note(player, Number(mmr), 'admin, al corroborar');
+      shownAs.set(player.name, name);
+      Object.assign(player, { dotaId: dota, mmr: Number(mmr), region, note: remark, roles, checked: true });
+      // Corroborating does not unblock the account.
+      const next = state === 'bloqueada' ? 'bloqueada' : 'completa';
+      const here = state === next;
+      show(next);
+      // The hash change renders after this click, so the confirmation is written once it has.
+      const told = 'Datos corroborados.';
+      if (here) status.textContent = told; else addEventListener('hashchange', () => { status.textContent = told; }, { once: true });
+    }
+    if (e.target.closest('[data-reject]')) {
+      player.dotaId = null;
+      draft = written();
+      rejected = true;
+      show('nueva');
+    }
+    if (e.target.closest('[data-open="email"]')) {
+      document.getElementById('new-mail').value = '';
+      document.getElementById('mail-status').textContent = '';
+    }
+    if (e.target.closest('[data-mail]')) {
+      const input = document.getElementById('new-mail');
+      const address = input.value.trim().toLowerCase();
+      const wrong = MOCK.RULES.mail(address) || (address === player.email ? 'Ese ya es su correo.' : takenMail(address));
+      if (wrong) {
+        document.getElementById('mail-status').textContent = wrong;
+        input.focus();
+        return;
+      }
+      Object.assign(player, { email: address, unverified: true });
+      mailChanged = true;
+      // Only the email changes: the screen and what was being typed stay as they were.
+      MOCK.closeDialogs();
+      draft = { ...written(), dota: form.dota.value, declared: document.getElementById('declared-id')?.value };
+      show(state === 'correo' ? 'completa' : state);
+    }
+  });
+  document.addEventListener('mock:state', (e) => render(e.detail));
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inscritos del torneo · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.head .actions .btn{gap:8px}
+.facts a{color:inherit;text-decoration:none}
+.facts a.act:hover span{color:var(--gold)}
+.facts .money{flex-grow:2}
+.facts .money b{white-space:nowrap}
+.list{display:grid;gap:12px}
+.roster td{white-space:nowrap}
+.roster td.who .pool-flag{margin-left:8px}
+.roster td .actions{justify-content:flex-end;flex-wrap:nowrap}
+.roster .money{font-variant-numeric:tabular-nums}
+.seats-key em{font-style:normal}
+.pend .missing{white-space:normal;max-width:340px}
+.pend .missing span{display:block}
+.pend .missing .warn{color:var(--gold)}
+.empty-box .copyline{width:min(640px,100%);margin-top:8px}
+.empty-box .copyline input{min-width:0}
+.empty-box .actions{justify-content:center}
+@media (max-width:1240px){.roster:not(.pend) .opt-col{display:none}}
+@media (max-width:760px){
+  .facts{display:grid;grid-template-columns:1fr 1fr}
+  .facts>div,.facts>div+div{border:0}
+  .facts>div:nth-child(n+3){border-top:1px solid var(--line)}
+  .facts .money{grid-column:1 / -1;order:1}
+  .roster .opt-col{display:block}
+  .roster tr{grid-template-columns:1fr 1fr!important}
+  .roster td{white-space:normal}
+  .roster td.who,.roster td.missing,.roster td:last-child{grid-column:1 / -1}
+  .roster td.who{font-size:16px}
+  .pend .missing{max-width:none}
+  .roster td .actions{justify-content:flex-start}
+  .empty-box{padding:32px 16px}
+  .empty-box .copyline{flex-direction:column}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="inscritos" data-tournament="previa" data-mock="19">
+<main>
+  <div class="head">
+    <div>
+      <h1>Inscritos</h1>
+      <p class="sub" data-sub>Las inscripciones cierran el domingo 10 de enero, 23:59.</p>
+    </div>
+    <div class="actions">
+      <a class="btn pri" href="12-inscribir-manual.html">Inscribir a mano</a>
+      <button class="btn" type="button" data-state="inscritos pendientes porcorroborar" data-csv><span data-icon="download" data-size="16"></span><span>Descargar lista</span></button>
+      <button class="btn" type="button" data-state="inscritos pendientes porcorroborar" data-copy><span data-icon="link" data-size="16"></span><span>Copiar enlace de inscripción</span></button>
+      <button class="btn danger-ghost" type="button" data-open="closeDialog">Cerrar inscripciones</button>
+    </div>
+  </div>
+
+  <div class="note alert-line" data-state="porcorroborar" role="status" data-nommr>
+    <span>Falta corroborar a Nayra. Entra a la previa con el MMR que indicó al crear su cuenta.</span>
+    <a class="btn sm" href="15-jugador-ficha.html#nueva">Corroborar</a>
+  </div>
+
+  <div class="facts" data-state="inscritos pendientes porcorroborar">
+    <div><b data-n="of">22 de 30</b><span>inscritos</span></div>
+    <div class="act"><b data-n="review">5</b><span><a href="10-pagos.html">por revisar en Pagos</a></span></div>
+    <div><b data-n="observed">2</b><span>observados</span></div>
+    <div class="money"><b data-collected></b><span>recaudado</span></div>
+    <div><b data-n="exempt">1</b><span>exonerado</span></div>
+  </div>
+
+  <div data-state="inscritos pendientes porcorroborar">
+    <div class="seats" role="img"><span class="c"></span><span class="r"></span></div>
+    <div class="seats-key"><span class="c"><i></i><em data-k="taken"></em></span><span><i></i><em data-k="free"></em></span><span class="r" data-k="reviewKey"><i></i><em data-k="review"></em></span></div>
+  </div>
+
+  <div class="qtabs" data-state="inscritos pendientes porcorroborar" role="group" aria-label="Ver">
+    <button type="button" data-goto="inscritos" data-tab="inscritos">Inscritos <b>22</b></button>
+    <button type="button" data-goto="pendientes" data-tab="pendientes">Pendientes <b>7</b></button>
+  </div>
+
+  <div class="card scroll-x" data-state="inscritos porcorroborar">
+    <table class="cards roster">
+      <thead><tr><th>Jugador</th><th>MMR</th><th>Medalla</th><th class="opt-col">Roles</th><th>Medio</th><th>Monto</th><th>Confirmado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody data-confirmed></tbody>
+    </table>
+  </div>
+
+  <div class="card scroll-x" data-state="pendientes" data-pendbox>
+    <table class="cards roster pend">
+      <thead><tr><th>Jugador</th><th>Estado</th><th>Qué falta</th><th>Medio</th><th>Monto</th><th>Enviado</th><th><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody data-pend></tbody>
+    </table>
+  </div>
+
+  <div class="empty-box" data-state="pendientes" data-nopend hidden>
+    <h2>No hay pendientes</h2>
+    <p>Todos los pagos de este torneo ya están revisados.</p>
+  </div>
+
+  <div class="empty-box" data-state="vacio">
+    <h2>Todavía no hay inscritos</h2>
+    <p>Comparte el enlace con los jugadores. Cuando envíen su pago lo verás en Pagos, y aparecerán aquí cuando lo confirmes. Hay <span data-n="seats">30</span> cupos.</p>
+    <div class="copyline"><input readonly aria-label="Enlace de inscripción" value="https://torneos.example/t/relampago-enero-2027"><button class="btn" type="button" data-copy>Copiar enlace de inscripción</button></div>
+  </div>
+
+  <dialog class="confirm-modal" id="closeDialog" aria-labelledby="closeTitle">
+    <h2 id="closeTitle">¿Cerrar las inscripciones?</h2>
+    <p data-close-text></p>
+    <p>Puedes volver a abrirlas desde Configuración.</p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <a class="btn pri" href="18-configuracion.html#cerradas" data-closelink>Cerrar inscripciones</a>
+    </div>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { T, players, byName, inState, medalBadge, roleTags, flag, num, pill, amountText, page } = MOCK;
+  // Liga and doble have their own roster and no pending payments; the default tournament reads the payments.
+  const other = T.key !== 'previa';
+  const short = (date) => (date ? date.replace(' 2026', '') : '—');
+  const who = (p) => `<td data-label="Jugador" class="who"><b>${p.name}</b>${flag(p.region)}</td>`;
+  const query = other ? `?t=${T.key}` : '';
+  const pay = (p) => `${page('11')}${query ? `${query}&` : '?'}j=${encodeURIComponent(p.name)}${!other && p === late ? '&confirmado=1' : ''}`;
+
+  const roster = () => [...T.teamsList.flatMap((t) => t.players), ...T.free].map(byName).map((p) => {
+    const method = p.method === 'exonerado' ? 'efectivo' : p.method;
+    return { ...p, method, amount: MOCK.feeOf(T, method), decided: `${15 + (p.id % 5)} dic, 1${p.id % 9}:${String((p.id * 7) % 60).padStart(2, '0')}` };
+  });
+  const confirmed = other ? roster() : inState('confirmado');
+  const pending = other ? [] : [...inState('revision'), ...inState('observado')];
+  // In the "porcorroborar" example the admin has just confirmed Nayra, whose Dota ID and MMR are still unchecked.
+  const late = { ...byName('Nayra'), state: 'confirmado', decided: '24 dic 2026, 10:45', ...(other ? { amount: T.fee } : {}) };
+  // Moving between the tabs keeps her confirmed; choosing another state in the mockup toolbar does not.
+  let carried = false;
+  document.addEventListener('click', (e) => { if (e.target.closest('.mk-states button')) carried = false; }, true);
+
+  const row = (p) => `<tr>${who(p)}
+    <td data-label="MMR" class="num">${num(p.mmr)}${MOCK.ownMmr(p)}</td>
+    <td data-label="Medalla">${medalBadge(p.mmr)}</td>
+    <td data-label="Roles" class="opt-col">${roleTags(p.roles)}</td>
+    <td data-label="Medio">${MOCK.methodTag(p.method)}</td>
+    <td data-label="Monto" class="money">${p.method === 'exonerado' ? '—' : amountText(p)}</td>
+    <td data-label="Confirmado" class="muted">${short(p.decided)}</td>
+    <td><div class="actions"><a class="btn sm" href="${pay(p)}">Ver pago</a><a class="btn sm danger" href="${pay(p)}#anular">Anular</a></div></td></tr>`;
+
+  const missing = (p) => {
+    if (p.state === 'observado') return `<span>${p.note}</span><span class="muted small">Falta que envíe una captura nueva.</span>`;
+    const warns = [];
+    const twin = players.find((o) => p.op && o !== p && o.op === p.op);
+    if (twin) warns.push(`La operación ${p.op} ya la usó ${twin.name}.`);
+    const fee = MOCK.feeOf(T, p.method);
+    if (p.amount < fee) warns.push(`Envió ${amountText(p)} y el costo es ${amountText({ ...p, amount: fee })}.`);
+    if (!p.checked) warns.push('ID de Dota y MMR por corroborar. No frena su inscripción.');
+    return `<span>Falta que revises el pago.</span>${warns.map((w) => `<span class="warn small">${w}</span>`).join('')}`;
+  };
+  const review = (p) => `${pay(p)}${p.name === 'Lokito' ? '#repetida' : p.name === 'Rexo' ? '#porcorroborar' : ''}`;
+  const pendRow = (p) => `<tr>${who(p)}
+    <td data-label="Estado">${pill(p.state)}</td>
+    <td data-label="Qué falta" class="missing">${missing(p)}</td>
+    <td data-label="Medio">${MOCK.methodTag(p.method)}</td>
+    <td data-label="Monto" class="money">${amountText(p)}</td>
+    <td data-label="Enviado" class="muted">${short(p.sent)}</td>
+    <td><div class="actions">${p.state === 'revision' ? `<a class="btn sm" href="${review(p)}">Revisar pago</a>` : `<a class="btn sm" href="${pay(p)}">Ver pago</a>`}</div></td></tr>`;
+
+  const $ = (selector) => document.querySelector(selector);
+  const put = (selector, text) => { $(selector).textContent = text; };
+  if (other) {
+    put('[data-sub]', `Las inscripciones cierran el ${T.closes}.`);
+    put('[data-n="seats"]', T.seats);
+    $('.copyline input').value = `https://torneos.example/t/${T.slug}`;
+    $('[data-closelink]').href = `18-configuracion.html?t=${T.key}#cerradas`;
+    $('.head .actions a.pri').href = `${page('12')}${query}`;
+    $('[data-nommr] span').textContent = 'Falta corroborar a Nayra. Entra a los equipos con el MMR que indicó al crear su cuenta.';
+  }
+
+  // The sidebar counters are built by the shell; the empty state has nobody and nothing to review.
+  const seatsBadge = [...document.querySelectorAll('aside nav a span')].find((s) => s.textContent === `${T.confirmed}/${T.seats}`);
+  const payBadge = $('aside .nav-top span');
+
+  function render(state) {
+    if (state === 'porcorroborar') carried = true;
+    const added = carried && state !== 'vacio' ? 1 : 0;
+    const taken = T.confirmed + added;
+    const waiting = other ? 0 : T.review - added;
+    const free = T.seats - taken;
+    const list = added ? [late, ...confirmed] : confirmed;
+    const pend = added ? pending.filter((p) => p.name !== late.name) : pending;
+    const empty = state === 'vacio';
+
+    $('[data-nommr]').hidden = !added || state === 'pendientes';
+    put('[data-n="of"]', `${taken} de ${T.seats}`);
+    put('[data-n="review"]', waiting);
+    put('[data-n="observed"]', T.observed);
+    put('[data-n="exempt"]', T.exempt);
+    put('.facts .act a', 'por revisar en Pagos');
+    put('[data-collected]', added ? (other ? 'S/ 720.00 + 110.00 €' : 'S/ 390.00 + 72.00 €') : T.collected);
+    $('.seats .c').style.width = `${(taken / T.seats) * 100}%`;
+    $('.seats .r').style.width = `${(waiting / T.seats) * 100}%`;
+    $('.seats').setAttribute('aria-label', `${taken} inscritos y ${free} cupos libres de ${T.seats}${waiting ? `. Hay ${waiting} pagos por revisar, que todavía no ocupan cupo` : ''}`);
+    put('[data-k="taken"]', `${taken} inscritos`);
+    put('[data-k="free"]', `${free} libres`);
+    put('[data-k="review"]', `${waiting} pagos por revisar`);
+    $('[data-k="reviewKey"]').hidden = !waiting;
+    put('[data-tab="inscritos"] b', taken);
+    put('[data-tab="pendientes"] b', pend.length);
+    $('[data-confirmed]').innerHTML = list.map(row).join('');
+    $('[data-pend]').innerHTML = pend.map(pendRow).join('');
+    $('[data-pendbox]').hidden = state !== 'pendientes' || !pend.length;
+    $('[data-nopend]').hidden = state !== 'pendientes' || pend.length > 0;
+
+    seatsBadge.textContent = `${empty ? 0 : taken}/${T.seats}`;
+    payBadge.textContent = waiting || T1_REVIEW;
+    payBadge.hidden = empty;
+    put('[data-close-text]', empty
+      ? 'Nadie podrá inscribirse desde la página pública. Todavía no hay inscritos.'
+      : `Nadie nuevo podrá inscribirse desde la página pública, aunque quedan ${free} cupos libres.${waiting ? ` Los ${waiting} pagos ya enviados se pueden seguir revisando.` : ''}`);
+    document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === (state === 'porcorroborar' ? 'inscritos' : state))));
+  }
+  // The payment inbox is global: its counter belongs to the default tournament.
+  const T1_REVIEW = MOCK.T1.review;
+  document.addEventListener('mock:state', (e) => render(e.detail));
+
+  const flash = (button, text) => {
+    const label = button.querySelector('span:last-child') || button;
+    const before = label.textContent;
+    label.textContent = text;
+    setTimeout(() => { label.textContent = before; }, 2000);
+  };
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => flash(b, 'Enlace copiado')));
+  document.querySelector('[data-csv]').addEventListener('click', (e) => flash(e.currentTarget, 'Lista descargada'));
+})();
+</script>
+</body>
+</html>

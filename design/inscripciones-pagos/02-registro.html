@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crear cuenta · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.pt-auth main{align-content:start}
+/* Forms can be taller than the screen: the art column stays in view instead of scrolling away. */
+.pt-auth main h1{font-size:clamp(28px,4vw,34px);line-height:1.2}
+@media (min-width:901px){.pt-auth-art{position:sticky;top:0;align-self:start;height:calc(100vh - 52px)}html.clean .pt-auth-art{height:100vh}}
+.pt-field input.code{font:700 30px/1 var(--fl);letter-spacing:.45em;text-indent:.45em;text-align:center;font-variant-numeric:tabular-nums}
+.code-help{display:grid;gap:10px;justify-items:start}
+.pt-auth main .code-help p{margin:0;color:var(--muted);font-size:14px}
+.code-link{justify-self:start;min-height:44px;padding:6px 0;border:0;background:none;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer}
+.code-link:disabled{color:var(--muted);text-decoration:none;cursor:not-allowed}
+.sent-to{overflow-wrap:anywhere}
+.pt-auth main .note-line{margin:0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.summary ul{margin:6px 0 0;padding-left:18px}
+.done-mark{width:56px;height:56px;display:grid;place-items:center;border-radius:50%;background:var(--radiant);color:#0b1607}
+.wa-msg{margin:0;padding:14px 16px;border:1px solid var(--line);background:var(--panel);font-size:15px}
+.mmr-medal:not([hidden]){display:flex;align-items:center;gap:8px;font-weight:600}
+</style>
+</head>
+<body data-surface="auth" data-mock="02">
+<div class="pt-auth">
+<div class="pt-auth-art">
+  <a class="pt-brand" href="01-publico-inscripciones.html">Torneos <em>Dota</em></a>
+  <h2 id="art-title">Relámpago Enero 2027</h2>
+  <p id="art-line">Se juega el 16 y 17 de enero. S/ 30.00 por jugador, inscripciones hasta el 10 de enero.</p>
+</div>
+<main>
+  <span class="done-mark" data-state="lista" data-icon="check" data-size="30"></span>
+  <h1><span data-state="formulario errores sindota">Crea tu cuenta</span><span data-state="existe">Ese ID de Dota ya está registrado</span><span data-state="codigo codigomal">Verifica tu correo</span><span data-state="lista">Tu cuenta está lista</span></h1>
+
+  <p data-state="formulario sindota">¿Ya tienes una? <a href="03-entrar.html" data-carry>Entrar</a></p>
+  <p class="required" data-state="formulario">Son cuatro datos y todos son obligatorios.</p>
+
+  <div class="pt-alert bad summary" role="alert" data-state="errores">
+    <span data-icon="alert" data-size="20"></span>
+    <div><b id="wrong-title">Revisa 3 datos para crear tu cuenta</b>
+      <ul><li><a href="#email">Correo</a></li><li><a href="#dota">ID de Dota</a></li><li><a href="#pass">Contraseña</a></li></ul>
+    </div>
+  </div>
+
+  <form class="pt-form" id="signup" novalidate data-state="formulario errores sindota">
+    <div class="pt-field" data-bad>
+      <label for="email">Correo</label>
+      <input id="email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="email-help">
+      <small id="email-help" data-state="formulario sindota">Con él entras a tu cuenta. Te enviaremos un código para verificarlo.</small>
+      <span class="err" data-state="errores"><span>Ese correo ya tiene una cuenta. <a href="03-entrar.html" data-carry>Entra</a> o <a href="03-entrar.html#olvide" data-carry>recupera tu contraseña</a>.</span></span>
+    </div>
+    <div class="pt-field" data-bad>
+      <label for="dota">ID de Dota</label>
+      <input id="dota" name="dota" inputmode="numeric" autocomplete="off" aria-describedby="dota-help">
+      <span class="err" data-state="errores">El ID de Dota solo lleva números. Cópialo sin letras.</span>
+      <div class="dota-is" id="dota-is" role="status" hidden></div>
+      <small id="dota-help">Obligatorio. En Dota 2 abre tu Perfil: es el número que está debajo de tu nombre.</small>
+    </div>
+    <div class="pt-field" data-state="sindota">
+      <label for="nick">Apodo en Dota</label>
+      <input id="nick" name="nick" maxlength="40" autocomplete="off" aria-describedby="nick-help">
+      <small id="nick-help">Con este nombre aparecerás en el torneo.</small>
+    </div>
+    <div class="pt-field">
+      <label for="mmr">MMR</label>
+      <input id="mmr" name="mmr" inputmode="numeric" maxlength="5" autocomplete="off" aria-describedby="mmr-help mmr-medal">
+      <span class="mmr-medal" id="mmr-medal" role="status" hidden></span>
+      <small id="mmr-help">Obligatorio. Si todavía no tienes, escribe 0. Después solo lo cambia el organizador.</small>
+    </div>
+    <div class="pt-field" data-bad>
+      <label for="pass">Contraseña</label>
+      <div class="pass-line"><input id="pass" name="pass" type="password" minlength="8" autocomplete="new-password" aria-describedby="pass-help"><button type="button" class="show-pass" data-show="pass" aria-pressed="false">Mostrar</button></div>
+      <span class="err" data-state="errores">Escribe una contraseña de 8 caracteres o más.</span>
+      <small id="pass-help" data-state="formulario sindota">Mínimo 8 caracteres.</small>
+    </div>
+    <button type="submit" class="pt-btn pri block">Crear cuenta</button>
+    <p class="note-line">Al crear tu cuenta aceptas que el organizador vea tu correo y las capturas de tus pagos. Él corrobora tu ID y tu MMR.</p>
+  </form>
+
+  <p data-state="codigo codigomal">Te enviamos un código de 6 dígitos a <b class="sent-to">nayra@correo.example</b>. Vale por 10 minutos.</p>
+  <form class="pt-form" id="verify" novalidate data-state="codigo codigomal">
+    <div class="pt-field" data-code>
+      <label for="code">Código de verificación</label>
+      <input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-describedby="code-err">
+      <span class="err" id="code-err" role="alert" data-state="codigomal">Ese código no es correcto o ya venció. Te quedan 4 intentos.</span>
+    </div>
+    <button type="submit" class="pt-btn pri block">Verificar correo</button>
+    <div class="code-help">
+      <p>¿No te llega? Revisa la carpeta de spam.</p>
+      <button type="button" class="code-link" data-resend="nayra@correo.example">Enviar otro código</button>
+      <p role="status" id="resend-status"></p>
+      <button type="button" class="code-link" id="change-toggle" aria-expanded="false" aria-controls="change-mail">Cambiar mi correo</button>
+    </div>
+  </form>
+  <form class="pt-form" id="change-mail" novalidate hidden>
+    <div class="pt-field"><label for="new-mail">Correo</label><input id="new-mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"></div>
+    <button type="submit" class="pt-btn block">Enviar código</button>
+  </form>
+
+  <p data-state="existe">Ese ID ya tiene una cuenta. Entra o recupera tu contraseña.</p>
+  <div class="pt-actions" data-state="existe">
+    <a class="pt-btn pri block" href="03-entrar.html" data-carry>Entrar</a>
+    <a class="pt-btn block" href="03-entrar.html#olvide" data-carry>Recuperar mi contraseña</a>
+  </div>
+  <p data-state="existe">Si es tu ID y no puedes entrar, escribe al organizador. Este es el mensaje que se enviará:</p>
+  <p class="wa-msg" data-state="existe">Hola, no puedo entrar a mi cuenta de Torneos Dota. Mi ID de Dota es <span data-dota></span>.</p>
+  <div class="pt-actions" data-state="existe">
+    <a class="pt-btn block" href="#" data-wa>Escribir por WhatsApp</a>
+    <button type="button" class="pt-btn block" data-goto="formulario">Corregir mi ID de Dota</button>
+  </div>
+
+  <div class="pt-alert ok" data-state="lista">
+    <span data-icon="check" data-size="20"></span>
+    <p><b>Tu correo está verificado</b>El organizador todavía tiene que corroborar tu ID de Dota y tu MMR. Mientras tanto ya puedes inscribirte y pagar.</p>
+  </div>
+  <p data-state="lista">Todavía no estás inscrito en ningún torneo. Elige uno, paga y tu cupo se asegura cuando el organizador confirma el pago.</p>
+  <div class="pt-actions" data-state="lista"><a class="pt-btn pri block" id="go-join" href="06-inscribirme.html">Inscribirme en Relámpago Enero 2027</a><a class="pt-btn block" id="go-open" href="05-mi-panel.html">Ver torneos abiertos</a></div>
+</main>
+</div>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  // ?sin=1: no tournament takes registrations now, so none is offered.
+  if (new URLSearchParams(location.search).has('sin')) {
+    document.getElementById('art-title').textContent = 'Torneos de Dota 2';
+    document.getElementById('art-line').textContent = 'Crea tu cuenta una vez y úsala para inscribirte en cada torneo.';
+    document.getElementById('go-join').remove();
+    const open = document.getElementById('go-open');
+    open.classList.add('pri');
+    open.href = '05-mi-panel.html#vacio';
+  }
+  const sample = { email: 'nayra@correo.example', dota: '12A45B789', mmr: '4310', pass: 'radiant' };
+  // The medal is a quick way for the player to notice a mistyped number.
+  const mmr = document.getElementById('mmr');
+  const showMedal = () => {
+    mmr.value = mmr.value.replace(/\D/g, '');
+    const box = document.getElementById('mmr-medal');
+    const m = mmr.value !== '' && !MOCK.RULES.mmr(mmr.value) ? MOCK.medal(Number(mmr.value)) : null;
+    box.hidden = !m;
+    box.innerHTML = m ? `<img src="../../public/ranks/rank-${m.tier}.png" alt="" width="34" height="34">${m.label}` : '';
+  };
+  mmr.addEventListener('input', showMedal);
+  let repeated = null;
+  const showRepeated = () => {
+    document.querySelector('[data-dota]').textContent = repeated || MOCK.byName('Tradeo').dotaId;
+    document.querySelectorAll('[data-wa]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; a.href = MOCK.ORG.wa(document.querySelector('.wa-msg').textContent); });
+  };
+  showRepeated();
+  document.querySelectorAll('[data-resend]').forEach((b) => b.addEventListener('click', () => {
+    b.disabled = true;
+    b.parentElement.querySelector('[role="status"]').textContent = `Enviamos un código nuevo a ${b.dataset.resend}. Podrás pedirlo en 45 segundos.`;
+  }));
+  // "Cambiar mi correo" edits the address on this same screen; the account data typed before stays.
+  const toggle = document.getElementById('change-toggle');
+  const change = document.getElementById('change-mail');
+  const newMail = document.getElementById('new-mail');
+  const openChange = (open) => { MOCK.fieldError('new-mail', ''); change.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); };
+  toggle.addEventListener('click', () => { openChange(change.hidden); if (!change.hidden) newMail.focus(); });
+  change.addEventListener('submit', () => {
+    const address = newMail.value.trim();
+    if (!MOCK.require({ 'new-mail': MOCK.RULES.mail })) return;
+    if (typed) typed.email = address;
+    const resend = document.querySelector('[data-resend]');
+    document.querySelector('.sent-to').textContent = address;
+    resend.dataset.resend = address;
+    resend.disabled = true;
+    document.getElementById('resend-status').textContent = 'Podrás pedirlo en 45 segundos.';
+    document.getElementById('code').value = '';
+    document.getElementById('code').setAttribute('aria-invalid', 'false');
+    document.querySelector('[data-code]').classList.remove('bad');
+    document.getElementById('code-err').hidden = true;
+    openChange(false);
+    newMail.value = '';
+  });
+  // Nothing goes on until every field is right, the Dota ID included. The code goes to the address just typed.
+  const signup = document.getElementById('signup');
+  // Going back from the code screen brings back what was typed; the mockup bar starts clean.
+  let typed = null;
+  document.addEventListener('click', (e) => { if (e.target.closest('.mk-states button')) typed = repeated = null; }, true);
+  const LABEL = { email: 'Correo', dota: 'ID de Dota', nick: 'Apodo en Dota', mmr: 'MMR', pass: 'Contraseña' };
+  const says = document.getElementById('dota-is');
+  const showNick = MOCK.dotaSays(document.getElementById('dota'), says, MOCK.byName('Nayra'), 'Así aparecerás en el torneo. Si no eres tú, revisa el número.');
+  // When Dota does not answer the account is created anyway, with the nickname the player writes.
+  document.getElementById('dota').addEventListener('input', () => { if (document.body.dataset.current === 'sindota') noAnswer(); });
+  const noAnswer = () => { says.hidden = false; says.innerHTML = '<span>Dota no responde ahora.</span><small>Escribe tu apodo y sigue. El organizador revisará tu ID después.</small>'; };
+  signup.addEventListener('submit', () => {
+    const showingErrors = document.body.dataset.current === 'errores';
+    const same = (id) => document.getElementById(id).value === sample[id];
+    const wrong = MOCK.checkSignup(signup, (id) => showingErrors && ['email', 'dota', 'pass'].includes(id) && same(id));
+    if (wrong.length) {
+      document.getElementById('wrong-title').textContent = `Revisa ${wrong.length === 1 ? 'un dato' : `${wrong.length} datos`} para crear tu cuenta`;
+      document.querySelector('.summary ul').innerHTML = wrong.map((id) => `<li><a href="#${id}">${LABEL[id]}</a></li>`).join('');
+      return;
+    }
+    const address = document.getElementById('email').value.trim();
+    const mine = MOCK.byName('Nayra');
+    if (MOCK.mailOwner(address, mine)) { MOCK.fieldError('email', `${MOCK.TAKEN.mail} Entra o recupera tu contraseña.`); document.getElementById('email').focus(); return; }
+    const values = () => Object.fromEntries(['email', 'dota', 'nick', 'mmr', 'pass'].map((id) => [id, document.getElementById(id).value]));
+    if (MOCK.ownerOf(document.getElementById('dota').value, mine)) {
+      typed = { ...values(), dota: '' };
+      repeated = document.getElementById('dota').value.trim();
+      if (showingErrors) history.replaceState(null, '', '#formulario');
+      location.hash = 'existe';
+      scrollTo(0, 0);
+      return;
+    }
+    document.querySelector('.sent-to').textContent = address;
+    document.querySelector('[data-resend]').dataset.resend = address;
+    typed = values();
+    if (showingErrors) history.replaceState(null, '', '#formulario');
+    location.hash = 'codigo';
+    scrollTo(0, 0);
+  });
+  signup.addEventListener('input', (e) => { if (e.target.id) MOCK.clearSignup(signup, e.target.id); });
+  // Coming back to correct the Dota ID keeps everything else.
+  let fixing = false;
+  document.querySelector('[data-state="existe"] [data-goto="formulario"]').addEventListener('click', () => { fixing = true; });
+  // ?verificar=1: an existing player who only had the email left to verify goes on to the panel.
+  const known = new URLSearchParams(location.search).has('verificar');
+  const code = document.getElementById('code');
+  code.addEventListener('input', () => { document.getElementById('code-err').hidden = true; if (!document.getElementById('code-need')) document.querySelector('[data-code]').classList.remove('bad'); });
+  document.getElementById('verify').addEventListener('submit', () => {
+    // The sample wrong code stays wrong until it is changed.
+    if (document.body.dataset.current === 'codigomal' && code.value === '482910') { code.focus(); return; }
+    if (!MOCK.require({ code: MOCK.RULES.code })) return;
+    if (known) { location.href = '05-mi-panel.html#sin'; return; }
+    typed = null;
+    location.hash = 'lista';
+    scrollTo(0, 0);
+  });
+  document.addEventListener('mock:state', ({ detail }) => {
+    openChange(false);
+    showRepeated();
+    MOCK.clearSignup(signup);
+    signup.querySelectorAll('.err.done').forEach((el) => el.classList.remove('done'));
+    signup.querySelectorAll('.bad').forEach((el) => el.classList.remove('bad'));
+    signup.querySelectorAll('[aria-invalid]').forEach((el) => el.setAttribute('aria-invalid', 'false'));
+    document.getElementById('wrong-title').textContent = 'Revisa 3 datos para crear tu cuenta';
+    document.querySelector('.summary ul').innerHTML = ['email', 'dota', 'pass'].map((id) => `<li><a href="#${id}">${LABEL[id]}</a></li>`).join('');
+    // The resend link opens after one minute: waiting on the first screen, ready after a wrong code.
+    const resend = document.querySelector('[data-resend]');
+    resend.disabled = detail === 'codigo';
+    document.getElementById('resend-status').textContent = detail === 'codigo' ? 'Podrás pedirlo en 45 segundos.' : '';
+    document.getElementById('code').value = detail === 'codigomal' ? '482910' : '';
+    document.querySelector('[data-code]').classList.toggle('bad', detail === 'codigomal');
+    document.getElementById('code').setAttribute('aria-invalid', String(detail === 'codigomal'));
+    const bad = detail === 'errores';
+    const back = fixing && detail === 'formulario';
+    fixing = false;
+    Object.entries({ ...sample, ...(back ? { dota: '', pass: 'radiant2027' } : {}) }).forEach(([id, value]) => { document.getElementById(id).value = bad || back ? value : ''; });
+    if (back) document.getElementById('dota').focus();
+    showMedal();
+    document.getElementById('nick').value = '';
+    const again = typed && ['formulario', 'sindota'].includes(detail);
+    if (detail === 'sindota') { document.getElementById('email').value = sample.email; document.getElementById('dota').value = MOCK.byName('Nayra').dotaId; }
+    if (again) { Object.entries(typed).forEach(([id, value]) => { document.getElementById(id).value = value; }); showMedal(); }
+    says.classList.toggle('off', detail === 'sindota');
+    if (detail === 'sindota') noAnswer(); else showNick();
+    document.querySelectorAll('[data-bad]').forEach((field) => {
+      field.classList.toggle('bad', bad);
+      field.querySelector('input').setAttribute('aria-invalid', String(bad));
+    });
+  });
+  // Links of the summary move the focus without touching the hash, which holds the mockup state.
+  document.querySelector('.summary').addEventListener('click', (e) => {
+    const link = e.target.closest('a');
+    if (link) { e.preventDefault(); document.querySelector(link.getAttribute('href')).focus(); }
+  });
+})();
+</script>
+</body>
+</html>

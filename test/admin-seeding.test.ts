@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolPlayer, Tournament } from '../src/db/repository.js';
 import { DE_SLOTS, type DeSlotKey } from '../src/domain/double-elimination.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { newPlayer } from './helpers/players.js';
 
 let t: TestApp;
 let cookie: string;
@@ -22,12 +23,11 @@ beforeEach(async () => {
   url = `/admin/t/${tournament.id}/previa`;
   seedUrl = `${url}/siembra`;
   players = Array.from({ length: 36 }, (_, index) =>
-    t.repo.createPoolPlayer({
+    newPlayer(t.repo, {
       name: `P${index + 1}`,
       region: 'PE',
       mmr: 3000 + index * 10,
       accountId: null,
-      status: 'confirmado',
       notes: null,
       roles: [2],
     }),

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administradores · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css">
+<link rel="stylesheet" href="assets/admin-ext.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+.admins th{text-align:left;padding:8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.admins td{padding:8px;height:49px;border-bottom:1px solid var(--line);vertical-align:middle}
+.admins td:last-child{text-align:right}
+@media (max-width:760px){
+  .admins table.cards td{height:auto;border:0;padding:0;text-align:left}
+  .admins table.cards td:empty{display:none}
+}
+</style>
+</head>
+<body data-surface="admin" data-active="administradores" data-tournament="previa" data-mock="22">
+<main>
+  <div class="head">
+    <div data-new="Cambia: antes Usuarios">
+      <h1>Administradores</h1>
+      <p class="sub">Quienes gestionan los torneos, todos con el mismo rol y acceso completo. Las cuentas de quienes juegan están en <a href="14-jugadores.html">Jugadores</a>.</p>
+    </div>
+  </div>
+  <div class="card scroll-x admins">
+    <table class="cards">
+      <thead><tr><th scope="col">Usuario</th><th scope="col">Creado</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+      <tbody>
+        <tr>
+          <td data-label="Usuario"><b>admin</b> <span class="pill next">Tú</span></td>
+          <td class="muted" data-label="Creado">24 dic 2026</td>
+          <td></td>
+        </tr>
+        <tr>
+          <td data-label="Usuario"><b>organizador</b></td>
+          <td class="muted" data-label="Creado">24 dic 2026</td>
+          <td><button class="btn sm danger" type="button" data-open="remove">Eliminar</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <form class="card row-form">
+    <h2>Agregar administrador</h2>
+    <label class="f">Usuario
+      <input name="username" autocomplete="off" required minlength="3" maxlength="32">
+    </label>
+    <label class="f">Contraseña (mínimo 8 caracteres)
+      <input name="password" type="password" autocomplete="new-password" required minlength="8">
+    </label>
+    <button class="btn pri" type="submit">Agregar administrador</button>
+  </form>
+
+  <dialog class="confirm-modal" id="remove" aria-labelledby="remove-title">
+    <h2 id="remove-title">Eliminar a organizador</h2>
+    <p>Dejará de entrar al panel de administración. No se puede deshacer.</p>
+    <div class="actions">
+      <button class="btn" type="button" data-close>Cancelar</button>
+      <button class="btn danger" type="button" data-close>Eliminar administrador</button>
+    </div>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+</body>
+</html>

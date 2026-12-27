@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Previa · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/admin.css"><link rel="stylesheet" href="assets/admin-ext.css"><link rel="stylesheet" href="assets/mock.css">
+<style>
+main{gap:16px}
+.draft-parts{max-height:calc(100vh - 76px);min-height:600px}
+.feed{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin:10px 16px 0;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel-2);font-size:12.5px}
+.feed a{font-weight:600;text-decoration:none}
+.feed a:hover{text-decoration:underline}
+.live{margin:8px 16px 0}
+.live:empty{display:none}
+.draft-prow{grid-template-columns:minmax(0,1fr) auto auto}
+.draft-prow.new{background:color-mix(in srgb,var(--win) 12%,transparent);box-shadow:inset 3px 0 0 var(--win)}
+.out-btn{height:28px;padding:0 10px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.out-btn:hover{border-color:var(--loss);color:var(--loss)}
+.left-out{flex:none;margin:0 8px 8px}
+.left-out ul{list-style:none;margin:0;padding:0 8px 8px;display:grid;gap:6px;max-height:140px;overflow:auto}
+.left-out li{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.parts-empty{display:grid;gap:12px;align-content:center;padding:24px 16px;flex:1;text-align:center}
+.parts-empty h3{margin:0;font:700 20px/1.15 var(--fd);text-transform:uppercase}
+.parts-empty p{margin:0;color:var(--muted)}
+.parts-empty .copyline{flex-direction:column}
+.parts-empty .copyline input{min-width:0;height:var(--control-h);text-align:center}
+.cap-pick{position:relative;display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border:1px solid var(--line);border-radius:9px;background:var(--panel);min-width:0}
+.cap-pick b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.cap-pick .mi{margin-left:auto;color:var(--gold)}
+.cap-pick select{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}
+.cap-pick:focus-within{outline:2px solid var(--gold);outline-offset:2px}
+.draft-tcard.miss .cap-pick b{color:var(--loss)}
+.draft-tcard.miss .top{flex-wrap:wrap}
+.draft-tcard.miss .draft-tt{flex:1 1 96px}
+.no-mmr{flex:none;margin:0 8px 8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;border:1px solid var(--gold);border-radius:10px;background:var(--gold-soft);font-size:13px}
+.no-mmr small{display:block;color:var(--muted)}
+.no-mmr .btn{color:var(--fg)}
+.consequences{margin:0 0 16px;padding-left:20px;display:grid;gap:6px;font-size:13px}
+@media (max-width:760px){.draft-prow .meta{flex-wrap:wrap;gap:4px}.draft-steps b,.draft-steps small{white-space:normal}}
+@media (max-width:1100px){.draft-parts{max-height:620px;min-height:0}}
+</style>
+</head>
+<body data-surface="admin" data-active="previa" data-tournament="previa" data-mock="20">
+<main>
+  <div class="head draft-head">
+    <div>
+      <div class="draft-crumb"><span>Relámpago Enero 2027</span><span>Previa + Doble eliminación</span></div>
+      <h1>Previa <em>·</em> Configurar</h1>
+    </div>
+    <div class="actions">
+      <span class="draft-saved" role="status">Guardado</span>
+      <a class="btn" href="01-publico-inscripciones.html">Ver link público</a>
+    </div>
+  </div>
+
+  <ol class="draft-steps" aria-label="Pasos de la previa" id="steps"></ol>
+
+  <div class="draft-config">
+    <section class="card draft-parts" id="participantes" aria-labelledby="partsTitle">
+      <header><h2 id="partsTitle">Participantes <span class="draft-count" id="pcount"></span></h2></header>
+      <div class="feed" data-new="Cambia: entran solos" data-state="cargados llega excluir porcorroborar">
+        <span>Cada pago que confirmas entra solo.</span>
+        <a href="10-pagos.html" id="reviewLink"></a>
+      </div>
+      <div class="live" id="live" role="status" aria-live="polite"></div>
+      <div class="draft-tools" data-state="cargados llega excluir porcorroborar">
+        <label class="draft-search"><span class="sr-only">Buscar participante</span><span data-icon="search" data-size="16"></span><input type="search" id="search" placeholder="Buscar por nombre o alias"></label>
+        <div class="draft-filters nowrap" role="group" aria-label="Filtrar por rol y región" id="chips"></div>
+      </div>
+      <ul class="draft-plist" id="plist" aria-label="Participantes ordenados por MMR" data-state="cargados llega excluir porcorroborar"></ul>
+      <div class="parts-empty" data-state="vacia">
+        <h3>Todavía no hay inscritos confirmados</h3>
+        <p>Comparte el enlace de inscripción. Cuando confirmes un pago, el jugador aparece aquí solo.</p>
+        <div class="copyline"><input readonly aria-label="Enlace de inscripción" value="torneos.example/t/relampago-enero-2027"><button class="btn pri" type="button" id="copy">Copiar enlace</button></div>
+        <a class="btn" href="10-pagos.html">Ver pagos por revisar (5)</a>
+      </div>
+      <div class="no-mmr" data-state="porcorroborar">
+        <span><b>Por corroborar: Nayra</b><small>Entra al sorteo con 4,310, el MMR que indicó al crear su cuenta. Conviene revisarlo antes de girar.</small></span>
+        <a class="btn sm" href="15-jugador-ficha.html#nueva">Corroborar</a>
+      </div>
+      <details class="draft-fold left-out" data-new="Nuevo" id="leftOut" data-state="cargados llega excluir porcorroborar">
+        <summary><span><b id="outTitle"></b><span class="names" id="outNames"></span></span><span class="muted"><span class="show">Ver</span><span class="hide">Ocultar</span></span></summary>
+        <ul id="outList"></ul>
+        <p id="outKeeps"></p>
+      </details>
+      <div class="draft-totals" role="status" id="totals"></div>
+    </section>
+
+    <div class="draft-right">
+      <div class="draft-fieldset">
+        <section class="card draft-teams-card" id="equipos" aria-labelledby="teamsTitle">
+          <header>
+            <div>
+              <h2 id="teamsTitle">Equipos y capitanes</h2>
+              <p class="muted">5 jugadores por equipo (capitán + 4). Cada equipo se muestra con su capitán: las letras se reservan para el playoff.</p>
+            </div>
+            <div class="draft-teams-count">
+              <span class="muted" id="teamsLabel">Equipos</span>
+              <span class="draft-stepper"><button type="button" id="teamsDown" aria-label="Quitar un equipo">−</button><input id="teamsN" readonly aria-labelledby="teamsLabel" value="6"><button type="button" id="teamsUp" aria-label="Añadir un equipo">+</button></span>
+            </div>
+          </header>
+          <div class="draft-tgrid" id="teams"></div>
+        </section>
+
+        <div class="draft-lower">
+          <section class="card draft-rules" aria-labelledby="rulesTitle">
+            <h2 id="rulesTitle">Reglas del draft</h2>
+            <div class="draft-field">
+              <span id="capLabel">Tope de MMR por equipo</span>
+              <div class="draft-capin">
+                <span class="draft-capbox"><button type="button" id="capDown" aria-label="Bajar 500">−</button><input id="capN" readonly aria-labelledby="capLabel"><button type="button" id="capUp" aria-label="Subir 500">+</button></span>
+                <small>Pasos de 500, por defecto 24,200.<br>Pasarse <b>avisa y pide confirmación</b>, no bloquea.</small>
+              </div>
+            </div>
+            <div class="draft-capstat" id="capstat"></div>
+            <div class="draft-chance"><svg id="wheel" width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"></svg><p>Ronda 1 con ruleta; desde la 2 eliges ruleta o inversa en cada ronda.</p></div>
+          </section>
+          <section class="card draft-ready" aria-labelledby="readyTitle" data-new="Cambia: avisa los pagos en espera">
+            <h2 id="readyTitle">Listo para girar</h2>
+            <ul id="ready"></ul>
+            <div class="why" id="why"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog class="confirm-modal wide" id="outDialog" data-open-on="excluir" aria-labelledby="outDialogTitle">
+    <h2 id="outDialogTitle"></h2>
+    <p id="outDialogLead"></p>
+    <ul class="consequences" id="outDialogList"></ul>
+    <p class="small" id="outRefund">Para devolverle el dinero, anula su inscripción desde <a href="19-inscritos.html">Inscritos</a>.</p>
+    <div class="actions"><button class="btn" type="button" data-close autofocus>Cancelar</button><button class="btn pri" type="button" id="outConfirm">Dejar fuera</button></div>
+  </dialog>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const M = MOCK;
+  const COLORS = ['#e6b65f', '#6fa8ff', '#5fd3a2', '#c58cff', '#ff8f6b', '#62d0e0', '#b5d86a', '#f29ad8'];
+  const CHIPS = [['', 'Todos'], ['r1', 'HC'], ['r2', 'MID'], ['r3', 'OFF'], ['r4', 'S4'], ['r5', 'S5'], ['PE', 'PE'], ['EU', 'EU']];
+  const $ = (id) => document.getElementById(id);
+  const color = (i) => COLORS[i % COLORS.length];
+  let state = 'cargados', out = new Set(), captains = [], teamCount = 6, cap = 24200, query = '', chip = '', asking = 'Hunter';
+
+  function reset() {
+    out = new Set();
+    captains = state === 'vacia' ? [null, null, null, null, null, null] : ['Cristiano', 'Gremory', 'Bg', 'Idl', null, null];
+    teamCount = 6; cap = 24200; query = ''; chip = ''; asking = 'Hunter';
+    $('search').value = ''; $('leftOut').open = false;
+  }
+  const confirmedList = () => {
+    if (state === 'vacia') return [];
+    const list = M.inState('confirmado').slice();
+    if (state === 'llega') list.push(M.byName('Zippo'));
+    if (state === 'porcorroborar') list.push(M.byName('Nayra'));
+    return list;
+  };
+  // Without MMR a confirmed player waits outside the draw.
+  const participants = () => confirmedList().filter((p) => !out.has(p.name)).sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
+
+  function medalPill(mmr) {
+    const m = M.medal(mmr);
+    const cls = m.tier === 8 ? ' imm' : m.tier === 7 ? ' div' : m.tier === 6 ? ' anc' : '';
+    return `<span class="draft-medal${cls}"><img src="../../public/ranks/rank-${m.tier}.png" alt="">${m.label}</span>`;
+  }
+
+  function renderList(all) {
+    const teamOf = (name) => captains.indexOf(name);
+    const rows = all.filter((p) => p.name.toLowerCase().includes(query)
+      && (!chip || (chip[0] === 'r' ? p.roles.includes(Number(chip[1])) : p.region === chip)));
+    $('plist').innerHTML = rows.map((p) => {
+      const slot = teamOf(p.name);
+      return `<li class="draft-prow${state === 'llega' && p.name === 'Zippo' ? ' new' : ''}">
+        <div class="who"><span class="nm"><b>${p.name}</b>${slot < 0 ? '' : `<span class="draft-capt" style="--tc:${color(slot)}">Capitán</span>`}</span>
+        <span class="meta">${medalPill(p.mmr)}<span class="draft-roles">${p.roles.map((r) => `<span class="draft-role">${M.ROLES[r][0]}</span>`).join('')}</span><span>${p.region}</span></span>${M.ownMmr(p, 'MMR indicado al crear la cuenta')}</div>
+        <span class="mmr">${M.num(p.mmr)}</span>
+        <button class="btn sm out-btn" type="button" data-out="${p.name}" aria-label="Dejar fuera a ${p.name}">Dejar fuera</button></li>`;
+    }).join('') || '<li class="draft-empty">Nadie coincide con el filtro.</li>';
+  }
+
+  function renderDialog() {
+    const p = M.byName(asking), slot = captains.indexOf(asking);
+    const exempt = p.method === 'exonerado';
+    $('outDialogTitle').textContent = `¿Dejar fuera a ${p.name} de la previa?`;
+    $('outDialogLead').textContent = `${M.num(p.mmr)} MMR${M.isOwnMmr(p) ? ', indicado al crear la cuenta' : ''}. ${exempt ? 'Está exonerado: no pagó.' : `Pagó ${M.amountText(p)} con ${M.methodName(p.method)}.`}`;
+    $('outRefund').hidden = exempt;
+    $('outDialogList').innerHTML = [
+      'No entra en el sorteo de esta previa.',
+      exempt ? 'Su inscripción sigue confirmada.' : 'Su inscripción sigue confirmada y su pago queda registrado.',
+      'Sigue ocupando su cupo en el torneo.',
+      slot < 0 ? '' : 'Su equipo queda sin capitán y tendrás que elegir otro antes de girar.',
+      'Puedes volver a incluirlo cuando quieras.',
+    ].filter(Boolean).map((t) => `<li>${t}</li>`).join('');
+  }
+
+  function render() {
+    const all = participants();
+    const count = all.length, needed = teamCount * 5, diff = needed - count;
+    const average = count ? Math.round(all.reduce((s, p) => s + p.mmr, 0) / count) : 0;
+    const done = captains.filter(Boolean).length, missing = teamCount - done;
+    const review = state === 'llega' || state === 'porcorroborar' ? M.T1.review - 1 : M.T1.review;
+    const registered = confirmedList().length;
+
+    $('pcount').textContent = count;
+    $('reviewLink').textContent = `Ver pagos por revisar (${review})`;
+    const badge = document.querySelector('.nav-top a span'); if (badge) badge.textContent = review;
+    document.querySelectorAll('nav.side a[href="19-inscritos.html"] span').forEach((s) => { s.textContent = `${registered}/${M.T1.seats}`; });
+    $('live').innerHTML = state === 'llega' && !out.has('Zippo') ? `<div class="flash ok">Zippo ya está en la previa porque confirmaste su pago. Son ${count} de ${needed}.</div>` : '';
+
+    const steps = [
+      ['Participantes', `${count} de ${needed}${diff > 0 ? `, faltan ${diff}` : diff < 0 ? `, sobran ${-diff}` : ''}`, diff === 0 ? 'done' : 'warn', Math.min(100, count / needed * 100), '#participantes'],
+      ['Equipos y capitanes', `${done} de ${teamCount} capitanes`, missing ? 'bad' : 'done', done / teamCount * 100, '#equipos'],
+      ['Ruleta', `0 de ${teamCount * 4} elecciones`, missing ? 'lock' : '', 0, '#'],
+      ['Confirmar y jugar', `0 de ${teamCount} equipos completos`, 'lock', 0, '#'],
+    ];
+    const current = count === 0 ? 0 : 1;
+    $('steps').innerHTML = steps.map(([title, sub, cls, pct, href], i) => `<li><a href="${href}" class="${cls}${i === current ? ' cur' : ''}"${i === current ? ' aria-current="step"' : ''}><span class="n">${cls === 'done' && i !== current ? '✓' : i + 1}</span><b>${title}</b><small>${sub}</small><span class="draft-bar prog"><i style="width:${pct}%"></i></span></a></li>`).join('');
+
+    renderList(all);
+    const unchecked = state === 'porcorroborar' && !out.has('Nayra');
+    document.querySelector('.no-mmr').hidden = !unchecked;
+    const left = [...out];
+    $('outTitle').textContent = `Dejados fuera (${left.length})`;
+    $('outNames').textContent = left.join(', ') || 'Nadie por ahora';
+    $('outList').innerHTML = left.map((n) => `<li><span><b>${n}</b> <span class="muted">${M.num(M.byName(n).mmr)} MMR</span>${M.ownMmr(M.byName(n), 'MMR indicado al crear la cuenta')}</span><button class="btn sm" type="button" data-back="${n}">Volver a incluir</button></li>`).join('');
+    const paid = left.filter((n) => M.byName(n).method !== 'exonerado').length;
+    $('outKeeps').textContent = `Conservan su inscripción${paid === left.length ? ' y su pago' : paid ? ' y, si pagaron, su pago' : ''}. Solo no entran en el sorteo.`;
+    $('totals').innerHTML = `<div><b>${count}</b><span>participantes</span></div><div><b>${count ? M.num(average) : '—'}</b><span>MMR promedio</span></div><div><b class="${diff === 0 ? 'ok-text' : 'gold-text'}">${diff === 0 ? 'Completo' : diff > 0 ? `Faltan ${diff}` : `Sobran ${-diff}`}</b><span>para ${teamCount} × 5 = ${needed}</span></div>`;
+
+    $('teamsN').value = teamCount;
+    $('teams').innerHTML = captains.map((name, i) => {
+      const p = name ? M.byName(name) : null;
+      const left = p ? cap - p.mmr : 0;
+      const options = all.map((q) => `<option value="${q.name}"${q.name === name ? ' selected' : ''}${captains.includes(q.name) && q.name !== name ? ' disabled' : ''}>${q.name} (${M.num(q.mmr)}${M.isOwnMmr(q) ? ', indicado al crear la cuenta' : ''})</option>`).join('');
+      return `<article class="draft-tcard${p ? '' : ' miss'}" style="--tc:${color(i)}" aria-label="${p ? p.name : 'Equipo sin capitán'}">
+        <div class="top"><span class="badge draft-badge" style="--tc:${color(i)}" aria-hidden="true">?</span>
+        <div class="draft-tt"><h3>${p ? p.name : 'Sin capitán'}</h3><small class="tq">Team ?</small></div>
+        ${p ? `<span class="tot"><b>${M.num(p.mmr)}</b> / ${M.num(cap)}</span>` : '<span class="draft-pill bad">Falta capitán</span>'}</div>
+        <div class="cap-pick"><b>${p ? p.name : 'Buscar capitán…'}</b>${p ? medalPill(p.mmr) : ''}<span data-icon="search" data-size="15"></span>
+        <select aria-label="${p ? `Capitán del equipo de ${p.name}` : 'Capitán de este equipo'}" data-slot="${i}"><option value="">Sin capitán</option>${options}</select></div>
+        ${p ? M.ownMmr(p, 'MMR indicado al crear la cuenta') : ''}
+        <div class="budget"><span class="draft-avg">Prom. ${p ? M.num(p.mmr) : '—'}</span>
+        ${p ? `<span class="draft-bar"><i style="width:${Math.min(100, p.mmr / cap * 100)}%;--tc:${color(i)}"></i></span><span class="muted">Quedan <b>${M.num(left)}</b>, ~${M.num(Math.round(left / 4))} por jugador</span>`
+          : '<span class="muted">Elige capitán para calcular el presupuesto</span>'}</div></article>`;
+    }).join('');
+
+    $('capN').value = M.num(cap);
+    $('capstat').innerHTML = `<div><b>~${M.num(Math.round(cap / 5))}</b><span>por jugador al tope</span></div><div><b>${count ? M.num(average) : '—'}</b><span>promedio actual</span></div>`;
+    const at = (a) => `${(20 + 17 * Math.sin(a * Math.PI / 180)).toFixed(2)} ${(20 - 17 * Math.cos(a * Math.PI / 180)).toFixed(2)}`;
+    const step = 360 / teamCount;
+    $('wheel').innerHTML = captains.map((_, i) => `<path d="M20 20 L${at(i * step)} A17 17 0 ${step > 180 ? 1 : 0} 1 ${at((i + 1) * step)} Z" fill="${color(i)}"/>`).join('') + '<circle cx="20" cy="20" r="5" fill="var(--panel)" stroke="var(--gold)" stroke-width="1.5"/>';
+
+    const places = diff === 1 ? 'quedaría 1 cupo vacío' : `quedarían ${diff} cupos vacíos`;
+    const partsText = diff === 0 ? `Justo ${teamCount} × 5.` : diff > 0 ? `${diff === 1 ? 'Falta' : 'Faltan'} ${diff} para ${teamCount} × 5. Se puede girar; ${places}.` : `Sobran ${-diff}: quedarán sin equipo.`;
+    const item = (kind, mark, title, text) => `<li><span class="ic ${kind}" aria-hidden="true">${mark}</span><div><b>${title}</b><small>${text}</small></div></li>`;
+    $('ready').innerHTML = item(diff === 0 ? 'ok' : 'warn', diff === 0 ? '✓' : '!', `Participantes: ${count} de ${needed}`,
+        `${partsText}${diff > 0 ? ` Hay ${review} pagos esperando tu revisión. <a href="10-pagos.html">Revisar pagos</a>` : ''}`)
+      + (unchecked ? item('warn', '!', 'MMR por corroborar: 1 inscrito', 'Nayra entra con el MMR que indicó al crear su cuenta. <a href="15-jugador-ficha.html#nueva">Corroborar</a>') : '')
+      + item(missing ? 'bad' : 'ok', missing ? '✕' : '✓', `Capitanes: ${done} de ${teamCount}`,
+        missing ? `${missing === 1 ? 'Falta el capitán de 1 equipo' : `Faltan los capitanes de ${missing} equipos`}. ${count ? '<a href="#equipos" data-pick>Elegir ahora</a>' : ''}` : 'Todos los equipos tienen capitán.')
+      + item('ok', '✓', `Tope: ${M.num(cap)} MMR`, 'Avisa y pide confirmación al pasarse.');
+    $('why').innerHTML = missing
+      ? `<span class="btn pri block" aria-disabled="true" aria-describedby="whyText">Abrir la ruleta</span><p id="whyText"><span aria-hidden="true">●</span><span>Bloqueado: ${missing === 1 ? 'falta 1 capitán' : `faltan ${missing} capitanes`}. Los participantes que faltan solo generan aviso.</span></p>`
+      : '<a class="btn pri block" href="#">Abrir la ruleta</a>';
+    M.hydrate(document.querySelector('main'));
+    renderDialog();
+  }
+
+  $('chips').innerHTML = CHIPS.map(([k, label]) => `<button type="button" class="draft-filter" data-chip="${k}" aria-pressed="${k === ''}">${label}</button>`).join('');
+  $('search').addEventListener('input', (e) => { query = e.target.value.trim().toLowerCase(); renderList(participants()); });
+  document.addEventListener('change', (e) => {
+    const slot = e.target.dataset.slot;
+    if (slot !== undefined) { captains[slot] = e.target.value || null; render(); }
+  });
+  document.querySelector('main').addEventListener('click', (e) => {
+    const b = e.target.closest('button, a');
+    if (!b) return;
+    if (b.dataset.chip !== undefined) { chip = b.dataset.chip; document.querySelectorAll('[data-chip]').forEach((c) => c.setAttribute('aria-pressed', String(c === b))); renderList(participants()); }
+    if (b.dataset.out) { asking = b.dataset.out; renderDialog(); M.openDialog('outDialog'); }
+    if (b.dataset.back) { out.delete(b.dataset.back); render(); }
+    if (b.id === 'outConfirm') { out.add(asking); captains = captains.map((n) => (n === asking ? null : n)); M.closeDialogs(); $('leftOut').open = true; render(); }
+    if (b.id === 'teamsUp' && teamCount < 8) { teamCount++; captains.push(null); render(); }
+    if (b.id === 'teamsDown' && teamCount > 2) { teamCount--; captains.pop(); render(); }
+    if (b.id === 'capUp') { cap += 500; render(); }
+    if (b.id === 'capDown' && cap > 1000) { cap -= 500; render(); }
+    if (b.id === 'copy') b.textContent = 'Enlace copiado';
+    if (b.dataset.pick !== undefined) { e.preventDefault(); const empty = document.querySelector('.draft-tcard.miss select'); empty?.scrollIntoView({ block: 'center' }); empty?.focus(); }
+  });
+  document.addEventListener('mock:state', (e) => {
+    state = e.detail; reset();
+    document.querySelectorAll('[data-chip]').forEach((c) => c.setAttribute('aria-pressed', String(c.dataset.chip === '')));
+    render();
+    // The newcomer sorts near the bottom: bring his row into view inside the list only.
+    const fresh = document.querySelector('.draft-prow.new');
+    $('plist').scrollTop = fresh ? fresh.offsetTop - $('plist').offsetTop - $('plist').clientHeight / 2 : 0;
+  });
+})();
+</script>
+</body>
+</html>

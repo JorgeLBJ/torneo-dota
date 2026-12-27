@@ -103,3 +103,35 @@ export async function processBannerImage(input: Uint8Array): Promise<Checked<Pro
     return fail(/pixel limit/i.test((error as Error).message) ? TOO_BIG : BANNER_INVALID);
   }
 }
+
+/** Payment screenshots and the organizer's QR: phone pictures, so they may be bigger than an emblem. */
+export const MAX_PAYMENT_IMAGE_BYTES = 8 * 1024 * 1024;
+const PROOF_INVALID = 'Ese archivo no se puede adjuntar. Sube una imagen JPG, PNG o WebP de hasta 8 MB.';
+const QR_INVALID = 'Ese archivo no sirve. Sube una imagen JPG, PNG o WebP de hasta 8 MB.';
+
+/** Same safety as `processTeamImage`, whole picture and one file: nothing is cropped, transparency becomes white. */
+async function processPaymentImage(input: Uint8Array, side: number, lossless: boolean, invalid: string, empty: string): Promise<Checked<Buffer>> {
+  if (input.byteLength === 0) return fail(empty);
+  if (input.byteLength > MAX_PAYMENT_IMAGE_BYTES) return fail(invalid);
+  const open = () => sharp(input, { limitInputPixels: MAX_IMAGE_PIXELS, failOn: 'error' });
+  try {
+    const meta = await open().metadata();
+    if (!meta.format || !ALLOWED.has(meta.format) || (meta.pages ?? 1) > 1) return fail(invalid);
+    if ((meta.width ?? 0) > MAX_IMAGE_SIDE || (meta.height ?? 0) > MAX_IMAGE_SIDE) return fail(TOO_BIG);
+    const image = await open()
+      .rotate()
+      .flatten({ background: '#ffffff' })
+      .resize({ width: side, height: side, fit: 'inside', withoutEnlargement: true })
+      .webp(lossless ? { lossless: true } : { quality: 80, effort: 4 })
+      .toBuffer();
+    return ok(image);
+  } catch (error) {
+    return fail(/pixel limit/i.test((error as Error).message) ? TOO_BIG : invalid);
+  }
+}
+
+/** A payment screenshot, tall enough to read its operation number. */
+export const processProofImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 2000, false, PROOF_INVALID, 'El archivo está vacío. Elige otra captura.');
+
+/** A QR keeps every module exact: lossless, and large enough to scan from another screen. */
+export const processQrImage = (input: Uint8Array): Promise<Checked<Buffer>> => processPaymentImage(input, 1200, true, QR_INVALID, 'El archivo está vacío. Elige otra imagen.');

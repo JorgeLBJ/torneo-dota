@@ -1,0 +1,191 @@
+/* Payments: inbox, review and registering by hand (/admin/pagos). Shared pieces are in admin.css. */
+.filters{display:grid;grid-template-columns:minmax(0,240px) minmax(0,1fr) minmax(0,200px) auto;gap:12px;align-items:end}
+html.js .filters [data-filter-submit],html.js .manual [data-filter-submit]{display:none}
+.qtabs a[aria-current]{color:var(--fg);border-bottom-color:var(--gold)}
+.thumbbox{display:grid;place-items:center;width:44px;height:44px;border-radius:8px;overflow:hidden;background:#090b13;border:1px solid var(--line);color:var(--muted)}
+.thumbbox img{width:100%;height:100%;object-fit:cover;object-position:top}
+.req small.warn{grid-column:2 / -1}
+.req .pill{margin-left:6px}
+.req b{overflow-wrap:anywhere}
+.detail{display:grid;gap:14px}
+.detail .kv>div{padding:6px 0}
+.detail .note{margin:0;padding:8px 12px}
+.note.moved{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:0 0 14px}
+.detail[inert]{opacity:.55}
+.detail .proofbox img{display:block;width:270px;max-width:100%;max-height:480px;object-fit:contain;border-radius:10px}
+.detail .review.solo{grid-template-columns:1fr}
+/* Beside the queue it follows the screen, so a payment far down a long queue opens in sight. payments.js says how much
+   of the screen is taken above it; 60px is the space under the page. */
+@media (min-width:1101px){html.js .inbox>.detail{position:sticky;top:16px;max-height:calc(100vh - var(--above,16px) - 60px);overflow:auto}}
+/* The decision stays in reach while the screenshot and the checks scroll. */
+.detail .decide{position:sticky;bottom:0;z-index:5;margin:0 -18px -18px;padding:12px 18px;background:var(--panel);border-radius:0 0 14px 14px}
+/* Inside a box that scrolls, `bottom` counts from its padding. */
+@media (min-width:1101px){html.js .inbox>.detail .decide{bottom:-18px}}
+/* A table wider than its card scrolls inside it, never the page. */
+main>*,main>[data-live]>*{min-width:0}
+.scroll-x{position:relative}
+/* Names start as the nickname in Dota: up to 40 characters, often without a space. */
+.head>div{min-width:0}
+.head h1,.who h2{overflow-wrap:anywhere}
+.who{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+.who h2{margin:0;font-size:26px}
+.who .pill{margin:0}
+.side-col{display:grid;gap:16px;min-width:0}
+.fresh{animation:fresh 1.6s ease-out}
+@keyframes fresh{from{background:var(--gold-soft)}}
+.none-match{margin:0;color:var(--muted)}
+.obs{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.obs li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:start}
+.obs p{margin:6px 0 0;overflow-wrap:anywhere}
+.obs .who{min-width:0;overflow-wrap:anywhere}
+.obs .actions{justify-content:flex-end}
+.list-card{padding:6px 12px}
+.list-card td{padding:10px 8px}
+.list-card tr:last-child td{border-bottom:0}
+.right{text-align:right}
+.row-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.btn.quiet{background:none;border-color:transparent;color:var(--muted)}
+.btn.quiet:hover{color:var(--loss)}
+.btn:disabled{opacity:.55;cursor:default}
+.cancel-list .why{max-width:260px;overflow-wrap:anywhere}
+.cancel-list .pill{margin:0;white-space:nowrap}
+
+/* Review */
+.title{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
+.title .pill{margin:0}
+.pager{display:flex;gap:10px;align-items:center}
+.pager span{min-width:52px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+.pager [aria-disabled]{opacity:.4;pointer-events:none}
+.work{display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,430px);gap:14px;align-items:start}
+.work.solo{grid-template-columns:minmax(0,560px)}
+.viewer{position:sticky;top:14px;display:grid;gap:10px;min-width:0;padding:10px;border-radius:14px;background:#090b13;border:1px solid var(--line)}
+.tools{display:flex;gap:8px;justify-content:center;align-items:center}
+.tools[hidden]{display:none}
+.tools .btn{min-width:40px}
+.tools output{min-width:52px;text-align:center;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.stage{display:flex;gap:16px;height:calc(100vh - 250px);min-height:460px;overflow:auto;padding:4px}
+.shot{margin:auto;display:grid;gap:8px;justify-items:center;min-width:0}
+.shot figcaption{font-size:12px;color:var(--muted);text-align:center;max-width:270px}
+.shot figcaption b{display:block;color:var(--fg);font-size:13px}
+.earlier{display:flex;flex-wrap:wrap;gap:4px 12px;margin:0;padding:0 4px 4px;font-size:13px;color:var(--muted)}
+.turn img{display:block;max-width:100%;max-height:calc(100vh - 340px);border-radius:10px}
+/* The script gives the box its size and turns the picture inside it. */
+.turn.sized{position:relative}
+.turn.sized img{position:absolute;left:50%;top:50%;max-width:none;max-height:none}
+.no-shot{margin:auto;color:var(--muted);text-align:center}
+.panel{display:grid;gap:18px;min-width:0;align-content:start}
+.panel .note,.panel .flash,.panel dl{margin:0}
+.mmr-box{display:grid;gap:12px;padding:14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));background:var(--panel-2)}
+.mmr-box input,.mmr-box select{background:var(--panel)}
+.mmr-box h3,.history h3{margin:0;font-size:15px}
+.mmr-box .copyline input{flex:1;min-width:0}
+.mmr-box .said{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;color:var(--fg)}
+.mmr-row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:14px;align-items:end}
+.mmr-box fieldset{border:0;margin:0;padding:0;min-width:0}
+.mmr-box legend{padding:0;margin-bottom:6px;font-size:12px;color:var(--muted)}
+.mmr-box p{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.mmr-box>label[for]{font-size:12px;color:var(--muted);margin-bottom:-7px}
+.panel .decide:empty{display:none}
+.message{margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel-2);overflow-wrap:anywhere}
+.message figcaption,.message small{display:block;font-size:12px;color:var(--muted)}
+.message blockquote{margin:4px 0}
+.history{border-top:1px solid var(--line);padding-top:14px}
+.history ol{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.history li{font-size:13px;overflow-wrap:anywhere}
+.history small{display:block;color:var(--muted);font-size:12px}
+.history p{margin:2px 0 0;color:var(--muted)}
+
+/* Dialogs. Without JavaScript the server sends the asked one already open, over the page. */
+.confirm-modal[open]:not(:modal){position:fixed;inset:0;margin:auto;height:max-content;max-height:calc(100vh - 32px);overflow:auto;z-index:90}
+.confirm-modal .f,.confirm-modal .opts,.confirm-modal .err-text{margin-bottom:14px}
+.confirm-modal .opt{padding:8px 12px}
+.confirm-modal ul{margin:0 0 14px;padding-left:18px}
+.consequences{color:var(--muted)}
+.tick{display:flex;gap:10px;align-items:center;margin-bottom:14px;cursor:pointer}
+.tick input{width:auto;accent-color:var(--gold)}
+.tick[hidden],.confirm-modal form:has(.arrived input[value=no]:checked) .tick{display:none}
+
+.toast{align-items:center}
+.toast .mi{flex:none;color:var(--win)}
+.toast a{color:var(--gold)}
+.toast[hidden]{display:none}
+
+/* Registering by hand */
+.manual{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,340px);gap:14px;align-items:start;max-width:1100px}
+.forms{display:grid;gap:14px;min-width:0}
+.forms h2{margin-bottom:12px}
+.tournament{margin-bottom:10px}
+.manual .copyline{flex-wrap:wrap}
+.manual .copyline input[type=search]{flex:1 1 220px}
+.results{list-style:none;margin:10px 0 0;padding:0;display:grid;max-height:420px;border:1px solid var(--line);border-radius:12px;overflow-y:auto}
+.results li+li{border-top:1px solid var(--line)}
+.results li[hidden]{display:none}
+.results label{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;overflow-wrap:anywhere}
+.results label:has(input:checked){background:var(--gold-soft)}
+.results label:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:-2px}
+.results label:has(input:disabled){cursor:default;opacity:.6}
+.results input{width:auto;height:auto;accent-color:var(--gold)}
+.results small{display:block;color:var(--muted);font-size:12px}
+.results p{margin:0;padding:12px 14px;color:var(--muted)}
+.tags{display:grid;gap:4px;justify-items:end}
+.tags .pill{margin:0;white-space:nowrap}
+.hint{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.pair-opts{grid-template-columns:1fr 1fr;margin-bottom:16px}
+.fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:start}
+.fields .all{grid-column:1 / -1}
+.money{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.money input{color:var(--fg);font-size:14px;min-width:0}
+.money span{white-space:nowrap}
+.manual input[type=file]{padding:8px 12px;font-size:13px;height:auto}
+.manual .exempt{display:none}
+.manual:has([name=kind][value=exonerado]:checked) .exempt{display:block}
+.manual:has([name=kind][value=exonerado]:checked) .paid{display:none}
+.sum{position:sticky;top:14px;display:grid;gap:14px}
+.sum h2,.sum p{margin:0;overflow-wrap:anywhere}
+.sum .note[hidden]{display:none}
+.sum .result{font-weight:600;font-size:16px}
+.sum .btn{width:100%;white-space:normal;height:auto;min-height:var(--control-h);padding-top:8px;padding-bottom:8px}
+
+/* Room to scroll the last buttons out from under the «Deshacer» notice. */
+@media (min-width:761px){main:has(.toast.done){padding-bottom:120px}}
+
+@media (max-width:1280px){.detail .review{grid-template-columns:1fr}}
+@media (max-width:1100px){
+  .work{grid-template-columns:1fr}
+  .viewer{position:static}
+  .stage{height:62vh}
+  .turn img{max-height:52vh}
+  .manual{grid-template-columns:1fr}
+  .sum{position:static}
+  /* It would open under the whole queue: each request has its own page. */
+  .detail{display:none}
+}
+@media (max-width:760px){
+  .qtabs{gap:0}
+  .qtabs a{gap:3px;padding:10px 3px;font-size:12px}
+  .qtabs b{min-width:16px;padding:3px 4px;font-size:10px}
+  .filters{grid-template-columns:1fr 1fr}
+  .filters label:nth-of-type(2){grid-column:1 / -1;grid-row:1}
+  .obs li{grid-template-columns:auto minmax(0,1fr)}
+  .obs .actions{grid-column:1 / -1;justify-content:flex-start}
+  .list-card{padding:0;border:0;background:none}
+  main p,.list-card td{overflow-wrap:anywhere}
+  .scroll-x table.cards tr{grid-template-columns:1fr 1fr}
+  .list-card td:first-child,.list-card td:last-child{grid-column:1 / -1}
+  .right{text-align:left}
+  .row-actions{justify-content:flex-start}
+  .cancel-list td.why{grid-column:1 / -1;max-width:none}
+  .empty-box{padding:36px 16px}
+  .head .pager{width:100%;justify-content:space-between}
+  .stage{gap:8px;height:56vh;min-height:380px}
+  .panel .decide{position:sticky;bottom:0;z-index:5;margin:0 -18px;padding:12px 18px;background:var(--panel)}
+  .panel .decide>*,.panel .decide form .btn{flex:1 1 140px}
+  .panel .decide form{display:flex}
+  .panel .decide>.quiet{flex-basis:100%;height:auto;padding-top:4px;padding-bottom:4px}
+  .pair-opts{grid-template-columns:1fr}
+  .fields{grid-template-columns:1fr 1fr}
+  /* On the phone the notice stays in the page, so it never covers the decision. */
+  .toast.done{position:static;max-width:none}
+  .toast:not(.done){left:12px;right:12px;bottom:12px;justify-content:space-between}
+}
+@media (prefers-reduced-motion:reduce){.fresh{animation:none}}

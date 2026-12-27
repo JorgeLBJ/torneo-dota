@@ -116,6 +116,21 @@ export function medalFromRankTier(rankTier: number | null | undefined): Medal | 
   return { medal, star, label: medalLabel(medal, star) };
 }
 
+/** From this many stars away, the medal Dota shows says the MMR is out of date or was mistyped. */
+export const MEDAL_GAP = 2;
+
+/**
+ * Stars between the medal Dota reports and the one an MMR falls in (positive: Dota's is higher). Dota never publishes
+ * the MMR itself. Null when either is unknown.
+ */
+export function starsApart(mmr: number | null, rankTier: number | null, cuts: readonly MedalCut[]): number | null {
+  const own = medalForMmr(mmr, cuts);
+  const dota = medalFromRankTier(rankTier);
+  if (!own || !dota) return null;
+  const rung = ({ medal, star }: Medal) => MEDAL_ORDER.indexOf(medal) * 5 + Math.max(star, 1);
+  return rung(dota) - rung(own);
+}
+
 /** Positions, numbered as Dota positions; the labels are what the organizer writes in the sheet. */
 export const POSITIONS: readonly { position: number; label: string; short: string }[] = [
   { position: 1, label: 'Hard Carry', short: 'HC' },
@@ -172,25 +187,10 @@ export function normalizeRoles(values: readonly string[]): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
-export type PoolStatus = 'por_contactar' | 'confirmado' | 'en_duda' | 'descartado';
-
-export const POOL_STATUSES: readonly PoolStatus[] = ['por_contactar', 'confirmado', 'en_duda', 'descartado'];
-
-const STATUS_LABELS: Record<PoolStatus, string> = {
-  por_contactar: 'Por contactar',
-  confirmado: 'Confirmado',
-  en_duda: 'En duda',
-  descartado: 'Descartado',
-};
-
-export function statusLabel(status: string): string {
-  return STATUS_LABELS[status as PoolStatus] ?? status;
-}
-
-export const isPoolStatus = (value: string): value is PoolStatus => POOL_STATUSES.includes(value as PoolStatus);
-
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;
+/** Region a new player starts with, until an admin changes it. */
+export const DEFAULT_REGION = 'PE';
 export const MMR_MAX = 20000;
 /** Dota's account_id is the 32-bit friend id, not the 64-bit SteamID64. */
 export const ACCOUNT_ID_MAX = 4294967295;
@@ -230,21 +230,22 @@ export function validateMedalCuts(cuts: readonly { medal: MedalKey; star: number
 
 /**
  * Search normalization: lower case, no accents and no punctuation, so "Watsúbro", "watsubro" and "WATSU" all match
- * each other and a name written with a trailing dot or hyphen is still found.
+ * each other and a name written with a trailing dot or hyphen is still found. Letters of any alphabet are kept.
  */
 export function normalizeSearch(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/\p{M}+/gu, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
 
 /** Every word of the query has to appear somewhere in the text (in any order). */
 export function matchesSearch(text: string, query: string): boolean {
   const needle = normalizeSearch(query);
-  if (needle === '') return true;
+  // Only symbols: looked for as they are.
+  if (needle === '') return text.includes(query.trim());
   const haystack = normalizeSearch(text);
   return needle.split(' ').every((word) => haystack.includes(word));
 }
@@ -263,10 +264,10 @@ export function parseNotes(raw: string): Checked<string | null> {
   return ok(value === '' ? null : value);
 }
 
-/** An empty MMR means "not known yet"; anything else must be a whole number in range. */
-export function parseMmrInput(raw: string): Checked<number | null> {
+/** The MMR is always asked for: a whole number in range, 0 for a player who has none yet. */
+export function parseMmrInput(raw: string): Checked<number> {
   const text = raw.trim().replace(/\s+/g, '');
-  if (text === '') return ok(null);
+  if (text === '') return fail('Escribe el MMR. Si no tiene, pon 0.');
   const normalized = /^\d{1,3}(\.\d{3})+$/.test(text) ? text.replace(/\./g, '') : text;
   if (!/^\d+$/.test(normalized)) return fail(`El MMR debe ser un número entero entre 0 y ${MMR_MAX}.`);
   const value = Number(normalized);

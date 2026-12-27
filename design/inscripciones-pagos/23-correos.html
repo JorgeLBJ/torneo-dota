@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Correos al jugador · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* A mailbox around the message, light like most of them: that is where it will be read. */
+body{background:#eceef1;color:#1f2328}
+main.mail{width:min(760px,100%);margin:0 auto;padding:28px 16px 110px;display:grid;gap:16px}
+.mail h1{margin:0;font:600 22px/1.3 var(--fb);letter-spacing:0;text-transform:none;text-shadow:none;color:#1f2328;overflow-wrap:anywhere}
+.mail-from{display:flex;gap:12px;align-items:center;font-size:15px}
+.mail-from>span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#0f1114;color:#f0dcaa;font:700 18px/1 var(--fd)}
+.mail-from p{margin:0;color:#59616b}.mail-from b{color:#1f2328}
+.mail iframe{display:block;width:100%;height:760px;border:0;background:#07080a}
+</style>
+</head>
+<body data-surface="mail" data-mock="23">
+<main class="mail">
+  <h1 id="subject"></h1>
+  <div class="mail-from"><span aria-hidden="true">T</span><p><b>Torneos Dota</b><br>para nayra@correo.example</p></div>
+  <iframe id="message" title="El correo que recibe el jugador"></iframe>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+  // correos/*.html were written by the app's own code (src/mail), with example data.
+  const SUBJECTS = {
+    "crear": "482910 es tu código de Torneos Dota",
+    "verificar": "482910 es tu código de Torneos Dota",
+    "contrasena": "482910 es tu código de Torneos Dota",
+    "cambiar": "482910 es tu código de Torneos Dota",
+    "inscrito": "Estás inscrito en Relámpago Enero 2027",
+    "corregir": "Corrige tu pago de Relámpago Enero 2027",
+    "recordatorio": "Recordatorio: falta corregir tu pago de Relámpago Enero 2027",
+    "rechazado": "No aceptamos tu pago de Relámpago Enero 2027",
+    "anulada": "Anulamos tu inscripción en Relámpago Enero 2027",
+    "revision": "Tu pago de Relámpago Enero 2027 volvió a revisión",
+    "dota": "Escribe otra vez tu ID de Dota"
+  };
+  const frame = document.getElementById('message');
+  const fit = () => { try { frame.style.height = frame.contentDocument.body.offsetHeight + 'px'; } catch { /* opened as a file: the fixed height stays */ } };
+  const show = () => {
+    const key = location.hash.slice(1) in SUBJECTS ? location.hash.slice(1) : 'crear';
+    document.getElementById('subject').textContent = SUBJECTS[key];
+    frame.contentWindow.location.replace('correos/' + key + '.html');
+  };
+  frame.addEventListener('load', fit);
+  addEventListener('resize', fit);
+  addEventListener('hashchange', show);
+  show();
+</script>
+</body>
+</html>

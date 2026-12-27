@@ -129,7 +129,7 @@ describe('users screen', () => {
   it('lists admins and adds a new one who can log in', async () => {
     const cookie = await t.login();
     const page = await (await t.get('/admin/usuarios', cookie)).text();
-    expect(page).toContain('Usuarios');
+    expect(page).toContain('<h1>Administradores</h1>');
     expect(page).toContain('admin');
     const add = await t.post('/admin/usuarios', { username: 'Second', password: 'another-pass-1' }, cookie);
     expect(add.status).toBe(303);
@@ -170,6 +170,10 @@ describe('users screen', () => {
     expect(t.repo.countAdmins()).toBe(1);
     await t.post('/admin/usuarios', { username: 'other', password: 'another-pass-1' }, cookie);
     const other = t.repo.getAdminByUsername('other')!;
+    // Asks first, and never offers to remove the admin who is looking.
+    const page = await (await t.get('/admin/usuarios', cookie)).text();
+    expect(page).toContain('Eliminar a other');
+    expect(page).not.toContain(`/admin/usuarios/${me.id}/eliminar`);
     await t.post(`/admin/usuarios/${other.id}/eliminar`, {}, cookie);
     expect(t.repo.countAdmins()).toBe(1);
   });

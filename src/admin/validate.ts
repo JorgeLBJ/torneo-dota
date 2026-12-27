@@ -5,6 +5,8 @@ const RESERVED_SLUGS = new Set(['admin', 'assets', 'api', 't', 'static']);
 
 export { fail, ok, type Checked } from '../checked.js';
 import { fail, ok, type Checked } from '../checked.js';
+import type { RegistrationForm } from '../services/registration-settings.js';
+import { rawStr, str, strList, type Body } from './form.js';
 import { isTournamentFormat, type TournamentFormat } from '../domain/formats.js';
 
 export function checkName(name: string): Checked<string> {
@@ -49,4 +51,23 @@ export function checkUsername(raw: string): Checked<string> {
 /** A password to set (not the one to verify): 8 to 200 characters. */
 export function checkNewPassword(password: string): Checked<string> {
   return password.length >= 8 && password.length <= 200 ? ok(password) : fail('La contraseña debe tener entre 8 y 200 caracteres.');
+}
+
+/**
+ * The registration fields of the create and configure forms, or null when the form does not carry them (`signup`):
+ * unchecked boxes send nothing, so their absence alone cannot mean «no». Creation sends the closing as one field.
+ */
+export function registrationForm(body: Body): RegistrationForm | null {
+  if (str(body, 'signup') === '') return null;
+  const [date = '', time = ''] = str(body, 'closes').split('T');
+  return {
+    open: str(body, 'open') !== '',
+    feePen: str(body, 'fee'),
+    feeEur: str(body, 'fee_eur'),
+    seats: str(body, 'seats'),
+    closesDate: str(body, 'closes_date') || date,
+    closesTime: str(body, 'closes_time') || time,
+    methods: strList(body, 'methods'),
+    message: rawStr(body, 'message'),
+  };
 }

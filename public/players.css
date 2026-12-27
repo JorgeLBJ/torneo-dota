@@ -1,0 +1,135 @@
+/* «Jugadores»: the list and the record of a player. */
+/* A table wider than its card scrolls inside it, never the page. */
+main>*{min-width:0}
+.scroll-x{position:relative}
+.dota-says{overflow-wrap:anywhere}
+/* Names start as the nickname in Dota: up to 40 characters, often without a space. */
+.head>div{min-width:0}
+.head h1{overflow-wrap:anywhere}
+.pl-filters{padding:14px 18px}
+.pl-filters .chips a{text-decoration:none}
+.qtabs a.hot b{background:var(--gold);color:#1a1405}
+.note .btn{border-color:rgba(230,182,95,.55);color:var(--fg)}
+.pl-card,.verify-card{padding:0}
+.pl-table td{vertical-align:middle}
+.pl-table th:first-child,.pl-table td:first-child{padding-left:18px}
+.pl-table th:last-child{width:auto}
+.pl-table td:last-child{padding-right:14px}
+/* The only action of a row stays in sight while a narrow window scrolls the table inside its card. */
+.pl-table th:last-child,.pl-table td:last-child{position:sticky;right:0;background:var(--panel)}
+.pl-table .num{text-align:right}
+.pl-table tbody tr:last-child td{border-bottom:0}
+/* The mark of a blocked player goes right by the name, and the address under both. */
+.pl-who{display:flex;flex-wrap:wrap;gap:1px 8px;align-items:center}
+.pl-who .pool-who{display:contents}
+.pl-who small{order:1;flex-basis:100%}
+.pl-who .pill{margin-left:0;white-space:nowrap}
+.id-tag{display:block;margin-top:5px;white-space:nowrap}
+.verify-lead{margin:0;padding:14px 18px;border-bottom:1px solid var(--line)}
+.verify-empty{margin:0;padding:24px 18px;color:var(--muted)}
+.verify{list-style:none;margin:0;padding:0}
+.verify>li+li{border-top:1px solid var(--line)}
+.verify form{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(220px,1.2fr) minmax(150px,.8fr);gap:14px 18px;align-items:start;padding:16px 18px}
+.verify .who-col{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;min-width:0;overflow-wrap:anywhere}
+.verify .row-inline{display:flex;gap:8px;margin-top:5px}
+.verify .row-inline input{min-width:0;width:100%}
+.verify .wide-input,.verify .region{width:100%;min-width:0;margin-top:5px}
+.verify .mmr-own{display:block;margin-top:4px}
+.verify-medal{margin:8px 0 10px}
+.verify .dota-says{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:8px;font-size:13px}
+.verify .roles-col{grid-column:1 / 3}
+.verify .pool-actions{align-self:end;justify-content:flex-end;gap:8px}
+.verify .err-text{display:block;margin-top:4px}
+.drift .sides{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.drift .sides>div{display:grid;gap:6px;align-content:start;justify-items:start}
+.drift .pool-actions{justify-content:flex-start;margin-top:10px}
+.foot{padding:0 4px}
+input[aria-invalid="true"],textarea[aria-invalid="true"],select[aria-invalid="true"]{border-color:var(--loss);box-shadow:inset 0 0 0 1px var(--loss)}
+
+/* Record */
+.who-line{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-top:8px}
+.alert-line{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.ficha{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px;align-items:start}
+.ficha h2,.enrol h2,.compare h2{margin:0}
+.ficha .lead{margin:4px 0 0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.fields .full{grid-column:1 / -1}
+.fields>div{min-width:0}
+.fields .row-inline .btn{flex:none}
+.fields input:not([type="checkbox"]),.fields textarea{width:100%;min-width:0}
+.mmr-line{display:flex;gap:14px;align-items:center;min-height:var(--control-h);margin-top:5px}
+.fields .mmr-line input{width:130px;font-variant-numeric:tabular-nums}
+.todo{padding:12px 14px;border-radius:12px;border:1px solid var(--gold);background:var(--gold-soft)}
+.todo label{color:var(--fg);font-weight:600}
+.todo p{margin:6px 0 0;font-size:12px;color:#f3dcae}
+.lookup{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.compare>div{padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--panel-2);min-width:0;display:grid;align-content:start;gap:10px}
+.compare dd input{width:100%;min-width:0}
+.compare .nick{margin:0;font-size:18px}
+.compare .btn{justify-self:start}
+.compare p{margin:0}
+.compare .mmr-line{margin:0}
+.account .actions>a,.account .actions>form{flex:1;display:grid}
+.account .kv .pill{white-space:nowrap;margin-left:0}
+.account .note-line{margin:0}
+.enrol{padding:18px 0 0;overflow:hidden}
+.enrol h2{padding:0 18px 8px}
+.enrol .empty{padding:0 18px 18px;margin:0}
+.enrol table{width:100%}
+.enrol th:first-child,.enrol td:first-child{padding-left:18px}
+.enrol th{text-align:left;padding:8px 10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+.enrol td{padding:10px;border-bottom:1px solid var(--line);vertical-align:middle;height:53px}
+.enrol tr:last-child td{border-bottom:0}
+.enrol table:not(.mmr-log) td:last-child{text-align:right;padding-right:18px}
+.enrol .num{text-align:right}
+.enrol th:nth-child(4),.enrol td:nth-child(4){padding-left:32px}
+.danger-zone{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-start;justify-content:space-between}
+.danger-zone p{margin:0;max-width:70ch;color:var(--muted)}
+.danger-zone details p{color:var(--loss);margin:0 0 8px}
+.danger-zone h2{margin:0 0 4px}
+
+/* Email dialog */
+.confirm-modal.wide{width:min(560px,calc(100vw - 32px))}
+/* Without JavaScript a dialog the server sends open sits on top of the page. */
+.confirm-modal[open]:not(:modal){position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100vh - 32px);overflow:auto;z-index:40}
+.confirm-modal .dlg-field{margin-bottom:14px}
+.confirm-modal .dlg-field>input{width:100%}
+.confirm-modal .err-text{display:block;margin-top:4px}
+.wa-label{display:block;margin-bottom:5px;font-size:12px;color:var(--muted)}
+
+@media (max-width:1100px){
+  .pl-table th,.pl-table td{padding-inline:4px}
+  .ficha{grid-template-columns:1fr}
+}
+/* On a tablet a long nickname must not push the MMR out of sight. */
+@media (max-width:1280px){.pl-table td:first-child{overflow-wrap:anywhere;min-width:150px}}
+@media (max-width:900px){
+  .verify form{grid-template-columns:1fr 1fr}
+  .verify .roles-col{grid-column:1 / -1}
+}
+@media (max-width:760px){
+  .qtabs{display:grid;grid-template-columns:1fr 1fr;gap:0}
+  .qtabs a{padding:10px 8px;font-size:13px}
+  .pl-table td:last-child{position:static;background:none}
+  main p,.pool-who,.enrol td{overflow-wrap:anywhere}
+  table.cards.pl-table tr{grid-template-columns:1fr 1fr}
+  table.cards.pl-table td{padding:0;text-align:left}
+  table.cards.pl-table td:first-child,table.cards.pl-table td[data-label="Acciones"]{grid-column:1 / -1}
+  table.cards.pl-table td:first-child::before,table.cards.pl-table td[data-label="Acciones"]::before{display:none}
+  .pl-table .pool-actions{gap:8px}
+  .pl-table .pool-actions .btn{flex:1;display:grid}
+  .pl-card{border:0;background:none}
+  .verify form{grid-template-columns:1fr;padding:16px 14px}
+  .verify .roles-col{grid-column:auto}
+  .verify .pool-actions .btn{flex:1}
+  .compare,.fields{grid-template-columns:1fr}
+  .enrol{padding:14px}
+  .enrol h2{padding:0 0 10px}
+  .enrol .empty{padding:0}
+  .enrol table.cards td,.enrol table.cards td:first-child,.enrol table.cards td:last-child,.enrol table.cards td:nth-child(4){padding:0;border:0;height:auto;text-align:left}
+  .enrol table.cards tr{grid-template-columns:1fr 1fr}
+  .enrol table.cards td:first-child,.enrol table.cards:not(.mmr-log) td:last-child{grid-column:1 / -1}
+  .enrol table.cards:not(.mmr-log) td:last-child::before{display:none}
+  .enrol table.cards:not(.mmr-log) td:last-child .btn{width:100%}
+}

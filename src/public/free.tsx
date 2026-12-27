@@ -15,7 +15,7 @@ const rankIcon = (medal: keyof typeof RANKS): string => `/assets/ranks/rank-${RA
 const starDots = (medal: Medal): string => Array.from({ length: 5 }, (_, index) => `<b class="${index < medal.star ? 'f' : ''}"></b>`).join('');
 
 /** Medal badge for the free-players table: tier icon, its name and one dot per star. */
-function medalBadge(medal: Medal | null): string {
+export function medalBadge(medal: Medal | null): string {
   if (!medal) return '<span class="medal empty">Sin medalla</span>';
   return `<span class="medal${medal.medal === 'immortal' ? ' top' : ['herald', 'guardian', 'crusader'].includes(medal.medal) ? '' : ' hi'}">
     <img src="${rankIcon(medal.medal)}" alt="" width="18" height="18" loading="lazy">
@@ -31,7 +31,7 @@ function medalMark(medal: Medal | null): string {
   }</span>`;
 }
 
-const roles = (positions: number[]): string =>
+export const roles = (positions: number[]): string =>
   positions.length === 0 ? '<span class="muted">—</span>' : positions.map((p) => `<span class="role">${positionShort(p)}</span>`).join('');
 
 const escape = (text: string | null): string =>

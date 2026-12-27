@@ -19,6 +19,8 @@ import type {
   PublicSeries,
   PublicStandingRow,
 } from './model.js';
+import { Icon } from '../icons.js';
+import { InscritosPanel, JoinBlock, RegistrationStyles, type RegistrationView } from './registration.js';
 
 const FONTS =
   'https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap';
@@ -38,7 +40,10 @@ export const TABS = [
  */
 const PREVIA_TAB = { key: 'previa', label: 'Previa' } as const;
 
-type TabKey = (typeof TABS)[number]['key'] | typeof PREVIA_TAB.key;
+/** «Inscritos», only on tournaments that take registrations; kept out of TABS for the same reason as the previa. */
+const INSCRITOS_TAB = { key: 'inscritos', label: 'Inscritos' } as const;
+
+type TabKey = (typeof TABS)[number]['key'] | typeof PREVIA_TAB.key | typeof INSCRITOS_TAB.key;
 
 /** The rendered «Previa» panel and whether it opens first (while the wheel is still running). */
 export interface PreviaContent {
@@ -49,9 +54,10 @@ export interface PreviaContent {
 /**
  * The tabs a page shows, the first one open by default. A double elimination tournament has no fixture and no table:
  * it opens on its bracket ("Llaves", same key as Playoffs so banners and shared links keep working).
- * The previa, when published, goes first: before Partidos (L42).
+ * The previa, when published, goes first: before Partidos (L42). «Inscritos» goes before everything.
  */
-export function tabsFor(model: Pick<PublicModel, 'doubleElimination'>, withPrevia = false): { key: TabKey; label: string }[] {
+export function tabsFor(model: Pick<PublicModel, 'doubleElimination'>, withPrevia = false, withInscritos = false): { key: TabKey; label: string }[] {
+  if (withInscritos) return [INSCRITOS_TAB, ...tabsFor(model, withPrevia)];
   if (withPrevia) return [PREVIA_TAB, ...tabsFor(model)];
   if (!model.doubleElimination) return [...TABS];
   return [
@@ -154,6 +160,15 @@ export const PublicDocument: FC<PropsWithChildren<{ meta: PageMeta; links?: Page
         </noscript>
       </head>
       <body>
+        {/* Outside #app: a live refresh never touches it. The site is embedded in Google Sites and the player area refuses to be framed: a new tab. */}
+        <nav class="account-bar" aria-label="Tu cuenta">
+          <div class="wrap">
+            <a class="my-account" id="account" href="/cuenta" target="_blank" rel="noopener">
+              <Icon name="user" size={20} />
+              <span>Mi cuenta</span>
+            </a>
+          </div>
+        </nav>
         <div id="app" data-events={links?.events} data-partial={links?.partial}>
           {children}
         </div>
@@ -175,6 +190,7 @@ export const PublicDocument: FC<PropsWithChildren<{ meta: PageMeta; links?: Page
         {banner ? <PromoBanner banner={banner} /> : null}
         <script src={assetUrl('site-core.js')} defer></script>
         <script src={assetUrl('match-detail.js')} defer></script>
+        <script src={assetUrl('account.js')} defer></script>
         <script src={assetUrl('site.js')} defer></script>
       </body>
     </html>
@@ -293,8 +309,8 @@ const LiveList: FC<{ live: PublicLive[]; now: string }> = ({ live, now }) => (
 
 // ---------- Hero ----------
 
-const Hero: FC<{ model: PublicModel }> = ({ model }) => (
-  <header class="hero">
+const Hero: FC<{ model: PublicModel; registration: RegistrationView | null }> = ({ model, registration }) => (
+  <header class={registration ? 'hero hero-join' : 'hero'}>
     <div class="wrap hero-inner">
       <span class="live">
         <b></b> En vivo · actualizado al instante
@@ -306,8 +322,8 @@ const Hero: FC<{ model: PublicModel }> = ({ model }) => (
         <i>vs</i>
         <span class="d">Dire</span>
       </div>
-      <div class="phases">
-        {model.phases.map((phase) => (
+      <div class={registration?.phases?.length === 2 ? 'phases two' : 'phases'}>
+        {(registration?.phases ?? model.phases).map((phase) => (
           <div class={phase.current ? 'cur' : ''}>
             <small>{phase.label}</small>
             <b>{phase.dates}</b>
@@ -324,6 +340,7 @@ const Hero: FC<{ model: PublicModel }> = ({ model }) => (
       >
         <i style={`width:${model.progress.percent}%`}></i>
       </div>
+      {registration ? <JoinBlock view={registration} /> : null}
       <LiveNotice model={model} />
     </div>
   </header>
@@ -837,15 +854,23 @@ const Panel: FC<PropsWithChildren<{ tab: TabKey; open: TabKey; shown: boolean }>
  * Everything inside #app; also served on its own as the live-update fragment. The previa panel exists only while it
  * is published: unlike the format's tabs it has no empty placeholder (site-core treats it as an optional panel).
  */
-export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources; previa?: PreviaContent | null }> = ({ model, sources, previa = null }) => {
-  const tabs = tabsFor(model, previa !== null);
+export const PublicContent: FC<{
+  model: PublicModel;
+  sources?: EmblemSources;
+  previa?: PreviaContent | null;
+  registration?: RegistrationView | null;
+}> = ({ model, sources, previa = null, registration = null }) => {
+  const tabs = tabsFor(model, previa !== null, registration !== null);
+  // Until something is played or the wheel picks somebody, «Inscritos» opens first.
+  const joining = registration?.phases != null && !(previa?.open && registration.picking);
   // While the wheel runs there is nothing else to see yet, so the previa opens first; afterwards the format's own first tab does.
-  const open = previa?.open ? 'previa' : tabs.find((tab) => tab.key !== 'previa')!.key;
+  const open = joining ? 'inscritos' : previa?.open ? 'previa' : tabs.find((tab) => tab.key !== 'previa' && tab.key !== 'inscritos')!.key;
   const shown = (key: TabKey) => tabs.some((tab) => tab.key === key);
   return (
   <EmblemSourcesContext.Provider value={sources ?? defaultSources}>
     <span hidden data-server-now={model.serverNow}></span>
-    <Hero model={model} />
+    {registration ? <RegistrationStyles /> : null}
+    <Hero model={model} registration={registration} />
     <div class="tabs-bar">
       <nav class="tabs" role="tablist" aria-label="Secciones">
         {tabs.map((tab) => (
@@ -857,6 +882,11 @@ export const PublicContent: FC<{ model: PublicModel; sources?: EmblemSources; pr
       </nav>
     </div>
     <main class="wrap">
+      {registration ? (
+        <section class={open === 'inscritos' ? 'panel pv on' : 'panel pv'} id="p-inscritos" role="tabpanel" data-panel="inscritos">
+          <InscritosPanel view={registration} />
+        </section>
+      ) : null}
       {previa ? (
         <section class={open === 'previa' ? 'panel pv on' : 'panel pv'} id="p-previa" role="tabpanel" data-panel="previa">
           {raw(previa.html)}

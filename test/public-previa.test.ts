@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PoolPlayer, Tournament } from '../src/db/repository.js';
 import { makeApp, type TestApp } from './helpers/app.js';
+import { newPlayer } from './helpers/players.js';
 
 // The previa lives as a tab of the live tournament's public page (L42), no longer as its own link.
 
@@ -19,12 +20,11 @@ beforeEach(async () => {
   tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
   t.repo.setActiveTournament(tournament.id);
   players = Array.from({ length: FREE + 4 }, (_, i) =>
-    t.repo.createPoolPlayer({
+    newPlayer(t.repo, {
       name: i === 0 ? 'Capi Uno' : i === 1 ? 'Capi Dos' : `Jugador ${String(i + 1).padStart(2, '0')}`,
       region: 'PE',
       mmr: 3000 + (i + 1) * 100,
       accountId: null,
-      status: 'confirmado',
       notes: null,
       roles: [(i % 5) + 1],
     }),

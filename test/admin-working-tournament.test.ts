@@ -33,7 +33,7 @@ beforeEach(async () => {
 describe('the tournament selector on global admin pages', () => {
   it('keeps the tournament the organizer was working on when opening Usuarios, Bolsa or Torneos', async () => {
     const working = await visit(`/admin/t/${other.id}/config`, cookie);
-    for (const page of ['/admin/usuarios', '/admin/bolsa', '/admin/torneos']) {
+    for (const page of ['/admin/usuarios', '/admin/jugadores', '/admin/torneos']) {
       expect(await selectedTournament(page, working), page).toBe(String(other.id));
     }
   });

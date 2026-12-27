@@ -5,6 +5,7 @@ import type { Admin, Repository, Tournament } from '../db/repository.js';
 import type { Events } from '../events.js';
 import type { DotaMatchSource } from '../dota/source.js';
 import type { PlayerSource } from '../dota/players.js';
+import type { Mailer } from '../mail/mailer.js';
 import type { ImageStore } from '../storage/image-store.js';
 
 export interface Deps {
@@ -22,6 +23,8 @@ export interface Deps {
   dota: DotaMatchSource;
   /** Looks up a Dota player profile on demand (never on a timer). */
   player: PlayerSource;
+  /** Sends the notices to the players, or null when emails are switched off. */
+  mailer: Mailer | null;
   /** Image uploads, keyed by admin id. */
   uploadLimiter: LoginRateLimiter;
 }

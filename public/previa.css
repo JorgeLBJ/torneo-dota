@@ -1,0 +1,39 @@
+/* Previa configuration (mockup 20): what the confirmed registrations add to the participants card. */
+.draft-parts { min-height: 600px; }
+.draft-plist { min-height: 160px; }
+.feed { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin: 10px 16px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); font-size: 12.5px; }
+.feed a { font-weight: 600; text-decoration: none; }
+.feed a:hover { text-decoration: underline; }
+.draft-prow { grid-template-columns: minmax(0, 1fr) auto auto; }
+.out-btn { height: 28px; padding: 0 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+.out-btn:hover { border-color: var(--loss); color: var(--loss); }
+.left-out { flex: none; margin: 0 8px 8px; }
+.left-out ul { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 6px; max-height: 140px; overflow: auto; }
+.left-out li { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.left-out li form { margin: 0; }
+.parts-empty { display: grid; gap: 12px; align-content: center; padding: 24px 16px; flex: 1; text-align: center; }
+.parts-empty h3 { margin: 0; font: 700 20px/1.15 var(--fd); text-transform: uppercase; }
+.parts-empty p { margin: 0; color: var(--muted); }
+.parts-empty .copyline { flex-direction: column; }
+.parts-empty .copyline input { min-width: 0; height: var(--control-h); text-align: center; }
+.unchecked-note { flex: none; margin: 0 8px 8px; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; border: 1px solid var(--gold); border-radius: 10px; background: var(--gold-soft); font-size: 13px; }
+.unchecked-note b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.unchecked-note small { display: block; color: var(--muted); }
+.unchecked-note .btn { color: var(--fg); }
+.consequences { margin: 0 0 16px; padding-left: 20px; display: grid; gap: 6px; font-size: 13px; }
+.out-dialog .actions form { margin: 0; }
+/* Opened by the server (no JavaScript): not modal, so it has to be placed over the page. */
+.out-dialog[open]:not(:modal) { position: fixed; inset: 0; margin: auto; height: fit-content; max-height: calc(100vh - 32px); overflow: auto; z-index: 70; }
+main > * { min-width: 0; }
+.draft-ready li > div, .unchecked-note { min-width: 0; overflow-wrap: anywhere; }
+.draft-tcard.miss .top { flex-wrap: wrap; }
+.draft-tcard.miss .draft-tt { flex: 1 1 96px; }
+@media (max-width: 760px) {
+  .draft-prow .meta { flex-wrap: wrap; gap: 4px; }
+  .draft-steps b, .draft-steps small { white-space: normal; }
+}
+@media (max-width: 1100px) {
+  .draft-lower { grid-template-columns: minmax(0, 1fr); }
+  .draft-parts { max-height: none; min-height: 0; }
+  .draft-plist { max-height: 420px; }
+}

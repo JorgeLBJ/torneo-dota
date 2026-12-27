@@ -2,14 +2,16 @@ import { Hono } from 'hono';
 import type { Phase, ScheduleDay } from '../../db/repository.js';
 import { isValidTime } from '../../domain/fixture.js';
 import { describeStream, parentHostsFor } from '../../domain/stream.js';
-import { requestHost } from '../../security.js';
+import { publicOrigin, requestHost } from '../../security.js';
+import { NO_USABLE_METHOD, nobodyCanPay, readRegistrationSettings, settingsWarning } from '../../services/registration-settings.js';
 import { isValidTimeZone } from '../../format/timezone.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { isDate, positiveInt, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
-import { checkName, checkSlug, fail, ok, type Checked } from '../validate.js';
+import { checkName, checkSlug, fail, ok, registrationForm, type Checked } from '../validate.js';
 import { ConfigView } from '../views/config.js';
+import { tournamentCard } from '../../services/tournament-card.js';
 
 const PHASES: Phase[] = ['group', 'semifinal', 'final'];
 
@@ -62,11 +64,19 @@ export function configRoutes(deps: Deps) {
     return renderPage(
       c,
       deps,
-      { title: 'Configuración', active: 'config', tournament },
+      { title: 'Configuración', active: 'config', tournament, assets: ['registrations.css', 'registrations.js'] },
       <ConfigView
         tournament={tournament}
         days={repo.listScheduleDays(tournament.id)}
         stream={describeStream(tournament.streamUrl, parentHostsFor(requestHost(c, deps.config.trustProxy), deps.config.streamParentHosts))}
+        signup={{
+          accounts: repo.listPaymentMethods(),
+          counts: repo.countRegistrations(tournament.id),
+          link: `${publicOrigin(c, deps.config)}/t/${tournament.slug}`,
+          card: tournamentCard(repo, tournament, deps.now()),
+          broken: tournament.registration === 'abierta' && nobodyCanPay(repo, tournament),
+          refused: c.req.query('falta') === 'medios',
+        }}
       />,
     );
   });
@@ -105,16 +115,25 @@ export function configRoutes(deps: Deps) {
       days.push({
         // A double-elimination tournament has no group stage: its calendar starts with the bracket.
         phase: last?.phase ?? (tournament.format === 'double_elimination' ? 'semifinal' : 'group'),
-        date: last ? nextDay(last.date) : new Date().toISOString().slice(0, 10),
+        date: last ? nextDay(last.date) : deps.now().toISOString().slice(0, 10),
         startTimes: last?.startTimes ?? ['14:00'],
         slotMinutes: last?.slotMinutes ?? 60,
       });
     }
 
-    repo.updateTournament(tournament.id, { name: name.value, slug: slug.value, game, timezone });
+    // Closing is typed on the clock of the zone being saved.
+    const form = registrationForm(body);
+    const signup = form ? readRegistrationSettings(repo, tournament, timezone, form) : null;
+    if (signup && !signup.ok) {
+      setFlash(c, 'error', signup.error);
+      return c.redirect(signup.error === NO_USABLE_METHOD ? `${back}?falta=medios` : back, 303);
+    }
+
+    repo.updateTournament(tournament.id, { name: name.value, slug: slug.value, game, timezone, ...signup?.value });
     repo.replaceScheduleDays(tournament.id, days);
     deps.events.tournamentChanged(tournament.id);
-    setFlash(c, 'ok', 'Configuración guardada.');
+    const warning = signup ? settingsWarning(signup.value, repo.countRegistrations(tournament.id).confirmado, deps.now()) : null;
+    setFlash(c, warning ? 'warn' : 'ok', warning ? `Configuración guardada. ${warning}` : 'Configuración guardada.');
     return c.redirect(`/admin/t/${tournament.id}/config`, 303);
   });
 

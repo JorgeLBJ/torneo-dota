@@ -1,5 +1,5 @@
 import type { Child, FC } from 'hono/jsx';
-import type { Tournament } from '../../db/repository.js';
+import type { RegistrationRow, Tournament } from '../../db/repository.js';
 import {
   DRAFT_CAP_DEFAULT,
   DRAFT_TEAM_SIZE,
@@ -26,19 +26,18 @@ import {
 } from '../../domain/draft.js';
 import {
   DEFAULT_MEDAL_CUTS,
-  MEDAL_NAMES,
   MEDAL_ORDER,
-  POOL_STATUSES,
   POSITIONS,
   medalForMmr,
   positionShort,
-  statusLabel,
   type Medal,
   type MedalCut,
   type MedalKey,
-  type PoolStatus,
 } from '../../domain/pool.js';
+import { formatMoney, METHOD_NAMES } from '../../domain/registrations.js';
+import { listText } from '../../format/human.js';
 import { Select } from './parts.js';
+import { BlockedTag } from './player-parts.js';
 
 const fmt = (value: number) => value.toLocaleString('es-PE');
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
@@ -96,7 +95,7 @@ const TeamTitle: FC<{ team: DraftTeam; withAverage?: boolean }> = ({ team, withA
 const joinLabels = (labels: string[]) => labels.join(', ').replace(/, ([^,]+)$/, ' y $1');
 
 // ---------------------------------------------------------------------------------------------------------
-// Medals: the badge follows the editable cut table of the pool (S3 of the bolsa); the defaults only cover a
+// Medals: the badge follows the editable cut table of the pool; the defaults only cover a
 // caller that did not pass the table.
 
 type MedalOf = (mmr: number) => Medal | null;
@@ -131,7 +130,7 @@ const shortMedal = (medal: Medal) => {
 };
 const rankIcon = (medal: MedalKey) => `/assets/ranks/rank-${MEDAL_ORDER.indexOf(medal) + 1}.png`;
 
-/** A compact medal pill (the bolsa's rank icon + its name) that fits in a list row. */
+/** A compact medal pill (the rank icon + its name) that fits in a list row. */
 const MedalPill: FC<{ medal: Medal | null; short?: boolean }> = ({ medal, short = false }) => {
   if (!medal) return <span class="draft-medal none">Sin medalla</span>;
   return (
@@ -219,45 +218,10 @@ const RegionChips: FC<{ regions: string[]; label?: string }> = ({ regions, label
 const regionsOf = (players: { region: string | null }[]) =>
   [...new Set(players.map((player) => player.region).filter((region): region is string => !!region))].sort();
 
-/** The bolsa's status pill (same labels and colours as the pool list), compacted for list rows. */
-const StatusPill: FC<{ status: string }> = ({ status }) => {
-  const tone = status === 'confirmado' ? 'ok' : status === 'en_duda' ? 'next' : status === 'descartado' ? 'off' : '';
-  return <span class={['pill', tone, 'draft-status'].filter(Boolean).join(' ')}>{statusLabel(status)}</span>;
-};
-
-/**
- * Pool status chips (S12): they add up like regions, and a row shows only when its status is pressed.
- * `pressed` decides the opening state, which the server also applies to the rows so the page starts filtered.
- */
-const StatusChips: FC<{ pressed: (status: PoolStatus) => boolean; counts: Map<string, number>; label?: string; onlyPresent?: boolean }> = ({
-  pressed,
-  counts,
-  label,
-  onlyPresent = false,
-}) => (
-  <>
-    {label ? <span class="draft-filters-l">{label}</span> : <span class="draft-filters-sep" aria-hidden="true" />}
-    {/* The narrow participants card keeps only the statuses somebody has; the add dialog lists all four so
-        «Descartado» is always there to enable. */}
-    {POOL_STATUSES.filter((status) => !onlyPresent || counts.has(status)).map((status) => (
-      <button class="draft-filter" type="button" aria-pressed={String(pressed(status))} data-filter-status={status}>
-        {statusLabel(status)} <span class="n">{counts.get(status) ?? 0}</span>
-      </button>
-    ))}
-  </>
-);
-
-const countBy = (values: string[]) => {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return counts;
-};
-
-/** Data attributes every filterable row carries; the browser does the filtering (role, region, medal, status, text). */
+/** Data attributes every filterable row carries; the browser does the filtering (role, region, text) and sorting. */
 const filterAttrs = (
   player: { id: number; name: string; region: string | null; roles: number[]; dotaNick: string | null; accountId?: number | null },
   medal: Medal | null,
-  status?: string,
 ) => ({
   'data-filter-row': '',
   'data-q': searchText(player),
@@ -265,7 +229,6 @@ const filterAttrs = (
   'data-region': player.region ?? '',
   'data-tier': medal?.medal ?? '',
   'data-name': player.name,
-  ...(status === undefined ? {} : { 'data-status': status }),
 });
 
 // ---------------------------------------------------------------------------------------------------------
@@ -380,45 +343,178 @@ const MiniWheel: FC<{ teams: DraftTeam[] }> = ({ teams }) => {
 // ---------------------------------------------------------------------------------------------------------
 // 01 · Configuration
 
-export interface AvailablePlayer {
-  id: number;
-  name: string;
-  mmr: number;
-  region: string | null;
-  roles: number[];
-  dotaNick: string | null;
-  accountId?: number | null;
-  /** Pool status (S12): shown as a pill and filtered in the add dialog. */
-  status?: string;
-}
+/** Mockup 20 words the mark for a list where the number is not labelled. */
+const OwnMark: FC<{ own: boolean }> = ({ own }) => (own ? <small class="mmr-own">MMR indicado al crear la cuenta</small> : null);
 
-export interface NoMmrPlayer {
-  id: number;
-  name: string;
-  region: string | null;
-  dotaNick: string | null;
-  accountId: number | null;
-  status?: string;
-}
+const reviewPath = (tournamentId: number) => `/admin/pagos?estado=revision&torneo=${tournamentId}`;
+const reviewText = (review: number) => `Ver pagos por revisar (${review})`;
+
+/** Nobody confirmed yet: what to share, and what is already waiting. */
+const EmptyParts: FC<{ tournamentId: number; link: string; review: number }> = ({ tournamentId, link, review }) => (
+  <div class="parts-empty">
+    <h3>Todavía no hay inscritos confirmados</h3>
+    <p>Comparte el enlace de inscripción. Cuando confirmes un pago, el jugador aparece aquí solo.</p>
+    <div class="copyline">
+      <input readonly aria-label="Enlace de inscripción" value={link} />
+      {/* Copying needs JavaScript, which shows the button; the field can be selected without it. */}
+      <button class="btn pri" type="button" data-draft-copy={link} data-copied="Enlace copiado" hidden>
+        Copiar enlace
+      </button>
+    </div>
+    {review > 0 ? (
+      <a class="btn" href={reviewPath(tournamentId)}>
+        {reviewText(review)}
+      </a>
+    ) : null}
+  </div>
+);
+
+/** Participants who enter the draw with the MMR they gave themselves. */
+const UncheckedNote: FC<{ players: DraftPlayer[]; href: string }> = ({ players, href }) => {
+  const [first] = players;
+  if (!first) return null;
+  return (
+    <div class="unchecked-note">
+      <span>
+        <b>Por corroborar: {listText(players.map((player) => player.name))}</b>
+        <small>
+          {players.length === 1
+            ? `Entra al sorteo con ${fmt(first.mmr)}, el MMR que indicó al crear su cuenta. Conviene revisarlo antes de girar.`
+            : 'Entran al sorteo con el MMR que indicaron al crear su cuenta. Conviene revisarlos antes de girar.'}
+        </small>
+      </span>
+      <a class="btn sm" href={href}>
+        Corroborar
+      </a>
+    </div>
+  );
+};
+
+/** Confirmed registrations that are not in the draw. They keep the registration, so they can always come back. */
+const LeftOut: FC<{ players: RegistrationRow[]; base: string; open: boolean }> = ({ players, base, open }) => {
+  const paid = players.filter((player) => player.amount > 0).length;
+  return (
+    <details class="draft-fold left-out" id="leftOut">
+      <summary>
+        <span>
+          <b>Dejados fuera ({players.length})</b>
+          <span class="names">{players.map((player) => player.playerName).join(', ') || 'Nadie por ahora'}</span>
+        </span>
+        <span class="muted">
+          <span class="show">Ver</span>
+          <span class="hide">Ocultar</span>
+        </span>
+      </summary>
+      <ul>
+        {players.map((player) => (
+          <li>
+            <span>
+              <b>{player.playerName}</b> <span class="muted">{player.mmr === null ? 'Sin MMR' : `${fmt(player.mmr)} MMR`}</span>
+              <OwnMark own={player.mmrDeclared} />
+            </span>
+            {player.mmr === null ? (
+              <a class="btn sm" href={`/admin/jugadores/${player.playerId}`}>
+                Ver ficha
+              </a>
+            ) : open ? (
+              <form method="post" action={`${base}/participantes`}>
+                <input type="hidden" name="playerId" value={String(player.playerId)} />
+                <button class="btn sm" type="submit" aria-label={`Volver a incluir a ${player.playerName}`}>
+                  Volver a incluir
+                </button>
+              </form>
+            ) : null}
+          </li>
+        ))}
+      </ul>
+      <p>
+        Conservan su inscripción{paid === players.length ? ' y su pago' : paid > 0 ? ' y, si pagaron, su pago' : ''}. Solo no entran en el
+        sorteo.
+      </p>
+    </details>
+  );
+};
+
+/** What «Dejar fuera» says about one participant. Without JavaScript `?quitar=` renders it open. */
+const OutDialog: FC<{
+  player: DraftPlayer;
+  registration: RegistrationRow | undefined;
+  own: boolean;
+  drawn: 'captain' | 'pick' | null;
+  tournamentId: number;
+  open: boolean;
+}> = ({ player, registration, own, drawn, tournamentId, open }) => {
+  const base = `/admin/t/${tournamentId}/previa`;
+  const id = `out-${player.id}`;
+  const paid = registration !== undefined && registration.amount > 0;
+  const payment = !registration
+    ? ''
+    : paid
+      ? ` Pagó ${formatMoney(registration.amount, registration.currency)} con ${METHOD_NAMES[registration.method]}.`
+      : registration.method === 'exonerado'
+        ? ' Está exonerado: no pagó.'
+        : ' El torneo es gratis: no pagó.';
+  return (
+    <dialog class="confirm-modal wide out-dialog" id={id} aria-labelledby={`${id}-title`} open={open}>
+      <h2 id={`${id}-title`}>¿Dejar fuera a {player.name} de la previa?</h2>
+      <p>
+        {fmt(player.mmr)} MMR{own ? ', indicado al crear la cuenta' : ''}.{payment}
+      </p>
+      <ul class="consequences">
+        <li>No entra en el sorteo de esta previa.</li>
+        {registration ? <li>{paid ? 'Su inscripción sigue confirmada y su pago queda registrado.' : 'Su inscripción sigue confirmada.'}</li> : null}
+        {registration ? <li>Sigue ocupando su cupo en el torneo.</li> : null}
+        {drawn === 'captain' ? <li>Su equipo queda sin capitán y tendrás que elegir otro antes de girar.</li> : null}
+        {drawn === 'pick' ? <li>El equipo queda incompleto y su cupo vuelve a la lista.</li> : null}
+        {registration ? <li>Puedes volver a incluirlo cuando quieras.</li> : null}
+      </ul>
+      {paid ? (
+        <p class="small">
+          Para devolverle el dinero, anula su inscripción desde <a href={`/admin/t/${tournamentId}/inscritos`}>Inscritos</a>.
+        </p>
+      ) : null}
+      <div class="actions">
+        <a class="btn" href={base} data-out-cancel autofocus>
+          Cancelar
+        </a>
+        <form method="post" action={`${base}/participantes/${player.id}/eliminar`}>
+          <input type="hidden" name="confirmar" value="1" />
+          <button class="btn pri" type="submit">
+            Dejar fuera
+          </button>
+        </form>
+      </div>
+    </dialog>
+  );
+};
 
 export const PreviaView: FC<{
   tournament: Tournament;
   state: DraftState;
-  available: AvailablePlayer[];
   teams: DraftTeam[];
-  missing: { slot: number; missing: number }[];
-  capDefault: number;
-  removing?: DraftPlayer;
-  removingWhere?: string;
+  /** The confirmed registrations of the tournament: who may play. */
+  confirmed: RegistrationRow[];
+  /** Ids whose MMR is still the one they gave when creating the account. */
+  unchecked: ReadonlySet<number>;
+  /** Payments of this tournament waiting for review. */
+  review: number;
+  /** The public registration link. */
+  link: string;
+  /** The participant whose «Dejar fuera» dialog the address asks for. */
+  asking?: number;
   /** The pool's editable medal table; the default table is only a fallback. */
   medalCuts?: readonly MedalCut[];
-  /** Pool players without MMR (not in the previa): listed disabled in the add modal with the reason. */
-  withoutMmr?: NoMmrPlayer[];
-  /** Pool status of each participant by id (S12): the draft state does not carry it. */
-  participantStatus?: Record<number, string>;
-}> = ({ tournament, state, available, teams, removing, removingWhere, medalCuts, withoutMmr = [], participantStatus = {} }) => {
+}> = ({ tournament, state, teams, confirmed, unchecked, review, link, asking, medalCuts }) => {
   const medalOf = medalReader(medalCuts);
   const participants = [...state.participants].sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
+  const registrations = new Map(confirmed.map((registration) => [registration.playerId, registration]));
+  const inPrevia = new Set(participants.map((player) => player.id));
+  const leftOut = confirmed
+    .filter((registration) => !inPrevia.has(registration.playerId))
+    .sort((a, b) => (b.mmr ?? 0) - (a.mmr ?? 0) || a.playerName.localeCompare(b.playerName, 'es'));
+  const unsure = participants.filter((player) => unchecked.has(player.id));
+  const unsureHref = unsure.length === 1 ? `/admin/jugadores/${unsure[0]!.id}` : '/admin/jugadores?ver=porcorroborar';
+  const empty = participants.length === 0 && confirmed.length === 0;
   const captains = state.captains;
   const open = state.settings.status === 'open';
   const cap = state.settings.mmrCap;
@@ -427,7 +523,6 @@ export const PreviaView: FC<{
   const average = count === 0 ? 0 : Math.round(participants.reduce((sum, player) => sum + player.mmr, 0) / count);
   const readiness = draftReadiness(state);
   const pickedIds = new Set(state.picks.map((pick) => pick.playerId));
-  const removeWhere = removingWhere ?? 'participante de un equipo';
   const base = `/admin/t/${tournament.id}/previa`;
   const missingCaptains = readiness.captainsMissing;
   const captainsText = (n: number) => plural(n, 'Falta el capitán de 1 equipo', `Faltan los capitanes de ${n} equipos`);
@@ -468,97 +563,80 @@ export const PreviaView: FC<{
                 {count}
               </span>
             </h2>
-            {open ? (
-              <button class="btn sm pri" type="button" data-draft-open>
-                ＋ Añadir participantes
-              </button>
-            ) : null}
           </header>
-          <div class="draft-tools">
-            <SearchBox placeholder="Buscar por nombre o alias" label="Buscar participante" />
-            <div class="draft-filters nowrap" role="group" aria-label="Filtrar por rol y región">
-              <RoleChips />
-              <RegionChips regions={regionsOf(participants)} />
-            </div>
-            {participants.length > 0 ? (
-              <div class="draft-filters" role="group" aria-label="Filtrar por estado en la bolsa">
-                <StatusChips
-                  label="Estado"
-                  pressed={() => true}
-                  counts={countBy(participants.map((player) => participantStatus[player.id] ?? ''))}
-                  onlyPresent
-                />
+          {empty ? (
+            <EmptyParts tournamentId={tournament.id} link={link} review={review} />
+          ) : (
+            <>
+              {open || review > 0 ? (
+                <div class="feed">
+                  {open ? <span>Cada pago que confirmas entra solo.</span> : null}
+                  {review > 0 ? <a href={reviewPath(tournament.id)}>{reviewText(review)}</a> : null}
+                </div>
+              ) : null}
+              <div class="draft-tools">
+                <SearchBox placeholder="Buscar por nombre o alias" label="Buscar participante" />
+                <div class="draft-filters nowrap" role="group" aria-label="Filtrar por rol y región">
+                  <RoleChips />
+                  <RegionChips regions={regionsOf(participants)} />
+                </div>
               </div>
-            ) : null}
-          </div>
-          <ul class="draft-plist" aria-label="Participantes ordenados por MMR" data-draft-live="plist">
-            {participants.length === 0 ? <li class="draft-empty">Todavía no hay participantes. Añádelos desde la bolsa.</li> : null}
-            {participants.map((player) => {
-              const captainOf = captains.find((captain) => captain.playerId === player.id);
-              const picked = state.picks.find((pick) => pick.playerId === player.id);
-              const medal = medalOf(player.mmr);
-              const where = captainOf ? 'capitán de su equipo' : picked ? `jugador del equipo de ${teamLabel(state, picked.slot)}` : null;
-              const status = participantStatus[player.id];
-              return (
-                <li class="draft-prow" {...filterAttrs(player, medal, status ?? '')}>
-                  <div class="who">
-                    <span class="nm">
-                      <b>{player.name}</b>
-                      {captainOf ? (
-                        <span class="draft-capt" style={`--tc:${teamColor(captainOf.slot)}`}>
-                          Capitán
+              <ul class="draft-plist" aria-label="Participantes ordenados por MMR" data-draft-live="plist">
+                {count === 0 ? <li class="draft-empty">Todos los inscritos están en «Dejados fuera».</li> : null}
+                {participants.map((player) => {
+                  const captainOf = captains.find((captain) => captain.playerId === player.id);
+                  const picked = state.picks.find((pick) => pick.playerId === player.id);
+                  const registration = registrations.get(player.id);
+                  const medal = medalOf(player.mmr);
+                  return (
+                    <li class="draft-prow" {...filterAttrs(player, medal)}>
+                      <div class="who">
+                        <span class="nm">
+                          <b>{player.name}</b>
+                          {captainOf ? (
+                            <span class="draft-capt" style={`--tc:${teamColor(captainOf.slot)}`}>
+                              Capitán
+                            </span>
+                          ) : picked ? (
+                            <span class="draft-capt" style={`--tc:${teamColor(picked.slot)}`}>
+                              Equipo de {teamLabel(state, picked.slot)}
+                            </span>
+                          ) : null}
+                          {registration ? <BlockedTag player={registration} /> : null}
                         </span>
-                      ) : picked ? (
-                        <span class="draft-capt" style={`--tc:${teamColor(picked.slot)}`}>
-                          Equipo de {teamLabel(state, picked.slot)}
+                        <span class="meta">
+                          <MedalPill medal={medal} />
+                          <Roles roles={player.roles} />
+                          <span>{player.region ?? 'sin región'}</span>
                         </span>
-                      ) : null}
-                      {status ? <StatusPill status={status} /> : null}
-                    </span>
-                    <span class="meta">
-                      <MedalPill medal={medal} />
-                      <Roles roles={player.roles} />
-                      <span>{player.region ?? 'sin región'}</span>
-                    </span>
-                  </div>
-                  <span class="mmr">{fmt(player.mmr)}</span>
-                  {open ? (
-                    where ? (
-                      <a
-                        class="draft-x"
-                        href={`?quitar=${player.id}`}
-                        data-remove-player={String(player.id)}
-                        data-remove-name={player.name}
-                        data-remove-where={where}
-                        data-tid={String(tournament.id)}
-                        aria-label={`Quitar a ${player.name} de la previa`}
-                      >
-                        ×
-                      </a>
-                    ) : (
-                      <form method="post" action={`${base}/participantes/${player.id}/eliminar`}>
-                        <button class="draft-x" type="submit" aria-label={`Quitar a ${player.name} de la previa`}>
-                          ×
-                        </button>
-                      </form>
-                    )
-                  ) : (
-                    <span />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-          <p class="draft-filter-empty" data-filter-empty hidden>
-            Nadie coincide con el filtro.
-          </p>
+                        <OwnMark own={unchecked.has(player.id)} />
+                      </div>
+                      <span class="mmr">{fmt(player.mmr)}</span>
+                      {open ? (
+                        <a class="btn sm out-btn" href={`?quitar=${player.id}`} data-out-open={`out-${player.id}`} aria-label={`Dejar fuera a ${player.name}`}>
+                          Dejar fuera
+                        </a>
+                      ) : (
+                        <span />
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p class="draft-filter-empty" data-filter-empty hidden>
+                Nadie coincide con el filtro.
+              </p>
+              <UncheckedNote players={unsure} href={unsureHref} />
+              <LeftOut players={leftOut} base={base} open={open} />
+            </>
+          )}
           <div class="draft-totals" role="status" data-draft-live="ptotals">
             <div>
               <b>{count}</b>
               <span>participantes</span>
             </div>
             <div>
-              <b>{fmt(average)}</b>
+              <b>{count === 0 ? '—' : fmt(average)}</b>
               <span>MMR promedio</span>
             </div>
             <div>
@@ -655,10 +733,12 @@ export const PreviaView: FC<{
                                 data-meta={fmt(player.mmr)}
                               >
                                 {player.name} · {fmt(player.mmr)}
+                                {unchecked.has(player.id) ? ', indicado al crear la cuenta' : ''}
                               </option>
                             );
                           })}
                       </Select>
+                      <OwnMark own={current !== null && unchecked.has(current)} />
                       <div class="budget">
                         <span class="draft-avg" title="MMR promedio por jugador del equipo">
                           {avgText(team.average)}
@@ -726,7 +806,7 @@ export const PreviaView: FC<{
                     <span>por jugador al tope</span>
                   </div>
                   <div>
-                    <b>{fmt(average)}</b>
+                    <b>{count === 0 ? '—' : fmt(average)}</b>
                     <span>promedio actual</span>
                   </div>
                 </div>
@@ -753,14 +833,31 @@ export const PreviaView: FC<{
                           : diff > 0
                             ? `${plural(diff, 'Falta', 'Faltan')} ${diff} para ${state.settings.teams} × ${DRAFT_TEAM_SIZE}. Se puede girar; ${plural(diff, 'quedaría 1 cupo vacío', `quedarían ${diff} cupos vacíos`)}.`
                             : `${plural(-diff, 'Sobra', 'Sobran')} ${-diff} para ${state.settings.teams} × ${DRAFT_TEAM_SIZE}: ${plural(-diff, 'quedará 1 jugador', `quedarán ${-diff} jugadores`)} sin equipo.`}{' '}
-                        {open && diff > 0 ? (
-                          <a href="#participantes" data-draft-open>
-                            Añadir
-                          </a>
+                        {open && diff > 0 && review > 0 ? (
+                          <>
+                            Hay {review} {plural(review, 'pago', 'pagos')} esperando tu revisión. <a href={reviewPath(tournament.id)}>Revisar pagos</a>
+                          </>
                         ) : null}
                       </small>
                     </div>
                   </li>
+                  {unsure.length > 0 ? (
+                    <li>
+                      <span class="ic warn" aria-hidden="true">
+                        !
+                      </span>
+                      <div>
+                        <b>
+                          MMR por corroborar: {unsure.length} {plural(unsure.length, 'inscrito', 'inscritos')}
+                        </b>
+                        <small>
+                          {listText(unsure.map((player) => player.name))}{' '}
+                          {plural(unsure.length, 'entra con el MMR que indicó', 'entran con el MMR que indicaron')} al crear su cuenta.{' '}
+                          <a href={unsureHref}>Corroborar</a>
+                        </small>
+                      </div>
+                    </li>
+                  ) : null}
                   <li>
                     <span class={`ic ${missingCaptains.length === 0 ? 'ok' : 'bad'}`} aria-hidden="true">
                       {missingCaptains.length === 0 ? '✓' : '✕'}
@@ -829,326 +926,21 @@ export const PreviaView: FC<{
         </form>
       </div>
 
-      <AddParticipantsDialog
-        tournament={tournament}
-        state={state}
-        available={available}
-        withoutMmr={withoutMmr}
-        medalOf={medalOf}
-        needed={needed}
-      />
-
-      <dialog class="draft-modal draft-remove" id="removeTemplate" aria-labelledby="removeTplTitle">
-        <header>
-          <div>
-            <h2 id="removeTplTitle">Quitar jugador</h2>
-          </div>
-          <button class="close" type="button" data-remove-close aria-label="Cerrar">
-            ×
-          </button>
-        </header>
-        <div class="draft-remove-body">
-          <div class="draft-remove-who">
-            <b data-remove-name />
-            <span class="draft-pill" data-remove-where />
-          </div>
-          <p>
-            <b data-remove-name /> participa y además es <b data-remove-where />. Si lo quitas:
-          </p>
-          <ul>
-            <li>El equipo queda incompleto y su cupo vuelve a la lista.</li>
-            <li>Su MMR deja de contar para el tope del equipo.</li>
-            <li>Puedes volver a añadirlo desde «Añadir participantes».</li>
-          </ul>
-          <p class="warn">Esta acción se puede deshacer: vuelve a añadirlo y reasigna el capitán si hacía falta.</p>
-        </div>
-        <footer>
-          <button class="btn" type="button" data-remove-close>
-            Cancelar
-          </button>
-          <form method="post" data-remove-form>
-            <input type="hidden" name="confirmar" value="1" />
-            <button class="btn danger" type="submit">
-              Quitar de todas formas
-            </button>
-          </form>
-        </footer>
-      </dialog>
-
-      {removing ? (
-        <>
-          <dialog class="draft-modal draft-remove" id="removeDialog" data-auto-open open aria-labelledby="removeTitle">
-            <header>
-              <div>
-                <h2 id="removeTitle">Quitar a {removing.name}</h2>
-              </div>
-              <a class="close" href={base} aria-label="Cerrar">
-                ×
-              </a>
-            </header>
-            <div class="draft-remove-body">
-              <div class="draft-remove-who">
-                <span class="draft-who">
-                  <b>{removing.name}</b>
-                  <small>
-                    {removing.dotaNick ? `Dota: ${removing.dotaNick}` : 'Sin ID de Dota'} · {removing.region ?? 'sin región'} ·{' '}
-                    {fmt(removing.mmr)} MMR
-                  </small>
-                </span>
-                {removeWhere ? <span class="draft-pill">{removeWhere}</span> : null}
-              </div>
-              <p>
-                {removing.name} participa y además es <b>{removeWhere}</b>. Si lo quitas:
-              </p>
-              <ul>
-                <li>
-                  El <b>equipo queda incompleto</b>
-                  {removeWhere.startsWith('capitán') ? ' y no podrás girar la ruleta hasta elegir otro capitán' : ' y su cupo vuelve a la lista'}.
-                </li>
-                <li>Su MMR deja de contar para el tope del equipo.</li>
-                <li>Puedes volver a añadirlo desde «Añadir participantes».</li>
-              </ul>
-              <p class="warn">Esta acción se puede deshacer: vuelve a añadirlo y reasigna el capitán si hacía falta.</p>
-            </div>
-            <footer>
-              <a class="btn" href={base}>
-                Cancelar
-              </a>
-              <form method="post" action={`${base}/participantes/${removing.id}/eliminar`}>
-                <input type="hidden" name="confirmar" value="1" />
-                <button class="btn danger" type="submit">
-                  Quitar de todas formas
-                </button>
-              </form>
-            </footer>
-          </dialog>
-          <noscript>
-            <div class="card stack">
-              <h2>Quitar a {removing.name}</h2>
-              <p>
-                {removing.name} es {removeWhere}. Si lo quitas, su equipo queda incompleto.
-              </p>
-              <div class="actions">
-                <a class="btn" href={base}>
-                  Cancelar
-                </a>
-                <form method="post" action={`${base}/participantes/${removing.id}/eliminar`}>
-                  <input type="hidden" name="confirmar" value="1" />
-                  <button class="btn danger" type="submit">
-                    Quitar de todas formas
-                  </button>
-                </form>
-              </div>
-            </div>
-          </noscript>
-        </>
-      ) : null}
-    </>
-  );
-};
-
-// ---------------------------------------------------------------------------------------------------------
-// 02 · Add participants (modal): search plus role, region, medal and pool status filters, all in the browser,
-// and «Añadir los N filtrados», which confirms the exact list before adding it in one request (S12).
-
-const AddParticipantsDialog: FC<{
-  tournament: Tournament;
-  state: DraftState;
-  available: AvailablePlayer[];
-  withoutMmr: NoMmrPlayer[];
-  medalOf: MedalOf;
-  needed: number;
-}> = ({ tournament, state, available, withoutMmr, medalOf, needed }) => {
-  const rows = [...available].sort((a, b) => b.mmr - a.mmr || a.name.localeCompare(b.name, 'es'));
-  const medals = new Map(rows.map((player) => [player.id, medalOf(player.mmr)]));
-  // Medal chips only for the tiers somebody is in, highest first: an empty chip would filter to nothing.
-  const tiers = MEDAL_ORDER.filter((key) => rows.some((player) => medals.get(player.id)?.medal === key)).reverse();
-  const inPrevia = [...state.participants].sort((a, b) => b.mmr - a.mmr);
-  const count = state.participants.length;
-  const diff = needed - count;
-  // Descartado starts off (user choice, L32): those rows are rendered hidden and appear when the chip is pressed.
-  const statusOn = (status: string) => status !== 'descartado';
-  const visible = rows.filter((player) => statusOn(player.status ?? '')).length;
-  return (
-    <>
-    <dialog class="draft-modal draft-add" id="addParticipants" aria-labelledby="addTitle" aria-describedby="addDesc" data-filter-scope>
-      <header>
-        <div>
-          <h2 id="addTitle">Añadir participantes</h2>
-          <p id="addDesc">Bolsa de jugadores · solo se pueden añadir jugadores con MMR.</p>
-        </div>
-        <button class="close" type="button" data-draft-close aria-label="Cerrar">
-          ×
-        </button>
-      </header>
-      <div class="draft-add-filters">
-        <SearchBox placeholder="Buscar por nombre o alias de Dota (sin tildes también)" label="Buscar en la bolsa" />
-        <div class="draft-add-frow">
-          <div class="draft-filters" role="group" aria-label="Rol">
-            <RoleChips label="Rol" />
-          </div>
-          <div class="draft-filters" role="group" aria-label="Región">
-            <RegionChips regions={regionsOf([...rows, ...withoutMmr])} label="Región" />
-          </div>
-        </div>
-        {tiers.length > 0 ? (
-          <div class="draft-filters" role="group" aria-label="Medalla">
-            <span class="draft-filters-l">Medalla</span>
-            {tiers.map((key) => (
-              <button class="draft-filter" type="button" aria-pressed="false" data-filter-tier={key}>
-                {MEDAL_NAMES[key]}
-              </button>
-            ))}
-          </div>
-        ) : null}
-        <div class="draft-add-frow draft-add-bulkrow">
-          <div class="draft-filters" role="group" aria-label="Estado en la bolsa">
-            <StatusChips label="Estado" pressed={statusOn} counts={countBy(rows.map((player) => player.status ?? ''))} />
-          </div>
-          <button class="btn sm pri" type="button" data-draft-bulk-open disabled={visible === 0}>
-            ＋ Añadir los <span data-draft-bulk-count>{visible}</span> filtrados
-          </button>
-        </div>
+      {/* Outside the scrolling list, so a dialog opened without JavaScript is not clipped by it. */}
+      <div data-draft-live="outs">
+        {open
+          ? participants.map((player) => (
+              <OutDialog
+                player={player}
+                registration={registrations.get(player.id)}
+                own={unchecked.has(player.id)}
+                drawn={captains.some((captain) => captain.playerId === player.id) ? 'captain' : pickedIds.has(player.id) ? 'pick' : null}
+                tournamentId={tournament.id}
+                open={asking === player.id}
+              />
+            ))
+          : null}
       </div>
-      <div class="draft-modal-list" data-draft-candidates>
-        <div class="draft-grp">
-          <span>
-            Disponibles · <span data-filter-count>{visible}</span>
-          </span>
-          <span>Orden: MMR ↓</span>
-        </div>
-        {rows.length === 0 ? <p class="draft-empty">No quedan jugadores con MMR fuera de la previa.</p> : null}
-        {rows.map((player) => {
-          const medal = medals.get(player.id) ?? null;
-          return (
-            <div
-              class="draft-mrow"
-              {...filterAttrs(player, medal, player.status ?? '')}
-              data-id={String(player.id)}
-              data-mmr={String(player.mmr)}
-              hidden={!statusOn(player.status ?? '')}
-            >
-              <span class="nm">
-                {player.name}
-                <small>
-                  {player.region ?? 'sin región'} · {player.dotaNick ? `Dota: ${player.dotaNick}` : 'sin ID de Dota'}
-                  <span class="ok-text" data-draft-added-note hidden>
-                    {' '}
-                    · añadido ahora
-                  </span>
-                </small>
-              </span>
-              {player.status ? <StatusPill status={player.status} /> : <span />}
-              <MedalPill medal={medal} />
-              <Roles roles={player.roles} />
-              <span class="mmr">{fmt(player.mmr)}</span>
-              <form method="post" action={`/admin/t/${tournament.id}/previa/participantes`} class="act">
-                <input type="hidden" name="playerId" value={String(player.id)} />
-                <button class="btn sm" type="submit" aria-label={`Añadir a ${player.name}`}>
-                  ＋ Añadir
-                </button>
-              </form>
-              <p class="draft-row-error" data-draft-row-error role="alert" hidden />
-            </div>
-          );
-        })}
-        <p class="draft-filter-empty" data-filter-empty hidden>
-          Ningún jugador coincide con la búsqueda.
-        </p>
-        {inPrevia.length > 0 ? (
-          <details class="draft-fold">
-            <summary>
-              <span>
-                <b>Ya en la previa · {inPrevia.length}</b>
-                <span class="names">
-                  {inPrevia
-                    .slice(0, 8)
-                    .map((player) => player.name)
-                    .join(', ')}
-                  {inPrevia.length > 8 ? '…' : ''}
-                </span>
-              </span>
-              <span class="btn sm" aria-hidden="true">
-                <span class="show">Mostrar</span>
-                <span class="hide">Ocultar</span>
-              </span>
-            </summary>
-            <p>{inPrevia.map((player) => `${player.name} (${fmt(player.mmr)})`).join(' · ')}</p>
-          </details>
-        ) : null}
-        {withoutMmr.length > 0 ? (
-          <>
-            <div class="draft-grp">
-              <span>Sin MMR · {withoutMmr.length}</span>
-              <span>no se pueden añadir</span>
-            </div>
-            {withoutMmr.map((player) => (
-              <div class="draft-mrow dis" aria-disabled="true">
-                <span class="nm">
-                  {player.name} <small>· {player.region ?? 'sin región'}</small>{' '}
-                  {player.status ? <StatusPill status={player.status} /> : null}
-                </span>
-                <span class="nommr">
-                  Sin MMR: no puede participar. <a href={`/admin/bolsa/${player.id}/editar`}>Cargar MMR en la Bolsa</a>
-                </span>
-              </div>
-            ))}
-          </>
-        ) : null}
-      </div>
-      <footer>
-        <div class="cnt" role="status" aria-live="polite">
-          <span>
-            <b data-draft-count>{count}</b> en la previa
-          </span>
-          <span class="ok-text" data-draft-added hidden />
-          <span class={diff === 0 ? 'ok-text' : 'gold-text'} data-draft-missing data-needed={String(needed)} data-teams={String(state.settings.teams)}>
-            {diff === 0 ? 'Justo para' : diff > 0 ? `${plural(diff, 'Falta', 'Faltan')} ${diff} para` : `${plural(-diff, 'Sobra', 'Sobran')} ${-diff} para`}{' '}
-            {state.settings.teams} × {DRAFT_TEAM_SIZE}
-          </span>
-        </div>
-        <div class="end">
-          <button class="btn pri" type="button" data-draft-close>
-            Listo
-          </button>
-          <span class="draft-note">
-            No se cierra al hacer clic fuera: usa <kbd>Esc</kbd>, ✕ o «Listo».
-          </span>
-        </div>
-      </footer>
-    </dialog>
-
-    {/* Filled by the browser with the rows visible when «Añadir los N filtrados» is clicked; it opens on top of the
-        add dialog and, like it, never closes on a backdrop click. */}
-    <dialog class="draft-modal draft-bulk" id="addBulkConfirm" aria-labelledby="bulkTitle" aria-describedby="bulkDesc" data-action={`/admin/t/${tournament.id}/previa/participantes/lote`}>
-      <header>
-        <div>
-          <h2 id="bulkTitle">Añadir los filtrados</h2>
-          <p id="bulkDesc">
-            Se añadirán <b data-bulk-count>0</b> <span data-bulk-noun>jugadores</span> a la previa.
-          </p>
-        </div>
-        <button class="close" type="button" data-bulk-close aria-label="Cerrar">
-          ×
-        </button>
-      </header>
-      <ol class="draft-bulk-list" data-bulk-list />
-      <p class="draft-bulk-total">
-        MMR sumado: <b data-bulk-mmr>0</b>
-      </p>
-      <p class="draft-row-error draft-bulk-error" data-bulk-error role="alert" hidden />
-      <footer>
-        <span class="draft-note">Los que no se puedan añadir quedan en la lista con el motivo.</span>
-        <div class="draft-bulk-actions">
-          <button class="btn" type="button" data-bulk-close>
-            Cancelar
-          </button>
-          <button class="btn pri" type="button" data-bulk-confirm>
-            Añadir <span data-bulk-count>0</span>
-          </button>
-        </div>
-      </footer>
-    </dialog>
     </>
   );
 };

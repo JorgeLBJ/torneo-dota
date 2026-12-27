@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db/open.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 let db: Database.Database;
 
@@ -17,9 +18,9 @@ const seed = () => {
 };
 
 describe('001_init schema', () => {
-  it('enables foreign keys and sets user_version 26', () => {
+  it('enables foreign keys and sets the latest user_version', () => {
     expect(db.pragma('foreign_keys', { simple: true })).toBe(1);
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
   });
 
   it('defaults qualifiers to 4 and enforces unique slug', () => {

@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inscripciones y pagos · Mockups</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#0c0e18;--panel:#141726;--panel-2:#1b1f33;--line:#272c45;--fg:#eceef7;--muted:#a3a9c4;--gold:#e6b65f;--win:#5fd3a2;--blue:#8fb4ff;--violet:#b9a8ff;--fd:"Saira Condensed","Arial Narrow",sans-serif;--fb:"Figtree","Segoe UI",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 var(--fb)}
+a{color:var(--gold)}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.page{width:min(1240px,100%);margin:0 auto;padding:56px 24px 96px;display:grid;gap:72px}
+.page>*{min-width:0}
+h1,h2,h3{margin:0;font-family:var(--fd);line-height:1.05;text-wrap:balance}
+h1{font-size:clamp(40px,6vw,64px);font-weight:800}
+h2{font-size:34px;font-weight:700}
+h3{font-size:20px;font-weight:700}
+.lead{margin:14px 0 0;max-width:66ch;font-size:18px;color:#cfd3e6}
+.intro{margin:8px 0 24px;max-width:68ch;color:var(--muted)}
+.muted{color:var(--muted)}
+
+/* Flow: one column per moment, player above, organizer below */
+.flow{display:grid;grid-template-columns:120px repeat(6,minmax(150px,1fr));border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow-x:auto}
+.flow>div{padding:16px;border-left:1px solid var(--line);display:grid;gap:8px;align-content:start}
+.flow>.lane{border-left:0;font:700 18px/1.1 var(--fd);color:var(--gold)}
+.flow>.row2{border-top:1px solid var(--line)}
+.flow p{margin:0;font-size:14px;line-height:1.4}
+.flow a{font-size:13px;font-weight:600;text-decoration:none}
+.flow a:hover{text-decoration:underline}
+.flow .idle{background:repeating-linear-gradient(135deg,transparent 0 9px,rgba(255,255,255,.018) 9px 18px)}
+@media (max-width:900px){.flow{grid-template-columns:1fr;overflow:visible}.flow>div{border-left:0;border-top:1px solid var(--line)}.flow>.lane:first-child{border-top:0}.flow .idle{display:none}}
+
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.filters button{height:36px;padding:0 15px;border:1px solid var(--line);border-radius:99px;background:none;color:var(--fg);font:600 14px/1 var(--fb);cursor:pointer}
+.filters button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+.views{display:grid;gap:44px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:28px 22px;margin-top:18px}
+.view{display:grid;gap:10px;align-content:start}
+.shot{display:block;aspect-ratio:16/10;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel-2)}
+.shot:hover{border-color:var(--gold)}
+.shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.view h3 a{color:var(--fg);text-decoration:none}.view h3 a:hover{color:var(--gold)}
+.top{display:flex;justify-content:space-between;gap:12px;align-items:start}
+.kind{flex:none;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:700}
+.kind.nueva{background:rgba(95,211,162,.15);color:var(--win)}
+.kind.cambia{background:rgba(230,182,95,.15);color:var(--gold)}
+.kind.propuesta{background:rgba(185,168,255,.16);color:var(--violet)}
+.why{margin:0;font-size:14px;color:#cfd3e6}
+.states{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}
+.states a{color:var(--muted);text-underline-offset:3px;text-decoration-color:var(--line)}
+.states a:hover{color:var(--gold)}
+table{width:100%;border-collapse:collapse}
+th,td{padding:12px 14px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);font-size:15px}
+th{color:var(--muted);font-weight:600;font-size:14px}
+td:first-child{font-weight:600}
+.scroll{overflow-x:auto}.scroll table{min-width:640px}
+.decisions{margin:0;padding:0;list-style:none;display:grid;border-top:1px solid var(--line)}
+.decisions li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px 32px;padding:18px 0;border-bottom:1px solid var(--line)}
+.decisions b{font-weight:600}.decisions p{margin:0;color:#cfd3e6}
+@media (max-width:760px){.page{padding-top:36px;gap:56px}.decisions li{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <h1>Inscripciones y pagos</h1>
+    <p class="lead">Cada jugador crea su cuenta, paga por torneo fuera de la web y adjunta la captura. El organizador la revisa y, al confirmarla, el jugador queda disponible en ese torneo sin que nadie lo agregue a mano.</p>
+  </header>
+
+  <section aria-labelledby="flujo">
+    <h2 id="flujo">El recorrido completo</h2>
+    <p class="intro">Las dos filas avanzan juntas, de izquierda a derecha. Cada enlace abre la vista de ese momento.</p>
+    <div class="flow">
+      <div class="lane">Jugador</div>
+      <div><p>Ve el torneo abierto, el costo y los cupos. Entra a su cuenta cuando quiera, haya torneo o no.</p><a href="01-publico-inscripciones.html">Página pública</a><a href="01-publico-inscripciones.html#inscrito">La misma, si ya entró</a><a href="03-entrar.html#jugador">Entrar a mi cuenta</a></div>
+      <div><p>Crea su cuenta con su correo, su ID de Dota y su MMR, y verifica el correo con un código.</p><a href="03-entrar.html#pregunta">¿Ya tienes cuenta?</a><a href="02-registro.html">Crear cuenta</a><a href="02-registro.html#codigo">Código del correo</a><a href="03-entrar.html">Entrar</a></div>
+      <div><p>Paga por Yape, BCP, Bizum o IBAN y adjunta la captura.</p><a href="05-mi-panel.html">Mi panel</a><a href="06-inscribirme.html">Inscribirme y pagar</a></div>
+      <div><p>Sigue el estado. Si algo falla, lee el motivo y envía otra captura.</p><a href="07-mi-inscripcion.html">En revisión</a><a href="07-mi-inscripcion.html#observado">Necesita corrección</a></div>
+      <div><p>Ve que está inscrito y qué sigue.</p><a href="05-mi-panel.html#confirmado">Panel del inscrito</a></div>
+      <div class="idle"></div>
+      <div class="lane row2">Organizador</div>
+      <div class="row2"><p>Entra por el mismo botón «Mi cuenta» y llega a la administración. Define costo, cupos, cierre y medios de pago.</p><a href="03-entrar.html#administrador">Entrar como administrador</a><a href="17-torneos.html#crear">Crear torneo</a><a href="18-configuracion.html">Configuración</a><a href="13-medios-de-pago.html">Medios de pago</a></div>
+      <div class="row2"><p>Corrobora el ID y el MMR de cada cuenta nueva, los revisa cada cierto tiempo y bloquea a quien haga falta.</p><a href="14-jugadores.html#porcorroborar">Por corroborar</a><a href="14-jugadores.html#revisar">MMR por revisar</a><a href="15-jugador-ficha.html#nueva">Ficha del jugador</a><a href="14-jugadores.html#bloqueados">Bloqueados</a></div>
+      <div class="row2"><p>Ve el pago nuevo en su bandeja, desde cualquier pantalla.</p><a href="10-pagos.html#nuevo">Llega un pago</a></div>
+      <div class="row2"><p>Compara la captura con su cuenta y decide.</p><a href="11-revisar-pago.html">Revisar</a><a href="11-revisar-pago.html#observar">Pedir corrección</a><a href="11-revisar-pago.html#anular">Anular y devolver</a></div>
+      <div class="row2"><p>Ve quién está inscrito y cuánto se recaudó.</p><a href="19-inscritos.html">Inscritos</a></div>
+      <div class="row2"><p>Arma los equipos con los inscritos ya cargados.</p><a href="20-previa.html">Previa</a><a href="21-equipos.html?t=liga">Equipos en Liga</a><a href="21-equipos.html?t=doble">Equipos en Doble eliminación</a></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="vistas">
+    <h2 id="vistas">Las 22 vistas</h2>
+    <p class="intro">Bajo cada una están sus estados. En las que cambian, el botón «Resaltar cambios» de la barra inferior marca lo que es distinto de la pantalla actual.</p>
+    <div class="filters" role="group" aria-label="Filtrar vistas" id="filters"></div>
+    <div class="views" id="views"></div>
+  </section>
+
+  <section aria-labelledby="cambios">
+    <h2 id="cambios">Qué cambia en lo que ya existe</h2>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">Hoy</th><th scope="col">Con esta propuesta</th><th scope="col">Por qué</th></tr></thead>
+      <tbody>
+        <tr><td>Bolsa de jugadores</td><td>Jugadores</td><td>Ya no es una lista que llenas tú: son las personas que crearon su cuenta. «Inscritos» queda para quienes pagaron un torneo.</td></tr>
+        <tr><td>El organizador escribe a cada jugador: nombre, ID de Dota, MMR y roles</td><td>El jugador crea su cuenta con su ID y su MMR; el organizador los corrobora con «Consultar» y pone los roles</td><td>Es el mismo paso de hoy, sin tener que escribir los datos de cada uno.</td></tr>
+        <tr><td>Estado a mano: por contactar, confirmado, en duda, descartado</td><td>Estado de la inscripción en cada torneo</td><td>Sale del pago, así que nadie tiene que mantenerlo.</td></tr>
+        <tr><td>Previa: «Añadir participantes» desde la Bolsa</td><td>Los inscritos ya están cargados</td><td>Solo queda dejar fuera a alguien cuando haga falta.</td></tr>
+        <tr><td>Equipos: nombre y capitán escritos a mano, sin jugadores</td><td>Cada equipo se arma con inscritos</td><td>Es lo que hace que el pago valga también en Liga y en Doble eliminación.</td></tr>
+        <tr><td>La página pública no tiene por dónde entrar, y la administración se abre con otra dirección</td><td>Un botón «Mi cuenta» siempre visible y una sola pantalla para entrar</td><td>El jugador ve su panel aunque no haya torneos abiertos, y cada uno llega solo a donde le toca.</td></tr>
+        <tr><td>Usuarios</td><td>Administradores</td><td>Ahora los jugadores también tienen cuenta y se confundirían.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section aria-labelledby="decisiones">
+    <h2 id="decisiones">Por confirmar</h2>
+    <p class="intro">Los mockups ya asumen la respuesta de la derecha. Si alguna no va, cambia la vista correspondiente.</p>
+    <ul class="decisions">
+      <li><b>¿A dónde lleva «Mi cuenta»?</b><p>Si no has entrado, a Entrar. Si ya entraste, directo a tu panel: el jugador al suyo y el administrador a la administración. Quien tenga las dos sesiones abiertas va a su panel de jugador, que muestra un acceso a <a href="05-mi-panel.html#organiza">Administración</a>.</p></li>
+      <li><b>¿Qué pasa al tocar «Inscribirme»?</b><p>Si no has entrado, se te pregunta si ya tienes cuenta: con «Sí» entras y con «No» la creas, y en los dos casos sigues con tu inscripción. Si ya entraste, no se pregunta nada y vas directo a pagar.</p></li>
+      <li><b>¿Cambia la página pública si ya entraste?</b><p>Sí. Aparece tu nombre en lugar de «Mi cuenta» y el recuadro dice cómo va tu inscripción. Dentro de Google Sites el navegador no deja saber quién eres, así que ahí se ve siempre la versión general; al tocar el botón sí se te reconoce.</p></li>
+      <li><b>¿Cómo sabe quién eres al entrar?</b><p>Por lo que escribes: los jugadores entran con su correo y los administradores con su usuario, que nunca lleva «@». La dirección que hoy usa la administración sigue funcionando.</p></li>
+      <li><b>¿Cuándo se ocupa el cupo?</b><p>Al confirmar el pago, no al enviarlo. Con los cupos llenos ya nadie puede pagar; si quedaron pagos por revisar, el organizador los rechaza y devuelve, o confirma por encima del límite.</p></li>
+      <li><b>¿Quién pone el MMR?</b><p>El jugador, una sola vez, al crear su cuenta. Es obligatorio; quien no tiene pone 0. El número queda marcado como «Indicado al crear la cuenta» hasta que un administrador lo corrobora; después solo lo cambia un administrador y cada cambio queda en su historial. Dota no publica el MMR, pero sí la medalla: «Actualizar desde Dota» señala a quienes ya no coinciden.</p></li>
+      <li><b>¿Puede jugar alguien que no está corroborado?</b><p>Sí. Corroborar es tarea del organizador y no frena nada: el jugador se inscribe, paga y entra a la Previa y a los equipos con el MMR que indicó, marcado como «Indicado al crear la cuenta».</p></li>
+      <li><b>¿Quién registra una devolución?</b><p>El organizador la hace por fuera y la marca. Mientras tanto figura como «Devolución pendiente».</p></li>
+      <li><b>¿Cómo se entera el jugador?</b><p>Por correo y en su panel. No se guarda el teléfono de ningún jugador.</p></li>
+      <li><b>¿Cómo recupera su contraseña?</b><p>La cambia solo, con un código que le llega al correo.</p></li>
+      <li><b>¿Desde qué correo salen los códigos?</b><p>Desde una cuenta de Gmail creada solo para el torneo. Permite unos 500 correos al día.</p></li>
+      <li><b>¿Se puede pagar antes de que corrobores el ID de Dota?</b><p>Sí. El ID es obligatorio para crear la cuenta, pero revisarlo no frena el pago: el organizador lo ve como «Por corroborar».</p></li>
+      <li><b>¿Qué datos pide el registro?</b><p>Correo, ID de Dota, MMR y contraseña. Se entra con el correo. No se piden usuario, nombres ni teléfono.</p></li>
+      <li><b>¿Con qué nombre aparece cada jugador?</b><p>Con el apodo que tiene en Dota al registrarse. El organizador puede cambiarlo en su ficha. El correo solo lo ven el propio jugador y los administradores.</p></li>
+      <li><b>¿Quién aparece en Jugadores?</b><p>Solo quien creó su cuenta; nadie se agrega a mano. «Inscribir a mano» es para quien ya tiene cuenta y pagó fuera de la web, o no tiene que pagar. Tú puedes corregir su MMR y bloquear su cuenta: si la bloqueas, no puede entrar y sus inscripciones no cambian.</p></li>
+      <li><b>¿Qué pasa con los 30 jugadores actuales?</b><p>No pasan a la lista nueva: la Bolsa antigua se borra y se empieza de cero. Quien quiera jugar crea su cuenta.</p></li>
+      <li><b>¿Se puede pagar con QR?</b><p>Con Yape, sí: subes el QR de tu app en Medios de pago y el jugador lo escanea o lo guarda. El QR no lleva el monto, lo escribe el jugador. Bizum solo da QR para cobrar a los negocios; entre personas se paga al número.</p></li>
+      <li><b>¿Cuánto cuesta en euros?</b><p>Cada torneo tiene un precio en soles (Yape y BCP) y otro en euros (Bizum e IBAN). Bizum es para España; el IBAN sirve también para Italia, Alemania y otros países de Europa. Quien no tenga ninguno te paga por fuera y lo inscribes a mano.</p></li>
+      <li><b>¿Equipos en Liga y en Doble eliminación?</b><p>De 5 inscritos cada uno, armados por el organizador. Hoy esos equipos no guardan a sus jugadores.</p></li>
+    </ul>
+  </section>
+</div>
+<script src="assets/mock.js"></script>
+<script>
+  const KIND = { nueva: 'Nueva', cambia: 'Cambia', propuesta: 'Propuesta' };
+  const count = (kind) => MOCK.PAGES.filter((p) => p.kind === kind).length;
+  const FILTERS = [['', `Todas (${MOCK.PAGES.length})`], ['nueva', `Nuevas (${count('nueva')})`], ['cambia', `Cambian (${count('cambia')})`], ['propuesta', `Propuestas (${count('propuesta')})`]];
+  const filters = document.getElementById('filters');
+  const WHY = {
+    '04': 'Quien olvida su contraseña la cambia solo, con el código que le llega al correo.',
+    23: 'Cada código y cada decisión del organizador le llega al jugador con el mismo estilo de la web.',
+    '08': 'Como se paga por torneo, el jugador necesita ver qué pagó y en qué quedó cada pago.',
+    12: 'Siempre habrá alguien que pague en efectivo o que no deba pagar.',
+    13: 'Yape (con su QR), BCP, Bizum e IBAN con sus datos y su titular, y un historial de cada cambio.',
+  };
+  const card = (p) => `<article class="view" data-kind="${p.kind}">
+      <a class="shot" href="${p.file}" tabindex="-1" aria-hidden="true"><img src="capturas/${p.n}.webp" alt="" width="720" height="450"></a>
+      <div class="top"><h3><a href="${p.file}">${p.n} ${p.title}</a></h3><span class="kind ${p.kind}">${KIND[p.kind]}</span></div>
+      ${WHY[p.n] ? `<p class="why">${WHY[p.n]}</p>` : ''}
+      <div class="states">${Object.entries(p.states).map(([key, label]) => `<a href="${p.file}#${key}">${label}</a>`).join('')}</div>
+    </article>`;
+  document.getElementById('views').innerHTML = [['jugador', 'Lo que ve el jugador'], ['admin', 'Lo que ve el organizador']]
+    .map(([who, title]) => `<div class="block"><h3>${title}</h3><div class="grid">${MOCK.PAGES.filter((p) => p.who === who).map(card).join('')}</div></div>`).join('');
+  filters.innerHTML = FILTERS.map(([key, label], i) => `<button type="button" data-kind="${key}" aria-pressed="${i === 0}">${label}</button>`).join('');
+  filters.addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    filters.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+    document.querySelectorAll('.view').forEach((v) => { v.hidden = Boolean(button.dataset.kind) && v.dataset.kind !== button.dataset.kind; });
+  });
+</script>
+</body>
+</html>

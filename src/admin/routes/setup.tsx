@@ -7,7 +7,7 @@ import { setFlash, takeFlash } from '../flash.js';
 import { readBody, str } from '../form.js';
 import { checkNewPassword, checkUsername } from '../validate.js';
 import { SetupPage, TooManyAttemptsPage } from '../views/auth.js';
-import { startSession } from './auth.js';
+import { startSession } from '../session.js';
 
 /** First-run setup: exists only while there is no admin (404 afterwards). */
 export function setupRoutes(deps: Deps) {

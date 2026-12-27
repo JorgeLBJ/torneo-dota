@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolPlayer, Tournament } from '../src/db/repository.js';
+import { registerByHand } from '../src/services/registrations.js';
 import { flashText, makeApp, type TestApp } from './helpers/app.js';
+import { newPlayer } from './helpers/players.js';
 
 let t: TestApp;
 let cookie: string;
@@ -16,12 +18,11 @@ beforeEach(async () => {
   tournament = t.repo.createTournament({ name: 'Relámpago', slug: 'relampago', format: 'draft_league' });
   url = `/admin/t/${tournament.id}/previa`;
   players = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) =>
-    t.repo.createPoolPlayer({
+    newPlayer(t.repo, {
       name: `P${n}`,
       region: 'PE',
       mmr: 3000 + n * 100,
       accountId: null,
-      status: 'confirmado',
       notes: null,
       roles: [2],
     }),
@@ -34,6 +35,12 @@ afterEach(() => {
 
 const addParticipants = (ids: number[]) => {
   for (const id of ids) t.repo.addDraftParticipant(tournament.id, id);
+};
+
+/** A confirmed, exempt registration: the way into the previa besides a confirmed payment. */
+const register = (player: PoolPlayer) => {
+  const done = registerByHand(t.repo, tournament.id, player, { method: 'exonerado', amount: 0, paidOn: null, note: null, proof: null }, 'admin', new Date('2026-12-25T15:00:00.000Z'));
+  if (!done.ok) throw new Error(done.error);
 };
 
 const configure = (form: Record<string, string>) => t.post(url, form, cookie);
@@ -50,14 +57,13 @@ describe('previa: setup', () => {
     expect(t.repo.listTeams(tournament.id)).toHaveLength(0);
   });
 
-  it('adds only players with MMR', async () => {
-    const noMmr = t.repo.createPoolPlayer({ name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, status: 'por_contactar', notes: null, roles: [] });
-    const okRes = await t.post(`${url}/participantes`, { playerId: String(players[0]!.id) }, cookie);
-    expect(okRes.headers.get('location')).toBe(url);
-    expect(await flashText(t, okRes, cookie)).toContain('se añadió a la previa');
+  it('takes a confirmed player at once, and never one without MMR', async () => {
+    register(players[0]!);
+    const noMmr = newPlayer(t.repo, { name: 'Sin MMR', region: 'PE', mmr: null, accountId: null, notes: null, roles: [] });
+    expect(() => register(noMmr)).toThrow('Falta el MMR');
     const bad = await t.post(`${url}/participantes`, { playerId: String(noMmr.id) }, cookie);
-    expect(await flashText(t, bad, cookie)).toContain('no tiene MMR');
-    expect(t.repo.getDraftState(tournament.id)?.participants).toHaveLength(1);
+    expect(await flashText(t, bad, cookie)).toContain('no tiene una inscripción confirmada');
+    expect(t.repo.getDraftState(tournament.id)?.participants.map((p) => p.id)).toEqual([players[0]!.id]);
   });
 
   it('saves teams, cap and captains and ignores a legacy wheel mode field', async () => {
@@ -280,7 +286,9 @@ describe('previa: hardening', () => {
     await setup();
     t.repo.addDraftPick(tournament.id, 1, players[2]!.id);
     t.repo.updateDraftSettings(tournament.id, { pendingSlot: 2 });
-    const extra = t.repo.createPoolPlayer({ name: 'Extra', region: 'PE', mmr: 4000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+    const extra = newPlayer(t.repo, { name: 'Extra', region: 'PE', mmr: 4000, accountId: null, notes: null, roles: [2] });
+    register(extra);
+    t.repo.removeDraftParticipant(tournament.id, extra.id);
     t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
     const before = snapshot();
     const attempts: [string, Record<string, string>][] = [
@@ -297,9 +305,6 @@ describe('previa: hardening', () => {
       expect(await flashText(t, res, cookie), path).toContain(LOCKED);
       expect(snapshot(), path).toBe(before);
     }
-    const addJson = await t.post(`${url}/participantes?json=1`, { playerId: String(extra.id) }, cookie);
-    expect(addJson.status).toBe(400);
-    expect(await addJson.json()).toEqual({ ok: false, error: LOCKED });
     const spinJson = await t.post(`${url}/ruleta/girar?json=1`, {}, cookie);
     expect(spinJson.status).toBe(400);
     expect(await spinJson.json()).toEqual({ ok: false, error: LOCKED });
@@ -500,7 +505,7 @@ describe('previa: Judgment Day round 1 fixes', () => {
 
   it('JD-C-001: two overlapping assigns for one turn land only once, the loser gets a flash, never a 500', async () => {
     await setup();
-    const extra = t.repo.createPoolPlayer({ name: 'P11', region: 'PE', mmr: 3000, accountId: null, status: 'confirmado', notes: null, roles: [2] });
+    const extra = newPlayer(t.repo, { name: 'P11', region: 'PE', mmr: 3000, accountId: null, notes: null, roles: [2] });
     t.repo.addDraftParticipant(tournament.id, extra.id);
     for (const index of [2, 3, 4, 5]) pick(1, index); // Team A complete
     for (const index of [6, 7, 8]) pick(2, index); // Team B 4/5: direct turn
@@ -740,113 +745,12 @@ describe('previa: the admin 404 (L28)', () => {
   });
 });
 
-describe('previa: bulk add and the pool status (S12)', () => {
-  const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
-  const pool = (name: string, mmr: number | null, status: 'por_contactar' | 'confirmado' | 'en_duda' | 'descartado') =>
-    t.repo.createPoolPlayer({ name, region: 'PE', mmr, accountId: null, status, notes: null, roles: [1] });
-  const ids = () => (t.repo.getDraftState(tournament.id)?.participants ?? []).map((p) => p.id).sort((a, b) => a - b);
-  /** The opening tag of the add-dialog row of a player (the rows carry data-name). */
-  const rowTag = (html: string, name: string) => html.match(new RegExp(`<div class="draft-mrow"[^>]*data-name="${name}"[^>]*>`))?.[0] ?? '';
-
-  it('adds the valid players in one request and reports the invalid ones without aborting', async () => {
-    addParticipants([players[0]!.id]);
-    const noMmr = pool('Sin MMR', null, 'confirmado');
-    const res = await t.post(
-      `${url}/participantes/lote?json=1`,
-      { playerId: [String(players[1]!.id), String(noMmr.id), String(players[0]!.id), '99999', String(players[2]!.id)] },
-      cookie,
-    );
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
-      ok: true,
-      added: [
-        { id: players[1]!.id, name: 'P2' },
-        { id: players[2]!.id, name: 'P3' },
-      ],
-      failed: [
-        { id: noMmr.id, name: 'Sin MMR', error: 'Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.' },
-        { id: players[0]!.id, name: 'P1', error: 'P1 ya es participante.' },
-        { id: 99999, error: 'Ese jugador no existe en la bolsa.' },
-      ],
-    });
-    expect(ids()).toEqual([players[0]!.id, players[1]!.id, players[2]!.id].sort((a, b) => a - b));
-  });
-
-  it('answers the form version with a flash summary and a redirect', async () => {
-    const noMmr = pool('Sin MMR', null, 'confirmado');
-    const res = await t.post(`${url}/participantes/lote`, { playerId: [String(players[3]!.id), String(noMmr.id)] }, cookie);
-    expect(res.status).toBe(303);
-    expect(res.headers.get('location')).toBe(url);
-    const flash = await flashText(t, res, cookie);
-    expect(flash).toContain('Se añadió 1 jugador a la previa.');
-    expect(flash).toContain('No se pudo añadir 1: Sin MMR (Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.)');
-    expect(ids()).toEqual([players[3]!.id]);
-  });
-
-  it('refuses an empty list with a Spanish error and changes nothing', async () => {
-    const json = await t.post(`${url}/participantes/lote?json=1`, {}, cookie);
-    expect(json.status).toBe(400);
-    expect(await json.json()).toEqual({ ok: false, error: 'Elige al menos un jugador para añadir.' });
-    const form = await t.post(`${url}/participantes/lote`, {}, cookie);
-    expect(form.status).toBe(303);
-    expect(await flashText(t, form, cookie)).toContain('Elige al menos un jugador para añadir.');
-    expect(ids()).toEqual([]);
-  });
-
-  it('refuses the bulk add once the previa is confirmed', async () => {
-    t.repo.updateDraftSettings(tournament.id, { status: 'confirmed' });
-    const json = await t.post(`${url}/participantes/lote?json=1`, { playerId: [String(players[0]!.id), String(players[1]!.id)] }, cookie);
-    expect(json.status).toBe(400);
-    expect(await json.json()).toEqual({ ok: false, error: LOCKED });
-    const form = await t.post(`${url}/participantes/lote`, { playerId: String(players[0]!.id) }, cookie);
-    expect(form.status).toBe(303);
-    expect(await flashText(t, form, cookie)).toContain(LOCKED);
-    expect(ids()).toEqual([]);
-  });
-
-  it('shows the pool status in the add dialog and hides Descartado until its chip is enabled', async () => {
-    pool('Dudoso', 3500, 'en_duda');
-    pool('Fuera', 3600, 'descartado');
-    const html = await (await t.get(url, cookie)).text();
-    const dudoso = rowTag(html, 'Dudoso');
-    const fuera = rowTag(html, 'Fuera');
-    expect(dudoso).toContain('data-status="en_duda"');
-    expect(dudoso).not.toMatch(/\shidden[\s=>]/);
-    expect(fuera).toContain('data-status="descartado"');
-    expect(fuera).toMatch(/\shidden[\s=>]/);
-    expect(html).toContain('<span class="pill next draft-status">En duda</span>');
-    expect(html).toContain('<span class="pill off draft-status">Descartado</span>');
-    // Every status chip starts pressed except Descartado.
-    expect(html).toMatch(/aria-pressed="true" data-filter-status="confirmado"/);
-    expect(html).toMatch(/aria-pressed="true" data-filter-status="en_duda"/);
-    expect(html).toMatch(/aria-pressed="false" data-filter-status="descartado"/);
-    // The bulk button counts only what is visible: 10 + Dudoso, not Fuera.
-    expect(html).toContain('data-draft-bulk-open');
-    expect(html).toMatch(/Añadir los <span data-draft-bulk-count="true">11<\/span> filtrados/);
-  });
-
-  it('shows each participant pool status in the config list with every status chip pressed', async () => {
-    const dudoso = pool('Dudoso', 3500, 'en_duda');
-    addParticipants([players[0]!.id, dudoso.id]);
-    const html = await (await t.get(url, cookie)).text();
-    const list = html.slice(html.indexOf('data-draft-live="plist"'), html.indexOf('data-draft-live="ptotals"'));
-    expect(list).toMatch(/<li class="draft-prow"[^>]*data-name="Dudoso"[^>]*data-status="en_duda"|<li class="draft-prow"[^>]*data-status="en_duda"[^>]*data-name="Dudoso"/);
-    expect(list).toContain('<span class="pill next draft-status">En duda</span>');
-    expect(list).toContain('<span class="pill ok draft-status">Confirmado</span>');
-    // Every chip starts pressed, and the narrow card only lists the statuses somebody has.
-    const parts = html.slice(html.indexOf('id="participantes"'), html.indexOf('data-draft-live="plist"'));
-    expect(parts).toMatch(/aria-pressed="true" data-filter-status="en_duda"/);
-    expect(parts).toMatch(/aria-pressed="true" data-filter-status="confirmado"/);
-    expect(parts).not.toContain('data-filter-status="descartado"');
-  });
-});
-
 describe('previa: rounds, reverse queue and SALTAR (S5)', () => {
   const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
   // Three teams led by P1, P2, P3; P4-P10 plus five extras are free to pick.
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      t.repo.createPoolPlayer({ name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));
@@ -1143,7 +1047,7 @@ describe('previa: the kind of each round is chosen (T23)', () => {
   // Three teams led by P1, P2, P3; P4-P10 plus five extras are free to pick.
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      t.repo.createPoolPlayer({ name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));
@@ -1285,7 +1189,7 @@ describe('previa: invalidating the latest round (T23)', () => {
   const LOCKED = 'La previa está confirmada: reábrela para hacer cambios.';
   const setup = async () => {
     const extras = [11, 12, 13, 14, 15].map((n) =>
-      t.repo.createPoolPlayer({ name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, status: 'confirmado', notes: null, roles: [2] }),
+      newPlayer(t.repo, { name: `P${n}`, region: 'PE', mmr: 3000 + n * 100, accountId: null, notes: null, roles: [2] }),
     );
     players = [...players, ...extras];
     addParticipants(players.map((p) => p.id));

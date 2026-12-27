@@ -243,13 +243,13 @@ describe('one global save', () => {
 describe('while a save is running', () => {
   const script = readFileSync(new URL('../public/admin.js', import.meta.url), 'utf8');
 
-  it('the table sits in a region with a themed busy overlay next to it, hidden until a save starts', async () => {
+  it('the teams sit in a region with a themed busy overlay next to it, hidden until a save starts', async () => {
     const body = await (await t.get(`/admin/t/${tournament.id}/equipos`, cookie)).text();
     expect(body).toContain('<div class="table-region" data-busy-region="true">');
     expect(body).toContain('<div class="busy-overlay" data-busy="true" hidden="" role="status"');
     expect(body).toContain('Guardando cambios…');
     expect(body).toContain('data-busy-progress');
-    expect(body.indexOf('data-busy-region')).toBeLessThan(body.indexOf('class="cards teams"'));
+    expect(body.indexOf('data-busy-region')).toBeLessThan(body.indexOf('class="team-grid"'));
   });
 
   it('uploads with XMLHttpRequest to report progress, and blocks the table, dialogs and Enter while it runs', () => {

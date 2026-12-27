@@ -8,6 +8,7 @@ import { configRoutes } from './routes/config.js';
 import { dotaRoutes } from './routes/dota.js';
 import { fixtureRoutes } from './routes/fixture.js';
 import { observerRoutes } from './routes/observers.js';
+import { playerRecordRoutes } from './routes/player-record.js';
 import { poolRoutes } from './routes/pool.js';
 import { previaRoutes } from './routes/previa.js';
 import { errorPage } from '../http-errors.js';
@@ -22,6 +23,12 @@ import { streamRoutes } from './routes/stream.js';
 import { teamRoutes } from './routes/teams.js';
 import { tournamentListRoutes } from './routes/tournaments.js';
 import { userRoutes } from './routes/users.js';
+import { paymentRoutes } from './routes/payments.js';
+import { paymentMethodRoutes } from './routes/payment-methods.js';
+import { registrationRoutes } from './routes/registrations.js';
+
+/** Screens with payments, accounts and emails of the players. */
+const PRIVATE_PATH = /^\/admin\/(pagos|jugadores|medios-de-pago|t\/\d+\/inscritos)(\/|$)/;
 
 /** Everything mounted under /admin. */
 export function adminApp(deps: Deps) {
@@ -32,6 +39,9 @@ export function adminApp(deps: Deps) {
     c.res.headers.set('X-Frame-Options', 'DENY');
     c.res.headers.set('X-Robots-Tag', 'noindex, nofollow');
     c.res.headers.set('Content-Security-Policy', "frame-ancestors 'none'");
+    // Going back shows how things are now, and nothing at all once signed out. Not for a form answered with its mistakes:
+    // the browser could not show that page again without sending the form again.
+    if (c.req.method === 'GET' && PRIVATE_PATH.test(c.req.path) && !c.res.headers.has('Cache-Control')) c.res.headers.set('Cache-Control', 'private, no-store');
   });
   app.use('*', sameOriginGuard({ trustProxy: deps.config.trustProxy }));
   // No admin yet: the only way in is the one-time setup form.
@@ -67,10 +77,13 @@ export function adminApp(deps: Deps) {
   app.route('/', userRoutes(deps));
   app.route('/', observerRoutes(deps));
   app.route('/', poolRoutes(deps));
+  app.route('/', playerRecordRoutes(deps));
+  app.route('/', paymentRoutes(deps));
+  app.route('/', paymentMethodRoutes(deps));
   app.route('/', captureRoutes(deps));
   app.route('/', accountRoutes(deps));
   app.route('/', tournamentListRoutes(deps));
-  for (const routes of [configRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes, previaRoutes]) app.route('/t/:tid', routes(deps));
+  for (const routes of [configRoutes, registrationRoutes, streamRoutes, rulesRoutes, bannerRoutes, teamRoutes, fixtureRoutes, resultRoutes, playoffRoutes, dotaRoutes, previaRoutes]) app.route('/t/:tid', routes(deps));
   app.notFound((c) => c.html(errorPage({ status: 404, area: 'admin' }), 404));
   return app;
 }

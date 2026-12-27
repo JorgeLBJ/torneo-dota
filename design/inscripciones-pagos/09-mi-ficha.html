@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mi ficha · Mockup</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../../public/site.css">
+<link rel="stylesheet" href="assets/portal.css">
+<link rel="stylesheet" href="assets/mock.css">
+<style>
+/* Room for the accents of the gradient-clipped titles. */
+.pt-head h1{line-height:1.2}
+.ficha{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;align-items:start}
+/* Assigned data: a plate, not a form */
+.plate{display:grid;gap:20px;padding:24px;border:1px solid var(--line-2);background:linear-gradient(180deg,rgba(200,170,110,.08),transparent 55%)}
+.plate h2{display:flex;gap:10px;align-items:center}
+.plate h2 .mi{color:var(--gold)}
+.rank{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;padding-bottom:18px;border-bottom:1px solid var(--line-2)}
+.medal{position:relative;width:104px;height:104px}
+.medal img{position:absolute;inset:0;width:100%;height:100%}
+.medal.none{border:2px dashed var(--line-2);border-radius:50%}
+.rank strong{display:block;font:900 40px/1.05 var(--fd);color:var(--gold-hi);font-variant-numeric:tabular-nums}
+.rank span{display:block;color:var(--muted)}
+.rank .wait strong{font-size:26px}
+.roles{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.roles .pt-tag{color:var(--fg)}
+.fix{display:grid;gap:10px}
+.fix p{margin:0;color:var(--muted);font-size:14px}
+.mine{display:grid;gap:20px}
+.mine .pt-card{display:grid;gap:18px}
+.plate .pt-kv dd .pt-tag{margin-left:8px}
+.field-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mail{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;justify-content:space-between}
+.mail b{overflow-wrap:anywhere;font-size:17px}
+.mail span:first-child{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;min-width:0}
+.pt-field input.code{font:700 30px/1 var(--fl);letter-spacing:.45em;text-indent:.45em;text-align:center;font-variant-numeric:tabular-nums}
+.note{margin:0;color:var(--muted);font-size:14px;overflow-wrap:anywhere}
+.code-link{justify-self:start;min-height:44px;padding:6px 0;border:0;background:none;color:var(--gold-hi);font:600 15px/1.2 var(--fl);text-decoration:underline;cursor:pointer}
+.code-link:disabled{color:var(--muted);text-decoration:none;cursor:not-allowed}
+.flow{padding-top:18px;border-top:1px solid var(--line)}
+.saved:empty{display:none}
+.saved{margin:0;display:inline-flex;gap:6px;align-items:center;color:#a5e38b;font-size:15px}
+@media (max-width:760px){.ficha{grid-template-columns:minmax(0,1fr)}.plate{padding:18px}.medal{width:84px;height:84px}.rank strong{font-size:34px}}
+.mmr-note{margin:0;color:var(--muted);font-size:14px}
+.mmr-note .pt-tag{margin-right:6px}
+</style>
+</head>
+<body data-surface="player" data-active="ficha" data-mock="09">
+<main>
+<div class="pt-head">
+  <h1>Mi ficha</h1>
+  <p>Así apareces en los torneos.</p>
+</div>
+
+<div class="ficha">
+  <section class="plate" aria-labelledby="org-title">
+    <h2 class="pt-h2" id="org-title"><span data-icon="lock"></span> Solo lo cambia el organizador</h2>
+    <div class="rank">
+      <div class="medal" id="medal"></div>
+      <div><span>MMR</span><strong id="mmr"></strong><span id="medal-name"></span></div>
+    </div>
+    <p class="mmr-note" data-state="pendiente"><span class="pt-tag wait">Por corroborar</span> Es el MMR que indicaste al crear tu cuenta. El organizador lo revisa y puede corregirlo. No frena tu inscripción ni tu pago.</p>
+    <dl class="pt-kv">
+      <div><dt>Nombre en el torneo</dt><dd id="nick"></dd></div>
+      <div><dt>Roles</dt><dd class="roles" data-state="completa correo" id="roles"></dd><dd data-state="pendiente">Sin asignar</dd></div>
+      <div><dt>Región</dt><dd>Perú (PE)</dd></div>
+      <div data-state="completa correo"><dt>ID de Dota</dt><dd><span class="num" id="dota"></span><span class="pt-tag ok">Corroborado</span></dd></div>
+    </dl>
+    <div class="fix">
+      <p>Tu nombre en el torneo es el apodo que tenías en Dota al registrarte. Para cambiarlo, o si algo no está bien, pídelo al organizador.</p>
+      <a class="pt-btn" href="#" data-wa>Pedir corrección por WhatsApp</a>
+    </div>
+  </section>
+
+  <div class="mine">
+    <section class="pt-card" aria-labelledby="you-title" data-state="pendiente">
+      <h2 class="pt-h2" id="you-title">Tu ID de Dota</h2>
+      <form class="pt-form" data-saved="Cambios guardados" novalidate>
+        <div class="pt-field">
+          <span class="field-head"><label for="dota-own">ID de Dota</label><span class="pt-tag wait">Por corroborar</span></span>
+          <input id="dota-own" class="num" inputmode="numeric" aria-describedby="dota-own-help">
+          <span class="err" id="dota-own-err" role="alert" hidden>Escribe tu ID de Dota. Es obligatorio y solo lleva números.</span>
+          <small id="dota-own-help">Obligatorio. El organizador lo corroborará para saber que eres tú. Puedes cambiarlo mientras no esté corroborado.</small>
+        </div>
+        <div class="pt-actions"><button type="submit" class="pt-btn pri">Guardar cambios</button><p class="saved" role="status"></p></div>
+      </form>
+    </section>
+    <section class="pt-card" aria-labelledby="mail-title">
+      <h2 class="pt-h2" id="mail-title">Correo</h2>
+      <div class="mail">
+        <span><b id="mail"></b><span class="pt-tag ok">Verificado</span></span>
+        <button type="button" class="pt-btn" data-state="completa pendiente" data-goto="correo">Cambiar correo</button>
+      </div>
+      <p class="saved" id="mail-saved" role="status"></p>
+      <form class="pt-form flow" id="send-code" novalidate data-state="correo">
+        <label class="pt-field">Correo nuevo<input id="new-mail" type="email" autocomplete="email" autocapitalize="none" spellcheck="false"><small>Entrarás con el nuevo cuando lo verifiques. Hasta entonces sigue valiendo el actual.</small></label>
+        <div class="pt-field"><label for="mail-pass">Contraseña actual</label><div class="pass-line"><input id="mail-pass" type="password" autocomplete="current-password" aria-describedby="mail-pass-help"><button type="button" class="show-pass" data-show="mail-pass" aria-pressed="false">Mostrar</button></div><small id="mail-pass-help">Así nadie más puede quedarse con tu cuenta.</small></div>
+        <div class="pt-actions"><button type="submit" class="pt-btn">Enviar código</button><button type="button" class="pt-btn" data-cancel>Cancelar</button></div>
+      </form>
+      <form class="pt-form flow" id="verify" novalidate hidden>
+        <p class="note" id="sent-note" role="status"></p>
+        <label class="pt-field">Código de verificación<input id="code" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></label>
+        <div class="pt-actions"><button type="submit" class="pt-btn pri">Verificar correo</button><button type="button" class="pt-btn" data-cancel>Cancelar</button></div>
+        <p class="note">¿No te llega? Revisa la carpeta de spam.</p>
+        <button type="button" class="code-link" disabled>Enviar otro código</button>
+        <p class="note">Podrás pedirlo en 45 segundos.</p>
+      </form>
+    </section>
+    <section class="pt-card" aria-labelledby="pass-title">
+      <h2 class="pt-h2" id="pass-title">Contraseña</h2>
+      <form class="pt-form" data-saved="Contraseña cambiada" novalidate>
+        <div class="pt-two">
+          <div class="pt-field"><label for="pass-now">Contraseña actual</label><div class="pass-line"><input id="pass-now" type="password" autocomplete="current-password"><button type="button" class="show-pass" data-show="pass-now" aria-pressed="false">Mostrar</button></div></div>
+          <div class="pt-field"><label for="pass-new">Contraseña nueva</label><div class="pass-line"><input id="pass-new" type="password" minlength="8" autocomplete="new-password"><button type="button" class="show-pass" data-show="pass-new" aria-pressed="false">Mostrar</button></div></div>
+        </div>
+        <div class="pt-actions"><button type="submit" class="pt-btn">Cambiar contraseña</button><p class="saved" role="status"></p></div>
+      </form>
+    </section>
+  </div>
+</div>
+</main>
+<script src="assets/mock.js"></script>
+<script>
+(() => {
+  const { byName, num, medal, icon, ROLES } = MOCK;
+  const $ = (id) => document.getElementById(id);
+  const me = { ...byName('Nayra'), roles: [2, 4] };
+  const m = medal(me.mmr);
+  $('medal').innerHTML = `<img src="../../public/ranks/rank-${m.tier}.png" alt="Medalla ${m.label}">`;
+  $('mmr').textContent = num(me.mmr);
+  $('medal-name').textContent = m.label;
+  $('roles').innerHTML = me.roles.map((r) => `<span class="pt-tag">${ROLES[r][1]}</span>`).join('');
+  $('dota').textContent = me.dotaId;
+  $('dota-own').value = me.dotaId || '';
+  $('nick').textContent = me.name;
+  $('mail').textContent = me.email;
+  $('new-mail').value = 'nayra.nueva@correo.example';
+  const sentNote = () => `Te enviamos un código de 6 dígitos a ${$('new-mail').value}. Vale por 10 minutos.`;
+  // The plate behind the email change stays as it was before opening it.
+  let base = 'completa';
+  const back = () => { history.replaceState(null, '', `#${base}`); dispatchEvent(new HashChangeEvent('hashchange')); };
+  // Second step: the note and the code form show up only once the code was sent.
+  $('send-code').addEventListener('submit', () => {
+    if (!MOCK.require({ 'new-mail': (v) => MOCK.RULES.mail(v) || (v.trim().toLowerCase() === $('mail').textContent ? 'Ese ya es tu correo.' : MOCK.mailOwner(v, byName(me.name)) ? MOCK.TAKEN.mail : ''), 'mail-pass': (v) => (v ? '' : 'Escribe tu contraseña actual.') })) return;
+    $('mail-pass').value = '';
+    $('send-code').hidden = true;
+    $('verify').hidden = false;
+    $('sent-note').textContent = sentNote();
+    $('code').value = '';
+    $('code').focus();
+  });
+  // The shared handler goes to the top; on a phone the new field would be left out of sight.
+  document.querySelector('.mail [data-goto="correo"]').addEventListener('click', () => setTimeout(() => { $('new-mail').scrollIntoView({ block: 'center' }); $('new-mail').focus({ preventScroll: true }); }, 0));
+  document.querySelectorAll('[data-cancel]').forEach((b) => b.addEventListener('click', back));
+  $('verify').addEventListener('submit', () => {
+    if (!MOCK.require({ code: MOCK.RULES.code })) return;
+    $('mail').textContent = $('new-mail').value.trim();
+    back();
+    $('mail-saved').innerHTML = `${icon('check', 17)} Correo cambiado`;
+  });
+  // While the data is unchecked, the top bar link keeps this same view.
+  document.addEventListener('mock:state', (e) => {
+    $('verify').hidden = true;
+    if (e.detail !== 'correo') base = e.detail;
+    else {
+      if (base === 'pendiente') {
+        document.querySelectorAll('[data-state]').forEach((el) => {
+          const states = el.dataset.state.split(' ');
+          el.hidden = el.dataset.goto === 'correo' || !(states.includes('pendiente') || (states.length === 1 && states[0] === 'correo'));
+        });
+      }
+    }
+    $('mail-saved').textContent = '';
+    document.querySelector('.pt-nav a[href^="09-mi-ficha.html"]').setAttribute('href', `09-mi-ficha.html#${base}`);
+  });
+  // The message carries the Dota ID as it is now, also after saving a new one.
+  const askForHelp = () => document.querySelectorAll('[data-wa]').forEach((a) => { a.target = '_blank'; a.rel = 'noopener'; a.href = MOCK.ORG.wa(`Hola, soy ${me.name} y quiero corregir un dato de mi ficha.${me.dotaId ? ` Mi ID de Dota es ${me.dotaId}.` : ''}`); });
+  askForHelp();
+  document.querySelectorAll('form[data-saved]').forEach((f) => {
+    f.addEventListener('submit', () => {
+      const own = f.querySelector('#dota-own');
+      const digits = own && /^\d+$/.test(own.value.trim());
+      const wrong = Boolean(own && own.offsetParent && (!digits || MOCK.ownerOf(own.value, byName(me.name))));
+      if (own) $('dota-own-err').textContent = digits ? MOCK.TAKEN.dota : 'Escribe tu ID de Dota. Es obligatorio y solo lleva números.';
+      if (own) { $('dota-own-err').hidden = !wrong; own.closest('.pt-field').classList.toggle('bad', wrong); own.setAttribute('aria-invalid', String(wrong)); }
+      if (wrong) { f.querySelector('.saved').textContent = ''; own.focus(); return; }
+      if (own) { me.dotaId = own.value.trim(); $('dota').textContent = me.dotaId; askForHelp(); }
+      if (f.querySelector('#pass-new')) {
+        f.querySelector('.saved').textContent = '';
+        if (!MOCK.require({ 'pass-now': (v) => (v ? '' : 'Escribe tu contraseña actual.'), 'pass-new': MOCK.RULES.pass })) return;
+        f.querySelectorAll('.pass-line input').forEach((input) => { input.value = ''; });
+      }
+      f.querySelector('.saved').innerHTML = `${icon('check', 17)} ${f.dataset.saved}`;
+    });
+    f.addEventListener('input', () => { f.querySelector('.saved').textContent = ''; });
+  });
+})();
+</script>
+</body>
+</html>

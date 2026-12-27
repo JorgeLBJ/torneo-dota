@@ -362,7 +362,7 @@ export function parseDraftSettings(input: { teams: string; mmrCap: string }): Ch
 
 /** A participant can join only with an MMR: without it there is no cap to respect. */
 export function canJoinDraft(player: { mmr: number | null }): Checked<true> {
-  return player.mmr === null ? fail('Ese jugador no tiene MMR: regístralo en la bolsa antes de añadirlo.') : ok(true);
+  return player.mmr === null ? fail('Ese jugador no tiene MMR: escríbelo en su ficha antes de añadirlo.') : ok(true);
 }
 
 /**
@@ -516,7 +516,7 @@ export function checkSkip(state: DraftState, typed: string): Checked<DraftSkip> 
   return ok({ round: round.number, slot: pending });
 }
 
-/** A pick has to be a free participant of the pool and go to the team that won the wheel. */
+/** A pick has to be a free participant and go to the team that won the wheel. */
 export function checkPick(state: DraftState, slot: number, playerId: number): Checked<DraftPlayer> {
   if (state.settings.pendingSlot === null) return fail('Primero gira la ruleta para saber qué equipo elige.');
   if (state.settings.pendingSlot !== slot) return fail(`Ahora elige ${teamLabel(state, state.settings.pendingSlot)}.`);

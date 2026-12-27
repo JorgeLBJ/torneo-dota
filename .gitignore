@@ -6,3 +6,4 @@ dist/
 *.db-shm
 .env
 .playwright-mcp/
+.DS_Store

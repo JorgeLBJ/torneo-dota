@@ -5,6 +5,7 @@ import Database from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { migrate } from '../src/db/migrate.js';
 import { MIGRATIONS_DIR } from '../src/db/open.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 let dir: string | undefined;
 afterEach(() => {
@@ -38,7 +39,7 @@ describe('007_exclusive_emblem', () => {
     ]);
     // The freed hero can be taken by another team right away.
     db.exec("UPDATE teams SET hero = 'chaos_knight' WHERE code = 'D'");
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
     db.close();
   });
 });

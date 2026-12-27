@@ -5,7 +5,7 @@
   var app = document.getElementById('app');
   if (!app) return;
 
-  var TABS = ['previa', 'partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
+  var TABS = ['inscritos', 'previa', 'partidos', 'envivo', 'posiciones', 'playoffs', 'reglas'];
   // The previa's own view (equipos / libres) and its free-players controls live here, so a live refresh keeps them.
   var previa = { view: 'equipos', role: '', sort: 'mmr', q: '' };
   var state = { tab: tabFromHash() || defaultTab(), filter: '' };
@@ -253,6 +253,10 @@
     each('.days > .round .when', function (el) {
       instants.push(el.getAttribute('data-start'), el.getAttribute('data-end'));
     });
+    // Registrations close by the clock too.
+    each('.join[data-closes]', function (el) {
+      instants.push(el.getAttribute('data-closes'));
+    });
     // Compare against the server's clock: a visitor whose own clock is off would otherwise flip the tags at the wrong time.
     var stamp = app.querySelector('[data-server-now]');
     var offset = window.SiteCore.clockOffset(stamp && stamp.getAttribute('data-server-now'), Date.now());
@@ -344,6 +348,7 @@
     var y = window.scrollY;
     if (!(window.SiteCore && patchRegions(html))) app.innerHTML = html;
     apply();
+    if (window.Account) window.Account.refresh();
     window.scrollTo(x, y);
     if (window.MatchDetail) window.MatchDetail.refresh();
   }

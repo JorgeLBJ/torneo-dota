@@ -8,6 +8,7 @@ import { MIGRATIONS_DIR, openDatabase } from '../src/db/open.js';
 import { createRepository } from '../src/db/repository.js';
 import { FORMAT_INFO, TOURNAMENT_FORMATS, isTournamentFormat } from '../src/domain/formats.js';
 import { describeStatus, loadState } from '../src/services/state.js';
+import { LATEST_SCHEMA } from './helpers/schema.js';
 
 let dir: string | undefined;
 afterEach(() => {
@@ -40,7 +41,7 @@ describe('016_tournament_format', () => {
     migrate(db, dir);
     db.exec("INSERT INTO tournaments (name, slug, semifinal_games, final_games) VALUES ('Old', 'old', 3, 5)");
     migrate(db, MIGRATIONS_DIR);
-    expect(db.pragma('user_version', { simple: true })).toBe(26);
+    expect(db.pragma('user_version', { simple: true })).toBe(LATEST_SCHEMA);
     const repo = createRepository(db);
     expect(repo.getTournamentBySlug('old')).toMatchObject({ format: 'league_playoffs', semifinalGames: 3, finalGames: 5 });
   });
