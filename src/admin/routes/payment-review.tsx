@@ -6,7 +6,7 @@ import { isPayMethod } from '../../domain/registrations.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify, sendReminder, unreachable, type Delivery, type Notice } from '../../services/notices.js';
-import { keepChoices, keepMmr, newerClaim, saveRecord } from '../../services/player-admin.js';
+import { keepChoices, keepMmr, newerClaim, rememberAnswer, saveRecord } from '../../services/player-admin.js';
 import {
   askCorrection,
   checkSeen,
@@ -145,20 +145,11 @@ export function paymentReviewRoutes(deps: Deps) {
       return show(c, registration, { corroborate: { values: valuesFor(repo.getPoolPlayer(registration.playerId)!), error: { field: 'dota', text: id.ok ? 'Falta el ID de Dota. Es el número de «amigo» del juego.' : id.error } } });
     }
     const answer = await askDota(deps.player, id.value);
-    // Read only now: the player may have changed their record while Dota answered.
-    const player = repo.getPoolPlayer(registration.playerId)!;
-    // Asking saves nothing about somebody else's ID: only the player's own is brought up to date.
-    if (answer.ok && id.value === player.accountId) {
-      repo.syncPoolPlayer(player.id, {
-        dotaNick: answer.summary.nick ?? player.dotaNick,
-        apiRankTier: answer.summary.rankTier,
-        apiLeaderboardRank: answer.summary.leaderboardRank,
-        apiSyncedAt: deps.now().toISOString(),
-      });
-    }
+    if (answer.ok) rememberAnswer(repo, registration.playerId, id.value, answer.summary, deps.now());
     return show(c, registration, {
       corroborate: {
-        values: valuesFor(player),
+        // Read only now: the player may have changed their record while Dota answered.
+        values: valuesFor(repo.getPoolPlayer(registration.playerId)!),
         answer: answer.ok ? answer.summary : { problem: answer.reason === 'missing' ? 'Dota no encuentra ese ID. Revísalo.' : 'Dota no responde ahora. Inténtalo de nuevo.' },
       },
     });

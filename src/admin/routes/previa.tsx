@@ -43,6 +43,7 @@ import {
 import { CAPTAIN_TEXT } from '../../db/captain-names.js';
 import { mmrMark, mmrPending } from '../../domain/pool.js';
 import type { Tournament } from '../../db/repository.js';
+import { isOver } from '../../services/state.js';
 import { assignPositions } from '../../services/double-elimination.js';
 import { dropStaleKinds, removeFromPrevia, reopenPrevia } from '../../services/previa.js';
 import type { AdminEnv, Deps } from '../context.js';
@@ -106,7 +107,7 @@ export function previaRoutes(deps: Deps) {
         medalCuts={repo.listMedalCuts()}
         teams={draftTeams(state)}
         confirmed={repo.listRegistrations({ tournamentId: tournament.id, state: 'confirmado' })}
-        unchecked={new Map(repo.listPoolPlayers().filter(mmrPending).map((player) => [player.id, mmrMark(player)]))}
+        unchecked={new Map((isOver(repo, tournament) ? [] : repo.listPoolPlayers().filter(mmrPending)).map((player) => [player.id, mmrMark(player)]))}
         review={repo.countRegistrations(tournament.id).revision}
         link={`${publicOrigin(c, deps.config)}/t/${tournament.slug}`}
         asking={positiveInt(c.req.query('quitar') ?? '') ?? undefined}

@@ -99,7 +99,7 @@ export function poolRoutes(deps: Deps) {
     let typed: CheckRow | undefined;
     if (player) {
       const accountId = (c.req.query('accountId') ?? '').slice(0, 10);
-      const lookup = await lookupDota(repo, deps.player, accountId, player.id);
+      const lookup = await lookupDota(repo, deps.player, accountId, player.id, deps.now);
       // Read again: the player may have chosen their roles or region while Dota answered.
       const current = repo.getPoolPlayer(player.id) ?? player;
       typed = {

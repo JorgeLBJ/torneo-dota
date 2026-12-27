@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer } from '../../db/repository.js';
 import { parseEmail } from '../../domain/accounts.js';
-import { isUnchecked } from '../../domain/pool.js';
+import { holdsMmr, isUnchecked, mmrToCheck } from '../../domain/pool.js';
 import { amountText, formatMoney } from '../../domain/registrations.js';
 import { shortDateTime } from '../../format/human.js';
 import { compose } from '../../mail/messages.js';
@@ -148,9 +148,12 @@ export function playerRecordRoutes(deps: Deps) {
     withPlayer(async (c, player) => {
       const open = c.req.query('abrir') === 'correo' ? 'correo' : undefined;
       if (!c.req.query('consultar')) return renderRecord(c, deps, player, { open });
-      const typed = keepChoices(queryValues(c, valuesOf(player)), c.req.query('was') ?? '', player);
-      const values = { ...typed, mmr: keepMmr(typed.mmr, c.req.query('asked'), player) };
-      return renderRecord(c, deps, player, { values, lookup: await lookupDota(repo, deps.player, values.accountId, player.id) });
+      const sent = queryValues(c, valuesOf(player));
+      const lookup = await lookupDota(repo, deps.player, sent.accountId, player.id, deps.now);
+      // Read again: the player may have changed their record or registered while Dota answered.
+      const current = repo.getPoolPlayer(player.id) ?? player;
+      const typed = keepChoices(sent, c.req.query('was') ?? '', current);
+      return renderRecord(c, deps, current, { values: { ...typed, mmr: keepMmr(typed.mmr, c.req.query('asked'), current) }, lookup });
     }),
   );
 
@@ -162,14 +165,19 @@ export function playerRecordRoutes(deps: Deps) {
       const check = str(body, 'accion') === 'corroborar';
       const dotaRequired = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
       // Drawn with an MMR waiting: saving anything else leaves the one in force, because only «Corroborar» decides on it.
-      const waits = !check && player.checkedAt !== null && player.mmr !== null && str(body, 'asked') !== '';
-      const parsed = parseRecord(repo, waits ? { ...values, mmr: String(player.mmr) } : values, { ownId: player.id, dotaRequired });
+      const held = !check && str(body, 'asked') !== '' && holdsMmr(player);
+      const parsed = parseRecord(repo, held ? { ...values, mmr: String(player.mmr) } : values, { ownId: player.id, dotaRequired });
       if (!parsed.ok) return renderRecord(c, deps, player, { values: { ...values, mmr: keepMmr(values.mmr, str(body, 'asked'), player) }, errors: parsed.errors, status: 400 });
       const saved = saveRecord(repo, player, parsed.value, c.get('admin').username, check ? { asked: str(body, 'asked') || null } : undefined);
       // The public pages show the name and the MMR.
       deps.events.registrationsChanged();
       if (check && isUnchecked(saved)) return back(c, player, 'warn', newerClaim(saved));
-      return back(c, player, 'ok', check ? 'Datos corroborados.' : `Cambios guardados.${waits && isUnchecked(saved) ? ' Su MMR sigue por corroborar.' : ''}`);
+      if (check) return back(c, player, 'ok', 'Datos corroborados.');
+      const waits = held && isUnchecked(saved);
+      if (held && ![player.mmr, mmrToCheck(player)].includes(Number(values.mmr))) {
+        return back(c, player, 'warn', `Cambios guardados, menos el MMR: sigue en ${player.mmr!.toLocaleString('es-PE')}${waits ? ' hasta que lo corrobores' : ''}.`);
+      }
+      return back(c, player, 'ok', `Cambios guardados.${waits ? ' Su MMR sigue por corroborar.' : ''}`);
     }),
   );
 

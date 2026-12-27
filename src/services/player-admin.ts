@@ -89,15 +89,31 @@ export function parseRecord(
 
 export type Lookup = { summary: PlayerSummary } | { error: string };
 
-/** What Dota says about the ID as typed; nothing is saved. Undefined when there is nothing to ask. */
-export async function lookupDota(repo: Repository, source: PlayerSource, raw: string, ownId: number): Promise<Lookup> {
+/** Asking saves nothing about somebody else's ID: only the player's own is brought up to date. */
+export function rememberAnswer(repo: Repository, playerId: number, accountId: number, summary: PlayerSummary, now: Date): void {
+  // Read only now: the player may have changed their record while Dota answered.
+  const player = repo.getPoolPlayer(playerId);
+  if (player?.accountId !== accountId) return;
+  repo.syncPoolPlayer(playerId, {
+    dotaNick: summary.nick ?? player.dotaNick,
+    apiRankTier: summary.rankTier,
+    apiLeaderboardRank: summary.leaderboardRank,
+    apiSyncedAt: now.toISOString(),
+  });
+}
+
+/** What Dota says about the ID as typed; nothing that was typed is saved. */
+export async function lookupDota(repo: Repository, source: PlayerSource, raw: string, ownId: number, now: () => Date): Promise<Lookup> {
   const id = parseAccountId(raw);
   if (!id.ok) return { error: id.error };
   if (id.value === null) return { error: 'Escribe el ID de Dota para consultarlo: es el número de «amigo» del juego.' };
   const owner = repo.findPoolPlayerByAccount(id.value);
   if (owner && owner.id !== ownId) return { error: `Ese ID de Dota ya es de ${owner.name}.` };
   const answer = await askDota(source, id.value);
-  if (answer.ok) return { summary: answer.summary };
+  if (answer.ok) {
+    rememberAnswer(repo, ownId, id.value, answer.summary, now());
+    return { summary: answer.summary };
+  }
   return { error: answer.reason === 'missing' ? 'Dota no encuentra ese ID.' : 'No se pudo consultar Dota ahora. Inténtalo de nuevo.' };
 }
 
@@ -144,7 +160,7 @@ export function saveRecord(
 
 /** Who corroborated with a form older than another registration has to know that the newer MMR still waits. */
 export function newerClaim({ name, mmr, mmrStated }: PoolPlayer): string {
-  const other = mmrStated !== null && mmrStated !== mmr;
-  const rest = other ? ` e indicó ${mmrStated.toLocaleString('es-PE')}: falta corroborarlo` : ': falta corroborar su MMR de hoy';
-  return `Guardaste ${(mmr ?? 0).toLocaleString('es-PE')} MMR, pero ${name} se inscribió otra vez${rest}.`;
+  // The other registration may be an admin's, by hand: then the last number the player said is an older one.
+  const last = mmrStated !== null && mmrStated !== mmr ? ` Lo último que indicó: ${mmrStated.toLocaleString('es-PE')}.` : '';
+  return `Guardaste ${(mmr ?? 0).toLocaleString('es-PE')} MMR, pero ${name} tiene otra inscripción desde que abriste la página: falta corroborar su MMR.${last}`;
 }

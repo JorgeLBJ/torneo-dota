@@ -253,6 +253,8 @@ describe('the screens of the admin', () => {
     const previa = await admin(`/admin/t/${tour.id}/previa`);
     expect(previa).toContain('MMR por corroborar: indicó 4,500');
     expect(previa).toContain('MMR por corroborar: 1 inscrito');
+    finish(t.repo, tour);
+    expect(await admin(`/admin/t/${tour.id}/previa`)).not.toMatch(/orroborar/);
   });
 
   it('puts the player back in «Por corroborar» and nowhere else', async () => {
@@ -350,7 +352,7 @@ describe('what the independent review found', () => {
     ];
     for (const [url, form] of posts) {
       const shown = await after(await t.post(url, form, sid));
-      expect(shown, url).toContain('Guardaste 4,500 MMR, pero Nayra se inscribió otra vez e indicó 4,800: falta corroborarlo.');
+      expect(shown, url).toContain('Guardaste 4,500 MMR, pero Nayra tiene otra inscripción desde que abriste la página: falta corroborar su MMR. Lo último que indicó: 4,800.');
       expect(shown, url).not.toMatch(/corroborados\.|Corroboraste a/);
     }
   });
@@ -427,5 +429,78 @@ describe('what the independent review found', () => {
     expect(await mine('/cuenta/ficha')).not.toContain('Solo lo cambia el organizador');
     expect(await mine('/cuenta/ficha')).toContain('En cada inscripción indicas tu MMR de hoy y el organizador lo corrobora.');
     expect(await admin(path())).not.toContain('el MMR solo los cambia un administrador');
+  });
+});
+
+describe('what the check of those corrections found', () => {
+  const path = () => `/admin/jugadores/${nayra.id}`;
+  const drawn = async () => {
+    const html = await (await t.get(path(), sid)).text();
+    const value = (name: string) => new RegExp(`<input[^>]*name="${name}"[^>]*value="([^"]*)"`).exec(html)![1]!;
+    return { html, fields: { name: value('name'), accountId: value('accountId'), mmr: value('mmr'), region: 'PE', was: value('was'), asked: value('asked') } };
+  };
+  const after = async (res: Response) => text(await (await t.get(res.headers.get('location')!, `${sid}; ${flashCookie(res)}`)).text());
+
+  it('keeps the MMR in force after the Dota ID is corrected, from the page as it is now and from an older one', async () => {
+    corroborated();
+    states(9000);
+    const { fields } = await drawn();
+    await t.post(path(), { ...fields, accountId: '100200399', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ mmr: 4310, checkedAt: null });
+    const now = await drawn();
+    expect(now.html).toContain('Guardar sin corroborar');
+    await t.post(path(), { ...now.fields, notes: 'Llega tarde', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ mmr: 4310, mmrStated: 9000, notes: 'Llega tarde' });
+    await t.post(path(), { ...fields, accountId: '100200399', notes: 'Otra nota', accion: 'guardar' }, sid);
+    expect(record()).toMatchObject({ mmr: 4310, mmrStated: 9000, notes: 'Otra nota' });
+  });
+
+  it('offers only «Corroborar» while the MMR is just the word of a new player', async () => {
+    states(4500);
+    expect((await drawn()).html).not.toContain('Guardar sin corroborar');
+  });
+
+  it('says that a typed MMR was not saved', async () => {
+    corroborated();
+    states(4500);
+    const { fields } = await drawn();
+    expect(await after(await t.post(path(), { ...fields, mmr: '4450', accion: 'guardar' }, sid))).toContain('Cambios guardados, menos el MMR: sigue en 4,310 hasta que lo corrobores.');
+    t.repo.setPlayerChecked(nayra.id, 'admin', record().recheckAt);
+    expect(await after(await t.post(path(), { ...fields, mmr: '4450', accion: 'guardar' }, sid))).toContain('Cambios guardados, menos el MMR: sigue en 4,310.');
+    expect(record().mmr).toBe(4310);
+  });
+
+  it('does not say that the player stated a number again when an admin registered them', async () => {
+    corroborated();
+    states(4500);
+    const { fields } = await drawn();
+    t.wait(60_000);
+    registerByHand(t.repo, another().id, record(), { method: 'exonerado', amount: 0, paidOn: null, note: 'Organiza', proof: null }, 'admin', t.clock.now);
+    const shown = await after(await t.post(path(), { ...fields, mmr: '4450', accion: 'corroborar' }, sid));
+    expect(shown).toContain('Guardaste 4,450 MMR, pero Nayra tiene otra inscripción desde que abriste la página: falta corroborar su MMR. Lo último que indicó: 4,500.');
+  });
+
+  it('remembers what Dota answered about their own ID, and nothing about another', async () => {
+    corroborated();
+    states(4310);
+    const medal = (rankTier: number) => t.dota.answers.set(100200300, { nick: 'Nayra', rankTier });
+    for (const [url, rankTier] of [[`/admin/jugadores?consultar=${nayra.id}&accountId=100200300&mmr=4310`, 80], [`${path()}?consultar=1&accountId=100200300&mmr=4310`, 65]] as const) {
+      medal(rankTier);
+      await t.get(url, sid);
+      expect(record().apiRankTier, url).toBe(rankTier);
+    }
+    t.dota.answers.set(100200399, { nick: 'Otro', rankTier: 11 });
+    await t.get(`${path()}?consultar=1&accountId=100200399&mmr=4310`, sid);
+    expect(record()).toMatchObject({ accountId: 100200300, apiRankTier: 65 });
+  });
+
+  it('does not warn about who was never corroborated in the payments of a tournament that is over', async () => {
+    const cup = another();
+    states(4310, cup);
+    const pending = `/admin/t/${cup.id}/inscritos?ver=pendientes`;
+    expect(await admin(pending)).toContain('ID de Dota y MMR por corroborar.');
+    finish(t.repo, cup);
+    expect(await admin(pending)).toContain('Nayra');
+    expect(await admin(pending)).not.toContain('por corroborar.');
   });
 });

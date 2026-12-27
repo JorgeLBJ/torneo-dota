@@ -1,7 +1,7 @@
 import type { FC } from 'hono/jsx';
 import type { MedalCutRow, MmrEntry, PlayerAccount, PoolPlayer, PoolRegion } from '../../db/repository.js';
 import type { PlayerSummary } from '../../dota/players.js';
-import { NAME_MAX, NOTES_MAX, isUnchecked, medalForMmr, medalFromRankTier, mmrPending, mmrStory, mmrToCheck } from '../../domain/pool.js';
+import { NAME_MAX, NOTES_MAX, holdsMmr, isUnchecked, medalForMmr, medalFromRankTier, mmrPending, mmrStory, mmrToCheck } from '../../domain/pool.js';
 import type { RegistrationState } from '../../domain/registrations.js';
 import type { Lookup, RecordErrors, RecordValues } from '../../services/player-admin.js';
 import { Select } from './parts.js';
@@ -224,7 +224,7 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
       </div>
       <div class="actions">
         {/* The first submit button is the one Enter presses: it never consults Dota nor decides on a waiting MMR. */}
-        {unchecked && player.checkedAt ? (
+        {unchecked && holdsMmr(player) ? (
           <button class="btn" type="submit" name="accion" value="guardar">
             Guardar sin corroborar
           </button>

@@ -33,16 +33,16 @@ export function registrationRoutes(deps: Deps) {
     const inState = (state: string) => entries.filter((entry) => entry.registration.state === state);
     const confirmed = inState('confirmado').sort((a, b) => (b.player.mmr ?? 0) - (a.player.mmr ?? 0));
     const observed = inState('observado').sort((a, b) => (a.registration.sentAt ?? '').localeCompare(b.registration.sentAt ?? ''));
-    const pending: PendingEntry[] = [...inState('revision'), ...observed].map((entry) => ({ ...entry, warnings: warnings(entry) }));
+    const pending: PendingEntry[] = [...inState('revision'), ...observed].map((entry) => ({ ...entry, warnings: warnings(entry, over) }));
     return { confirmed, pending };
   }
 
-  function warnings({ registration: r, player }: RosterEntry): string[] {
+  function warnings({ registration: r, player }: RosterEntry, over: boolean): string[] {
     const found: string[] = [];
     const twin = r.operation ? repo.findConfirmedOperation(r.operation, r.id) : undefined;
     if (twin) found.push(`La operación ${r.operation} ya la usó ${twin.playerName}.`);
     if (r.amount < r.fee) found.push(`Envió ${formatMoney(r.amount, r.currency)} y el costo es ${formatMoney(r.fee, r.currency)}.`);
-    if (isUnchecked(player)) found.push(`${player.checkedAt ? 'MMR' : 'ID de Dota y MMR'} por corroborar. No frena su inscripción.`);
+    if (!over && isUnchecked(player)) found.push(`${player.checkedAt ? 'MMR' : 'ID de Dota y MMR'} por corroborar. No frena su inscripción.`);
     return found;
   }
 
