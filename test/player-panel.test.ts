@@ -387,11 +387,11 @@ describe('my payments', () => {
 });
 
 describe('my record', () => {
-  const post = (path: string, form: Record<string, string>, as = cookie) => t.post(path, form, as);
+  const post = (path: string, form: Record<string, string | string[]>, as = cookie) => t.post(path, form, as);
 
   it('shows the competitive data as read only and the Dota ID form while it is not corroborated', async () => {
     let html = await page('/cuenta/ficha');
-    for (const text of ['Mi ficha', 'Solo lo cambia el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el MMR que indicaste al crear tu cuenta.', 'Sin asignar', 'Perú (PE)', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
+    for (const text of ['Mi ficha', 'Solo lo cambia el organizador', '4,310', 'Ancestral', '/assets/ranks/rank-6.png', 'Es el MMR que indicaste al crear tu cuenta.', 'action="/cuenta/ficha/roles"', 'action="/cuenta/ficha/dota"', 'nayra@correo.example', 'Verificado']) expect(html).toContain(text);
     expect(html).not.toContain('name="mmr"');
     expect(html).not.toContain('wa.me');
     t.repo.setHelpWhatsapp('+51 900 000 001');
@@ -401,6 +401,44 @@ describe('my record', () => {
     expect(html).toContain('https://wa.me/51900000001');
     expect(html).not.toContain('/cuenta/ficha/dota');
     expect(html).not.toContain('Es el MMR que indicaste');
+  });
+
+  it('lets the player choose their roles and region, corroborated or not, and nothing else', async () => {
+    const seen = listen();
+    const chosen = (html: string) => [...html.matchAll(/name="roles" value="(\d)" checked/g)].map((match) => match[1]);
+    t.repo.updatePoolPlayer(me.id, { ...t.repo.getPoolPlayer(me.id)!, notes: 'Llega tarde' });
+    t.repo.setPlayerChecked(me.id, 'admin');
+    const before = t.repo.getPoolPlayer(me.id)!;
+    expect(chosen(await page('/cuenta/ficha'))).toEqual([]);
+    const res = await post('/cuenta/ficha/roles', { roles: ['5', '4', '4', '9'], region: 'EU', mmr: '9999', name: 'Otro' });
+    expect([res.status, res.headers.get('location')]).toEqual([303, '/cuenta/ficha']);
+    expect(t.repo.getPoolPlayer(me.id)).toEqual({ ...before, roles: [4, 5], region: 'EU', updatedAt: expect.any(String) });
+    // The public page lists both, so whoever is looking at it gets them.
+    expect(seen).toHaveBeenCalledTimes(1);
+    const html = await page('/cuenta/ficha', `${cookie}; ${flashCookie(res)}`);
+    expect(html).toContain('Roles y región guardados');
+    expect(chosen(html)).toEqual(['4', '5']);
+    expect(html).toMatch(/<option value="EU" selected/);
+    await post('/cuenta/ficha/roles', { region: 'EU' });
+    expect(t.repo.getPoolPlayer(me.id)!.roles).toEqual([]);
+    expect(t.repo.getPoolPlayer(other.id)).toMatchObject({ roles: [], region: 'PE' });
+  });
+
+  it('refuses a region that is not in the list and keeps what was marked', async () => {
+    for (const region of ['', 'US']) {
+      const res = await post('/cuenta/ficha/roles', { roles: ['2'], region });
+      expect(res.status).toBe(400);
+      const html = await res.text();
+      expect(html).toContain('Elige tu región de la lista.');
+      expect(html).toMatch(/name="roles" value="2" checked/);
+    }
+    expect(t.repo.getPoolPlayer(me.id)).toMatchObject({ roles: [], region: 'PE' });
+  });
+
+  it('asks for the roles in the panel until there are some', async () => {
+    expect(await page('/cuenta')).toContain('Todavía no elegiste tus roles.');
+    await post('/cuenta/ficha/roles', { roles: ['1'], region: 'PE' });
+    expect(await page('/cuenta')).not.toContain('Todavía no elegiste tus roles.');
   });
 
   it('saves a new Dota ID only while nobody corroborated it', async () => {

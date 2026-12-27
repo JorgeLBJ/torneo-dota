@@ -36,6 +36,19 @@ export const valuesOf = (player: PoolPlayer): RecordValues => ({
   roles: player.roles.map(String),
 });
 
+/** The roles and region a form was drawn with, sent along with it as `was`. */
+export const choicesOf = ({ region, roles }: Pick<PoolPlayer, 'region' | 'roles'>): string => `${region ?? ''}|${roles.join(',')}`;
+
+/** The player may choose theirs while an admin has the form open: whatever the admin left as it was drawn stays as the player has it now. */
+export function keepChoices<T extends Pick<RecordValues, 'region' | 'roles'>>(typed: T, was: string, player: PoolPlayer): T {
+  const [region, roles] = was.split('|');
+  return {
+    ...typed,
+    region: typed.region === region ? (player.region ?? typed.region) : typed.region,
+    roles: normalizeRoles(typed.roles).join(',') === roles ? player.roles.map(String) : typed.roles,
+  };
+}
+
 /** `ownId`: the player the record is about. `dotaRequired`: the message for an empty Dota ID. */
 export function parseRecord(
   repo: Repository,

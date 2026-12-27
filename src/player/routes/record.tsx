@@ -1,9 +1,9 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { readBody, str, type Body } from '../../admin/form.js';
+import { readBody, str, strList, type Body } from '../../admin/form.js';
 import { hashPassword, verifyPassword } from '../../auth/password.js';
 import { parseEmail, parseNewPassword } from '../../domain/accounts.js';
-import { medalForMmr } from '../../domain/pool.js';
+import { medalForMmr, normalizeRoles } from '../../domain/pool.js';
 import { clientKey } from '../../security.js';
 import { askDota, DOTA_TAKEN, EMAIL_TAKEN, parseOwnDotaId, playerWithDotaId, profileOf } from '../../services/accounts.js';
 import { helpLink } from '../../services/help-contact.js';
@@ -19,14 +19,14 @@ const CHECKED = 'Tu ID ya está corroborado: solo lo cambia el organizador.';
 /** Passwords are never trimmed. */
 const secret = (body: Body, key: string): string => (typeof body[key] === 'string' ? (body[key] as string) : '');
 
-/** The player's record: what the organizer decides, and the little the player may change. */
+/** The player's record: what the organizer decides, and what the player may change. */
 export function recordRoutes(deps: PlayerDeps) {
   const app = new Hono<PlayerEnv>();
-  const { repo, limits, now } = deps;
+  const { repo, events, limits, now } = deps;
 
   const recordPage = (
     c: Context<PlayerEnv>,
-    over: { errors?: RecordErrors; dota?: string; email?: string; status?: 400 | 409 | 429 | 503 } = {},
+    over: { errors?: RecordErrors; dota?: string; choices?: { roles: number[]; region: string }; email?: string; status?: 400 | 409 | 429 | 503 } = {},
   ) => {
     const player = c.get('player');
     const help = helpLink(repo, `Hola, soy ${player.name} y quiero corregir un dato de mi ficha.${player.accountId ? ` Mi ID de Dota es ${player.accountId}.` : ''}`);
@@ -35,7 +35,8 @@ export function recordRoutes(deps: PlayerDeps) {
         player={player}
         flash={takeFlash(c)}
         medal={medalForMmr(player.mmr, repo.listMedalCuts())}
-        region={repo.listPoolRegions().find((region) => region.code === player.region)?.label}
+        regions={repo.listPoolRegions()}
+        choices={over.choices ?? { roles: player.roles, region: player.region ?? '' }}
         help={help}
         dota={over.dota ?? String(player.accountId ?? '')}
         email={over.email}
@@ -46,6 +47,18 @@ export function recordRoutes(deps: PlayerDeps) {
   };
 
   app.get('/ficha', (c) => recordPage(c));
+
+  app.post('/ficha/roles', async (c) => {
+    const body = await readBody(c);
+    const choices = { roles: normalizeRoles(strList(body, 'roles')), region: str(body, 'region') };
+    if (!repo.listPoolRegions().some((region) => region.code === choices.region)) return recordPage(c, { errors: { region: 'Elige tu región de la lista.' }, choices, status: 400 });
+    const player = repo.getPoolPlayer(c.get('player').id)!;
+    repo.updatePoolPlayer(player.id, { ...player, ...choices });
+    // The public page of a tournament lists both.
+    events.registrationsChanged();
+    setFlash(c, 'ok', 'Roles y región guardados');
+    return c.redirect('/cuenta/ficha', 303);
+  });
 
   app.post('/ficha/dota', async (c) => {
     const typed = str(await readBody(c), 'dota').slice(0, 20);

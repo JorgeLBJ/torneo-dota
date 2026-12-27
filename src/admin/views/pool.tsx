@@ -7,6 +7,7 @@ import { Select } from './parts.js';
 import {
   BlockedTag,
   CheckTag,
+  DrawnChoices,
   FieldError,
   MatchNote,
   MedalBadge,
@@ -231,6 +232,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
             <li id={`jugador-${player.id}`}>
               <form method="post" action={`/admin/jugadores/${player.id}/corroborar`}>
                 <input type="hidden" name="ver" value="porcorroborar" />
+                <DrawnChoices player={{ ...player, region: player.region ?? DEFAULT_REGION }} />
                 <div class="who-col">
                   <Who player={player} />
                   <span>

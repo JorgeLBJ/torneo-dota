@@ -6,7 +6,7 @@ import { shortDateTime } from '../../format/human.js';
 import { compose } from '../../mail/messages.js';
 import { sendQuietly } from '../../mail/send.js';
 import { publicOrigin } from '../../security.js';
-import { checkNewEmail, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
+import { checkNewEmail, keepChoices, lookupDota, parseRecord, saveRecord, valuesOf, type Lookup, type RecordErrors, type RecordValues } from '../../services/player-admin.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { rawStr, readBody, str, strList, type Body } from '../form.js';
 import { setFlash } from '../flash.js';
@@ -147,7 +147,7 @@ export function playerRecordRoutes(deps: Deps) {
     withPlayer(async (c, player) => {
       const open = c.req.query('abrir') === 'correo' ? 'correo' : undefined;
       if (!c.req.query('consultar')) return renderRecord(c, deps, player, { open });
-      const values = queryValues(c, valuesOf(player));
+      const values = keepChoices(queryValues(c, valuesOf(player)), c.req.query('was') ?? '', player);
       return renderRecord(c, deps, player, { values, lookup: await lookupDota(repo, deps.player, values.accountId, player.id) });
     }),
   );
@@ -156,7 +156,7 @@ export function playerRecordRoutes(deps: Deps) {
     '/jugadores/:id{[0-9]+}',
     withPlayer(async (c, player) => {
       const body = await readBody(c);
-      const values = bodyValues(body);
+      const values = keepChoices(bodyValues(body), str(body, 'was'), repo.getPoolPlayer(player.id) ?? player);
       const check = str(body, 'accion') === 'corroborar';
       const dotaRequired = check ? 'Falta el ID de Dota. Es obligatorio para corroborar.' : 'Falta el ID de Dota. Es obligatorio.';
       const parsed = parseRecord(repo, values, { ownId: player.id, dotaRequired });
@@ -184,7 +184,7 @@ export function playerRecordRoutes(deps: Deps) {
           action: { label: 'Ir a mi ficha', url: `${publicOrigin(c, deps.config)}/cuenta/ficha` },
         }),
       );
-      const typed = bodyValues(body);
+      const typed = keepChoices(bodyValues(body), str(body, 'was'), updated);
       // What the admin had typed stays on screen, unsaved.
       const values = { ...valuesOf(updated), ...(typed.name ? typed : {}), ...(typed.mmr ? { mmr: typed.mmr } : {}), ...(typed.notes ? { notes: typed.notes } : {}), accountId: '' };
       const rejected = sent

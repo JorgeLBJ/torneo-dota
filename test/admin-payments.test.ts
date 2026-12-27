@@ -415,6 +415,13 @@ describe('corroborating from the review', () => {
     expect(text(await html(`/admin/pagos/${reg.id}`))).toContain('MMR corroborado 4,400 MMR.');
   });
 
+  it('keeps the roles and region the player chose while the review was open', async () => {
+    const was = /name="was" value="([^"]*)"/.exec(await html(`/admin/pagos/${reg.id}`))![1]!;
+    t.repo.updatePoolPlayer(nayra.id, { ...t.repo.getPoolPlayer(nayra.id)!, region: 'EU', roles: [3] });
+    await act('corroborar', { dota: '100200300', mmr: '4400', region: 'PE', was });
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ mmr: 4400, region: 'EU', roles: [3], checkedBy: 'admin' });
+  });
+
   it('refuses a missing ID, the ID of somebody else and a missing MMR', async () => {
     addToRegistry(t.repo, 'Otro', { accountId: 42 });
     const say = async (form: Record<string, string>) => text(await (await act('corroborar', { region: '', ...form })).text());

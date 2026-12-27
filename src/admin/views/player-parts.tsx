@@ -3,6 +3,7 @@ import type { PoolPlayer, PoolRegion } from '../../db/repository.js';
 import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey } from '../../domain/pool.js';
 import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
 import { Icon } from '../../icons.js';
+import { choicesOf } from '../../services/player-admin.js';
 
 // Pieces about a player that several admin screens draw the same way.
 
@@ -111,6 +112,9 @@ export const RegionOptions: FC<{ regions: PoolRegion[]; value: string }> = ({ re
     ))}
   </>
 );
+
+/** Beside the roles and the region of a form: what they were when it was drawn (see `keepChoices`). */
+export const DrawnChoices: FC<{ player: Pick<PoolPlayer, 'region' | 'roles'> }> = ({ player }) => <input type="hidden" name="was" value={choicesOf(player)} />;
 
 /** The five positions as checkboxes; `full` writes their names next to the number. */
 export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string }> = ({ roles, label, full, form }) => (

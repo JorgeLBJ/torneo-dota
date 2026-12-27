@@ -189,6 +189,19 @@ describe('jugadores: por corroborar (S3, S5)', () => {
     expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ accountId: null, dotaNick: null, region: 'PE', roles: [], checkedAt: null });
   });
 
+  it('keeps the roles and region the player chose while the admin had the list open', async () => {
+    const [nayra, omi] = [await signUp('Nayra', { accountId: 1 }), await signUp('Omi', { accountId: 2 })];
+    const html = await page(url);
+    const was = (id: number) => new RegExp(`action="/admin/jugadores/${id}/corroborar"[\\s\\S]*?name="was" value="([^"]*)"`).exec(html)![1]!;
+    for (const { id } of [nayra, omi]) t.repo.updatePoolPlayer(id, { ...t.repo.getPoolPlayer(id)!, region: 'EU', roles: [4] });
+    // Untouched in the form, as it was drawn: the player's choice stays.
+    await t.post(`${poolUrl}/${nayra.id}/corroborar`, form({ accountId: '1', region: 'PE', roles: [], was: was(nayra.id) }), cookie);
+    expect(t.repo.getPoolPlayer(nayra.id)).toMatchObject({ region: 'EU', roles: [4], mmr: 4500, checkedBy: 'admin' });
+    // Changed by the admin: that is what counts, field by field.
+    await t.post(`${poolUrl}/${omi.id}/corroborar`, form({ accountId: '2', region: 'PE', roles: ['1'], was: was(omi.id) }), cookie);
+    expect(t.repo.getPoolPlayer(omi.id)).toMatchObject({ region: 'EU', roles: [1] });
+  });
+
   it('corroborates with ID and MMR, keeping the history with the admin name', async () => {
     const nayra = await signUp('Nayra');
     t.wait(1000);

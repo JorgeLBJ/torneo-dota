@@ -1,12 +1,12 @@
 import { Hono, type Context } from 'hono';
-import type { RegistrationRow } from '../../db/repository.js';
+import type { PoolPlayer, RegistrationRow } from '../../db/repository.js';
 import { askingWarnings, correctionMessage, correctionReasons, isPending } from '../../domain/payment-review.js';
 import { normalizeRoles, parseAccountId, parseMmrInput } from '../../domain/pool.js';
 import { isPayMethod } from '../../domain/registrations.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify, sendReminder, unreachable, type Delivery, type Notice } from '../../services/notices.js';
-import { saveRecord } from '../../services/player-admin.js';
+import { keepChoices, saveRecord } from '../../services/player-admin.js';
 import {
   askCorrection,
   checkSeen,
@@ -44,6 +44,11 @@ interface Show {
   corroborate?: Pick<CorroborateBox, 'values' | 'answer' | 'error'>;
   status?: 200 | 400;
 }
+
+const choices = (typed: { region: string; roles: string[] }, was: string, player: PoolPlayer) => {
+  const { region, roles } = keepChoices(typed, was, player);
+  return { region, roles: normalizeRoles(roles) };
+};
 
 /** The review of one payment, what the admin decides about it, and its screenshot: /admin/pagos/:id. */
 export function paymentReviewRoutes(deps: Deps) {
@@ -133,8 +138,7 @@ export function paymentReviewRoutes(deps: Deps) {
     const values = {
       dota: (c.req.query('dota') ?? '').trim(),
       mmr: (c.req.query('mmr') ?? '').trim(),
-      region: c.req.query('region') ?? '',
-      roles: normalizeRoles(c.req.queries('roles') ?? []),
+      ...choices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', player),
     };
     const id = parseAccountId(values.dota);
     if (!id.ok || id.value === null) {
@@ -266,7 +270,7 @@ export function paymentReviewRoutes(deps: Deps) {
 
   decision('corroborar', (c, registration, body) => {
     const player = repo.getPoolPlayer(registration.playerId)!;
-    const values = { dota: str(body, 'dota'), mmr: str(body, 'mmr'), region: str(body, 'region'), roles: normalizeRoles(strList(body, 'roles')) };
+    const values = { dota: str(body, 'dota'), mmr: str(body, 'mmr'), ...choices({ region: str(body, 'region'), roles: strList(body, 'roles') }, str(body, 'was'), player) };
     const wrong = (field: 'dota' | 'mmr', text: string) => show(c, registration, { corroborate: { values, error: { field, text } }, status: 400 });
     const dota = parseAccountId(values.dota);
     if (!dota.ok) return wrong('dota', dota.error);
