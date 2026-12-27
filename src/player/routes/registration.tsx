@@ -147,8 +147,7 @@ export function registrationRoutes(deps: PlayerDeps) {
     if (isFree(tournament)) {
       // Sent from a page opened while it still had a price: the payment must not vanish without a word.
       if (form.body.method !== undefined) {
-        setFlash(c, 'error', 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.');
-        return c.redirect(back, 303);
+        return registerPage(c, tournament, { mmr, alert: 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.', status: 400 });
       }
     } else {
       const read = checkPayment(form, methodsFor(repo, tournament).map((item) => item.method));

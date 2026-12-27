@@ -254,6 +254,12 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
                     <div class="dota-says" role="status">
                       {'error' in row.lookup ? <span class="err-text">{row.lookup.error}</span> : <Says summary={row.lookup.summary} mmr={row.mmr} cuts={cuts} />}
                     </div>
+                  ) : medalFromRankTier(player.apiRankTier) ? (
+                    <div class="dota-says">
+                      <span>Última consulta a Dota:</span>
+                      <MedalBadge medal={medalFromRankTier(player.apiRankTier)} />
+                      <MatchNote mmr={mmrToCheck(player)} rankTier={player.apiRankTier} cuts={cuts} />
+                    </div>
                   ) : null}
                 </div>
                 <div>
@@ -303,7 +309,7 @@ const DriftList: FC<ListProps> = ({ shown, cuts, drift }) => (
       {shown.length === 0 ? (
         <li>
           <p class="verify-empty">
-            {drift.lastSync ? 'Todos los MMR van con su medalla en Dota.' : 'Todavía no se consultó Dota. Usa «Actualizar desde Dota».'}
+            {drift.lastSync ? 'No hay ningún MMR por revisar.' : 'Todavía no se consultó Dota. Usa «Actualizar desde Dota».'}
           </p>
         </li>
       ) : (

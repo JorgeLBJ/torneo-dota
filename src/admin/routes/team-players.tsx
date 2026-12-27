@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import type { Repository, Tournament } from '../../db/repository.js';
+import { unmarked } from '../../domain/pool.js';
+import { isOver } from '../../services/state.js';
 import { boardVersion, builtByPrevia, saveTeamPlayers } from '../../services/team-players.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
@@ -8,7 +10,8 @@ import type { Board } from '../views/team-players.js';
 
 /** Everything the bench and the team cards show. */
 export function teamBoard(repo: Repository, tournament: Tournament): Board {
-  const members = repo.listTeamPlayers(tournament.id);
+  const shown = isOver(repo, tournament) ? unmarked : <T,>(player: T): T => player;
+  const members = repo.listTeamPlayers(tournament.id).map(shown);
   let free: Board['free'] = null;
   if (!builtByPrevia(repo, tournament)) {
     const placed = new Set(members.map((member) => member.playerId));
@@ -16,7 +19,8 @@ export function teamBoard(repo: Repository, tournament: Tournament): Board {
     free = repo
       .listPoolPlayers()
       .filter((player) => confirmed.has(player.id) && !placed.has(player.id))
-      .sort((a, b) => (b.mmr ?? 0) - (a.mmr ?? 0));
+      .sort((a, b) => (b.mmr ?? 0) - (a.mmr ?? 0))
+      .map(shown);
   }
   return { tournament, teams: repo.listTeams(tournament.id), members, free, version: boardVersion(members), medalCuts: repo.listMedalCuts() };
 }

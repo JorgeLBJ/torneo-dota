@@ -1,7 +1,7 @@
 import type { Child, FC } from 'hono/jsx';
 import type { PaymentMethod, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
 import { bare, METHOD_INFO } from '../../domain/payment-methods.js';
-import type { MedalCut } from '../../domain/pool.js';
+import { mmrToCheck, type MedalCut } from '../../domain/pool.js';
 import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, OPERATION_MAX, PAY_METHODS, type PayMethod, seatsLeftText } from '../../domain/registrations.js';
 import { shortDate, shortDateTime, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
@@ -280,12 +280,14 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, mmr, cuts,
   const { tournament } = card;
   const free = card.price === 'Gratis';
   const action = registerPath(tournament.slug);
+  const known = mmr.value !== '' && mmr.value === String(mmrToCheck(player) ?? '');
+  const mmrHelp = `${known ? 'Es el último que tenemos. Si cambió, escribe el de hoy' : 'Escribe el que tienes hoy'}: el organizador lo corrobora en cada torneo.`;
   const today = (step?: number) => (
     <section class="pt-card">
       <h2 class="pt-h2">
         {step ? <i>{step}</i> : null} Tu MMR de hoy
       </h2>
-      <MmrField value={mmr.value} error={mmr.error} help="Es el último que tenemos. Si cambió, escribe el de hoy: el organizador lo corrobora en cada torneo." cuts={cuts} />
+      <MmrField value={mmr.value} error={mmr.error} help={mmrHelp} cuts={cuts} />
     </section>
   );
   return (

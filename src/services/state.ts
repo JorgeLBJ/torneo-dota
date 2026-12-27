@@ -87,11 +87,13 @@ export function loadState(repo: Repository, tournament: Tournament): TournamentS
 /** The winner of the tournament, or null while it is being played. */
 export const championOf = ({ bracket, doubleElimination }: TournamentState): number | null => (doubleElimination ? doubleElimination.championId : bracket.championId);
 
+export const isOver = (repo: Repository, tournament: Tournament): boolean => championOf(loadState(repo, tournament)) !== null;
+
 /** What a player can do right now. A tournament that has a champion takes nobody, however its registrations were left. */
 export function signupStatus(repo: Repository, tournament: Tournament, now: Date): Availability {
   const status = availability(tournament, repo.countRegistrations(tournament.id).confirmado, now);
   const open = status === 'abierta' || status === 'completa';
-  return open && championOf(loadState(repo, tournament)) !== null ? 'cerrada' : status;
+  return open && isOver(repo, tournament) ? 'cerrada' : status;
 }
 
 export interface StatusLabel {

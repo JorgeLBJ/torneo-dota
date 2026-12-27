@@ -1,12 +1,12 @@
 import { Hono, type Context } from 'hono';
 import type { PoolPlayer, RegistrationRow } from '../../db/repository.js';
 import { askingWarnings, correctionMessage, correctionReasons, isPending } from '../../domain/payment-review.js';
-import { mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput } from '../../domain/pool.js';
+import { isUnchecked, mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput } from '../../domain/pool.js';
 import { isPayMethod } from '../../domain/registrations.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify, sendReminder, unreachable, type Delivery, type Notice } from '../../services/notices.js';
-import { keepChoices, keepMmr, saveRecord } from '../../services/player-admin.js';
+import { keepChoices, keepMmr, newerClaim, saveRecord } from '../../services/player-admin.js';
 import {
   askCorrection,
   checkSeen,
@@ -284,8 +284,12 @@ export function paymentReviewRoutes(deps: Deps) {
     if (!mmr.ok) return wrong('mmr', mmr.error);
     const region = repo.listPoolRegions().some((item) => item.code === values.region) ? values.region : null;
     const { name, notes } = player;
-    saveRecord(repo, player, { name, notes, region, roles: values.roles, accountId: dota.value, mmr: mmr.value }, adminName(c), { asked: str(body, 'asked') || null });
+    const saved = saveRecord(repo, player, { name, notes, region, roles: values.roles, accountId: dota.value, mmr: mmr.value }, adminName(c), { asked: str(body, 'asked') || null });
     changed(registration);
+    if (isUnchecked(saved)) {
+      setFlash(c, 'warn', newerClaim(saved));
+      return c.redirect(reviewUrl(registration.id), 303);
+    }
     const said = registration.mmrDeclared ? registration.mmr : registration.mmrStated;
     const was = said !== null && said !== mmr.value ? ` (el jugador indicó ${said.toLocaleString('es-PE')})` : '';
     setFlash(c, 'ok', `Corroboraste a ${player.name}: ID de Dota ${dota.value}, ${mmr.value.toLocaleString('es-PE')} MMR${was}.`);

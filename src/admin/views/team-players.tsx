@@ -69,7 +69,8 @@ const Bench: FC<{ board: Board; free: BenchPlayer[] }> = ({ board, free }) => (
             <Medal mmr={player.mmr} cuts={board.medalCuts} />
             <b>{player.name}</b>
             <span class="num">{num(player.mmr)}</span>
-            {mmrPending(player) ? <OwnMmr player={player} /> : <small>{rolesText(player.roles)}</small>}
+            <small>{rolesText(player.roles)}</small>
+            <OwnMmr player={player} />
           </button>
           <MoveSelect player={player} teams={board.teams} />
           {mmrPending(player) ? (

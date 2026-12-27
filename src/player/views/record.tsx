@@ -22,11 +22,11 @@ export interface RecordPageProps {
   errors?: RecordErrors;
 }
 
-/** What only the organizer writes: a plate, not a form. */
+/** What the organizer looks after: a plate, not a form. */
 const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player, medal, help }) => (
   <section class="plate" aria-labelledby="org-title">
     <h2 class="pt-h2" id="org-title">
-      <Icon name="lock" /> Solo lo cambia el organizador
+      <Icon name="lock" /> Lo revisa el organizador
     </h2>
     <div class="plate-rank">
       {medal ? (
@@ -60,7 +60,7 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player,
       ) : null}
     </dl>
     <div class="plate-fix">
-      <p>Tu nombre en el torneo es el apodo que tenías en Dota al registrarte. Para cambiarlo, o si algo no está bien, pídelo al organizador. Tu MMR lo actualizas cada vez que te inscribes a un torneo.</p>
+      <p>Tu nombre en el torneo es el apodo que tenías en Dota al registrarte. Para cambiarlo, o si algo no está bien, pídelo al organizador. En cada inscripción indicas tu MMR de hoy y el organizador lo corrobora.</p>
       {help ? (
         <a class="pt-btn" href={help} target="_blank" rel="noopener">
           Pedir corrección por WhatsApp

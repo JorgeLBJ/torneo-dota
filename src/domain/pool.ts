@@ -151,6 +151,9 @@ export const mmrPending = ({ mmrDeclared, recheckAt }: MmrStanding): boolean => 
 /** An admin still has to corroborate the Dota ID, or the MMR of the latest registration. */
 export const isUnchecked = ({ checkedAt, recheckAt }: { checkedAt: string | null; recheckAt: string | null }): boolean => checkedAt === null || recheckAt !== null;
 
+/** A tournament that is over asks nobody to corroborate anything: its lists show the MMR without a mark. */
+export const unmarked = <T extends MmrStanding>(player: T): T => ({ ...player, mmrDeclared: false, recheckAt: null, mmrStated: null });
+
 /** The MMR an admin is asked to corroborate: the latest the player said. */
 export const mmrToCheck = ({ mmr, mmrStated }: MmrStanding): number | null => mmrStated ?? mmr;
 

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Tournament } from '../../db/repository.js';
-import { isUnchecked, medalForMmr, mmrMark, positionShort } from '../../domain/pool.js';
+import { isUnchecked, medalForMmr, mmrMark, positionShort, unmarked } from '../../domain/pool.js';
 import { formatMoney, METHOD_NAMES } from '../../domain/registrations.js';
 import { shortDateTime } from '../../format/human.js';
 import { publicOrigin } from '../../security.js';
@@ -9,6 +9,7 @@ import type { AdminEnv, Deps } from '../context.js';
 import { setFlash } from '../flash.js';
 import { renderPage } from '../render.js';
 import { RegistrationsView, type PendingEntry, type RosterEntry } from '../views/registrations.js';
+import { isOver } from '../../services/state.js';
 import { tournamentCard } from '../../services/tournament-card.js';
 
 /** A cell of the downloaded list: a text that looks like a formula is written so Excel does not run it. */
@@ -24,7 +25,8 @@ export function registrationRoutes(deps: Deps) {
 
   /** Confirmed players strongest first; then what waits for review (oldest first) and what waits for the player. */
   function roster(tournament: Tournament) {
-    const players = new Map(repo.listPoolPlayers().map((player) => [player.id, player]));
+    const over = isOver(repo, tournament);
+    const players = new Map(repo.listPoolPlayers().map((player) => [player.id, over ? unmarked(player) : player]));
     const entries: RosterEntry[] = repo
       .listRegistrations({ tournamentId: tournament.id })
       .map((registration) => ({ registration, player: players.get(registration.playerId)! }));
