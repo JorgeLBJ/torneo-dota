@@ -8,7 +8,7 @@ import { utcToZoned } from '../../format/timezone.js';
 import { Icon, MethodTag, type IconName } from '../../icons.js';
 import { versionOf, type PaymentCase } from '../../services/registrations.js';
 import { Select } from './parts.js';
-import { BlockedTag, MatchNote, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
+import { BlockedTag, DrawnChoices, MatchNote, MedalBadge, num, OwnMmr, StatePill } from './player-parts.js';
 
 // The review of one payment, and the pieces the inbox draws the same way.
 
@@ -303,7 +303,7 @@ export interface CorroborateBox {
   error?: { field: 'dota' | 'mmr'; text: string };
 }
 
-const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review: { registration: r }, box }) => {
+const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review: { registration: r, player }, box }) => {
   const { values, regions, cuts, answer, error } = box;
   const invalid = (field: 'dota' | 'mmr') => (error?.field === field ? { 'aria-invalid': 'true' as const, 'aria-describedby': `${field}-error` } : {});
   const problem = (field: 'dota' | 'mmr') =>
@@ -316,6 +316,7 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
   return (
     <form class="mmr-box" method="post" action={`/admin/pagos/${r.id}/corroborar`} novalidate>
       <Hidden values={{ seen: versionOf(r) }} />
+      <DrawnChoices player={player} />
       <h3>Corroborar su ID de Dota y su MMR</h3>
       <p>Los indicó al crear su cuenta. Consulta el ID y corrige lo que haga falta.</p>
       <label class="f" for="dota">

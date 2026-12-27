@@ -4,7 +4,7 @@ import { DEFAULT_MEDAL_CUTS, DEFAULT_REGION, matchesSearch, medalForMmr, parseMm
 import { dayAndMonth, shortDateTime } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
 import { askDota } from '../../services/accounts.js';
-import { driftedPlayers, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
+import { driftedPlayers, keepChoices, lookupDota, parseRecord, saveRecord, valuesOf } from '../../services/player-admin.js';
 import { openTournaments } from '../../services/tournament-card.js';
 import type { AdminEnv, Deps } from '../context.js';
 import { readBody, str, strList } from '../form.js';
@@ -103,8 +103,7 @@ export function poolRoutes(deps: Deps) {
         id: player.id,
         accountId,
         mmr: (c.req.query('mmr') ?? '').slice(0, 5),
-        region: c.req.query('region') ?? '',
-        roles: c.req.queries('roles') ?? [],
+        ...keepChoices({ region: c.req.query('region') ?? '', roles: c.req.queries('roles') ?? [] }, c.req.query('was') ?? '', player),
         lookup: await lookupDota(repo, deps.player, accountId, player.id),
       };
     }
@@ -121,7 +120,7 @@ export function poolRoutes(deps: Deps) {
     const player = repo.getPoolPlayer(Number(c.req.param('id')));
     if (!player) return missing(c, 'porcorroborar', 'Ese jugador no existe.');
     if (player.checkedAt) return missing(c, 'porcorroborar', `«${player.name}» ya estaba corroborado.`);
-    const typed = { accountId: str(body, 'accountId'), mmr: str(body, 'mmr'), region: str(body, 'region'), roles: strList(body, 'roles') };
+    const typed = keepChoices({ accountId: str(body, 'accountId'), mmr: str(body, 'mmr'), region: str(body, 'region'), roles: strList(body, 'roles') }, str(body, 'was'), player);
     const parsed = parseRecord(repo, { ...valuesOf(player), ...typed }, { ownId: player.id, dotaRequired: 'Falta el ID de Dota. Es obligatorio para corroborar.' });
     if (!parsed.ok) return renderList(c, deps, 'porcorroborar', { typed: { id: player.id, ...typed, errors: parsed.errors }, status: 400 });
     saveRecord(repo, player, parsed.value, c.get('admin').username, true);

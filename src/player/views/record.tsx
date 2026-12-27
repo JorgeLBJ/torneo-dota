@@ -1,17 +1,20 @@
 import type { FC } from 'hono/jsx';
+import type { PoolRegion } from '../../db/repository.js';
 import type { SignedInPlayer } from '../context.js';
-import { MEDAL_ORDER, positionLabel, type Medal } from '../../domain/pool.js';
+import { MEDAL_ORDER, POSITIONS, type Medal } from '../../domain/pool.js';
 import { Icon } from '../../icons.js';
 import type { Flash } from '../flash.js';
 import { EMAIL_INPUT, Field, PanelPage, PasswordField } from './layout.js';
 
-export type RecordErrors = Partial<Record<'dota' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
+export type RecordErrors = Partial<Record<'dota' | 'region' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
 
 export interface RecordPageProps {
   player: SignedInPlayer;
   flash?: Flash | undefined;
   medal: Medal | null;
-  region: string | undefined;
+  regions: PoolRegion[];
+  /** What the form of roles and region shows: the saved ones, or what was sent and refused. */
+  choices: { roles: number[]; region: string };
   /** WhatsApp link to ask for a correction, or null without an organizer number. */
   help: string | null;
   dota: string;
@@ -20,7 +23,7 @@ export interface RecordPageProps {
 }
 
 /** What only the organizer writes: a plate, not a form. */
-const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'region' | 'help'>> = ({ player, medal, region, help }) => (
+const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player, medal, help }) => (
   <section class="plate" aria-labelledby="org-title">
     <h2 class="pt-h2" id="org-title">
       <Icon name="lock" /> Solo lo cambia el organizador
@@ -47,14 +50,6 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'region' | 'help'>> =
         <dt>Nombre en el torneo</dt>
         <dd>{player.name}</dd>
       </div>
-      <div>
-        <dt>Roles</dt>
-        <dd class="plate-roles">{player.roles.length > 0 ? player.roles.map((role) => <span class="pt-tag">{positionLabel(role)}</span>) : 'Sin asignar'}</dd>
-      </div>
-      <div>
-        <dt>Región</dt>
-        <dd>{region ? `${region} (${player.region})` : 'Sin asignar'}</dd>
-      </div>
       {player.checkedAt ? (
         <div>
           <dt>ID de Dota</dt>
@@ -75,8 +70,55 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'region' | 'help'>> =
   </section>
 );
 
+const Choices: FC<{ choices: RecordPageProps['choices']; regions: PoolRegion[]; error: string | undefined }> = ({ choices, regions, error }) => (
+  <section class="pt-card" aria-labelledby="roles-title">
+    <h2 class="pt-h2" id="roles-title">
+      Tus roles y tu región
+    </h2>
+    <form class="pt-form" method="post" action="/cuenta/ficha/roles" novalidate>
+      <fieldset class="role-picks" aria-describedby="roles-help">
+        <legend>Roles que juegas</legend>
+        <div>
+          {POSITIONS.map(({ position, label }) => (
+            <label>
+              <input type="checkbox" name="roles" value={String(position)} checked={choices.roles.includes(position)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <small id="roles-help">Marca todos los que quieras. El organizador los mira al armar los equipos y se ven en la página del torneo.</small>
+      </fieldset>
+      <div class={`pt-field${error ? ' bad' : ''}`}>
+        <label for="region">Región</label>
+        <select id="region" name="region" required aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'region-error' : undefined}>
+          {regions.some((region) => region.code === choices.region) ? null : (
+            <option value="" selected>
+              Elige tu región
+            </option>
+          )}
+          {regions.map((region) => (
+            <option value={region.code} selected={region.code === choices.region}>
+              {region.label}
+            </option>
+          ))}
+        </select>
+        {error ? (
+          <span class="err" id="region-error">
+            <span>{error}</span>
+          </span>
+        ) : null}
+      </div>
+      <div class="pt-actions">
+        <button type="submit" class="pt-btn pri">
+          Guardar roles y región
+        </button>
+      </div>
+    </form>
+  </section>
+);
+
 export const RecordPage: FC<RecordPageProps> = (props) => {
-  const { player, flash, dota, email, errors = {} } = props;
+  const { player, flash, dota, choices, regions, email, errors = {} } = props;
   return (
     <PanelPage title="Mi ficha" active="ficha" player={player} flash={flash}>
       <div class="pt-head">
@@ -86,6 +128,7 @@ export const RecordPage: FC<RecordPageProps> = (props) => {
       <div class="record">
         <Plate {...props} />
         <div class="record-own">
+          <Choices choices={choices} regions={regions} error={errors.region} />
           {player.checkedAt ? null : (
             <section class="pt-card" aria-labelledby="you-title">
               <h2 class="pt-h2" id="you-title">
@@ -101,7 +144,7 @@ export const RecordPage: FC<RecordPageProps> = (props) => {
                 />
                 <div class="pt-actions">
                   <button type="submit" class="pt-btn pri">
-                    Guardar cambios
+                    Guardar ID de Dota
                   </button>
                 </div>
               </form>

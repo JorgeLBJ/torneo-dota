@@ -250,6 +250,7 @@ const MyRecord: FC<{ player: PoolPlayer; medal: Medal | null }> = ({ player, med
             {player.mmrDeclared ? ' Es el que indicaste al crear tu cuenta. El organizador lo revisa y puede corregirlo.' : ''}
           </p>
         )}
+        {player.roles.length > 0 ? null : <p>Todavía no elegiste tus roles. Márcalos en tu ficha.</p>}
       </div>
       <div class="row-go">
         <a class="pt-btn" href="/cuenta/ficha">

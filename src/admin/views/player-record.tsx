@@ -8,6 +8,7 @@ import { Select } from './parts.js';
 import {
   BlockedTag,
   CheckTag,
+  DrawnChoices,
   FieldError,
   MatchNote,
   MedalBadge,
@@ -157,7 +158,8 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
     <form id="ficha" method="post" action={action} class="card stack" novalidate>
       <div>
         <h2>Datos competitivos</h2>
-        <p class="muted lead">Solo los cambia un administrador; el jugador no puede editarlos.</p>
+        <p class="muted lead">El nombre y el MMR solo los cambia un administrador. El jugador elige sus roles y su región en su ficha; aquí también puedes corregirlos.</p>
+        <DrawnChoices player={player} />
       </div>
       <div class="fields">
         {unchecked ? null : (
