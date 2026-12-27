@@ -58,7 +58,7 @@ Luego abre:
 - El código de configuración generado es aleatorio (192 bits), se imprime **una sola vez** en la salida del servidor y cambia en cada arranque. Para usar uno propio, define `ADMIN_SETUP_TOKEN`.
 - `/admin/setup` solo existe mientras no haya administradores; después responde 404. Los intentos tienen límite de frecuencia, igual que el inicio de sesión.
 - Después, gestiona el acceso en el panel (**Administradores**). Cada administrador puede cambiar su propia contraseña desde la barra lateral (**Cambiar contraseña**), lo que además cierra sus otras sesiones.
-- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables `MAIL_*` y `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
+- **Archivo `.env` (opcional, solo desarrollo).** `npm run dev`, `npm run seed:oct2026` y `npm run render:og` leen `./.env` si existe (con `--env-file-if-exists` de Node, sin dependencias nuevas). Está en `.gitignore`; parte de `env.example`, que lista `PORT`, `DATABASE_PATH`, `ADMIN_PASSWORD` y las variables del correo (`RESEND_API_KEY`, `MAIL_*`) y `R2_*`. `npm start` y Docker **no** lo leen. Si defines solo algunas de las cinco `R2_*`, el servidor no arranca y te dice cuáles faltan.
 - La base de datos SQLite se crea en `./data/torneos.db` en el primer arranque y se migra automáticamente.
 - Datos de demostración opcionales: `npm run seed:oct2026` crea *Torneo All vs All · Oct 2026* (7 equipos, 21 partidos) y lo deja activo. Se puede ejecutar dos veces sin problema (no hace nada si el torneo ya existe).
 
@@ -90,8 +90,8 @@ El servidor lee estas variables de entorno:
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | vacías | Almacenamiento de las imágenes de equipos en Cloudflare R2 (bucket público). Son **todo o nada**: si defines solo algunas, el servidor no arranca y lista las que faltan. Cómo crearlas: `deploy/README.md` |
 | `IMAGE_STORE` | vacío | `local` guarda las imágenes en una carpeta y las sirve la app en `/uploads`. Sin R2 es el comportamiento en desarrollo; en producción, sin R2 y sin `local`, las imágenes personalizadas se desactivan |
 | `IMAGES_DIR` | `./data/uploads` (`/data/uploads` en Docker) | Carpeta del almacenamiento local |
-| `MAIL_USER`, `MAIL_APP_PASSWORD` | vacías | Cuenta de Gmail que envía los códigos y avisos a los jugadores, y su **contraseña de aplicación** (no la contraseña normal). Son **todo o nada**. Sin ellas, en desarrollo los correos se imprimen en la consola y en producción nadie puede crear ni recuperar una cuenta; quien ya la tiene sí puede entrar. Cómo crearlas: `deploy/README.md` |
-| `MAIL_TEST_SMTP` | vacío | Solo desarrollo: bandeja de prueba que guarda los correos en vez de enviarlos, por ejemplo `smtp://127.0.0.1:1025` con [Mailpit](https://mailpit.axllent.org) (`docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit`; se leen en <http://localhost:8025>). Tiene prioridad sobre Gmail. En producción el servidor no arranca con ella |
+| `RESEND_API_KEY`, `MAIL_FROM` | vacías | Clave de [Resend](https://resend.com), que envía los códigos y avisos a los jugadores, y la dirección que los envía, de un dominio verificado allí. Son **todo o nada**. Sin ellas, en desarrollo los correos se imprimen en la consola y en producción nadie puede crear ni recuperar una cuenta; quien ya la tiene sí puede entrar. Cómo crearlas: `deploy/README.md` |
+| `MAIL_TEST_SMTP` | vacío | Solo desarrollo: bandeja de prueba que guarda los correos en vez de enviarlos, por ejemplo `smtp://127.0.0.1:1025` con [Mailpit](https://mailpit.axllent.org) (`docker run --rm -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit`; se leen en <http://localhost:8025>). Tiene prioridad sobre Resend. En producción el servidor no arranca con ella |
 | `STREAM_PARENT_HOSTS` | vacío | Hosts, separados por comas, autorizados a incrustar el reproductor de Twitch. Vacío significa el host de la solicitud más `sites.google.com` |
 
 `TRUST_PROXY` supone **exactamente un** proxy de confianza delante (por ejemplo, Caddy en el mismo servidor). El limitador de intentos de inicio de sesión usa entonces la entrada más a la derecha de `X-Forwarded-For`, la que agregó el proxy.
@@ -262,7 +262,7 @@ src/
   auth/               contraseñas, sesiones, limitador de inicio de sesión
   format/             formato de fechas y aritmética de zonas horarias
   data/               lista de héroes
-  mail/               puerto Mailer: Gmail por SMTP, consola en desarrollo; textos y diseño de los correos
+  mail/               puerto Mailer: Resend, consola en desarrollo; textos y diseño de los correos
   storage/            puerto ImageStore y adaptadores (Cloudflare R2 con SigV4, carpeta local)
   images/             validación y conversión de imágenes con sharp
   dota/               puertos DotaMatchSource y PlayerSource, adaptadores de OpenDota, mapeo de la partida

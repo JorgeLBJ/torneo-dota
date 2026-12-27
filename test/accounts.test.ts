@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type Database from 'better-sqlite3';
 import { issueCode, redeemCode, reissueCode } from '../src/auth/email-code.js';
 import { createPlayerSession, destroyPlayerSession, PLAYER_SESSION_TTL_MS, resolvePlayerSession, tokenHash } from '../src/auth/player-session.js';
-import { CODES_PER_DAY, CODES_PER_EMAIL, maskEmail, parseCode, parseEmail, parseNewPassword } from '../src/domain/accounts.js';
+import { CODES_PER_DAY, CODES_PER_EMAIL, CODES_PER_VISITOR, maskEmail, parseCode, parseEmail, parseNewPassword } from '../src/domain/accounts.js';
 import { openDatabase } from '../src/db/open.js';
 import { createRepository, type PoolPlayerInput, type Repository } from '../src/db/repository.js';
 import { migrationsUpTo } from './helpers/schema.js';
@@ -193,6 +193,9 @@ describe('email codes', () => {
   });
 
   it('caps the codes the mailbox sends in a day', () => {
+    // Resend's free plan: 100 emails a day, codes and notices together.
+    expect(CODES_PER_DAY).toBeLessThanOrEqual(75);
+    expect(CODES_PER_VISITOR * 3).toBeLessThanOrEqual(CODES_PER_DAY);
     for (let i = 0; i < CODES_PER_DAY; i += 1) ask(`jugador${i}@correo.example`);
     const more = () => issueCode(repo, { purpose: 'signup', email: 'otra@correo.example', playerId: null }, now());
     expect(more()).toEqual({ ok: false, error: 'Hoy ya no podemos enviar más códigos. Vuelve a intentarlo mañana.' });

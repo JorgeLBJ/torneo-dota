@@ -1,24 +1,68 @@
 import { createServer, type AddressInfo } from 'node:net';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mailerFromEnv } from '../src/mail/from-env.js';
 import { codeMessage, compose } from '../src/mail/messages.js';
 
 /** What a person reads of the page, without its hidden preview line. */
 const seen = (html: string): string => html.replace(/<head>[\s\S]*?<\/head>|<div data-preview[\s\S]*?<\/div>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
+const RESEND = { RESEND_API_KEY: 're_test_123', MAIL_FROM: 'torneos@correo.example' };
+afterEach(() => vi.unstubAllGlobals());
+
 describe('mail', () => {
   it('picks the mailbox from the environment, all or nothing', () => {
-    expect(mailerFromEnv({ MAIL_USER: 'a@gmail.com', MAIL_APP_PASSWORD: 'abcd efgh' }).kind).toBe('gmail');
+    expect(mailerFromEnv(RESEND).kind).toBe('resend');
     expect(mailerFromEnv({}).kind).toBe('console');
     expect(mailerFromEnv({ NODE_ENV: 'production' })).toMatchObject({ kind: 'disabled', mailer: null });
-    expect(() => mailerFromEnv({ MAIL_USER: 'a@gmail.com' })).toThrow('MAIL_APP_PASSWORD');
-    expect(() => mailerFromEnv({ MAIL_APP_PASSWORD: 'abcd' })).toThrow('MAIL_USER');
+    expect(() => mailerFromEnv({ RESEND_API_KEY: RESEND.RESEND_API_KEY })).toThrow('falta MAIL_FROM');
+    expect(() => mailerFromEnv({ MAIL_FROM: RESEND.MAIL_FROM })).toThrow('falta RESEND_API_KEY');
+  });
+
+  it('stops at a key or an address that cannot work, without showing the key', () => {
+    for (const key of ['abcd efgh', 're_uno\nre_dos']) {
+      const start = () => mailerFromEnv({ ...RESEND, RESEND_API_KEY: key });
+      expect(start).toThrow('RESEND_API_KEY no parece una clave de Resend');
+      expect(start).not.toThrow(key);
+    }
+    for (const from of ['torneos', 'Torneos <torneos@correo.example>']) expect(() => mailerFromEnv({ ...RESEND, MAIL_FROM: from })).toThrow('MAIL_FROM debe ser solo una dirección');
+  });
+
+  it('hands the message over to Resend, picture included', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"id":"1"}'));
+    vi.stubGlobal('fetch', fetch);
+    const message = codeMessage('nayra@correo.example', 'signup', '482910');
+    await mailerFromEnv(RESEND).mailer!.send(message);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('https://api.resend.com/emails');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer re_test_123');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/json');
+    const [picture] = message.attachments;
+    expect(JSON.parse(init.body as string)).toEqual({
+      from: 'Torneos Dota <torneos@correo.example>',
+      to: ['nayra@correo.example'],
+      subject: '482910 es tu código de Torneos Dota',
+      text: message.text,
+      html: message.html,
+      attachments: [{ filename: picture!.filename, content: picture!.content.toString('base64'), content_type: 'image/jpeg', content_id: picture!.cid }],
+    });
+  });
+
+  it('says why Resend refused a message, without addresses, or that it did not answer', async () => {
+    const send = () => mailerFromEnv(RESEND).mailer!.send(codeMessage('nayra@correo.example', 'signup', '482910'));
+    vi.stubGlobal('fetch', async () => Response.json({ name: 'validation_error', message: 'You can only send testing emails to your own email address (duenio@correo.example).' }, { status: 403 }));
+    await expect(send()).rejects.toThrow('Resend 403 validation_error: You can only send testing emails to your own email address (…).');
+    vi.stubGlobal('fetch', async () => new Response('<html>', { status: 502 }));
+    await expect(send()).rejects.toThrow('Resend 502');
+    vi.stubGlobal('fetch', async () => { throw new TypeError('fetch failed', { cause: Object.assign(new Error('x'), { code: 'ENOTFOUND' }) }); });
+    await expect(send()).rejects.toThrow('Resend did not answer: ENOTFOUND');
   });
 
   it('uses the test mailbox when there is one, before any real account, and never in production', () => {
     const test = { MAIL_TEST_SMTP: 'smtp://127.0.0.1:1025' };
     expect(mailerFromEnv(test).kind).toBe('test');
-    expect(mailerFromEnv({ ...test, MAIL_USER: 'a@gmail.com', MAIL_APP_PASSWORD: 'abcd' }).kind).toBe('test');
+    expect(mailerFromEnv({ ...test, ...RESEND }).kind).toBe('test');
     expect(() => mailerFromEnv({ ...test, NODE_ENV: 'production' })).toThrow('MAIL_TEST_SMTP');
     expect(() => mailerFromEnv({ MAIL_TEST_SMTP: 'localhost' })).toThrow('MAIL_TEST_SMTP');
   });
