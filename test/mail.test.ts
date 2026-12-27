@@ -56,15 +56,14 @@ describe('mail', () => {
     expect(message.subject).toBe('482910 es tu código de Torneos Dota');
     expect(message.text).toBe(
       [
-        'Tu código es 482910. Vale por 10 minutos.',
-        'Escríbelo en la página para crear tu cuenta.',
-        'Si no lo pediste, ignora este correo: nadie puede usar el código sin él. Nunca te lo pediremos por mensaje ni por llamada.',
+        'Tu código es 482910. Escríbelo en la página para crear tu cuenta. Vale por 10 minutos.',
+        'Si no lo pediste, ignora este correo y no compartas el código: nunca te lo pediremos por mensaje ni por llamada.',
         'Torneos Dota',
       ].join('\n\n'),
     );
     expect(seen(message.html).match(/482910/g)).toHaveLength(1);
     expect(seen(message.html)).toContain('Vale por 10 minutos.');
-    expect(seen(message.html)).toContain('Nunca te lo pediremos por mensaje ni por llamada.');
+    expect(seen(message.html)).toContain('nunca te lo pediremos por mensaje ni por llamada.');
   });
 
   it('says what each code is for', () => {

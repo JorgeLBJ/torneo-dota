@@ -41,8 +41,9 @@ const AGAIN = 'Puedes inscribirte otra vez mientras queden cupos y las inscripci
 
 /** The payment as the player remembers it. */
 function paymentFacts({ method, amount, currency, operation }: RegistrationRow): [string, string][] {
-  if (method === 'gratis') return [['Inscripción', METHOD_NAMES.gratis]];
   if (method === 'exonerado') return [['Inscripción', 'Exonerado del pago']];
+  // Also what an admin writes by hand in a tournament without cost.
+  if (amount === 0) return [['Inscripción', METHOD_NAMES.gratis]];
   const how = method === 'efectivo' ? 'en efectivo' : `con ${METHOD_NAMES[method]}`;
   return [['Pago', `${formatMoney(amount, currency)} ${how}`], ...(operation ? [['Operación', operation] as [string, string]] : [])];
 }
@@ -50,8 +51,8 @@ function paymentFacts({ method, amount, currency, operation }: RegistrationRow):
 /** The stamps read as the states of the player's panel. */
 const STAMPS = {
   confirmado: { label: 'Inscrito', tone: 'ok' },
-  observado: { label: 'Necesita corrección', tone: 'wait' },
-  recordatorio: { label: 'Necesita corrección', tone: 'wait' },
+  observado: { label: 'Necesita corrección', tone: 'bad' },
+  recordatorio: { label: 'Necesita corrección', tone: 'bad' },
   rechazado: { label: 'Rechazado', tone: 'bad' },
   anulado: { label: 'Anulada', tone: 'bad' },
   reabierto: { label: 'En revisión', tone: 'wait' },

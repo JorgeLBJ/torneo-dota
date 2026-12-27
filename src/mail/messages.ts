@@ -13,9 +13,9 @@ const CODE: Record<CodePurpose, { title: string; use: string }> = {
   email: { title: 'Tu código para cambiar tu correo', use: 'Escríbelo en la página para cambiar el correo de tu cuenta.' },
 };
 
-const NOT_YOURS = 'Si no lo pediste, ignora este correo: nadie puede usar el código sin él. Nunca te lo pediremos por mensaje ni por llamada.';
+const NOT_YOURS = 'Si no lo pediste, ignora este correo y no compartas el código: nunca te lo pediremos por mensaje ni por llamada.';
 
 export function codeMessage(to: string, purpose: CodePurpose, code: string): MailMessage {
   const { title, use } = CODE[purpose];
-  return compose(to, `${code} es tu código de Torneos Dota`, { title, code, lines: ['Vale por 10 minutos.', use], small: NOT_YOURS });
+  return compose(to, `${code} es tu código de Torneos Dota`, { title, code, lines: [`${use} Vale por 10 minutos.`], small: NOT_YOURS });
 }
