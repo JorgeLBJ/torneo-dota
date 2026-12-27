@@ -27,30 +27,47 @@ export interface Mailer {
 
 const TIMEOUT_MS = 10_000;
 
-abstract class SmtpMailer implements Mailer {
-  private readonly transport: Transporter;
+const FROM_NAME = 'Torneos Dota';
 
-  constructor(private readonly from: string, server: SMTPTransport.Options) {
-    this.transport = createTransport({ ...server, connectionTimeout: TIMEOUT_MS, greetingTimeout: TIMEOUT_MS, socketTimeout: TIMEOUT_MS });
-  }
+/** Resend over HTTPS. `from` is an address of a domain verified there: that signature is what keeps the messages out of spam. */
+export class ResendMailer implements Mailer {
+  constructor(private readonly apiKey: string, private readonly from: string) {}
 
-  async send(message: MailMessage): Promise<void> {
-    await this.transport.sendMail({ from: { name: 'Torneos Dota', address: this.from }, ...message });
-  }
-}
-
-/** Gmail over SMTP with an app password: the account's own password is never used here. */
-export class GmailMailer extends SmtpMailer {
-  constructor(user: string, appPassword: string) {
-    // Google shows it in groups of four; the spaces are not part of it.
-    super(user, { host: 'smtp.gmail.com', port: 465, secure: true, auth: { user, pass: appPassword.replace(/\s+/g, '') } });
+  async send({ to, subject, text, html, attachments }: MailMessage): Promise<void> {
+    const response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      // Resend turns away requests that do not say what sends them.
+      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'User-Agent': 'node' },
+      body: JSON.stringify({
+        from: `${FROM_NAME} <${this.from}>`,
+        to: [to],
+        subject,
+        text,
+        html,
+        attachments: attachments.map(({ filename, content, contentType, cid }) => ({ filename, content: content.toString('base64'), content_type: contentType, content_id: cid })),
+      }),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    }).catch((error: Error & { cause?: { code?: string } }) => {
+      throw new Error(`Resend did not answer: ${error.cause?.code ?? error.message}`);
+    });
+    const answer = (await response.json().catch(() => ({}))) as { name?: string; message?: string };
+    if (response.ok) return;
+    // Its messages may name an address, and this one ends in the log.
+    const reason = [answer.name, answer.message?.replace(/[^\s(<`]+@[^\s)>`]+/g, '…')].filter(Boolean).join(': ');
+    throw new Error(`Resend ${response.status} ${reason}`.trim());
   }
 }
 
 /** A local mailbox such as Mailpit or MailHog: it keeps every message to look at, and nothing reaches anybody. */
-export class TestMailer extends SmtpMailer {
+export class TestMailer implements Mailer {
+  private readonly transport: Transporter;
+
   constructor(url: string) {
-    super('torneos@correo.example', { url });
+    this.transport = createTransport({ url, connectionTimeout: TIMEOUT_MS, greetingTimeout: TIMEOUT_MS, socketTimeout: TIMEOUT_MS } satisfies SMTPTransport.Options);
+  }
+
+  async send(message: MailMessage): Promise<void> {
+    await this.transport.sendMail({ from: { name: FROM_NAME, address: 'torneos@correo.example' }, ...message });
   }
 }
 

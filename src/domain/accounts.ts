@@ -6,11 +6,11 @@ const MINUTE = 60_000;
 export const CODE_TTL_MS = 10 * MINUTE;
 export const CODE_RESEND_MS = MINUTE;
 export const CODE_TRIES = 5;
-/** Codes one address may receive in a day, and all addresses together: Gmail blocks the mailbox after 500 emails. */
+/** Codes one address may receive in a day, and all addresses together: Resend's free plan sends 100 emails a day, and the notices about payments need theirs. */
 export const CODES_PER_EMAIL = 10;
-export const CODES_PER_DAY = 300;
+export const CODES_PER_DAY = 75;
 /** From one connection: a third of the day, so nobody alone leaves the others without codes. */
-export const CODES_PER_VISITOR = 100;
+export const CODES_PER_VISITOR = 25;
 export const EMAIL_MAX = 254;
 
 /** The login address, in the only form it is stored and compared: trimmed and lower case. */

@@ -1,13 +1,14 @@
-import { ConsoleMailer, GmailMailer, TestMailer, type Mailer } from './mailer.js';
+import { parseEmail } from '../domain/accounts.js';
+import { ConsoleMailer, ResendMailer, TestMailer, type Mailer } from './mailer.js';
 
 export type MailerChoice =
-  | { kind: 'gmail'; mailer: Mailer; message: string }
+  | { kind: 'resend'; mailer: Mailer; message: string }
   | { kind: 'test'; mailer: Mailer; message: string }
   | { kind: 'console'; mailer: Mailer; message: string }
   | { kind: 'disabled'; mailer: null; message: string };
 
 /**
- * A test mailbox first, so trying the app never writes to real people. Then Gmail when both variables are set; without
+ * A test mailbox first, so trying the app never writes to real people. Then Resend when both variables are set; without
  * them, the console in development and nothing in production.
  */
 export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): MailerChoice {
@@ -17,13 +18,18 @@ export function mailerFromEnv(env: NodeJS.ProcessEnv = process.env): MailerChoic
     if (!/^smtp:\/\/[^/\s]+$/.test(test)) throw new Error('MAIL_TEST_SMTP debe ser una dirección como smtp://127.0.0.1:1025.');
     return { kind: 'test', mailer: new TestMailer(test), message: `Mail: test mailbox at ${test}, nothing reaches real addresses` };
   }
-  const user = env.MAIL_USER?.trim();
-  const password = env.MAIL_APP_PASSWORD?.trim();
-  if (user && password) return { kind: 'gmail', mailer: new GmailMailer(user, password), message: 'Mail: Gmail (MAIL_USER)' };
-  // All or nothing: a half-filled configuration is a mistake to fix, never to guess around.
-  if (user || password) {
-    throw new Error(`Configuración de correo incompleta: falta ${user ? 'MAIL_APP_PASSWORD' : 'MAIL_USER'}. Define las dos variables MAIL_* o deja ambas vacías.`);
+  const key = env.RESEND_API_KEY?.trim();
+  const from = env.MAIL_FROM?.trim();
+  if (key && from) {
+    // Said here and not by the first email: a key with a line break would even end in the log.
+    if (!/^re_[\w-]+$/.test(key)) throw new Error('RESEND_API_KEY no parece una clave de Resend: empieza por «re_» y no lleva espacios.');
+    if (!parseEmail(from).ok) throw new Error('MAIL_FROM debe ser solo una dirección, como torneos@tu-dominio.com.');
+    return { kind: 'resend', mailer: new ResendMailer(key, from), message: 'Mail: Resend (RESEND_API_KEY)' };
   }
-  if (env.NODE_ENV !== 'production') return { kind: 'console', mailer: new ConsoleMailer(), message: 'Mail: printed here, nothing is sent (set MAIL_USER and MAIL_APP_PASSWORD to send)' };
-  return { kind: 'disabled', mailer: null, message: 'Mail disabled: players cannot create accounts until MAIL_USER and MAIL_APP_PASSWORD are set' };
+  // All or nothing: a half-filled configuration is a mistake to fix, never to guess around.
+  if (key || from) {
+    throw new Error(`Configuración de correo incompleta: falta ${key ? 'MAIL_FROM' : 'RESEND_API_KEY'}. Define RESEND_API_KEY y MAIL_FROM, o deja ambas vacías.`);
+  }
+  if (env.NODE_ENV !== 'production') return { kind: 'console', mailer: new ConsoleMailer(), message: 'Mail: printed here, nothing is sent (set RESEND_API_KEY and MAIL_FROM to send)' };
+  return { kind: 'disabled', mailer: null, message: 'Mail disabled: players cannot create accounts until RESEND_API_KEY and MAIL_FROM are set' };
 }
