@@ -49,7 +49,7 @@ main.pt-main.slim{width:min(640px,100%)}
 .dota-is:not([hidden]){display:grid;gap:2px;padding:10px 14px;border:1px solid color-mix(in srgb,var(--radiant) 55%,transparent);background:color-mix(in srgb,var(--radiant) 10%,transparent);font:500 16px/1.4 var(--fb);letter-spacing:0}
 .dota-is{min-width:0;overflow-wrap:anywhere}
 .dota-is.off:not([hidden]){border-color:var(--gold);background:rgba(200,170,110,.09)}
-.pt-field .err{display:flex;gap:6px;align-items:flex-start;color:#f08a78;font:500 14px/1.4 var(--fb);letter-spacing:0}
+.pt-field .err,.role-picks .err{display:flex;gap:6px;align-items:flex-start;color:#f08a78;font:500 14px/1.4 var(--fb);letter-spacing:0}
 .pt-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .pt-check{display:flex;gap:10px;align-items:flex-start;font-size:15px}
 .pt-check input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--gold)}
@@ -302,6 +302,8 @@ main.pt-main.slim{width:min(640px,100%)}
 .role-picks label:focus-within{outline:2px solid var(--gold-hi);outline-offset:2px}
 .role-picks input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--gold)}
 .role-picks input:focus{outline:0}
+.role-picks label:has(:disabled){opacity:.45;cursor:not-allowed;border-color:rgba(255,255,255,.18)}
+.role-picks.bad label{border-color:var(--dire)}
 .role-picks small{color:var(--muted);font-size:14px;line-height:1.4}
 .record-mail{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .record-mail b{overflow-wrap:anywhere;font-size:17px}

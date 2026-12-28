@@ -1,6 +1,6 @@
 import type { FC } from 'hono/jsx';
 import type { PoolPlayer, PoolRegion } from '../../db/repository.js';
-import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, medalForMmr, mmrMark, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey, type MmrStanding } from '../../domain/pool.js';
+import { MEDAL_GAP, MEDAL_ORDER, POSITIONS, ROLES_MAX, medalForMmr, mmrMark, positionLabel, positionShort, starsApart, type Medal, type MedalCut, type MedalKey, type MmrStanding } from '../../domain/pool.js';
 import { STATE_LABELS, type RegistrationState } from '../../domain/registrations.js';
 import { Icon } from '../../icons.js';
 import { choicesOf } from '../../services/player-admin.js';
@@ -127,9 +127,9 @@ export const Drawn: FC<{ player: Pick<PoolPlayer, 'region' | 'roles' | 'recheckA
   </>
 );
 
-/** The five positions as checkboxes; `full` writes their names next to the number. */
+/** The five positions as checkboxes, three at most (role-limit.js); `full` writes their names next to the number. */
 export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string }> = ({ roles, label, full, form }) => (
-  <div class="pool-checks" role="group" aria-label={label}>
+  <div class="pool-checks" role="group" aria-label={label} data-max-checked={ROLES_MAX}>
     {POSITIONS.map(({ position, label: name, short }) => (
       <label class="pool-check" title={name}>
         <input type="checkbox" name="roles" value={String(position)} checked={roles.includes(String(position))} form={form} />

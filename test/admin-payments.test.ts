@@ -149,7 +149,7 @@ describe('the review', () => {
 
   it('shows a request without cost, with no screenshot to look at', async () => {
     const free = openTournament(t.repo, { name: 'Gratis', slug: 'gratis', feePen: 0, feeEur: 0 });
-    const request = submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, payment: null }, t.clock.now);
+    const request = submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, roles: [2], payment: null }, t.clock.now);
     if (!request.ok) throw new Error(request.error);
     const page = await html(`/admin/pagos/${request.value.id}`);
     expect(text(page)).toContain('Sin costo');

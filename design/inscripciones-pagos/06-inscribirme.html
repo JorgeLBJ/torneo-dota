@@ -73,12 +73,23 @@
 <div class="pay" data-state="pagar adjunta error gratis">
   <form class="pay-steps" novalidate>
     <section class="pt-card" data-state="pagar adjunta error gratis">
-      <h2 class="pt-h2"><i data-state="pagar adjunta error">1</i> Tu MMR de hoy</h2>
+      <h2 class="pt-h2"><i data-state="pagar adjunta error">1</i> Tu MMR y tus roles</h2>
       <div class="pt-field">
         <label for="mmr">MMR</label>
         <input id="mmr" name="mmr" inputmode="numeric" maxlength="6" autocomplete="off" value="4310" aria-describedby="mmr-help">
         <small id="mmr-help">Es el último que tenemos. Si cambió, escribe el de hoy: el organizador lo corrobora en cada torneo.</small>
       </div>
+      <fieldset class="role-picks" aria-describedby="roles-help">
+        <legend>Roles que juegas</legend>
+        <div>
+          <label><input type="checkbox" name="roles" value="1"> Hard Carry</label>
+          <label><input type="checkbox" name="roles" value="2" checked> Mid</label>
+          <label><input type="checkbox" name="roles" value="3"> Off Lane</label>
+          <label><input type="checkbox" name="roles" value="4" checked> Support 4</label>
+          <label><input type="checkbox" name="roles" value="5"> Support 5</label>
+        </div>
+        <small id="roles-help">Marca de 1 a 3. El organizador los mira al armar los equipos.</small>
+      </fieldset>
     </section>
 
     <section class="pt-card free" data-state="gratis">

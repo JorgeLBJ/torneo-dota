@@ -28,7 +28,7 @@
 
   // A corrected field stops looking wrong at once.
   document.addEventListener('input', (event) => {
-    const field = event.target.closest('.pt-field.bad');
+    const field = event.target.closest('.pt-field.bad,.role-picks.bad');
     if (!field) return;
     field.classList.remove('bad');
     field.querySelectorAll('.err').forEach((message) => message.remove());

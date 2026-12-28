@@ -553,6 +553,7 @@ label.f.check{display:flex;align-items:center;gap:10px;min-height:var(--control-
 .pool-check:has(input:checked){border-color:var(--gold);color:var(--gold);background:var(--gold-soft)}
 .pool-check:has(input:focus-visible){outline:2px solid var(--gold);outline-offset:2px}
 .pool-check input{width:auto;height:auto}
+.pool-check:has(input:disabled){opacity:.45;cursor:not-allowed}
 .pill.off{color:var(--loss);border-color:rgba(229,117,128,.4)}
 @media (max-width:1024px){
   .pool-filters{grid-template-columns:1fr 1fr}

@@ -39,7 +39,7 @@ const another = (over: Parameters<typeof openTournament>[1] = {}) => openTournam
 
 async function pay(fields: Record<string, string>, path = PAY) {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
+  for (const [key, value] of Object.entries({ roles: '2', method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
   form.set('proof', new Blob([new Uint8Array(await screenshot())], { type: 'image/png' }), 'captura.png');
   return t.upload(path, form, cookie);
 }
@@ -96,7 +96,7 @@ describe('what registering does to the MMR', () => {
     corroborated();
     const sent = states(4500);
     const payment: Payment = { method: 'yape', amount: 3000, operation: '1', proof: new Uint8Array([1]) };
-    expect(submitRegistration(t.repo, tour.id, nayra.id, { mmr: 9000, payment }, t.clock.now).ok).toBe(false);
+    expect(submitRegistration(t.repo, tour.id, nayra.id, { mmr: 9000, roles: [2], payment }, t.clock.now).ok).toBe(false);
     expect(record().mmrStated).toBe(4500);
     t.repo.setPlayerChecked(nayra.id, 'admin', record().recheckAt);
     expect(resubmitRegistration(t.repo, sent.id, payment, t.clock.now).ok).toBe(true);
@@ -167,7 +167,7 @@ describe('the form of the player', () => {
     corroborated();
     const page = await (await t.get(PAY, cookie)).text();
     expect(page).toMatch(/<input[^>]*id="mmr"[^>]*value="4310"/);
-    expect(text(page)).toContain('Tu MMR de hoy');
+    expect(text(page)).toContain('Tu MMR y tus roles');
     expect((await pay({ mmr: '4500' })).headers.get('location')).toBe(`${PAY}?enviada=1`);
     expect(record()).toMatchObject({ mmr: 4310, mmrStated: 4500 });
     // The next form starts from what they said last.
@@ -204,7 +204,7 @@ describe('the form of the player', () => {
     const refused = await t.post(path, {}, cookie);
     expect(refused.status).toBe(400);
     expect(await refused.text()).toContain('Escribe tu MMR.');
-    await t.post(path, { mmr: '4400' }, cookie);
+    await t.post(path, { mmr: '4400', roles: '2' }, cookie);
     expect(t.repo.listRegistrations({ playerId: nayra.id })).toHaveLength(1);
     expect(record()).toMatchObject({ mmr: 4310, mmrStated: 4400 });
   });

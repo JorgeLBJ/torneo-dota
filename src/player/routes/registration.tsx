@@ -1,6 +1,6 @@
 import type { Context } from 'hono';
 import { Hono } from 'hono';
-import { rawStr, str, positiveInt, type Body } from '../../admin/form.js';
+import { rawStr, str, strList, positiveInt, type Body } from '../../admin/form.js';
 import type { RegistrationRow, Tournament } from '../../db/repository.js';
 import {
   currencyOf,
@@ -14,7 +14,7 @@ import {
   type PayMethod,
   type RegistrationState,
 } from '../../domain/registrations.js';
-import { mmrToCheck } from '../../domain/pool.js';
+import { mmrToCheck, normalizeRoles, ROLES_MAX, TOO_MANY_ROLES } from '../../domain/pool.js';
 import { readPictureForm, type PictureForm } from '../../images/picture-form.js';
 import { processProofImage } from '../../images/process.js';
 import { parseOwnMmr } from '../../services/accounts.js';
@@ -31,7 +31,7 @@ import {
   registrationPath,
   SentPage,
   UnavailablePage,
-  type OwnMmrValue,
+  type OwnValues,
   type PayErrors,
   type PayValues,
 } from '../views/registration.js';
@@ -92,7 +92,7 @@ export function registrationRoutes(deps: PlayerDeps) {
   const registerPage = (
     c: Context<PlayerEnv>,
     tournament: Tournament,
-    over: { mmr?: OwnMmrValue; values?: PayValues; errors?: PayErrors; alert?: string; status?: 400 | 429 } = {},
+    over: { own?: OwnValues; values?: PayValues; errors?: PayErrors; alert?: string; status?: 400 | 429 } = {},
   ) => {
     const player = c.get('player');
     const card = tournamentCard(repo, tournament, now());
@@ -111,8 +111,8 @@ export function registrationRoutes(deps: PlayerDeps) {
       method: methods.find((item) => item.method === wanted)?.method ?? methods[0]?.method ?? '',
     };
     const help = helpLink(repo, `Hola, quiero inscribirme en ${tournament.name} y no veo cómo pagar.`);
-    const mmr = over.mmr ?? { value: String(mmrToCheck(player) ?? '') };
-    return c.html(<RegisterPage {...data} mmr={mmr} cuts={repo.listMedalCuts()} methods={methods} values={values} errors={over.errors} alert={over.alert} help={help} />, over.status ?? 200);
+    const own = over.own ?? { mmr: String(mmrToCheck(player) ?? ''), roles: player.roles };
+    return c.html(<RegisterPage {...data} own={own} cuts={repo.listMedalCuts()} methods={methods} values={values} errors={over.errors} alert={over.alert} help={help} />, over.status ?? 200);
   };
 
   app.get('/torneos/:slug/inscribirme', (c) => {
@@ -142,22 +142,25 @@ export function registrationRoutes(deps: PlayerDeps) {
     const form = await readForm(c, playerId);
     const typedMmr = str(form.body, 'mmr').slice(0, 20);
     const stated = parseOwnMmr(typedMmr);
-    const mmr: OwnMmrValue = { value: typedMmr, error: stated.ok ? undefined : stated.error };
+    const roles = normalizeRoles(strList(form.body, 'roles'));
+    const wrongRoles = roles.length === 0 ? 'Marca al menos un rol.' : roles.length > ROLES_MAX ? TOO_MANY_ROLES : undefined;
+    const own: OwnValues = { mmr: typedMmr, roles, errors: { mmr: stated.ok ? undefined : stated.error, roles: wrongRoles } };
+    const told = stated.ok && !wrongRoles;
     let payment: Payment | null = null;
     if (isFree(tournament)) {
       // Sent from a page opened while it still had a price: the payment must not vanish without a word.
       if (form.body.method !== undefined) {
-        return registerPage(c, tournament, { mmr, alert: 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.', status: 400 });
+        return registerPage(c, tournament, { own, alert: 'Este torneo ahora es gratis: no tienes que pagar. Si ya pagaste, escribe al organizador.', status: 400 });
       }
     } else {
       const read = checkPayment(form, methodsFor(repo, tournament).map((item) => item.method));
-      if (read.kind === 'limited') return registerPage(c, tournament, { mmr, values: read.values, alert: TOO_MANY, status: 429 });
-      if (read.kind === 'wrong') return registerPage(c, tournament, { mmr, values: read.values, errors: read.errors, status: 400 });
-      if (!stated.ok) return registerPage(c, tournament, { mmr, values: typed(form.body), errors: { proof: AGAIN }, status: 400 });
+      if (read.kind === 'limited') return registerPage(c, tournament, { own, values: read.values, alert: TOO_MANY, status: 429 });
+      if (read.kind === 'wrong') return registerPage(c, tournament, { own, values: read.values, errors: read.errors, status: 400 });
+      if (!told) return registerPage(c, tournament, { own, values: typed(form.body), errors: { proof: AGAIN }, status: 400 });
       payment = read.payment;
     }
-    if (!stated.ok) return registerPage(c, tournament, { mmr, status: 400 });
-    const sent = submitRegistration(repo, tournament.id, playerId, { mmr: stated.value, payment }, now());
+    if (!stated.ok || !told) return registerPage(c, tournament, { own, status: 400 });
+    const sent = submitRegistration(repo, tournament.id, playerId, { mmr: stated.value, roles, payment }, now());
     if (!sent.ok) {
       // The price, the places or another submit got in first: show the page as it is now.
       setFlash(c, 'error', sent.error);

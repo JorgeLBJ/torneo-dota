@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { readBody, str, strList, type Body } from '../../admin/form.js';
 import { hashPassword, verifyPassword } from '../../auth/password.js';
 import { parseEmail, parseNewPassword } from '../../domain/accounts.js';
-import { medalForMmr, normalizeRoles } from '../../domain/pool.js';
+import { medalForMmr, normalizeRoles, ROLES_MAX, TOO_MANY_ROLES } from '../../domain/pool.js';
 import { clientKey } from '../../security.js';
 import { askDota, DOTA_TAKEN, EMAIL_TAKEN, parseOwnDotaId, playerWithDotaId, profileOf } from '../../services/accounts.js';
 import { helpLink } from '../../services/help-contact.js';
@@ -51,7 +51,10 @@ export function recordRoutes(deps: PlayerDeps) {
   app.post('/ficha/roles', async (c) => {
     const body = await readBody(c);
     const choices = { roles: normalizeRoles(strList(body, 'roles')), region: str(body, 'region') };
-    if (!repo.listPoolRegions().some((region) => region.code === choices.region)) return recordPage(c, { errors: { region: 'Elige tu región de la lista.' }, choices, status: 400 });
+    const errors: RecordErrors = {};
+    if (choices.roles.length > ROLES_MAX) errors.roles = TOO_MANY_ROLES;
+    if (!repo.listPoolRegions().some((region) => region.code === choices.region)) errors.region = 'Elige tu región de la lista.';
+    if (errors.roles || errors.region) return recordPage(c, { errors, choices, status: 400 });
     const player = repo.getPoolPlayer(c.get('player').id)!;
     repo.updatePoolPlayer(player.id, { ...player, ...choices });
     // The public page of a tournament lists both.
