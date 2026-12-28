@@ -135,6 +135,7 @@ const Document: FC<PropsWithChildren<{ title: string; assets?: string[] }>> = ({
         {children}
         <script src={assetUrl('admin-live-core.js')} defer></script>
         <script src={assetUrl('admin.js')} defer></script>
+        <script src={assetUrl('role-limit.js')} defer></script>
         <script src={assetUrl('rulebook-editor.js')} defer></script>
         {assets.filter((file) => file.endsWith('.js')).map((file) => (
           <script src={assetUrl(file)} defer></script>

@@ -1,7 +1,7 @@
 import type { Child, FC } from 'hono/jsx';
 import type { PaymentMethod, RegistrationEvent, RegistrationRow, Tournament } from '../../db/repository.js';
 import { bare, METHOD_INFO } from '../../domain/payment-methods.js';
-import { mmrToCheck, type MedalCut } from '../../domain/pool.js';
+import { mmrToCheck, ROLES_MAX, type MedalCut } from '../../domain/pool.js';
 import { currencyOf, feeOf, formatMoney, METHOD_NAMES, moneyInput, OPERATION_MAX, PAY_METHODS, type PayMethod, seatsLeftText } from '../../domain/registrations.js';
 import { shortDate, shortDateTime, shortDay, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
@@ -9,7 +9,7 @@ import { Icon, MethodIcon, MethodTag, type IconName } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
-import { Alert, Field, MmrField, PanelPage } from './layout.js';
+import { Alert, Field, MmrField, PanelPage, RolePicks } from './layout.js';
 
 export const registrationPath = (id: number) => `/cuenta/inscripciones/${id}`;
 export const registerPath = (slug: string) => `/cuenta/torneos/${slug}/inscribirme`;
@@ -260,14 +260,15 @@ const Account: FC<{ account: PaymentMethod; tournament: Tournament }> = ({ accou
   );
 };
 
-/** The MMR of the form: every registration asks for it again. */
-export interface OwnMmrValue {
-  value: string;
-  error?: string | undefined;
+/** What every registration asks the player about themselves, as typed. */
+export interface OwnValues {
+  mmr: string;
+  roles: number[];
+  errors?: { mmr?: string | undefined; roles?: string | undefined };
 }
 
 export interface PayPageProps extends RegisterData {
-  mmr: OwnMmrValue;
+  own: OwnValues;
   cuts: readonly MedalCut[];
   methods: PaymentMethod[];
   values: PayValues;
@@ -276,18 +277,19 @@ export interface PayPageProps extends RegisterData {
   help: string | null;
 }
 
-export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, mmr, cuts, methods, values, errors = {}, alert, help }) => {
+export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, own, cuts, methods, values, errors = {}, alert, help }) => {
   const { tournament } = card;
   const free = card.price === 'Gratis';
   const action = registerPath(tournament.slug);
-  const known = mmr.value !== '' && mmr.value === String(mmrToCheck(player) ?? '');
+  const known = own.mmr !== '' && own.mmr === String(mmrToCheck(player) ?? '');
   const mmrHelp = `${known ? 'Es el último que tenemos. Si cambió, escribe el de hoy' : 'Escribe el que tienes hoy'}: el organizador lo corrobora en cada torneo.`;
   const today = (step?: number) => (
     <section class="pt-card">
       <h2 class="pt-h2">
-        {step ? <i>{step}</i> : null} Tu MMR de hoy
+        {step ? <i>{step}</i> : null} Tu MMR y tus roles
       </h2>
-      <MmrField value={mmr.value} error={mmr.error} help={mmrHelp} cuts={cuts} />
+      <MmrField value={own.mmr} error={own.errors?.mmr} help={mmrHelp} cuts={cuts} />
+      <RolePicks roles={own.roles} error={own.errors?.roles} help={`Marca de 1 a ${ROLES_MAX}. El organizador los mira al armar los equipos.`} />
     </section>
   );
   return (
@@ -295,8 +297,8 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, mmr, cuts,
       <Back />
       <Head title="Inscribirme">
         {free
-          ? 'Este torneo no tiene costo. Indica tu MMR y envía tu solicitud: el organizador la confirma.'
-          : 'Indica tu MMR, paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.'}
+          ? 'Este torneo no tiene costo. Indica tu MMR y tus roles y envía tu solicitud: el organizador la confirma.'
+          : 'Indica tu MMR y tus roles, paga con el medio que prefieras y adjunta la captura para que el organizador la confirme.'}
       </Head>
       {alert ? <Alert kind="error">{alert}</Alert> : null}
       <div class="pay">

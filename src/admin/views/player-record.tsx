@@ -213,6 +213,7 @@ const DataForm: FC<RecordProps> = ({ player, values, errors, regions, cuts, look
         <div class="f full">
           <span>Roles</span>
           <RoleChecks roles={values.roles} label="Roles" full />
+          <FieldError id="roles" error={errors.roles} />
         </div>
         <div class="f full">
           <label for="notes">Nota</label>

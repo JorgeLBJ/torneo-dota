@@ -1,7 +1,7 @@
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import type { PoolRegion, RegistrationEvent, RegistrationEventKind, RegistrationRow } from '../../db/repository.js';
 import { askingWarnings, correctionReasons, isPending, NOT_ARRIVED, suggestedReason } from '../../domain/payment-review.js';
-import { POSITIONS, medalForMmr, medalFromRankTier, mmrMark, mmrPending, mmrStory, type MedalCut } from '../../domain/pool.js';
+import { POSITIONS, ROLES_MAX, medalForMmr, medalFromRankTier, mmrMark, mmrPending, mmrStory, type MedalCut } from '../../domain/pool.js';
 import { amountText, formatMoney, isPayMethod, MESSAGE_MAX, METHOD_NAMES, seatsLeftText } from '../../domain/registrations.js';
 import { shortDateTime, weekdayAndDay } from '../../format/human.js';
 import { utcToZoned } from '../../format/timezone.js';
@@ -302,13 +302,13 @@ export interface CorroborateBox {
   cuts: MedalCut[];
   /** What «Consultar» got from Dota. */
   answer?: { nick: string | null; rankTier: number | null } | { problem: string };
-  error?: { field: 'dota' | 'mmr'; text: string };
+  error?: { field: 'dota' | 'mmr' | 'roles'; text: string };
 }
 
 const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review: { registration: r, player }, box }) => {
   const { values, regions, cuts, answer, error } = box;
   const invalid = (field: 'dota' | 'mmr') => (error?.field === field ? { 'aria-invalid': 'true' as const, 'aria-describedby': `${field}-error` } : {});
-  const problem = (field: 'dota' | 'mmr') =>
+  const problem = (field: 'dota' | 'mmr' | 'roles') =>
     error?.field === field ? (
       <span class="err-text" id={`${field}-error`} role="alert">
         {error.text}
@@ -368,7 +368,7 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
       </label>
       <fieldset>
         <legend>Roles</legend>
-        <div class="pool-checks">
+        <div class="pool-checks" data-max-checked={ROLES_MAX}>
           {POSITIONS.map(({ position, label }) => (
             <label class="pool-check">
               <input type="checkbox" name="roles" value={String(position)} checked={values.roles.includes(position)} />
@@ -377,6 +377,7 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
           ))}
         </div>
       </fieldset>
+      {problem('roles')}
       <button class="btn pri" type="submit">
         Corroborar
       </button>

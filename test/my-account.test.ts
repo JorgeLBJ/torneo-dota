@@ -119,7 +119,7 @@ describe('who is looking', () => {
 
   it('speaks of a request, not of a payment, in a free tournament', async () => {
     t.repo.updateTournament(tournament.id, { feePen: 0, feeEur: 0 });
-    const sent = submitRegistration(t.repo, tournament.id, id, { mmr: 4310, payment: null }, t.clock.now);
+    const sent = submitRegistration(t.repo, tournament.id, id, { mmr: 4310, roles: [2], payment: null }, t.clock.now);
     expect(sent.ok).toBe(true);
     expect(text((await ask()).join)).toContain('Tu solicitud está en revisión');
   });

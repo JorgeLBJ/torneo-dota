@@ -6,7 +6,7 @@ import { isPayMethod } from '../../domain/registrations.js';
 import { publicOrigin } from '../../security.js';
 import { askDota, playerWithDotaId } from '../../services/accounts.js';
 import { deliveryText, notify, sendReminder, unreachable, type Delivery, type Notice } from '../../services/notices.js';
-import { keepChoices, keepMmr, newerClaim, rememberAnswer, saveRecord } from '../../services/player-admin.js';
+import { keepChoices, keepMmr, newerClaim, rememberAnswer, rolesProblem, saveRecord } from '../../services/player-admin.js';
 import {
   askCorrection,
   checkSeen,
@@ -264,7 +264,7 @@ export function paymentReviewRoutes(deps: Deps) {
   decision('corroborar', (c, registration, body) => {
     const player = repo.getPoolPlayer(registration.playerId)!;
     const values = { dota: str(body, 'dota'), mmr: str(body, 'mmr'), ...choices({ region: str(body, 'region'), roles: strList(body, 'roles') }, str(body, 'was'), player) };
-    const wrong = (field: 'dota' | 'mmr', text: string) =>
+    const wrong = (field: 'dota' | 'mmr' | 'roles', text: string) =>
       show(c, registration, { corroborate: { values: { ...values, mmr: keepMmr(values.mmr, str(body, 'asked'), player) }, error: { field, text } }, status: 400 });
     const dota = parseAccountId(values.dota);
     if (!dota.ok) return wrong('dota', dota.error);
@@ -273,6 +273,8 @@ export function paymentReviewRoutes(deps: Deps) {
     if (owner && owner.id !== player.id) return wrong('dota', `Ese ID de Dota ya es de ${owner.name}.`);
     const mmr = parseMmrInput(values.mmr);
     if (!mmr.ok) return wrong('mmr', mmr.error);
+    const tooMany = rolesProblem(values.roles, player);
+    if (tooMany) return wrong('roles', tooMany);
     const region = repo.listPoolRegions().some((item) => item.code === values.region) ? values.region : null;
     const { name, notes } = player;
     const saved = saveRecord(repo, player, { name, notes, region, roles: values.roles, accountId: dota.value, mmr: mmr.value }, adminName(c), { asked: str(body, 'asked') || null });

@@ -46,7 +46,7 @@ const value = <T>(result: { ok: true; value: T } | { ok: false; error: string })
   if (!result.ok) throw new Error(result.error);
   return result.value;
 };
-const send = (tournament: Tournament, who: PoolPlayer, over: Partial<Payment> = {}) => value(submitRegistration(repo, tournament.id, who.id, { mmr: 4310, payment: payment(over) }, clock));
+const send = (tournament: Tournament, who: PoolPlayer, over: Partial<Payment> = {}) => value(submitRegistration(repo, tournament.id, who.id, { mmr: 4310, roles: [2], payment: payment(over) }, clock));
 const kinds = (id: number) => repo.listRegistrationEvents(id).map((event) => event.kind);
 const participants = (tournament: Tournament) => repo.getDraftState(tournament.id)!.participants.map((p) => p.name);
 
@@ -99,13 +99,13 @@ describe('when a tournament takes registrations', () => {
     const tournament = open({ seats: 1 });
     const [first, second] = [player(), player('Rexo')];
     const sent = send(tournament, first);
-    expect(submitRegistration(repo, tournament.id, first.id, { mmr: 4310, payment: payment() }, clock)).toEqual({ ok: false, error: 'Ya tienes una inscripción en este torneo.' });
+    expect(submitRegistration(repo, tournament.id, first.id, { mmr: 4310, roles: [2], payment: payment() }, clock)).toEqual({ ok: false, error: 'Ya tienes una inscripción en este torneo.' });
     // A payment under review takes no place; a confirmed one does.
     expect(checkCanRegister(repo, tournament, second.id, clock).ok).toBe(true);
     value(confirmRegistration(repo, sent.id, 'admin', clock));
-    expect(submitRegistration(repo, tournament.id, second.id, { mmr: 4310, payment: payment() }, clock)).toEqual({ ok: false, error: 'Los cupos están completos: no puedes inscribirte ahora.' });
+    expect(submitRegistration(repo, tournament.id, second.id, { mmr: 4310, roles: [2], payment: payment() }, clock)).toEqual({ ok: false, error: 'Los cupos están completos: no puedes inscribirte ahora.' });
     repo.updateTournament(tournament.id, { registration: 'cerrada' });
-    expect(submitRegistration(repo, tournament.id, second.id, { mmr: 4310, payment: payment() }, clock)).toEqual({ ok: false, error: 'Las inscripciones están cerradas.' });
+    expect(submitRegistration(repo, tournament.id, second.id, { mmr: 4310, roles: [2], payment: payment() }, clock)).toEqual({ ok: false, error: 'Las inscripciones están cerradas.' });
     expect(repo.listRegistrations()).toHaveLength(1);
   });
 });
@@ -124,21 +124,21 @@ describe('what the player sends', () => {
 
   it('takes only the methods of the tournament', () => {
     const tournament = open({ payMethods: ['yape'] });
-    expect(submitRegistration(repo, tournament.id, player().id, { mmr: 4310, payment: payment({ method: 'iban' as PayMethod }) }, clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
+    expect(submitRegistration(repo, tournament.id, player().id, { mmr: 4310, roles: [2], payment: payment({ method: 'iban' as PayMethod }) }, clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
   });
 
   it('takes no payment in a currency without a price', () => {
     const tournament = open({ payMethods: ['yape', 'bizum'], feePen: 3000, feeEur: 0 });
-    expect(submitRegistration(repo, tournament.id, player().id, { mmr: 4310, payment: payment({ method: 'bizum', amount: 800 }) }, clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
+    expect(submitRegistration(repo, tournament.id, player().id, { mmr: 4310, roles: [2], payment: payment({ method: 'bizum', amount: 800 }) }, clock)).toEqual({ ok: false, error: 'Este torneo ya no acepta ese medio de pago. Elige otro.' });
   });
 
   it('asks nothing in a free tournament and never skips the payment of a paid one', () => {
     const paid = open();
     const who = player();
-    expect(submitRegistration(repo, paid.id, who.id, { mmr: 4310, payment: null }, clock).ok).toBe(false);
+    expect(submitRegistration(repo, paid.id, who.id, { mmr: 4310, roles: [2], payment: null }, clock).ok).toBe(false);
     const free = repo.updateTournament(paid.id, { feePen: 0, feeEur: 0 });
-    expect(submitRegistration(repo, free.id, who.id, { mmr: 4310, payment: payment() }, clock).ok).toBe(false);
-    const sent = value(submitRegistration(repo, free.id, who.id, { mmr: 4310, payment: null }, clock));
+    expect(submitRegistration(repo, free.id, who.id, { mmr: 4310, roles: [2], payment: payment() }, clock).ok).toBe(false);
+    const sent = value(submitRegistration(repo, free.id, who.id, { mmr: 4310, roles: [2], payment: null }, clock));
     expect(sent).toMatchObject({ state: 'revision', method: 'gratis', amount: 0, proofId: null });
     expect(askCorrection(repo, sent.id, 'Otra captura', 'admin', clock).ok).toBe(false);
   });

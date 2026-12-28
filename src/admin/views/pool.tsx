@@ -42,7 +42,7 @@ export interface CheckRow {
   mmr: string;
   region: string;
   roles: string[];
-  errors?: { accountId?: string | undefined; mmr?: string | undefined };
+  errors?: { accountId?: string | undefined; mmr?: string | undefined; roles?: string | undefined };
   lookup?: Lookup;
 }
 
@@ -281,6 +281,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
                 </div>
                 <div class="roles-col">
                   <RoleChecks roles={row.roles} label={`Roles de ${player.name}`} />
+                  <FieldError id={`roles-${player.id}`} error={row.errors?.roles} />
                 </div>
                 <div class="pool-actions">
                   <button class="btn sm pri" type="submit">

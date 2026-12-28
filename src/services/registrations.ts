@@ -33,6 +33,7 @@ export interface Payment {
 /** What a player sends to register: the MMR they have now and the payment, null in a tournament without cost. */
 export interface SignUp {
   mmr: number;
+  roles: number[];
   payment: Payment | null;
 }
 
@@ -92,11 +93,11 @@ export function checkCanRegister(repo: Repository, tournament: Tournament, playe
   return repo.getLiveRegistration(tournament.id, playerId) ? fail('Ya tienes una inscripción en este torneo.') : ok(true);
 }
 
-/** The player's request. Whatever was corroborated for an earlier tournament, their MMR has to be corroborated for this one. */
-export function submitRegistration(repo: Repository, tournamentId: number, playerId: number, { mmr, payment }: SignUp, now: Date): Checked<RegistrationRow> {
+/** The player's request, with their MMR and roles of today. Whatever was corroborated for an earlier tournament, their MMR has to be corroborated for this one. */
+export function submitRegistration(repo: Repository, tournamentId: number, playerId: number, { mmr, roles, payment }: SignUp, now: Date): Checked<RegistrationRow> {
   const sent = (id: number): Checked<RegistrationRow> => {
     repo.logRegistrationEvent(id, 'enviado', { message: `Indicó ${mmr.toLocaleString('es-PE')} MMR.` });
-    repo.askMmrCheck(playerId, mmr);
+    repo.updatePoolPlayer(playerId, { ...repo.askMmrCheck(playerId, mmr), roles });
     return ok(repo.getRegistration(id)!);
   };
   return repo.transaction(() => {

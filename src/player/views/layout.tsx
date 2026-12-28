@@ -2,7 +2,7 @@ import { raw } from 'hono/html';
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import { assetUrl } from '../../assets.js';
 import { Icon, type IconName } from '../../icons.js';
-import { medalLabel, MEDAL_ORDER, MMR_MAX, type MedalCut, type MmrStanding } from '../../domain/pool.js';
+import { medalLabel, MEDAL_ORDER, MMR_MAX, POSITIONS, ROLES_MAX, type MedalCut, type MmrStanding } from '../../domain/pool.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
@@ -29,7 +29,7 @@ const PlayerDocument: FC<PropsWithChildren<{ title: string; scripts?: string[] }
       </head>
       <body>
         {children}
-        {['portal.js', ...scripts].map((script) => (
+        {['portal.js', 'role-limit.js', ...scripts].map((script) => (
           <script src={assetUrl(script)} defer></script>
         ))}
       </body>
@@ -181,6 +181,27 @@ export const MmrField: FC<{ value?: string | undefined; error?: Child; help: str
       data-cuts={JSON.stringify(cuts.map((cut) => ({ from: cut.minMmr, tier: MEDAL_ORDER.indexOf(cut.medal) + 1, label: medalLabel(cut.medal, cut.star) })))}
     ></span>
   </Field>
+);
+
+/** The roles the player plays, as big checkboxes. */
+export const RolePicks: FC<{ roles: readonly number[]; error?: string | undefined; help: string }> = ({ roles, error, help }) => (
+  <fieldset class={`role-picks${error ? ' bad' : ''}`} data-max-checked={ROLES_MAX} aria-describedby={error ? 'roles-help roles-error' : 'roles-help'}>
+    <legend>Roles que juegas</legend>
+    <div>
+      {POSITIONS.map(({ position, label }) => (
+        <label>
+          <input type="checkbox" name="roles" value={String(position)} checked={roles.includes(position)} />
+          {label}
+        </label>
+      ))}
+    </div>
+    {error ? (
+      <span class="err" id="roles-error" role="alert">
+        {error}
+      </span>
+    ) : null}
+    <small id="roles-help">{help}</small>
+  </fieldset>
 );
 
 /** What a player reads about their own MMR while it waits to be corroborated; empty when nothing else needs saying. */

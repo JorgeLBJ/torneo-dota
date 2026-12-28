@@ -42,7 +42,7 @@ interface Picture {
 
 async function pay(path: string, fields: Record<string, string> = {}, picture: Picture | null | undefined = undefined, as = cookie) {
   const form = new FormData();
-  for (const [key, value] of Object.entries({ mmr: '4310', method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
+  for (const [key, value] of Object.entries({ mmr: '4310', roles: '2', method: 'yape', amount_pen: '30.00', amount_eur: '8.00', operation: '01289044', ...fields })) form.set(key, value);
   const file = picture === undefined ? { bytes: new Uint8Array(await screenshot()), name: 'captura.png', type: 'image/png' } : picture;
   if (file) form.set('proof', new Blob([file.bytes as BlobPart], { type: file.type }), file.name);
   return t.upload(path, form, as);
@@ -239,7 +239,7 @@ describe('registering and paying', () => {
     expect(html).not.toContain('name="proof"');
     expect(html).not.toContain('name="method"');
     const seen = listen();
-    const res = await t.post(PAY, { mmr: '4310' }, cookie);
+    const res = await t.post(PAY, { mmr: '4310', roles: '2' }, cookie);
     expect(res.headers.get('location')).toBe(`${PAY}?enviada=1`);
     expect(registrations()).toMatchObject([{ state: 'revision', method: 'gratis', amount: 0 }]);
     expect(seen).toHaveBeenCalledTimes(1);
@@ -376,7 +376,7 @@ describe('my payments', () => {
     expect(await page('/cuenta/pagos')).toContain('Todavía no tienes pagos');
     const tournament = open();
     const free = open({ name: 'Gratis', slug: 'gratis', feePen: 0, feeEur: 0 });
-    submitRegistration(t.repo, free.id, me.id, { mmr: 4310, payment: null }, now());
+    submitRegistration(t.repo, free.id, me.id, { mmr: 4310, roles: [2], payment: null }, now());
     sendPayment(t.repo, tournament.id, other.id);
     expect(await page('/cuenta/pagos')).toContain('Todavía no tienes pagos');
     const { id } = sendPayment(t.repo, tournament.id, me.id);

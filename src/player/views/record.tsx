@@ -1,12 +1,12 @@
 import type { FC } from 'hono/jsx';
 import type { PoolRegion } from '../../db/repository.js';
 import type { SignedInPlayer } from '../context.js';
-import { MEDAL_ORDER, mmrPending, POSITIONS, type Medal } from '../../domain/pool.js';
+import { MEDAL_ORDER, mmrPending, ROLES_MAX, type Medal } from '../../domain/pool.js';
 import { Icon } from '../../icons.js';
 import type { Flash } from '../flash.js';
-import { EMAIL_INPUT, Field, ownMmrNote, PanelPage, PasswordField } from './layout.js';
+import { EMAIL_INPUT, Field, ownMmrNote, PanelPage, PasswordField, RolePicks } from './layout.js';
 
-export type RecordErrors = Partial<Record<'dota' | 'region' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
+export type RecordErrors = Partial<Record<'dota' | 'roles' | 'region' | 'email' | 'mailPass' | 'current' | 'pass', string>>;
 
 export interface RecordPageProps {
   player: SignedInPlayer;
@@ -70,24 +70,13 @@ const Plate: FC<Pick<RecordPageProps, 'player' | 'medal' | 'help'>> = ({ player,
   </section>
 );
 
-const Choices: FC<{ choices: RecordPageProps['choices']; regions: PoolRegion[]; error: string | undefined }> = ({ choices, regions, error }) => (
+const Choices: FC<{ choices: RecordPageProps['choices']; regions: PoolRegion[]; error: string | undefined; rolesError: string | undefined }> = ({ choices, regions, error, rolesError }) => (
   <section class="pt-card" aria-labelledby="roles-title">
     <h2 class="pt-h2" id="roles-title">
       Tus roles y tu región
     </h2>
     <form class="pt-form" method="post" action="/cuenta/ficha/roles" novalidate>
-      <fieldset class="role-picks" aria-describedby="roles-help">
-        <legend>Roles que juegas</legend>
-        <div>
-          {POSITIONS.map(({ position, label }) => (
-            <label>
-              <input type="checkbox" name="roles" value={String(position)} checked={choices.roles.includes(position)} />
-              {label}
-            </label>
-          ))}
-        </div>
-        <small id="roles-help">Marca todos los que quieras. El organizador los mira al armar los equipos y se ven en la página del torneo.</small>
-      </fieldset>
+      <RolePicks roles={choices.roles} error={rolesError} help={`Marca hasta ${ROLES_MAX}. El organizador los mira al armar los equipos y se ven en la página del torneo.`} />
       <div class={`pt-field${error ? ' bad' : ''}`}>
         <label for="region">Región</label>
         <select id="region" name="region" required aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'region-error' : undefined}>
@@ -128,7 +117,7 @@ export const RecordPage: FC<RecordPageProps> = (props) => {
       <div class="record">
         <Plate {...props} />
         <div class="record-own">
-          <Choices choices={choices} regions={regions} error={errors.region} />
+          <Choices choices={choices} regions={regions} error={errors.region} rolesError={errors.roles} />
           {player.checkedAt ? null : (
             <section class="pt-card" aria-labelledby="you-title">
               <h2 class="pt-h2" id="you-title">

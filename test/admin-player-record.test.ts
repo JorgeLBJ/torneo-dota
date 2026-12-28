@@ -304,7 +304,7 @@ describe('a free request waiting', () => {
   it('is not called a payment of zero', async () => {
     const free = openTournament(t.repo, { name: 'Copa Libre', slug: 'copa-libre', feePen: 0, feeEur: 0 });
     const nayra = await signUp();
-    expect(submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, payment: null }, new Date()).ok).toBe(true);
+    expect(submitRegistration(t.repo, free.id, nayra.id, { mmr: 4310, roles: [2], payment: null }, new Date()).ok).toBe(true);
     const html = (await page(url(nayra.id))).replace(/<[^>]+>/g, '');
     expect(html).toContain('Su solicitud para Copa Libre está por revisar.');
     expect(html).not.toContain('0.00');

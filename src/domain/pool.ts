@@ -229,6 +229,10 @@ export function normalizeRoles(values: readonly string[]): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
+/** The most roles a player may have. */
+export const ROLES_MAX = 3;
+export const TOO_MANY_ROLES = `Marca ${ROLES_MAX} roles como máximo.`;
+
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;
 /** Region a new player starts with, until they or an admin change it. */
