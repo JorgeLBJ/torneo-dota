@@ -303,7 +303,7 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, own, cuts,
       {alert ? <Alert kind="error">{alert}</Alert> : null}
       <div class="pay">
         {free ? (
-          <form class="pay-steps" method="post" action={action} novalidate>
+          <form class="pay-steps" method="post" action={action} data-roles-first novalidate>
             {today()}
             <section class="pt-card">
               <h2 class="pt-h2">Sin costo</h2>
@@ -330,7 +330,7 @@ export const RegisterPage: FC<PayPageProps> = ({ player, card, flash, own, cuts,
             </section>
           </div>
         ) : (
-          <form class="pay-steps pay-form" method="post" action={action} enctype="multipart/form-data" novalidate>
+          <form class="pay-steps pay-form" method="post" action={action} enctype="multipart/form-data" data-roles-first novalidate>
             {today(1)}
             <section class="pt-card">
               <h2 class="pt-h2">

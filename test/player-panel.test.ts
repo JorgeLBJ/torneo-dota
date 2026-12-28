@@ -419,8 +419,6 @@ describe('my record', () => {
     expect(html).toContain('Roles y región guardados');
     expect(chosen(html)).toEqual(['4', '5']);
     expect(html).toMatch(/<option value="EU" selected/);
-    await post('/cuenta/ficha/roles', { region: 'EU' });
-    expect(t.repo.getPoolPlayer(me.id)!.roles).toEqual([]);
     expect(t.repo.getPoolPlayer(other.id)).toMatchObject({ roles: [], region: 'PE' });
   });
 

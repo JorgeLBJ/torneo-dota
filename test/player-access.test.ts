@@ -8,7 +8,7 @@ import { finish, openTournament, sendPayment, setUpMethods } from './helpers/reg
 
 let t: PlayerApp;
 const MINUTE = 60_000;
-const form = (over: Record<string, string> = {}) => ({ email: 'nayra@correo.example', dota: '123456789', mmr: '4310', pass: PLAYER_PASSWORD, ...over });
+const form = (over: Record<string, string> = {}) => ({ email: 'nayra@correo.example', dota: '123456789', mmr: '4310', roles: '2', pass: PLAYER_PASSWORD, ...over });
 
 beforeEach(async () => {
   t = await makePlayerApp();
@@ -51,11 +51,11 @@ describe('creating an account', () => {
     expect(t.repo.listPoolPlayers()).toHaveLength(1);
   });
 
-  it('asks for the four fields and says what is wrong in each', async () => {
+  it('asks for the five fields and says what is wrong in each', async () => {
     const res = await t.post('/cuenta/crear', { email: 'nayra', dota: '12A45', mmr: '', pass: 'corta' });
     const html = await res.text();
     expect(res.status).toBe(400);
-    for (const text of ['Revisa 4 datos para crear tu cuenta', 'Escribe un correo válido.', 'El ID de Dota solo lleva números. Cópialo sin letras.', '>Escribe tu MMR.<', 'Escribe una contraseña de 8 caracteres o más.']) expect(html).toContain(text);
+    for (const text of ['Revisa 5 datos para crear tu cuenta', '>Marca al menos un rol.<', 'Escribe un correo válido.', 'El ID de Dota solo lleva números. Cópialo sin letras.', '>Escribe tu MMR.<', 'Escribe una contraseña de 8 caracteres o más.']) expect(html).toContain(text);
     expect(html).toContain('value="12A45"');
     // 0 is taken, but the organizer does not want the page to suggest it.
     expect(html).not.toContain('escribe 0');

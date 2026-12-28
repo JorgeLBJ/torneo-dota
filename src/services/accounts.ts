@@ -20,6 +20,8 @@ export interface SignupPayload {
   name: string;
   accountId: number;
   mmr: number;
+  /** Missing in a sign-up started before the roles were asked: the first registration asks for them. */
+  roles?: number[];
   passwordHash: string;
   profile: DotaProfile | null;
 }
@@ -59,12 +61,12 @@ function saveProfile(repo: Repository, playerId: number, profile: DotaProfile | 
 }
 
 function finishSignup(repo: Repository, pending: EmailCode, now: Date): Checked<number> {
-  const { name, accountId, mmr, passwordHash, profile } = JSON.parse(pending.payload) as SignupPayload;
+  const { name, accountId, mmr, roles = [], passwordHash, profile } = JSON.parse(pending.payload) as SignupPayload;
   // Somebody may have taken either of them while the code travelled.
   if (repo.getPlayerAccountByEmail(pending.email)) return fail(EMAIL_TAKEN);
   if (playerWithDotaId(repo, accountId)) return fail(DOTA_TAKEN);
   const player = repo.createPoolPlayer(
-    { name, region: DEFAULT_REGION, mmr, accountId, notes: null, roles: [] },
+    { name, region: DEFAULT_REGION, mmr, accountId, notes: null, roles },
     { email: pending.email, passwordHash },
   );
   saveProfile(repo, player.id, profile, now);

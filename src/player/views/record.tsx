@@ -75,8 +75,8 @@ const Choices: FC<{ choices: RecordPageProps['choices']; regions: PoolRegion[]; 
     <h2 class="pt-h2" id="roles-title">
       Tus roles y tu región
     </h2>
-    <form class="pt-form" method="post" action="/cuenta/ficha/roles" novalidate>
-      <RolePicks roles={choices.roles} error={rolesError} help={`Marca hasta ${ROLES_MAX}. El organizador los mira al armar los equipos y se ven en la página del torneo.`} />
+    <form class="pt-form" method="post" action="/cuenta/ficha/roles" data-roles-first novalidate>
+      <RolePicks roles={choices.roles} error={rolesError} help={`Marca de 1 a ${ROLES_MAX}. El organizador los mira al armar los equipos y se ven en la página del torneo.`} />
       <div class={`pt-field${error ? ' bad' : ''}`}>
         <label for="region">Región</label>
         <select id="region" name="region" required aria-invalid={error ? 'true' : undefined} aria-describedby={error ? 'region-error' : undefined}>

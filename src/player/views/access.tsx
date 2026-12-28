@@ -1,11 +1,11 @@
 import type { Child, FC } from 'hono/jsx';
 import { maskEmail } from '../../domain/accounts.js';
-import type { MedalCut } from '../../domain/pool.js';
+import { ROLES_MAX, type MedalCut } from '../../domain/pool.js';
 import type { EmailCode } from '../../db/repository.js';
 import { Icon } from '../../icons.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { Flash } from '../flash.js';
-import { Alert, AuthPage, EMAIL_INPUT, Field, MmrField, PasswordField } from './layout.js';
+import { Alert, AuthPage, EMAIL_INPUT, Field, MmrField, PasswordField, RolePicks } from './layout.js';
 
 /** Every screen of this file sits beside the tournament the visitor came for. */
 interface Common {
@@ -30,9 +30,9 @@ const PASSWORD_HELP = 'Mínimo 8 caracteres.';
 const DOTA_HELP = 'Obligatorio. En Dota 2 abre tu Perfil: es el número que está debajo de tu nombre.';
 const NEW_PASSWORD = { minlength: 8, maxlength: 200, autocomplete: 'new-password', required: true };
 
-export type SignupField = 'email' | 'dota' | 'nick' | 'mmr' | 'pass';
+export type SignupField = 'email' | 'dota' | 'nick' | 'mmr' | 'roles' | 'pass';
 export type FieldErrors<T extends string> = Partial<Record<T, Child>>;
-const LABELS: Record<SignupField, string> = { email: 'Correo', dota: 'ID de Dota', nick: 'Apodo en Dota', mmr: 'MMR', pass: 'Contraseña' };
+const LABELS: Record<SignupField, string> = { email: 'Correo', dota: 'ID de Dota', nick: 'Apodo en Dota', mmr: 'MMR', roles: 'Roles', pass: 'Contraseña' };
 
 /** What Dota answered about the ID, when it could not give a nickname. */
 export type DotaProblem = 'missing' | 'down';
@@ -48,7 +48,7 @@ const DotaBox: FC<{ problem?: DotaProblem | undefined }> = ({ problem }) => (
   </div>
 );
 
-const COUNT_WORDS = ['', 'un dato', '2 datos', '3 datos', '4 datos', '5 datos'];
+const COUNT_WORDS = ['', 'un dato', '2 datos', '3 datos', '4 datos', '5 datos', '6 datos'];
 /** The wrong fields of a form, each one a link to it. */
 const WrongFields: FC<{ errors: FieldErrors<SignupField> }> = ({ errors }) => {
   const wrong = (Object.keys(LABELS) as SignupField[]).filter((id) => errors[id]);
@@ -77,6 +77,7 @@ export interface SignupValues {
   dota: string;
   nick: string;
   mmr: string;
+  roles: number[];
 }
 
 /** `problem`: Dota gave no nickname, so the player writes it. */
@@ -89,7 +90,7 @@ export const SignupPage: FC<Common & { values?: Partial<SignupValues>; errors?: 
       ¿Ya tienes una? <a href={withTournament('/cuenta/entrar', torneo)}>Entrar</a>
     </p>
     {alert ? <Alert kind="error">{alert}</Alert> : null}
-    {Object.keys(errors).length > 0 ? <WrongFields errors={errors} /> : <p class="required">Son cuatro datos y todos son obligatorios.</p>}
+    {Object.keys(errors).length > 0 ? <WrongFields errors={errors} /> : <p class="required">Son cinco datos y todos son obligatorios.</p>}
     <form class="pt-form" method="post" action="/cuenta/crear" novalidate>
       <Carry torneo={torneo} />
       <Field id="email" label={LABELS.email} error={errors.email} help="Con él entras a tu cuenta. Te enviaremos un código para verificarlo." input={{ ...EMAIL_INPUT, value: values.email, autocomplete: 'username', required: true }} />
@@ -101,6 +102,7 @@ export const SignupPage: FC<Common & { values?: Partial<SignupValues>; errors?: 
         <Field id="nick" label={LABELS.nick} error={errors.nick} help="Con este nombre aparecerás en el torneo." input={{ value: values.nick, maxlength: 40, autocomplete: 'off' }} />
       </div>
       <MmrField value={values.mmr} error={errors.mmr} help="Obligatorio. Te lo pediremos otra vez en cada torneo." cuts={cuts} />
+      <RolePicks roles={values.roles ?? []} error={errors.roles} help={`Obligatorio. Marca de 1 a ${ROLES_MAX}. También te los pediremos en cada torneo.`} />
       <PasswordField id="pass" label={LABELS.pass} error={errors.pass} help={PASSWORD_HELP} input={NEW_PASSWORD} />
       <button type="submit" class="pt-btn pri block">
         Crear cuenta
@@ -152,6 +154,9 @@ export const AlreadyRegisteredPage: FC<Common & { values: SignupValues; message:
       <Carry torneo={torneo} />
       <input type="hidden" name="email" value={values.email} />
       <input type="hidden" name="mmr" value={values.mmr} />
+      {values.roles.map((role) => (
+        <input type="hidden" name="roles" value={String(role)} />
+      ))}
       <button type="submit" class="pt-btn block" name="corregir" value="1">
         Corregir mi ID de Dota
       </button>
@@ -271,7 +276,7 @@ export const AskPage: FC<{ card: TournamentCard; flash?: Flash | undefined; torn
       </a>
       <a href={withTournament('/cuenta/crear', torneo)}>
         <b>No, quiero crearla</b>
-        <small>Con tu correo, tu ID de Dota y tu MMR.</small>
+        <small>Con tu correo, tu ID de Dota, tu MMR y tus roles.</small>
         <Icon name="right" size={22} />
       </a>
     </nav>

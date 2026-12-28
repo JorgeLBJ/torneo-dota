@@ -14,7 +14,7 @@ import {
   type PayMethod,
   type RegistrationState,
 } from '../../domain/registrations.js';
-import { mmrToCheck, normalizeRoles, ROLES_MAX, TOO_MANY_ROLES } from '../../domain/pool.js';
+import { mmrToCheck, normalizeRoles, rolesProblem } from '../../domain/pool.js';
 import { readPictureForm, type PictureForm } from '../../images/picture-form.js';
 import { processProofImage } from '../../images/process.js';
 import { parseOwnMmr } from '../../services/accounts.js';
@@ -143,7 +143,7 @@ export function registrationRoutes(deps: PlayerDeps) {
     const typedMmr = str(form.body, 'mmr').slice(0, 20);
     const stated = parseOwnMmr(typedMmr);
     const roles = normalizeRoles(strList(form.body, 'roles'));
-    const wrongRoles = roles.length === 0 ? 'Marca al menos un rol.' : roles.length > ROLES_MAX ? TOO_MANY_ROLES : undefined;
+    const wrongRoles = rolesProblem(roles);
     const own: OwnValues = { mmr: typedMmr, roles, errors: { mmr: stated.ok ? undefined : stated.error, roles: wrongRoles } };
     const told = stated.ok && !wrongRoles;
     let payment: Payment | null = null;
