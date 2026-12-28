@@ -2,7 +2,7 @@ import { raw } from 'hono/html';
 import type { Child, FC, PropsWithChildren } from 'hono/jsx';
 import { assetUrl } from '../../assets.js';
 import { Icon, type IconName } from '../../icons.js';
-import { medalLabel, MEDAL_ORDER, MMR_MAX, POSITIONS, ROLES_MAX, type MedalCut, type MmrStanding } from '../../domain/pool.js';
+import { medalLabel, MEDAL_ORDER, MMR_MAX, NO_ROLES, POSITIONS, ROLES_MAX, TOO_MANY_ROLES, type MedalCut, type MmrStanding } from '../../domain/pool.js';
 import type { TournamentCard } from '../../services/tournament-card.js';
 import type { SignedInPlayer } from '../context.js';
 import type { Flash } from '../flash.js';
@@ -183,14 +183,14 @@ export const MmrField: FC<{ value?: string | undefined; error?: Child; help: str
   </Field>
 );
 
-/** The roles the player plays, as big checkboxes. */
-export const RolePicks: FC<{ roles: readonly number[]; error?: string | undefined; help: string }> = ({ roles, error, help }) => (
-  <fieldset class={`role-picks${error ? ' bad' : ''}`} data-max-checked={ROLES_MAX} aria-describedby={error ? 'roles-help roles-error' : 'roles-help'}>
+/** The roles the player plays, as big checkboxes. A form with `data-roles-first` checks them before it is sent (role-limit.js). */
+export const RolePicks: FC<{ roles: readonly number[]; error?: Child; help: string }> = ({ roles, error, help }) => (
+  <fieldset class={`role-picks${error ? ' bad' : ''}`} data-max-checked={ROLES_MAX} data-none={NO_ROLES} data-too-many={TOO_MANY_ROLES} aria-describedby={error ? 'roles-help roles-error' : 'roles-help'}>
     <legend>Roles que juegas</legend>
     <div>
-      {POSITIONS.map(({ position, label }) => (
+      {POSITIONS.map(({ position, label }, i) => (
         <label>
-          <input type="checkbox" name="roles" value={String(position)} checked={roles.includes(position)} />
+          <input id={i === 0 ? 'roles' : undefined} type="checkbox" name="roles" value={String(position)} checked={roles.includes(position)} />
           {label}
         </label>
       ))}

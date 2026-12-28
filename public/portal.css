@@ -302,7 +302,7 @@ main.pt-main.slim{width:min(640px,100%)}
 .role-picks label:focus-within{outline:2px solid var(--gold-hi);outline-offset:2px}
 .role-picks input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--gold)}
 .role-picks input:focus{outline:0}
-.role-picks label:has(:disabled){opacity:.45;cursor:not-allowed;border-color:rgba(255,255,255,.18)}
+.role-picks label:has([aria-disabled="true"]){opacity:.45;cursor:not-allowed;border-color:rgba(255,255,255,.18)}
 .role-picks.bad label{border-color:var(--dire)}
 .role-picks small{color:var(--muted);font-size:14px;line-height:1.4}
 .record-mail{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}

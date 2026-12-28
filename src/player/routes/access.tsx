@@ -2,8 +2,8 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { hashPassword, verifyPassword } from '../../auth/password.js';
 import { maskEmail, parseCode, parseEmail, parseNewPassword, resendWait } from '../../domain/accounts.js';
-import { parseAccountId } from '../../domain/pool.js';
-import { readBody, str, type Body } from '../../admin/form.js';
+import { normalizeRoles, parseAccountId, rolesProblem } from '../../domain/pool.js';
+import { readBody, str, strList, type Body } from '../../admin/form.js';
 import { currentAdmin, signInAdmin } from '../../admin/session.js';
 import { checkUsername } from '../../admin/validate.js';
 import { clientKey } from '../../security.js';
@@ -87,7 +87,7 @@ export function accessRoutes(deps: PlayerDeps) {
     const torneo = tournamentSlug(str(body, 'torneo'));
     const card = cardFor(torneo);
     if (!deps.mailer) return c.html(<NoMailPage title="Crea tu cuenta" card={card} />, 503);
-    const values = { email: str(body, 'email'), dota: str(body, 'dota'), nick: str(body, 'nick').slice(0, 40), mmr: str(body, 'mmr') };
+    const values = { email: str(body, 'email'), dota: str(body, 'dota'), nick: str(body, 'nick').slice(0, 40), mmr: str(body, 'mmr'), roles: normalizeRoles(strList(body, 'roles')) };
     const cuts = repo.listMedalCuts();
     // Back from «Ese ID ya está registrado»: what was typed stays, except the password and the ID to correct.
     if (str(body, 'corregir') === '1') return c.html(<SignupPage card={card} torneo={torneo} values={{ ...values, dota: '' }} cuts={cuts} />);
@@ -95,13 +95,15 @@ export function accessRoutes(deps: PlayerDeps) {
     const email = parseEmail(values.email);
     const dota = parseOwnDotaId(values.dota);
     const mmr = parseOwnMmr(values.mmr);
+    const wrongRoles = rolesProblem(values.roles);
     const password = parseNewPassword(secret(body, 'pass'));
     const errors: FieldErrors<SignupField> = {};
     if (!email.ok) errors.email = email.error;
     if (!dota.ok) errors.dota = dota.error;
     if (!mmr.ok) errors.mmr = mmr.error;
+    if (wrongRoles) errors.roles = wrongRoles;
     if (!password.ok) errors.pass = password.error;
-    if (!email.ok || !dota.ok || !mmr.ok || !password.ok) return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={errors} cuts={cuts} />, 400);
+    if (!email.ok || !dota.ok || !mmr.ok || wrongRoles || !password.ok) return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={errors} cuts={cuts} />, 400);
 
     if (!limits.codes.consume(address(c))) return c.html(<SignupPage card={card} torneo={torneo} values={values} cuts={cuts} alert={TOO_MANY} />, 429);
     if (repo.getPlayerAccountByEmail(email.value)) {
@@ -119,7 +121,7 @@ export function accessRoutes(deps: PlayerDeps) {
       const problem = answer.ok || answer.reason === 'down' ? 'down' : 'missing';
       return c.html(<SignupPage card={card} torneo={torneo} values={values} errors={asked ? { nick: 'Escribe tu apodo de Dota.' } : {}} problem={problem} cuts={cuts} />, 400);
     }
-    const payload: SignupPayload = { name, accountId: dota.value, mmr: mmr.value, passwordHash: await hashPassword(password.value), profile: profileOf(answer) };
+    const payload: SignupPayload = { name, accountId: dota.value, mmr: mmr.value, roles: values.roles, passwordHash: await hashPassword(password.value), profile: profileOf(answer) };
     const sent = await sendNewCode(deps, address(c), { purpose: 'signup', email: email.value, playerId: null, payload: { ...payload, torneo } });
     if (!sent.ok) return c.html(<SignupPage card={card} torneo={torneo} values={values} cuts={cuts} alert={sent.error} />, 503);
     rememberCode(c, deps, sent.value);

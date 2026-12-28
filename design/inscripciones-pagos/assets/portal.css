@@ -134,3 +134,13 @@ main.pt-main.slim{width:min(640px,100%)}
   .pt-nav a[aria-current]{box-shadow:inset 0 2px 0 var(--gold)}
   .pt-actions .pt-btn{flex:1 1 100%}
 }
+.role-picks{display:grid;gap:10px;min-width:0;margin:0;padding:0;border:0}
+.role-picks legend{padding:0 0 10px;font:600 15px/1.3 var(--fl);letter-spacing:.02em}
+.role-picks>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(136px,1fr));gap:8px}
+.role-picks label{display:flex;gap:10px;align-items:center;min-height:48px;padding:0 14px;border:1px solid rgba(255,255,255,.18);background:#0b0d10;font:500 16px/1.2 var(--fb);cursor:pointer}
+.role-picks label:hover{border-color:var(--gold)}
+.role-picks label:has(:checked){border-color:var(--gold);background:rgba(200,170,110,.12)}
+.role-picks label:focus-within{outline:2px solid var(--gold-hi);outline-offset:2px}
+.role-picks input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--gold)}
+.role-picks input:focus{outline:0}
+.role-picks small{color:var(--muted);font-size:14px;line-height:1.4}

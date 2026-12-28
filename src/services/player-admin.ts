@@ -1,7 +1,7 @@
 import { fail, ok, type Checked } from '../checked.js';
 import type { MedalCutRow, PoolPlayer, Repository } from '../db/repository.js';
 import type { PlayerSource, PlayerSummary } from '../dota/players.js';
-import { MEDAL_GAP, mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, ROLES_MAX, starsApart, TOO_MANY_ROLES } from '../domain/pool.js';
+import { MEDAL_GAP, mmrToCheck, normalizeRoles, parseAccountId, parseMmrInput, parseNotes, parsePlayerName, rolesProblem, starsApart } from '../domain/pool.js';
 import { askDota } from './accounts.js';
 
 // What an admin does with a player of the registry.
@@ -58,10 +58,6 @@ export function keepChoices<T extends Pick<RecordValues, 'region' | 'roles'>>(ty
 export const keepMmr = (typed: string, asked: string | undefined, player: PoolPlayer): string =>
   asked === undefined || asked === (player.recheckAt ?? '') ? typed : String(mmrToCheck(player) ?? '');
 
-/** Why these roles cannot be saved, or undefined. Whoever marked more before there was a limit keeps them until somebody changes them. */
-export const rolesProblem = (roles: number[], player: PoolPlayer | undefined): string | undefined =>
-  roles.length > ROLES_MAX && roles.join() !== player?.roles.join() ? TOO_MANY_ROLES : undefined;
-
 /** `ownId`: the player the record is about. `dotaRequired`: the message for an empty Dota ID. */
 export function parseRecord(
   repo: Repository,
@@ -85,7 +81,7 @@ export function parseRecord(
   const notes = parseNotes(values.notes);
   if (!notes.ok) errors.notes = notes.error;
   const roles = normalizeRoles(values.roles);
-  const wrongRoles = rolesProblem(roles, repo.getPoolPlayer(ownId));
+  const wrongRoles = rolesProblem(roles, repo.getPoolPlayer(ownId)?.roles);
   if (wrongRoles) errors.roles = wrongRoles;
   if (Object.keys(errors).length > 0 || !name.ok || !account.ok || account.value === null || !mmr.ok || mmr.value === null || !notes.ok) return { ok: false, errors };
   return {

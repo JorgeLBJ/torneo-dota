@@ -56,7 +56,7 @@ describe('«Inscribirme»', () => {
   it('keeps the tournament for who had forgotten they were registered', async () => {
     openTournament(t.repo);
     const { email } = await t.addPlayer({ accountId: 123456789 });
-    const form = { dota: '987654321', nick: 'Otra', mmr: '4310', pass: 'radiant2027', torneo: 'relampago-enero' };
+    const form = { dota: '987654321', nick: 'Otra', mmr: '4310', roles: '2', pass: 'radiant2027', torneo: 'relampago-enero' };
     for (const again of [{ ...form, email }, { ...form, email: 'otra@correo.example', dota: '123456789' }]) {
       const page = await (await t.post('/cuenta/crear', again)).text();
       expect(page).toContain('href="/cuenta/recuperar?torneo=relampago-enero"');

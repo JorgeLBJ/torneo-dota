@@ -25,25 +25,6 @@
     });
   });
 
-  // ---------- The roles ----------
-  // Told before sending: a page that comes back from the server has lost the screenshot.
-  const picks = document.querySelector('.pay-steps .role-picks');
-  picks?.closest('form').addEventListener('submit', (event) => {
-    const marked = picks.querySelectorAll(':checked').length;
-    const most = Number(picks.dataset.maxChecked);
-    // More than the limit: they were marked before there was one.
-    if (marked > 0 && marked <= most) return;
-    event.preventDefault();
-    picks.classList.add('bad');
-    picks.querySelector('.err')?.remove();
-    const message = document.createElement('span');
-    Object.assign(message, { className: 'err', id: 'roles-error', textContent: marked === 0 ? 'Marca al menos un rol.' : `Marca ${most} roles como máximo.` });
-    message.setAttribute('role', 'alert');
-    picks.querySelector('div').after(message);
-    picks.querySelector('input').focus();
-    picks.scrollIntoView({ block: 'center' });
-  });
-
   // ---------- The screenshot ----------
   const box = document.querySelector('[data-proof]');
   if (!box) return;

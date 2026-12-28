@@ -229,9 +229,20 @@ export function normalizeRoles(values: readonly string[]): number[] {
   return [...seen].sort((a, b) => a - b);
 }
 
-/** The most roles a player may have. */
+/** A player has from one role to this many. */
 export const ROLES_MAX = 3;
+export const NO_ROLES = 'Marca al menos un rol.';
 export const TOO_MANY_ROLES = `Marca ${ROLES_MAX} roles como máximo.`;
+
+/**
+ * Why these normalized roles cannot be saved, or undefined. `saved`: the ones the player has, for whoever is not there to
+ * ask them again; those of before the rule stay until somebody changes them.
+ */
+export function rolesProblem(roles: readonly number[], saved?: readonly number[]): string | undefined {
+  if (saved && roles.join() === saved.join()) return undefined;
+  if (roles.length === 0) return NO_ROLES;
+  return roles.length > ROLES_MAX ? TOO_MANY_ROLES : undefined;
+}
 
 export const NAME_MAX = 60;
 export const NOTES_MAX = 500;

@@ -38,7 +38,7 @@
   <h1><span data-state="formulario errores sindota">Crea tu cuenta</span><span data-state="existe">Ese ID de Dota ya está registrado</span><span data-state="codigo codigomal">Verifica tu correo</span><span data-state="lista">Tu cuenta está lista</span></h1>
 
   <p data-state="formulario sindota">¿Ya tienes una? <a href="03-entrar.html" data-carry>Entrar</a></p>
-  <p class="required" data-state="formulario">Son cuatro datos y todos son obligatorios.</p>
+  <p class="required" data-state="formulario">Son cinco datos y todos son obligatorios.</p>
 
   <div class="pt-alert bad summary" role="alert" data-state="errores">
     <span data-icon="alert" data-size="20"></span>
@@ -72,6 +72,17 @@
       <span class="mmr-medal" id="mmr-medal" role="status" hidden></span>
       <small id="mmr-help">Obligatorio. Te lo pediremos otra vez en cada torneo.</small>
     </div>
+    <fieldset class="role-picks" aria-describedby="roles-help">
+      <legend>Roles que juegas</legend>
+      <div>
+        <label><input type="checkbox" name="roles" value="1"> Hard Carry</label>
+        <label><input type="checkbox" name="roles" value="2" checked> Mid</label>
+        <label><input type="checkbox" name="roles" value="3"> Off Lane</label>
+        <label><input type="checkbox" name="roles" value="4" checked> Support 4</label>
+        <label><input type="checkbox" name="roles" value="5"> Support 5</label>
+      </div>
+      <small id="roles-help">Obligatorio. Marca de 1 a 3. También te los pediremos en cada torneo.</small>
+    </fieldset>
     <div class="pt-field" data-bad>
       <label for="pass">Contraseña</label>
       <div class="pass-line"><input id="pass" name="pass" type="password" minlength="8" autocomplete="new-password" aria-describedby="pass-help"><button type="button" class="show-pass" data-show="pass" aria-pressed="false">Mostrar</button></div>
