@@ -128,8 +128,8 @@ export const Drawn: FC<{ player: Pick<PoolPlayer, 'region' | 'roles' | 'recheckA
 );
 
 /** The five positions as checkboxes, three at most (role-limit.js); `full` writes their names next to the number. */
-export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string }> = ({ roles, label, full, form }) => (
-  <div class="pool-checks" role="group" aria-label={label} data-max-checked={ROLES_MAX}>
+export const RoleChecks: FC<{ roles: string[]; label: string; full?: boolean; form?: string; describedby?: string | undefined }> = ({ roles, label, full, form, describedby }) => (
+  <div class="pool-checks" role="group" aria-label={label} data-max-checked={ROLES_MAX} aria-describedby={describedby}>
     {POSITIONS.map(({ position, label: name, short }) => (
       <label class="pool-check" title={name}>
         <input type="checkbox" name="roles" value={String(position)} checked={roles.includes(String(position))} form={form} />

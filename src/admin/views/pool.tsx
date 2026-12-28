@@ -280,7 +280,7 @@ const CheckList: FC<ListProps> = ({ shown, registrations, regions, cuts, typed }
                   </Select>
                 </div>
                 <div class="roles-col">
-                  <RoleChecks roles={row.roles} label={`Roles de ${player.name}`} />
+                  <RoleChecks roles={row.roles} label={`Roles de ${player.name}`} describedby={row.errors?.roles ? `roles-${player.id}-error` : undefined} />
                   <FieldError id={`roles-${player.id}`} error={row.errors?.roles} />
                 </div>
                 <div class="pool-actions">

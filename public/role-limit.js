@@ -24,6 +24,11 @@
   // Back from another page: the browser has just returned what was marked.
   addEventListener('pageshow', paintAll);
 
+  // The answer of the server to an organizer opens at the top: the first message of that form goes to the middle of the screen.
+  document.querySelectorAll('[data-max-checked]').forEach((group) => {
+    group.closest('form')?.querySelector('.err-text[role="alert"]')?.scrollIntoView({ block: 'center' });
+  });
+
   // Told before sending where the answer of the server would lose the screenshot or leave the message out of sight.
   document.querySelectorAll('form[data-roles-first]').forEach((form) => {
     form.addEventListener('submit', (event) => {

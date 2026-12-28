@@ -203,6 +203,9 @@ describe('from one to three roles', () => {
         expect(res.status, action).toBe(400);
         const html = await res.text();
         expect(html, action).toContain(error);
+        // The boxes say which message is theirs.
+        const [, id] = html.match(/data-max-checked="3"[^>]* aria-describedby="([\w-]+)"/) ?? [];
+        expect(html, action).toContain(`<span class="err-text" id="${id}" role="alert"${error}`);
         expect(marked(html), action).toEqual(roles.map(Number));
         expect(record(), action).toMatchObject({ roles: [2], checkedAt: null });
       }

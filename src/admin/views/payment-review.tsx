@@ -366,9 +366,9 @@ const Corroborate: FC<{ review: PaymentCase; box: CorroborateBox }> = ({ review:
           ))}
         </Select>
       </label>
-      <fieldset>
+      <fieldset data-max-checked={ROLES_MAX} aria-describedby={error?.field === 'roles' ? 'roles-error' : undefined}>
         <legend>Roles</legend>
-        <div class="pool-checks" data-max-checked={ROLES_MAX}>
+        <div class="pool-checks">
           {POSITIONS.map(({ position, label }) => (
             <label class="pool-check">
               <input type="checkbox" name="roles" value={String(position)} checked={values.roles.includes(position)} />

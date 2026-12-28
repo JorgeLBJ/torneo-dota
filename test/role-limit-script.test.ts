@@ -5,16 +5,19 @@ import { describe, expect, it } from 'vitest';
 type Handler = (event: Record<string, unknown>) => void;
 
 /** Runs the real script over five boxes. `drawn`: the ones the server marked; `restored`: the ones the browser gives back on Back. */
-function openForm({ drawn, restored }: { drawn: number[]; restored?: number[] }) {
+function openForm({ drawn, restored, refused }: { drawn: number[]; restored?: number[]; refused?: boolean }) {
   const on: Record<string, Handler> = {};
   const attributes: Record<string, string> = {};
   let focused = 0;
   let said = '';
+  let shown = false;
+  const message = { scrollIntoView: () => void (shown = true) };
   const group = {
     dataset: { maxChecked: '3', none: 'Marca al menos un rol.', tooMany: 'Marca 3 roles como máximo.' },
     classList: { add: () => undefined },
     setAttribute: (name: string, value: string) => void (attributes[name] = value),
     scrollIntoView: () => undefined,
+    closest: () => ({ querySelector: (selector: string) => (refused && selector === '.err-text[role="alert"]' ? message : null) }),
     querySelectorAll: () => boxes,
     querySelector: (selector: string) => (selector === 'div' ? { after: (message: { textContent: string }) => void (said = message.textContent) } : null),
   };
@@ -41,6 +44,7 @@ function openForm({ drawn, restored }: { drawn: number[]; restored?: number[] })
   if (restored) boxes.filter((box) => !box.disabled).forEach((box) => { box.checked = restored.includes(box.role); });
   on.pageshow!({});
   return {
+    messageShown: () => shown,
     marked: () => boxes.filter((box) => box.checked).map((box) => box.role),
     unavailable: () => boxes.filter((box) => box.own['aria-disabled'] === 'true').map((box) => box.role),
     click: (role: number) => {
@@ -90,6 +94,11 @@ describe('the roles in the browser', () => {
     other.click(5);
     other.click(3);
     expect(other.marked()).toEqual([1, 2, 5]);
+  });
+
+  it('brings to sight what the server answered to an organizer', () => {
+    expect(openForm({ drawn: [], refused: true }).messageShown()).toBe(true);
+    expect(openForm({ drawn: [] }).messageShown()).toBe(false);
   });
 
   it('tells it before sending, at the roles', () => {
